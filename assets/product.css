@@ -145,6 +145,8 @@
 .px-dday--urgent { background:var(--danger); color:#fff; }
 .px-dday--over { background:transparent; border:1px solid var(--line-2); color:var(--text-3); }
 .px-row-meta { font-size:12.5px; color:var(--text-3); align-self:center; }
+/* 마감이 아닌 날짜(시행·적용): 배지 없이 회색 글씨 */
+.px-date-note { font-size:12.5px; font-weight:500; color:var(--text-3); align-self:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
 
 /* 한 줄(쪽번호가 있으면 줄 전체가 원문 펼침 버튼) */
 .px-rows { display:flex; flex-direction:column; }
@@ -176,6 +178,8 @@ button.px-row-main .px-pg { text-decoration:underline; text-decoration-style:dot
 .px-excerpt .px-excerpt-meta { margin-bottom:6px; font-size:12.5px; font-weight:600; color:var(--text-3); }
 .px-excerpt-text { white-space:pre-wrap; color:var(--text); }
 .px-excerpt-tools { display:flex; justify-content:flex-end; gap:4px; margin-top:6px; }
+/* 원문 발췌(quote) 박스 맨 아래의 작은 링크: 누를 때만 서버에서 그 쪽 전체를 가져온다 */
+.px-excerpt .px-excerpt-full { padding:6px 4px; font-size:12.5px!important; color:var(--text-3); }
 
 /* 블록 */
 .px-block { margin-top:28px; }

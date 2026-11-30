@@ -1,6 +1,7 @@
 /* Product reference panels (보험사 소식지 · 지금 중요한 내용).
    2026-11-30 3탭 개편: 줄마다 붙던 원문 버튼을 없애고 줄 끝 쪽번호(p.N)만 둔다 — 줄을 누르면 그 쪽 원문이 펼쳐진다.
-   서버(GAS) API 액션·인자는 그대로다. 새 필드(headline·tags·badge·direction·date·faq·mustKnow)는 있으면 쓰고 없으면 예전 모양으로 보인다. */
+   서버(GAS) API 액션·인자는 그대로다. 새 필드(headline·tags·badge·direction·date·faq·mustKnow·quote)는 있으면 쓰고 없으면 예전 모양으로 보인다.
+   r2: 항목에 quote(같은 쪽 원문 발췌)가 있으면 서버 조회 없이 바로 펼치고, "이 쪽 전체 보기"를 누를 때만 서버에서 쪽 원문을 가져온다. */
 (function () {
   'use strict';
 
@@ -20,7 +21,6 @@
   var selectedName = '';
   var filterKind = 'all';
   var filterQuery = '';
-  var FAQ_CACHE_KEY = 'pa-product-faq-v1';
   var ROW_LIMIT = 6;
   var newsletterSections = [
     ['주력·신상품·개정 상품', 'products', '상품'],
@@ -115,23 +115,35 @@
     var diff = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
     return { time: date.getTime(), diff: diff, short: (date.getMonth() + 1) + '/' + date.getDate() };
   }
-  /* overLabel: 지난 날짜에 붙일 말('마감'). 빈 값이면 지난 날짜는 날짜만 보여 준다. */
-  function dayBadge(info, overLabel) {
+  /* 마감일에만 붙이는 D-day 배지. 지난 마감은 '마감됨'. */
+  function dayBadge(info) {
     if (!info) return null;
     var label, tone = '';
     if (info.diff > 0) { label = 'D-' + info.diff; tone = info.diff <= 3 ? ' px-dday--urgent' : info.diff <= 7 ? ' px-dday--soon' : ''; }
     else if (info.diff === 0) { label = 'D-DAY'; tone = ' px-dday--urgent'; }
-    else { label = overLabel || ''; tone = ' px-dday--over'; }
+    else { label = '마감됨'; tone = ' px-dday--over'; }
     var item = node('span', 'px-dday' + tone);
-    if (label) item.append(node('b', '', label));
-    item.append(node('span', '', (label ? ' ' : '') + info.short));
+    item.append(node('b', '', label), node('span', '', ' ' + info.short));
     return item;
   }
-  /* 다가오는 날짜순 → 날짜 없음(원래 순서) → 지난 것 */
-  function byDate(items, month) {
+  /* 마감이 아닌 날짜(시행일·적용일 등): 'M/D 시행' 회색 글씨만, D-day 배지 없음.
+     본문에 시행·적용이라는 말이 없으면 뜻을 지어내지 않고 날짜만 보여 준다. */
+  function dateNote(info, body) {
+    if (!info) return null;
+    var word = /시행/.test(text(body)) ? ' 시행' : /적용/.test(text(body)) ? ' 적용' : '';
+    return node('span', 'px-date-note', info.short + word);
+  }
+  function dayMark(entry) {
+    if (!entry || !entry.info) return null;
+    return entry.deadline ? dayBadge(entry.info) : dateNote(entry.info, entry.item.text);
+  }
+  var DEADLINE_WORD = /판매\s?중지|절판|마감|종료|까지/;
+  /* 다가오는 날짜순 → 날짜 없음·이미 시행된 것(원래 순서) → 지난 마감. isDeadline(item) 이 참일 때만 그 날짜를 마감으로 본다. */
+  function byDate(items, month, isDeadline) {
     return items.map(function (item, index) {
       var info = item.kind === 'field' ? null : dayInfo(item.date, month);
-      return { item: item, info: info, index: index, group: !info ? 1 : info.diff >= 0 ? 0 : 2 };
+      var deadline = !!info && !!isDeadline(item);
+      return { item: item, info: info, deadline: deadline, index: index, group: !info ? 1 : info.diff >= 0 ? 0 : deadline ? 2 : 1 };
     }).sort(function (a, b) {
       if (a.group !== b.group) return a.group - b.group;
       if (a.group === 0 && a.info.time !== b.info.time) return a.info.time - b.info.time;
@@ -189,8 +201,11 @@
       finish(errorMessage(error, '원문을 불러오지 못했습니다.'), true);
     }
   }
-  /* trigger(줄)를 누르면 host 아래에 그 쪽 원문이 펼쳐지고, 다시 누르면 접힌다. */
-  function pageToggle(trigger, host, ref, alive) {
+  /* trigger(줄)를 누르면 host 아래에 근거가 펼쳐지고, 다시 누르면 접힌다.
+     quote(같은 쪽 원문 발췌)가 있으면 서버 요청 없이 그것을 보여 주고, 박스 맨 아래 "이 쪽 전체 보기"를 누를 때만 서버에서 쪽 원문을 가져온다.
+     quote 가 없는 예전 자료는 누르는 즉시 서버에서 가져온다. */
+  function pageToggle(trigger, host, ref, alive, quote) {
+    var canLoad = !!(ref.page && ref.insurer && ref.month);
     var current = 0;
     var excerpt = null;
     trigger.setAttribute('aria-expanded', 'false');
@@ -211,18 +226,34 @@
       host.append(output);
       trigger.setAttribute('aria-controls', output.id);
       trigger.setAttribute('aria-expanded', 'true');
-      loadPage(output, ref, function () {
-        return sequence === current && output.isConnected && (!alive || alive());
-      }, function () { close(); open(); }, function () { close(); trigger.focus({ preventScroll: true }); });
+      function load() {
+        loadPage(output, ref, function () {
+          return sequence === current && output.isConnected && (!alive || alive());
+        }, load, function () { close(); trigger.focus({ preventScroll: true }); });
+      }
+      if (!quote) { load(); return; }
+      var item = node('div', 'px-excerpt-item');
+      item.append(node('p', 'px-excerpt-meta', ['원문 발췌', ref.doc, ref.page ? 'p.' + ref.page : ''].filter(Boolean).join(' · ')));
+      item.append(node('p', 'px-excerpt-text', quote));
+      output.append(item);
+      if (canLoad) {
+        var tools = node('div', 'px-excerpt-tools');
+        var full = node('button', 'px-text-btn px-excerpt-full', '이 쪽 전체 보기');
+        full.type = 'button';
+        full.addEventListener('click', load);
+        tools.append(full);
+        output.append(tools);
+      }
     }
     trigger.addEventListener('click', function () { if (excerpt) close(); else open(); });
   }
 
   /* 한 줄: [배지·회사] 본문(숫자 굵게) … p.N  — 쪽번호가 있으면 줄 전체가 원문 펼침 버튼이 된다.
-     options: text, detail, page, doc, insurer, month, head(노드 배열), tag, tone, plain, alive */
+     options: text, detail, page, doc, quote, insurer, month, head(노드 배열), tag, tone, plain, alive */
   function row(options) {
     var wrapper = node(options.tag || 'div', 'px-row' + (options.tone ? ' px-row--' + options.tone : ''));
-    var canOpen = !!(options.page && options.insurer && options.month && ui);
+    var quote = typeof options.quote === 'string' ? options.quote.replace(/^\n+|\s+$/g, '') : '';
+    var canOpen = !!(ui && (quote || (options.page && options.insurer && options.month)));
     var main = node(canOpen ? 'button' : 'div', 'px-row-main');
     if (canOpen) main.type = 'button';
     var head = list(options.head);
@@ -235,13 +266,13 @@
     if (options.plain) body.textContent = text(options.text); else rich(body, options.text);
     if (options.page) {
       var page = node('span', 'px-pg', 'p.' + text(options.page));
-      if (canOpen) page.append(node('span', 'sr', ' 원문 펼치기'));
+      if (canOpen) page.append(node('span', 'sr', quote ? ' 근거 펼치기' : ' 원문 펼치기'));
       body.append(' ', page);
-    }
+    } else if (canOpen) body.append(node('span', 'sr', ' 근거 펼치기'));
     main.append(body);
     if (options.detail) main.append(rich(node('span', 'px-row-detail'), options.detail));
     wrapper.append(main);
-    if (canOpen) pageToggle(main, wrapper, { insurer: options.insurer, month: options.month, page: options.page, doc: options.doc || '' }, options.alive);
+    if (canOpen) pageToggle(main, wrapper, { insurer: options.insurer, month: options.month, page: options.page, doc: options.doc || '' }, options.alive, quote);
     return wrapper;
   }
   /* 줄 묶음. 한 화면에 핵심 먼저: limit개까지만 보이고 나머지는 '더 보기'. */
@@ -323,10 +354,18 @@
     if (listCard) listCard.hidden = false;
     selectedName = '';
   }
+  /* headline·tags 는 concept 안(concept.headline, concept.tags)에 들어 온다 — 서버 목록 응답이 concept 객체를 그대로 내려주기 때문.
+     최상위 headline/tags 도 있으면 쓴다. 둘 다 없으면(11월 이전) 예전처럼 concept.text 한 줄. */
+  function headlineOf(source) {
+    var concept = source && source.concept || {};
+    return text(source && source.headline || concept.headline);
+  }
+  function tagsOf(source) {
+    var top = list(source && source.tags);
+    return top.length ? top : list(source && source.concept && source.concept.tags);
+  }
   function cardLine(insurer) {
-    if (insurer.headline) return text(insurer.headline);
-    if (insurer.concept && insurer.concept.text) return text(insurer.concept.text);
-    return '';
+    return headlineOf(insurer) || text(insurer.concept && insurer.concept.text);
   }
   function renderList() {
     var host = target('nl-list');
@@ -359,7 +398,7 @@
       item.append(top);
       var line = cardLine(insurer);
       if (line) item.append(rich(node('span', 'px-ins-line'), line));
-      var tags = list(insurer.tags);
+      var tags = tagsOf(insurer);
       if (tags.length) {
         var tagRow = node('span', 'px-badges');
         tags.slice(0, 6).forEach(function (tag) { tagRow.append(badge(tag)); });
@@ -473,7 +512,7 @@
     var summary = response.summary || {};
     var lines = ['【' + text(response.insurer) + ' ' + text(response.month) + ' 소식지 정리】'];
     if (summary.note) lines.push(text(summary.note));
-    if (summary.headline) lines.push('이번 달 한 줄: ' + text(summary.headline));
+    if (headlineOf(summary)) lines.push('이번 달 한 줄: ' + headlineOf(summary));
     if (summary.concept && summary.concept.text) lines.push('한 줄 컨셉: ' + factText(summary.concept));
     newsletterSections.forEach(function (pair) {
       var items = list(summary[pair[1]]);
@@ -567,14 +606,14 @@
     var insurer = response.insurer, month = response.month;
     function fact(item, extra) {
       extra = extra || {};
-      return row({ text: item.text, detail: item.detail, page: item.page, doc: item.doc, insurer: insurer, month: month, alive: alive, head: extra.head, tone: extra.tone });
+      return row({ text: item.text, detail: item.detail, page: item.page, doc: item.doc, quote: item.quote, insurer: insurer, month: month, alive: alive, head: extra.head, tone: extra.tone });
     }
     var header = node('div', 'px-detail-head');
     var title = node('h3', 'px-detail-title', insurer);
     title.tabIndex = -1;
     title.append(' ', node('span', 'px-kind', kindLabel(insurer)), ' ', node('span', 'px-tag', '기준월 ' + text(month)));
     header.append(title);
-    var tags = list(summary.tags);
+    var tags = tagsOf(summary);
     if (tags.length) {
       var tagRow = node('div', 'px-badges');
       tags.forEach(function (tag) { tagRow.append(badge(tag)); });
@@ -589,11 +628,11 @@
     if (summary.note) host.append(node('p', 'px-notice', summary.note));
 
     var blocks = [];
-    var headline = text(summary.headline);
+    var headline = headlineOf(summary);
     var concept = summary.concept && summary.concept.text ? summary.concept : null;
     if (headline || concept) {
       var lead = block('이번 달 한 줄');
-      var big = fact({ text: headline || concept.text, page: concept ? concept.page : '', doc: concept ? concept.doc : '' });
+      var big = fact({ text: headline || concept.text, page: concept ? concept.page : '', doc: concept ? concept.doc : '', quote: concept ? concept.quote : '' });
       big.classList.add('px-row--lead');
       lead.append(big);
       if (headline && concept && text(concept.text) !== headline) {
@@ -609,9 +648,9 @@
       var key = pair[1];
       var group = block(pair[0], items.length);
       if (key === 'changes') {
-        group.append(rows(byDate(items, month), function (entry) {
-          var isDeadline = /마감|절판|판매\s?중지|중단|종료/.test(text(entry.item.text));
-          var day = dayBadge(entry.info, isDeadline ? '마감' : '');
+        /* 날짜를 마감으로 보는 것은 본문에 판매중지·절판·마감·종료·까지 가 있을 때만. 나머지는 'M/D 시행' 회색 글씨. */
+        group.append(rows(byDate(items, month, function (item) { return DEADLINE_WORD.test(text(item.text)); }), function (entry) {
+          var day = dayMark(entry);
           return fact(entry.item, { head: day ? [day] : [] });
         }));
       } else {
@@ -632,9 +671,9 @@
       faq.forEach(function (item) {
         var entry = node('details', 'px-qa');
         entry.append(node('summary', '', item.q));
-        if (item.a) entry.append(row({ text: item.a, page: item.page, doc: item.doc, insurer: insurer, month: month, alive: alive }));
+        if (item.a) entry.append(row({ text: item.a, page: item.page, doc: item.doc, quote: item.quote, insurer: insurer, month: month, alive: alive }));
         if (ui.ask) {
-          var askMore = node('button', 'px-text-btn', '이 질문을 상품 질문으로 더 물어보기');
+          var askMore = node('button', 'px-text-btn', '이 질문을 상품 질문창에 넣기');
           askMore.type = 'button';
           askMore.addEventListener('click', function () { ui.ask(item.q, insurer); });
           entry.append(askMore);
@@ -672,7 +711,7 @@
     var metadata = ['원문 ' + (response.pages || 0) + '쪽', '정리 ' + (response.lines || 0) + '줄'];
     if (response.generatedAt) metadata.push('생성 ' + response.generatedAt);
     if (list(summary.docs).length) metadata.push('문서: ' + summary.docs.join(', '));
-    host.append(node('p', 'px-foot', '쪽번호(p.N)가 있는 줄을 누르면 그 쪽 원문이 펼쳐집니다. 보험사 소식지(' + text(month) + ') 기준 · ' + metadata.join(' · ')));
+    host.append(node('p', 'px-foot', '쪽번호(p.N)가 있는 줄을 누르면 근거(원문 발췌)가 바로 펼쳐집니다. 보험사 소식지(' + text(month) + ') 기준 · ' + metadata.join(' · ')));
     title.focus({ preventScroll: true });
   }
 
@@ -716,7 +755,7 @@
     if (item.insurer) head.push(chip(item.insurer));
     if (field && item.date) head.push(node('span', 'px-row-meta', item.date));
     if (field && item.source && options.source) head.push(node('span', 'px-row-meta', item.source));
-    return row({ text: item.text, page: field ? '' : item.page, doc: item.doc, insurer: item.insurer, month: report.month, alive: alive, head: head, tag: options.tag, tone: options.tone });
+    return row({ text: item.text, page: field ? '' : item.page, doc: item.doc, quote: field ? '' : item.quote, insurer: item.insurer, month: report.month, alive: alive, head: head, tag: options.tag, tone: options.tone });
   }
   function loadNow(force) {
     if (!ui) return Promise.resolve();
@@ -761,16 +800,18 @@
     }());
     return nowRequest;
   }
+  function isDeadlineTag(item) { return text(item && item.tag) === '마감'; }
   function renderNow(host, report, alive) {
     host.replaceChildren();
     var must = mustItems(report);
     var mustBlock = block(must.title, must.items.length || null);
     if (must.items.length) {
       var cards = node('ol', 'px-must');
-      byDate(must.items, report.month).forEach(function (entry) {
-        var card = reportRow(entry.item, report, alive, { tag: 'li', day: dayBadge(entry.info, '마감'), source: true });
+      /* 날짜를 마감으로 보는 것은 tag 가 '마감' 일 때만. 나머지 날짜는 'M/D 시행' 회색 글씨(D-day 없음). */
+      byDate(must.items, report.month, isDeadlineTag).forEach(function (entry) {
+        var card = reportRow(entry.item, report, alive, { tag: 'li', day: dayMark(entry), source: true });
         card.classList.add('px-must-card');
-        if (entry.info && entry.info.diff < 0) card.classList.add('px-must-card--over');
+        if (entry.deadline && entry.info.diff < 0) card.classList.add('px-must-card--over');
         cards.append(card);
       });
       mustBlock.append(cards);
@@ -786,7 +827,7 @@
     var faq = normalizeFaq(list(report.faq));
     if (faq.length && ui.ask) {
       var faqBlock = block('자주 묻는 질문');
-      faqBlock.append(node('p', 'px-small', '누르면 상품 질문 탭에서 바로 물어봅니다.'));
+      faqBlock.append(node('p', 'px-small', '누르면 상품 질문 탭의 질문창에 채워집니다. 확인하고 질문 보내기를 누르세요.'));
       var chips = node('div', 'px-chips');
       faq.forEach(function (item) {
         var b = faqChip(item);
@@ -800,7 +841,7 @@
     var sections = list(report.sections).filter(function (item) { return list(item.items).length; });
     if (sections.length) {
       var official = block('주제별 · 회사 한눈에');
-      official.append(node('p', 'px-small', '보험사 공식 소식지 기준입니다. 쪽번호가 있는 줄을 누르면 그 쪽 원문이 펼쳐집니다.'));
+      official.append(node('p', 'px-small', '보험사 공식 소식지 기준입니다. 쪽번호가 있는 줄을 누르면 근거(원문 발췌)가 바로 펼쳐집니다.'));
       var filter = node('div', 'px-jump');
       filter.setAttribute('role', 'group');
       filter.setAttribute('aria-label', '주제 고르기');
@@ -828,10 +869,14 @@
         var heading = node('h4', 'px-topic-title', title);
         heading.append(' ', node('span', 'px-count', item.items.length));
         group.append(heading);
-        var entries = key === 'deadlines' ? byDate(list(item.items), report.month) :
-          list(item.items).map(function (entry) { return { item: entry, info: null }; });
+        /* 절판·마감 묶음은 날짜순 + D-day. 다른 묶음은 원래 순서 그대로, tag 가 '마감' 인 줄만 D-day, 나머지 날짜는 회색 글씨. */
+        var entries = key === 'deadlines' ? byDate(list(item.items), report.month, function () { return true; }) :
+          list(item.items).map(function (entry, order) {
+            var info = dayInfo(entry.date, report.month);
+            return { item: entry, info: info, deadline: !!info && isDeadlineTag(entry), index: order };
+          });
         group.append(rows(entries, function (entry) {
-          return reportRow(entry.item, report, alive, { day: key === 'deadlines' ? dayBadge(entry.info, '마감') : null });
+          return reportRow(entry.item, report, alive, { day: dayMark(entry) });
         }));
         official.append(group);
         groups.push([key, group]);
@@ -866,36 +911,14 @@
     });
     return out.slice(0, 8);
   }
-  /* 최신 월 지금중요 faq → 없으면 보험사 정리본 faq(앞쪽 몇 개사만, 세션에 기억). 실패해도 화면은 그대로 둔다. */
+  /* 최신 월 지금중요(now)의 faq 만 쓴다. 접속 때 추가 서버 호출은 now 1회뿐이고(지금 중요한 내용 탭과 같이 쓴다),
+     now 에 faq 가 없으면 빈 배열 → 칩 줄을 숨긴다. 실패해도 화면은 그대로 둔다. */
   async function loadFaq() {
     if (!ui) return [];
     try {
-      var saved = JSON.parse(sessionStorage.getItem(FAQ_CACHE_KEY) || 'null');
-      if (saved && Date.now() - saved.at < 30 * 60000 && Array.isArray(saved.items)) return normalizeFaq(saved.items);
-    } catch (_) { /* 저장소를 못 쓰면 매번 새로 만든다 */ }
-    var items = [];
-    try {
       var now = await fetchNow();
-      items = normalizeFaq(list(now.report && now.report.faq));
-    } catch (_) { items = []; }
-    if (!items.length) {
-      try {
-        var news = await fetchNews();
-        var names = list(news.insurers).filter(function (item) { return !item.note; }).slice(0, 3);
-        var perInsurer = [];
-        for (var i = 0; i < names.length; i += 1) {
-          var detail = await fetchDetail(news.month, names[i].name);
-          var faq = list(detail.summary && detail.summary.faq);
-          if (!faq.length && i === 0) break; // 새 필드가 없는 달(11월 이전): 더 부르지 않는다.
-          perInsurer.push(faq.map(function (item) { return { q: item.q, insurer: detail.insurer }; }));
-        }
-        var mixed = [];
-        for (var round = 0; round < 8; round += 1) perInsurer.forEach(function (group) { if (group[round]) mixed.push(group[round]); });
-        items = normalizeFaq(mixed);
-      } catch (_) { items = []; }
-    }
-    try { sessionStorage.setItem(FAQ_CACHE_KEY, JSON.stringify({ at: Date.now(), items: items })); } catch (_) { /* 무시 */ }
-    return items;
+      return normalizeFaq(list(now.report && now.report.faq));
+    } catch (_) { return []; }
   }
 
   function init(interfaceObject) {

@@ -360,15 +360,16 @@
     host.append(el('p','px-small','등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.'));
     scroll(host);title.focus({preventScroll:true});announce(arrived?'답변이 도착했습니다. 근거는 아래에 접혀 있습니다.':'최근 답변을 열었습니다.');
   }
-  /* 자주 묻는 질문 버튼: 질문창에 채우고 바로 질문한다. */
+  /* 자주 묻는 질문 버튼: 질문창에 채우고 포커스만 준다. 자동으로 접수하지 않는다 — 질문 보내기는 사용자가 누른다. */
   function askPreset(q,insurer) {
-    if(active&&!active.paused&&!active.ended) { announce('진행 중인 답변을 확인하거나 기다림을 멈춘 뒤 눌러 주세요.'); return; }
     showTab('product',false);
     const select=byId('insurer'); let text=str(q).trim(); insurer=str(insurer);
     const known=!!insurer&&Array.from(select.options).some(o=>o.value===insurer);
     select.value=known?insurer:''; byId('category').value='';
     if(insurer&&!known&&!text.includes(insurer)) text=insurer+' '+text;
-    byId('question').value=text.slice(0,600); updateComposer(); ask();
+    byId('question').value=text.slice(0,600); updateComposer();
+    scroll(byId('question-form')); byId('question').focus({preventScroll:true});
+    announce('질문창에 채웠습니다. 확인한 뒤 질문 보내기를 눌러 주세요.');
   }
   async function loadFaqChips() {
     let items=[];
