@@ -95,7 +95,8 @@
 .px-section .px-source .px-btn { margin:8px; }
 .px-footer { margin-top:48px; padding:24px 0; border-top:1px solid var(--line); color:var(--text-3); font-size:12px; display:flex; justify-content:space-between; gap:16px; align-items:center; }
 .px-footer p { margin:0; }
-.px-toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); max-width:calc(100% - 32px); padding:14px 20px; border:1px solid var(--gold); border-radius:12px; background:var(--bg-2); color:var(--text); z-index:100; font-size:14px; }
+.px-answer { scroll-margin-top:12px; }
+.px-toast { cursor:pointer; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); max-width:calc(100% - 32px); padding:14px 20px; border:1px solid var(--gold); border-radius:12px; background:var(--bg-2); color:var(--text); z-index:100; font-size:14px; }
 .px-copy-dialog { background:var(--bg-1); color:var(--text); border:1px solid var(--px-border); border-radius:16px; width:600px; max-width:calc(100% - 32px); padding:24px; }
 .px-copy-dialog::backdrop { background:var(--dialog-backdrop); }
 .px-copy-dialog form { margin-top:16px; text-align:right; }
@@ -139,7 +140,7 @@
 .px-badge--field { background:#fff3db; color:#7d4a00; }
 .px-co { background:var(--accent-soft); color:var(--accent); }
 .px-kind { background:transparent; border:1px solid var(--line-2); color:var(--text-3); font-weight:500; }
-.px-dday { background:var(--bg-2); color:var(--text-2); font-variant-numeric:tabular-nums; }
+.px-dday { gap:6px; background:var(--bg-2); color:var(--text-2); font-variant-numeric:tabular-nums; }
 .px-dday b { font-weight:700; }
 .px-dday--soon { background:#fff3db; color:#7d4a00; }
 .px-dday--urgent { background:var(--danger); color:#fff; }

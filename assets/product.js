@@ -68,7 +68,9 @@
   function announce(text) {
     const node = byId('toast');
     clearTimeout(toastTimer); node.textContent = text; node.hidden = false;
-    toastTimer = setTimeout(() => { node.hidden = true; }, 5000);
+    /* 휴대폰 폭에서는 본문·입력란을 가리지 않게 2초 뒤 사라진다. 누르면 바로 닫힌다. */
+    if (!node.dataset.tap) { node.dataset.tap = '1'; node.addEventListener('click', () => { clearTimeout(toastTimer); node.hidden = true; }); }
+    toastTimer = setTimeout(() => { node.hidden = true; }, window.matchMedia('(max-width: 480px)').matches ? 2000 : 5000);
   }
   async function copy(text) {
     try {
@@ -358,7 +360,8 @@
     [['답변 복사',()=>copy(answerText(job,r))],['공유',()=>share(answerText(job,r),'상품 분석 답변')],['새 질문',()=>{byId('question').value='';updateComposer();byId('question').focus();scroll(byId('question-form'));}]].forEach(([label,fn])=>{const b=el('button','px-btn',label);b.type='button';b.addEventListener('click',fn);actions.append(b);});
     host.append(actions);
     host.append(el('p','px-small','등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.'));
-    scroll(host);title.focus({preventScroll:true});announce(arrived?'답변이 도착했습니다. 근거는 아래에 접혀 있습니다.':'최근 답변을 열었습니다.');
+    /* 포커스를 먼저 주고, 화면이 그려진 다음 답변 카드(결론)를 화면 위쪽으로 부드럽게 올린다. */
+    title.focus({preventScroll:true});requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!host.hidden)scroll(host);}));announce(arrived?'답변이 도착했습니다. 근거는 아래에 접혀 있습니다.':'최근 답변을 열었습니다.');
   }
   /* 자주 묻는 질문 버튼: 질문창에 채우고 포커스만 준다. 자동으로 접수하지 않는다 — 질문 보내기는 사용자가 누른다. */
   function askPreset(q,insurer) {

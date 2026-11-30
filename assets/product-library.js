@@ -444,7 +444,6 @@
         }
         renderList();
         newsLoaded = true;
-        notify('보험사별 소식지 정리본을 불러왔습니다. 보험사를 선택해 주세요.');
       } catch (error) {
         if (sequence !== newsSequence) return;
         newsLoaded = false;
@@ -479,7 +478,6 @@
       var response = await fetchDetail(month, insurer, force);
       if (sequence !== detailSequence) return;
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
-      notify(text(response.insurer) + ' 소식지 정리본을 불러왔습니다.');
     } catch (error) {
       if (sequence !== detailSequence) return;
       message(host, errorMessage(error, '보험사 정리본을 열지 못했습니다.'), true);
@@ -783,7 +781,6 @@
         setText('now-month', report.month ? '기준월 ' + report.month : '기준월 미제공');
         renderNow(host, report, function () { return sequence === nowSequence; });
         nowLoaded = true;
-        notify('지금 중요한 내용을 불러왔습니다.');
       } catch (error) {
         if (sequence !== nowSequence) return;
         nowLoaded = false;
