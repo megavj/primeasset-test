@@ -73,7 +73,7 @@
   async function copy(text) {
     try {
       if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error();
-      await navigator.clipboard.writeText(text); announce('출처를 포함해 복사했습니다.');
+      await navigator.clipboard.writeText(text); announce('복사했습니다.');
     } catch (_) {
       byId('copy-content').value = text;
       const dialog = byId('copy-dialog');
@@ -293,58 +293,90 @@
   }
   function rememberStatus(job,status) { const item=history.find(x=>x.id===job.id); if(!item||item.status!==status) remember(job,status); }
   function sourceText(s) { return [s.insurer,s.doc,s.page?'p.'+s.page:'',s.month?'기준월 '+s.month:'',s.date,s.docType].filter(Boolean).join(' · '); }
+  /* 답은 항상 같은 순서: 결론 → 핵심 표 → 요약 → 조건 → 이달 변경·시책 → 강점 → 주의사항 → 화법 → 확인 필요 → 근거 */
   function answerText(job,r) {
     const a=r.answer||{}, lines=['【질문】 '+job.q,'【결론】 '+(a.headline||'답변')+(a.basisMonth?' (기준월 '+a.basisMonth+')':'')];
     function section(label,items) { if(arr(items).length) lines.push('\n■ '+label,...items.map(x=>'- '+str(x))); }
-    section('핵심 요약',a.summary);
-    if(a.comparison&&arr(a.comparison.columns).length&&arr(a.comparison.rows).length) { lines.push('\n■ 비교',a.comparison.columns.join(' | ')); a.comparison.rows.forEach(row=>lines.push(arr(row).join(' | '))); }
-    section('장점·경쟁력',a.pros); section('단점·주의점',a.cons); section('가입조건·인수기준',a.conditions); section('이달 시책·변경점',a.thisMonth);
-    if(a.talk) lines.push('\n■ 설계사 화법\n'+a.talk);
+    if(a.comparison&&arr(a.comparison.columns).length&&arr(a.comparison.rows).length) { lines.push('\n■ 핵심 표',a.comparison.columns.join(' | ')); a.comparison.rows.forEach(row=>lines.push(arr(row).join(' | '))); }
+    section('요약',a.summary); section('가입조건·인수기준',a.conditions); section('이달 변경·시책',a.thisMonth); section('강점',a.pros); section('주의사항',a.cons);
+    if(a.talk) lines.push('\n■ 화법\n'+a.talk);
     section('자료 없음·확인 필요',a.gaps);
     if(a.followup) lines.push('\n■ 추가 확인\n'+a.followup);
-    if(sourceList(a).length) lines.push('\n■ 출처',...sourceList(a).map(s=>'['+str(s.n)+'] '+sourceText(s)));
-    else lines.push('\n■ 출처\n제공된 출처가 없습니다. 근거를 추가 확인해 주세요.');
+    if(sourceList(a).length) lines.push('\n■ 근거',...sourceList(a).map(s=>'['+str(s.n)+'] '+sourceText(s)));
+    else lines.push('\n■ 근거\n제공된 출처가 없습니다. 근거를 추가 확인해 주세요.');
     if(a.noData) lines.push('\n관련 자료가 부족합니다.');
     lines.push('\n상품 통합 분석기 · 등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.');
     return lines.join('\n');
   }
+  function openSource(n) {
+    const box=byId('answer-sources'), node=byId('source-'+n);
+    if(!box||!node) return;
+    box.open=true; node.scrollIntoView({block:'center'});
+    const focusable=node.querySelector('button')||node; focusable.focus({preventScroll:true});
+    node.classList.remove('px-flash'); void node.offsetWidth; node.classList.add('px-flash');
+  }
+  /* 본문의 [n] 은 작은 위첨자로 줄이고, 누르면 접혀 있던 근거 목록의 해당 줄로 간다. 숫자는 굵게. */
   function citeText(host,text,sources) {
-    const parts=str(text).split(/(\[\d{1,2}\])/g);
+    const rich=window.ProductLibrary.rich, parts=str(text).split(/(\[\d{1,2}\])/g);
     parts.forEach(part=>{
       const match=part.match(/^\[(\d{1,2})\]$/);
-      if(!match||!sources.some(s=>str(s.n)===match[1])) {host.append(document.createTextNode(part));return;}
-      const b=el('button','px-cite',part); b.type='button'; b.setAttribute('aria-label','출처 '+match[1]+' 확인');
-      b.addEventListener('click',()=>{const node=byId('source-'+match[1]); if(node) {scroll(node);node.focus({preventScroll:true});}});host.append(b);
+      if(!match) {rich(host,part);return;}
+      if(!sources.some(s=>str(s.n)===match[1])) {host.append(document.createTextNode(part));return;}
+      const sup=el('sup','px-cite-wrap'), b=el('button','px-cite',match[1]); b.type='button'; b.setAttribute('aria-label','근거 '+match[1]+' 보기');
+      b.addEventListener('click',()=>openSource(match[1])); sup.append(b); host.append(sup);
     });
   }
   function renderAnswer(job,r,arrived) {
     const a=r.answer||{}, sources=sourceList(a), host=byId('answer');
     host.replaceChildren(); host.hidden=false;
     host.append(el('div','px-answer-question','질문 · '+job.q));
-    const top=el('div','px-section-top'); top.append(el('span','px-eyebrow',arrived?'분석 답변':'최근 답변'));
-    const actions=el('div','px-actions');
-    [['답변 복사',()=>copy(answerText(job,r))],['공유',()=>share(answerText(job,r),'상품 분석 답변')],['새 질문',()=>{byId('question').value='';updateComposer();byId('question').focus();scroll(byId('question-form'));}]].forEach(([label,fn])=>{const b=el('button','px-btn',label);b.type='button';b.addEventListener('click',fn);actions.append(b);});
-    top.append(actions);host.append(top);
-    const title=el('h2'); title.id='answer-title';title.tabIndex=-1;citeText(title,a.headline||'분석 답변',sources);host.append(title);
-    const tags=el('div','px-actions');if(a.basisMonth) tags.append(el('span','px-tag','기준월 '+a.basisMonth)); tags.append(el('span','px-tag',a.noData?'관련 자료 부족':'제공된 출처 '+sources.length+'건'));host.append(tags);
+    host.append(el('span','px-eyebrow',arrived?'결론':'최근 답변 · 결론'));
+    const title=el('h2','px-answer-headline'); title.id='answer-title';title.tabIndex=-1;citeText(title,a.headline||'분석 답변',sources);host.append(title);
+    const tags=el('div','px-actions px-answer-tags');if(a.basisMonth) tags.append(el('span','px-tag','기준월 '+a.basisMonth)); tags.append(el('span','px-tag',a.noData?'관련 자료 부족':'근거 '+sources.length+'건'));host.append(tags);
     if(a.noData||!sources.length) host.append(el('p','px-notice','확인할 수 있는 자료가 부족합니다. 아래의 확인 필요 항목과 원문을 검토해 주세요.'));
-    function section(label,items) { if(!arr(items).length)return;const block=el('section','px-section');block.append(el('h3','',label));const ul=el('ul','px-list');items.forEach(text=>{const li=el('li');citeText(li,text,sources);ul.append(li);});block.append(ul);host.append(block); }
-    section('핵심 요약',a.summary);
+    function section(label,items,tone) { if(!arr(items).length)return;const block=el('section','px-section'+(tone?' px-section--'+tone:''));block.append(el('h3','',label));const ul=el('ul','px-list');items.forEach(text=>{const li=el('li');citeText(li,text,sources);ul.append(li);});block.append(ul);host.append(block); }
     if(a.comparison&&arr(a.comparison.columns).length&&arr(a.comparison.rows).length) {
-      const section=el('section','px-section');section.append(el('h3','','상품 비교'),el('p','px-small','표가 넓으면 좌우로 이동해 확인하세요.'));
-      const wrap=el('div','px-table-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','상품 비교표 · 좌우 스크롤');
+      const block=el('section','px-section');block.append(el('h3','','핵심 표'));
+      const wrap=el('div','px-table-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','핵심 비교표 · 좌우로 밀어서 보기');
       const table=el('table'),caption=el('caption','sr','상품별 비교'),thead=el('thead'),tr=el('tr');a.comparison.columns.forEach(c=>{const th=el('th','',c);th.scope='col';tr.append(th);});thead.append(tr);table.append(caption,thead);
-      const tbody=el('tbody');a.comparison.rows.forEach(row=>{const tr=el('tr');arr(row).forEach((cell,i)=>{const td=el(i===0?'th':'td');if(i===0)td.scope='row';citeText(td,cell,sources);tr.append(td);});tbody.append(tr);});table.append(tbody);wrap.append(table);section.append(wrap);host.append(section);
+      const tbody=el('tbody');a.comparison.rows.forEach(row=>{const tr=el('tr');arr(row).forEach((cell,i)=>{const td=el(i===0?'th':'td');if(i===0)td.scope='row';citeText(td,cell,sources);tr.append(td);});tbody.append(tr);});table.append(tbody);wrap.append(table);
+      block.append(wrap,el('p','px-small px-table-hint','표가 넓으면 좌우로 밀어서 보세요.'));host.append(block);
     }
-    section('장점·경쟁력',a.pros);section('단점·주의점',a.cons);section('가입조건·인수기준',a.conditions);section('이달 시책·변경점',a.thisMonth);
-    if(a.talk) {const block=el('section','px-talk');block.append(el('h3','','설계사 화법'));const p=el('p');citeText(p,a.talk,sources);block.append(p);host.append(block);}
+    section('요약',a.summary);section('가입조건·인수기준',a.conditions);section('이달 변경·시책',a.thisMonth);section('강점',a.pros);section('주의사항',a.cons,'warn');
+    if(a.talk) {const block=el('section','px-talk');block.append(el('h3','','화법'));const p=el('p');citeText(p,a.talk,sources);const b=el('button','px-btn px-btn--small','화법 복사');b.type='button';b.addEventListener('click',()=>copy(str(a.talk).replace(/\s*\[\d{1,2}\]/g,'')));block.append(p,b);host.append(block);}
     section('자료 없음 · 확인 필요',a.gaps);
     if(a.followup) host.append(el('p','px-notice','추가 확인 · '+a.followup));
-    const src=el('section','px-sources');src.append(el('h3','','답변의 근거'),el('p','px-small','문서명 · 쪽 · 기준월을 확인하세요. 출처 번호는 아래 근거로 이동합니다.'));
-    sources.forEach(s=>{const div=el('div','px-source','['+str(s.n)+'] '+sourceText(s));if(/^\d{1,2}$/.test(str(s.n)))div.id='source-'+s.n;div.tabIndex=-1;src.append(div);});
+    /* 근거는 접어 둔다(기본 닫힘). 쪽번호가 있는 근거 줄을 누르면 그 쪽 원문이 펼쳐진다. */
+    const src=el('details','px-sources');src.id='answer-sources';
+    const sum=el('summary','','근거 ');sum.append(el('span','px-count',sources.length),' · 눌러서 펼치기');src.append(sum);
+    sources.forEach(s=>{
+      const line=window.ProductLibrary.row({text:'['+str(s.n)+'] '+[s.insurer,s.doc,s.month?'기준월 '+s.month:'',s.date,s.docType].filter(Boolean).join(' · '),plain:true,page:s.page,doc:s.doc,insurer:s.insurer,month:s.month});
+      line.classList.add('px-source-row');if(/^\d{1,2}$/.test(str(s.n)))line.id='source-'+s.n;line.tabIndex=-1;src.append(line);
+    });
     if(!sources.length)src.append(el('p','px-small','제공된 출처가 없습니다.'));host.append(src);
+    const actions=el('div','px-actions px-actions--end');
+    [['답변 복사',()=>copy(answerText(job,r))],['공유',()=>share(answerText(job,r),'상품 분석 답변')],['새 질문',()=>{byId('question').value='';updateComposer();byId('question').focus();scroll(byId('question-form'));}]].forEach(([label,fn])=>{const b=el('button','px-btn',label);b.type='button';b.addEventListener('click',fn);actions.append(b);});
+    host.append(actions);
     host.append(el('p','px-small','등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.'));
-    scroll(host);title.focus({preventScroll:true});announce(arrived?'답변이 도착했습니다. 근거를 함께 확인하세요.':'최근 답변을 열었습니다.');
+    scroll(host);title.focus({preventScroll:true});announce(arrived?'답변이 도착했습니다. 근거는 아래에 접혀 있습니다.':'최근 답변을 열었습니다.');
+  }
+  /* 자주 묻는 질문 버튼: 질문창에 채우고 바로 질문한다. */
+  function askPreset(q,insurer) {
+    if(active&&!active.paused&&!active.ended) { announce('진행 중인 답변을 확인하거나 기다림을 멈춘 뒤 눌러 주세요.'); return; }
+    showTab('product',false);
+    const select=byId('insurer'); let text=str(q).trim(); insurer=str(insurer);
+    const known=!!insurer&&Array.from(select.options).some(o=>o.value===insurer);
+    select.value=known?insurer:''; byId('category').value='';
+    if(insurer&&!known&&!text.includes(insurer)) text=insurer+' '+text;
+    byId('question').value=text.slice(0,600); updateComposer(); ask();
+  }
+  async function loadFaqChips() {
+    let items=[];
+    try { items=await window.ProductLibrary.loadFaq(); } catch (_) { items=[]; }
+    const host=byId('faq-chips'); if(!host) return;
+    host.replaceChildren();
+    items.forEach(item=>{ const b=window.ProductLibrary.faqChip(item); b.addEventListener('click',()=>askPreset(item.q,item.insurer)); host.append(b); });
+    byId('faq-box').hidden=!items.length;
   }
   function showTab(name,focus) {
     ['product','news','now'].forEach(key=>{
@@ -366,7 +398,7 @@
   byId('resume-waiting').addEventListener('click',()=>{if(active&&active.id&&active.paused){byId('progress-title').textContent='접수된 답변을 다시 확인합니다';beginWaiting(active);}});
   byId('connection-retry').addEventListener('click',loadMeta);
   byId('clear-history').addEventListener('click',()=>{history=[];answers.clear();if(active)active.forget=true;saveHistory();renderHistory();announce('이 탭의 최근 질문을 지웠습니다.');});
-  window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll});
+  window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll,ask:askPreset});
   let heartbeat=0;
   (async function boot(){
     let token='';
@@ -376,7 +408,7 @@
     try { const r = await SB.rpc('my_profile'); if (r.error) throw r.error; prof = r.data && r.data[0]; } catch (e) { return gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     if (!prof || prof.status !== 'active') return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
     byId('px-gate').hidden = true; byId('main').hidden = false;
-    loadHistory();fillExamples(fallbackExamples);loadMeta();
+    loadHistory();fillExamples(fallbackExamples);loadMeta();loadFaqChips();
     heartbeat=setInterval(()=>{ if (!gated) loadMeta(); },30000);
   })();
   window.addEventListener('pagehide',()=>{stopTimers(active);clearInterval(heartbeat);});

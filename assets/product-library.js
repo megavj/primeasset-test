@@ -1,4 +1,6 @@
-/* Product reference panels. The existing question-queue API remains unchanged. */
+/* Product reference panels (보험사 소식지 · 지금 중요한 내용).
+   2026-11-30 3탭 개편: 줄마다 붙던 원문 버튼을 없애고 줄 끝 쪽번호(p.N)만 둔다 — 줄을 누르면 그 쪽 원문이 펼쳐진다.
+   서버(GAS) API 액션·인자는 그대로다. 새 필드(headline·tags·badge·direction·date·faq·mustKnow)는 있으면 쓰고 없으면 예전 모양으로 보인다. */
 (function () {
   'use strict';
 
@@ -11,21 +13,42 @@
   var excerptSequence = 0;
   var newsRequest = null;
   var nowRequest = null;
-  var selectedInsurer = null;
+  var newsFetch = null;
+  var nowFetch = null;
+  var detailFetch = {};
+  var newsData = null;
+  var selectedName = '';
+  var filterKind = 'all';
+  var filterQuery = '';
+  var FAQ_CACHE_KEY = 'pa-product-faq-v1';
+  var ROW_LIMIT = 6;
   var newsletterSections = [
-    ['주력·개정 상품', 'products'],
-    ['시책·이벤트', 'incentives'],
-    ['인수기준 변경', 'underwriting'],
-    ['이달 바뀐 점·마감', 'changes'],
-    ['설계사 화법 한 줄', 'agentTalk']
+    ['주력·신상품·개정 상품', 'products', '상품'],
+    ['시책', 'incentives', '시책'],
+    ['인수기준 변경', 'underwriting', '인수'],
+    ['판매중지·마감·바뀐 점', 'changes', '마감·변경']
   ];
+  var topicTitles = {
+    top_incentives: '시책',
+    underwriting_relaxed: '인수 완화',
+    underwriting_tightened: '인수 강화',
+    deadlines: '절판·마감',
+    notable_products: '신상품·개정'
+  };
+  /* 굵게 보여 줄 숫자: 날짜 · 금액 · % · 나이 · 기간 · 횟수 */
+  var NUMBER = /(\d{4}[-.]\d{1,2}[-.]\d{1,2}|\d{1,2}\/\d{1,2}(?![\d/])|\d+억(?:\s?\d[\d,]*(?:천만|만))?\s?원?|\d[\d,]*(?:\.\d+)?\s?(?:%|％|세|천만원|천만|백만원|만원|억원|천원|원|만|개월|년납|년|월|일|배|회))/g;
 
   function text(value) { return value == null ? '' : String(value); }
   function list(value) { return Array.isArray(value) ? value.filter(Boolean) : []; }
-  function node(tag, className, value) { return ui.el(tag, className || '', text(value)); }
-  function target(id) { return ui.byId(id); }
+  function node(tag, className, value) {
+    var item = document.createElement(tag);
+    if (className) item.className = className;
+    if (value != null && value !== '') item.textContent = text(value);
+    return item;
+  }
+  function target(id) { return document.getElementById(id); }
   function setText(id, value) { var item = target(id); if (item) item.textContent = text(value); }
-  function notify(value) { if (ui.announce) ui.announce(value); }
+  function notify(value) { if (ui && ui.announce) ui.announce(value); }
   function message(host, value, error) {
     host.replaceChildren(node('p', error ? 'px-notice' : 'px-empty', value));
   }
@@ -43,31 +66,316 @@
     });
     return item;
   }
-  function actionRow(copyText, title) {
-    var row = node('div', 'px-actions');
-    row.append(
-      button('내용 복사', function () { return ui.copy(copyText); }),
-      button('공유', function () { return ui.share(copyText, title); })
-    );
-    return row;
+  function setBusy(host, busy) { host.setAttribute('aria-busy', String(busy)); }
+  function processor(data) { if (data && data.processor && ui.processor) ui.processor(data.processor); }
+
+  /* 숫자(나이·%·금액·날짜)를 굵게 넣는다. innerHTML을 쓰지 않는다. */
+  function rich(host, value) {
+    var source = text(value), last = 0, match;
+    NUMBER.lastIndex = 0;
+    while ((match = NUMBER.exec(source))) {
+      if (match.index > last) host.append(document.createTextNode(source.slice(last, match.index)));
+      host.append(node('strong', 'px-num', match[0]));
+      last = match.index + match[0].length;
+    }
+    if (last < source.length) host.append(document.createTextNode(source.slice(last)));
+    return host;
   }
-  function section(title, count) {
-    var wrapper = node('section', 'px-section');
-    var heading = node('h3', '', title);
-    if (count != null) heading.append(node('span', 'px-tag', text(count) + '건'));
+  function insurerKind(name) { return /손해보험|화재|손보|현대해상/.test(text(name)) ? 'nonlife' : 'life'; }
+  function kindLabel(name) { return insurerKind(name) === 'nonlife' ? '손보' : '생보'; }
+  function badgeClass(label) {
+    var value = text(label);
+    if (/강화/.test(value)) return ' px-badge--bad';
+    if (/완화/.test(value)) return ' px-badge--good';
+    if (/절판|마감|중지|종료/.test(value)) return ' px-badge--warn';
+    if (/신상품|신규|NEW/i.test(value)) return ' px-badge--new';
+    if (/개정/.test(value)) return ' px-badge--rev';
+    if (/시책/.test(value)) return ' px-badge--gold';
+    return '';
+  }
+  function badge(label) { return node('span', 'px-badge' + badgeClass(label), label); }
+  function chip(label) { return node('span', 'px-co', label); }
+
+  /* 날짜 → 오늘 기준 D-day. 연도가 없는 날짜(12/15, 12월 15일)는 기준월의 연도로 본다. */
+  function parseDate(value, month) {
+    var source = text(value).trim(), match;
+    if ((match = source.match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/))) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if ((match = source.match(/^(\d{1,2})(?:[-.\/]|월\s?)(\d{1,2})/))) {
+      var base = text(month).match(/^(\d{4})-(\d{1,2})/);
+      var year = base ? Number(base[1]) : new Date().getFullYear();
+      if (base && Number(match[1]) < Number(base[2]) - 6) year += 1;
+      return new Date(year, Number(match[1]) - 1, Number(match[2]));
+    }
+    return null;
+  }
+  function dayInfo(value, month) {
+    var date = parseDate(value, month);
+    if (!date || isNaN(date.getTime())) return null;
+    var now = new Date();
+    var diff = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+    return { time: date.getTime(), diff: diff, short: (date.getMonth() + 1) + '/' + date.getDate() };
+  }
+  /* overLabel: 지난 날짜에 붙일 말('마감'). 빈 값이면 지난 날짜는 날짜만 보여 준다. */
+  function dayBadge(info, overLabel) {
+    if (!info) return null;
+    var label, tone = '';
+    if (info.diff > 0) { label = 'D-' + info.diff; tone = info.diff <= 3 ? ' px-dday--urgent' : info.diff <= 7 ? ' px-dday--soon' : ''; }
+    else if (info.diff === 0) { label = 'D-DAY'; tone = ' px-dday--urgent'; }
+    else { label = overLabel || ''; tone = ' px-dday--over'; }
+    var item = node('span', 'px-dday' + tone);
+    if (label) item.append(node('b', '', label));
+    item.append(node('span', '', (label ? ' ' : '') + info.short));
+    return item;
+  }
+  /* 다가오는 날짜순 → 날짜 없음(원래 순서) → 지난 것 */
+  function byDate(items, month) {
+    return items.map(function (item, index) {
+      var info = item.kind === 'field' ? null : dayInfo(item.date, month);
+      return { item: item, info: info, index: index, group: !info ? 1 : info.diff >= 0 ? 0 : 2 };
+    }).sort(function (a, b) {
+      if (a.group !== b.group) return a.group - b.group;
+      if (a.group === 0 && a.info.time !== b.info.time) return a.info.time - b.info.time;
+      return a.index - b.index;
+    });
+  }
+
+  /* ---------- 원문 쪽 조회(필요할 때만) ---------- */
+  async function loadPage(output, ref, active, retry, close) {
+    function finish(value, canRetry, items) {
+      if (!active()) return;
+      output.replaceChildren();
+      if (items && items.length) {
+        items.forEach(function (item) {
+          var block = node('div', 'px-excerpt-item');
+          block.append(node('p', 'px-excerpt-meta', [item.doc, item.page ? 'p.' + item.page : '', item.month ? '기준월 ' + item.month : ''].filter(Boolean).join(' · ')));
+          block.append(node('p', 'px-excerpt-text', item.text));
+          output.append(block);
+        });
+      } else output.append(node('p', 'px-excerpt-status', value));
+      var tools = node('div', 'px-excerpt-tools');
+      if (canRetry && retry) { var again = node('button', 'px-text-btn', '다시 조회'); again.type = 'button'; again.addEventListener('click', function () { if (active()) retry(); }); tools.append(again); }
+      if (close) { var shut = node('button', 'px-text-btn', '원문 접기'); shut.type = 'button'; shut.addEventListener('click', close); tools.append(shut); }
+      if (tools.childNodes.length) output.append(tools);
+    }
+    output.replaceChildren(node('p', 'px-excerpt-status', 'p.' + text(ref.page) + ' 원문을 불러오고 있습니다…'));
+    try {
+      var response = await ui.api('page', { insurer: ref.insurer, month: ref.month, page: ref.page, doc: ref.doc || '' });
+      if (!active()) return;
+      processor(response);
+      if (!response || !response.ok) throw new Error(response && response.msg || '원문 조회를 시작하지 못했습니다.');
+      if (response.processor && !response.processor.online) {
+        finish('자료 조회가 지연되고 있습니다. 잠시 후 다시 시도해 주세요.', true);
+        return;
+      }
+      if (!response.id) throw new Error('조회 번호를 받지 못했습니다. 다시 시도해 주세요.');
+      var startedAt = Date.now();
+      while (Date.now() - startedAt < 90000) {
+        await new Promise(function (resolve) { window.setTimeout(resolve, 2500); });
+        if (!active()) return;
+        var status = await ui.api('status', { id: response.id });
+        if (!active()) return;
+        processor(status);
+        if (!status || status.ok === false) throw new Error(status && status.msg || '조회 상태를 확인하지 못했습니다.');
+        if (status.status === '완료') {
+          var items = list(status.answer && status.answer.items);
+          finish('해당 쪽 원문을 찾지 못했습니다.', !items.length, items);
+          return;
+        }
+        if (status.status === '오류') { finish('원문 조회 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', true); return; }
+        if (status.giveUp) { finish(status.notice || '잠시 후 다시 시도해 주세요.', true); return; }
+      }
+      finish('원문 조회에 시간이 오래 걸리고 있습니다. 잠시 후 다시 시도해 주세요.', true);
+    } catch (error) {
+      finish(errorMessage(error, '원문을 불러오지 못했습니다.'), true);
+    }
+  }
+  /* trigger(줄)를 누르면 host 아래에 그 쪽 원문이 펼쳐지고, 다시 누르면 접힌다. */
+  function pageToggle(trigger, host, ref, alive) {
+    var current = 0;
+    var excerpt = null;
+    trigger.setAttribute('aria-expanded', 'false');
+    function close() {
+      current += 1;
+      if (excerpt) excerpt.remove();
+      excerpt = null;
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+    function open() {
+      current += 1;
+      var sequence = current;
+      var output = node('div', 'px-excerpt');
+      output.id = 'px-excerpt-' + (++excerptSequence);
+      output.setAttribute('role', 'status');
+      output.setAttribute('aria-live', 'polite');
+      excerpt = output;
+      host.append(output);
+      trigger.setAttribute('aria-controls', output.id);
+      trigger.setAttribute('aria-expanded', 'true');
+      loadPage(output, ref, function () {
+        return sequence === current && output.isConnected && (!alive || alive());
+      }, function () { close(); open(); }, function () { close(); trigger.focus({ preventScroll: true }); });
+    }
+    trigger.addEventListener('click', function () { if (excerpt) close(); else open(); });
+  }
+
+  /* 한 줄: [배지·회사] 본문(숫자 굵게) … p.N  — 쪽번호가 있으면 줄 전체가 원문 펼침 버튼이 된다.
+     options: text, detail, page, doc, insurer, month, head(노드 배열), tag, tone, plain, alive */
+  function row(options) {
+    var wrapper = node(options.tag || 'div', 'px-row' + (options.tone ? ' px-row--' + options.tone : ''));
+    var canOpen = !!(options.page && options.insurer && options.month && ui);
+    var main = node(canOpen ? 'button' : 'div', 'px-row-main');
+    if (canOpen) main.type = 'button';
+    var head = list(options.head);
+    if (head.length) {
+      var top = node('span', 'px-row-head');
+      head.forEach(function (item) { top.append(item); });
+      main.append(top);
+    }
+    var body = node('span', 'px-row-text');
+    if (options.plain) body.textContent = text(options.text); else rich(body, options.text);
+    if (options.page) {
+      var page = node('span', 'px-pg', 'p.' + text(options.page));
+      if (canOpen) page.append(node('span', 'sr', ' 원문 펼치기'));
+      body.append(' ', page);
+    }
+    main.append(body);
+    if (options.detail) main.append(rich(node('span', 'px-row-detail'), options.detail));
+    wrapper.append(main);
+    if (canOpen) pageToggle(main, wrapper, { insurer: options.insurer, month: options.month, page: options.page, doc: options.doc || '' }, options.alive);
+    return wrapper;
+  }
+  /* 줄 묶음. 한 화면에 핵심 먼저: limit개까지만 보이고 나머지는 '더 보기'. */
+  function rows(items, build, limit) {
+    var wrapper = node('div', 'px-rows');
+    var max = limit || ROW_LIMIT;
+    var hidden = [];
+    items.forEach(function (item, index) {
+      var line = build(item, index);
+      if (!line) return;
+      if (index >= max && items.length > max + 1) { line.hidden = true; hidden.push(line); }
+      wrapper.append(line);
+    });
+    if (hidden.length) {
+      var more = node('button', 'px-more', '나머지 ' + hidden.length + '건 더 보기');
+      more.type = 'button';
+      more.addEventListener('click', function () {
+        hidden.forEach(function (line) { line.hidden = false; });
+        more.remove();
+        var first = hidden[0].querySelector('button');
+        if (first) first.focus({ preventScroll: true });
+      });
+      wrapper.append(more);
+    }
+    return wrapper;
+  }
+  function block(title, count, tone) {
+    var wrapper = node('section', 'px-block' + (tone ? ' px-block--' + tone : ''));
+    var heading = node('h3', 'px-block-title', title);
+    heading.tabIndex = -1;
+    if (count != null) heading.append(' ', node('span', 'px-count', count));
     wrapper.append(heading);
     return wrapper;
   }
-  function setBusy(host, busy) { host.setAttribute('aria-busy', String(busy)); }
-  function processor(data) { if (data && data.processor && ui.processor) ui.processor(data.processor); }
+  function actionButtons(copyText, title) {
+    return [
+      button('내용 복사', function () { return ui.copy(copyText()); }),
+      button('공유', function () { return ui.share(copyText(), title); })
+    ];
+  }
+  function faqChip(item) {
+    var b = node('button', 'px-chip');
+    b.type = 'button';
+    if (item.insurer) b.append(node('span', 'px-chip-co', item.insurer));
+    b.append(node('span', 'px-chip-q', item.q));
+    return b;
+  }
+
+  /* ---------- 데이터(탭·자주 묻는 질문이 같이 쓰도록 한 번만 부른다) ---------- */
+  function shared(get, set, call) {
+    return function (force) {
+      var pending = get();
+      if (force || !pending) {
+        pending = call().then(function (response) {
+          processor(response);
+          if (!response || !response.ok) throw new Error(response && response.msg || '자료를 불러오지 못했습니다.');
+          return response;
+        });
+        set(pending);
+        pending.catch(function () { if (get() === pending) set(null); });
+      }
+      return pending;
+    };
+  }
+  var fetchNews = shared(function () { return newsFetch; }, function (value) { newsFetch = value; }, function () { return ui.api('newsletter', { month: '' }); });
+  var fetchNow = shared(function () { return nowFetch; }, function (value) { nowFetch = value; }, function () { return ui.api('now', { month: '' }); });
+  function fetchDetail(month, insurer, force) {
+    var key = text(month) + '|' + text(insurer);
+    return shared(function () { return detailFetch[key]; }, function (value) { if (value) detailFetch[key] = value; else delete detailFetch[key]; },
+      function () { return ui.api('newsletterInsurer', { month: month, insurer: insurer }); })(force);
+  }
+
+  /* ---------- 보험사 소식지: 목록 ---------- */
   function clearDetail() {
     detailSequence += 1;
     var detail = target('nl-detail');
     if (detail) { detail.hidden = true; detail.replaceChildren(); setBusy(detail, false); }
-    if (selectedInsurer) selectedInsurer.setAttribute('aria-pressed', 'false');
-    selectedInsurer = null;
+    var listCard = target('nl-list-card');
+    if (listCard) listCard.hidden = false;
+    selectedName = '';
   }
-
+  function cardLine(insurer) {
+    if (insurer.headline) return text(insurer.headline);
+    if (insurer.concept && insurer.concept.text) return text(insurer.concept.text);
+    return '';
+  }
+  function renderList() {
+    var host = target('nl-list');
+    if (!host || !newsData) return;
+    var insurers = list(newsData.insurers);
+    var life = insurers.filter(function (item) { return insurerKind(item.name) === 'life'; }).length;
+    var counts = { all: insurers.length, life: life, nonlife: insurers.length - life };
+    document.querySelectorAll('#nl-kind button[data-kind]').forEach(function (item) {
+      var kind = item.getAttribute('data-kind');
+      item.setAttribute('aria-pressed', String(kind === filterKind));
+      var count = item.querySelector('.px-count');
+      if (count) count.textContent = text(counts[kind]);
+    });
+    var query = filterQuery.replace(/\s+/g, '').toLowerCase();
+    var shown = insurers.filter(function (item) {
+      if (filterKind !== 'all' && insurerKind(item.name) !== filterKind) return false;
+      return !query || text(item.name).replace(/\s+/g, '').toLowerCase().indexOf(query) >= 0;
+    });
+    if (!shown.length) {
+      message(host, '조건에 맞는 보험사가 없습니다. 구분이나 검색어를 바꿔 보세요.');
+      return;
+    }
+    var grid = node('div', 'px-ins-grid');
+    shown.forEach(function (insurer) {
+      var item = node('button', 'px-ins-card');
+      item.type = 'button';
+      item.setAttribute('aria-controls', 'nl-detail');
+      var top = node('span', 'px-ins-top');
+      top.append(node('strong', 'px-ins-name', insurer.name), node('span', 'px-kind', kindLabel(insurer.name)));
+      item.append(top);
+      var line = cardLine(insurer);
+      if (line) item.append(rich(node('span', 'px-ins-line'), line));
+      var tags = list(insurer.tags);
+      if (tags.length) {
+        var tagRow = node('span', 'px-badges');
+        tags.slice(0, 6).forEach(function (tag) { tagRow.append(badge(tag)); });
+        item.append(tagRow);
+      }
+      var counts = insurer.counts || {};
+      if (insurer.note) item.append(node('span', 'px-ins-meta', '본문 텍스트 없음 · 원문 확인 필요'));
+      else if (!tags.length) item.append(node('span', 'px-ins-meta', '상품 ' + (counts.products || 0) + ' · 시책 ' + (counts.incentives || 0) +
+        ' · 인수 ' + (counts.underwriting || 0) + (counts.changes ? ' · 변경 ' + counts.changes : '')));
+      item.addEventListener('click', function () {
+        openInsurer(insurer.name, newsData.month).catch(function () { notify('작업을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'); });
+      });
+      grid.append(item);
+    });
+    host.replaceChildren(grid);
+  }
   function loadNews(force) {
     if (!ui) return Promise.resolve();
     if (!force && newsRequest) return newsRequest;
@@ -76,6 +384,7 @@
     if (!host) return Promise.resolve();
     var sequence = ++newsSequence;
     clearDetail();
+    if (force) detailFetch = {};
     setBusy(host, true);
     setText('nl-month', '기준월 확인 중');
     message(host, '보험사별 소식지 정리본을 불러오는 중입니다.');
@@ -83,31 +392,18 @@
     if (retry) retry.disabled = true;
     newsRequest = (async function () {
       try {
-        var response = await ui.api('newsletter', { month: '' });
+        var response = await fetchNews(force);
         if (sequence !== newsSequence) return;
-        processor(response);
-        if (!response || !response.ok) throw new Error(response && response.msg || '자료를 불러오지 못했습니다.');
         setText('nl-month', response.month ? '기준월 ' + response.month : '저장된 자료 없음');
-        var insurers = list(response.insurers);
-        if (!insurers.length) {
+        newsData = { month: response.month, insurers: list(response.insurers) };
+        var tools = target('nl-tools');
+        if (tools) tools.hidden = !newsData.insurers.length;
+        if (!newsData.insurers.length) {
           message(host, response.msg || '저장된 소식지 정리본이 아직 없습니다. 새로고침으로 다시 확인할 수 있습니다.');
           newsLoaded = true;
           return;
         }
-        var grid = node('div', 'px-grid');
-        insurers.forEach(function (insurer) {
-          var item = button('', function () { return openInsurer(insurer.name, response.month, item); }, 'px-card');
-          item.setAttribute('aria-pressed', 'false');
-          item.setAttribute('aria-controls', 'nl-detail');
-          item.append(node('strong', '', insurer.name));
-          var counts = insurer.counts || {};
-          item.append(node('span', 'px-small px-muted', insurer.note ? '본문 텍스트 없음 · 원문 확인 필요' :
-            '상품 ' + (counts.products || 0) + ' · 시책 ' + (counts.incentives || 0) + ' · 인수 ' + (counts.underwriting || 0) +
-            (counts.changes ? ' · 변경 ' + counts.changes : '')));
-          if (insurer.concept && insurer.concept.text) item.append(node('span', 'px-small', insurer.concept.text));
-          grid.append(item);
-        });
-        host.replaceChildren(grid);
+        renderList();
         newsLoaded = true;
         notify('보험사별 소식지 정리본을 불러왔습니다. 보험사를 선택해 주세요.');
       } catch (error) {
@@ -127,185 +423,281 @@
     return newsRequest;
   }
 
-  async function openInsurer(insurer, month, selectedButton) {
+  /* ---------- 보험사 소식지: 한 보험사 ---------- */
+  async function openInsurer(insurer, month, force) {
     var host = target('nl-detail');
     if (!host) return;
     var sequence = ++detailSequence;
-    if (selectedInsurer) selectedInsurer.setAttribute('aria-pressed', 'false');
-    selectedInsurer = selectedButton;
-    if (selectedInsurer) selectedInsurer.setAttribute('aria-pressed', 'true');
+    selectedName = text(insurer);
+    var listCard = target('nl-list-card');
+    if (listCard) listCard.hidden = true;
     host.hidden = false;
     setBusy(host, true);
     message(host, text(insurer) + ' 소식지 정리본을 불러오는 중입니다.');
+    host.prepend(backButton());
     ui.scroll(host);
     try {
-      var response = await ui.api('newsletterInsurer', { month: month, insurer: insurer });
+      var response = await fetchDetail(month, insurer, force);
       if (sequence !== detailSequence) return;
-      processor(response);
-      if (!response || !response.ok) throw new Error(response && response.msg || '정리본을 불러오지 못했습니다.');
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
       notify(text(response.insurer) + ' 소식지 정리본을 불러왔습니다.');
     } catch (error) {
       if (sequence !== detailSequence) return;
       message(host, errorMessage(error, '보험사 정리본을 열지 못했습니다.'), true);
-      host.append(button('이 보험사 다시 불러오기', function () { return openInsurer(insurer, month, selectedButton); }));
+      host.prepend(backButton());
+      host.append(button('이 보험사 다시 불러오기', function () { return openInsurer(insurer, month, true); }));
     } finally {
       if (sequence === detailSequence) setBusy(host, false);
     }
   }
-
+  function backButton() {
+    var back = node('button', 'px-back', '← 보험사 목록');
+    back.type = 'button';
+    back.addEventListener('click', function () {
+      var name = selectedName;
+      clearDetail();
+      var again = null;
+      document.querySelectorAll('#nl-list .px-ins-card').forEach(function (item) {
+        var label = item.querySelector('.px-ins-name');
+        if (label && label.textContent === name) again = item;
+      });
+      if (again) { again.scrollIntoView({ block: 'center' }); again.focus({ preventScroll: true }); }
+      else ui.scroll(target('nl-list-card') || target('nl-list'));
+    });
+    return back;
+  }
+  function factText(item) {
+    return text(item.text) + (item.page ? ' (p.' + item.page + ')' : '') + (item.detail ? ' / ' + item.detail : '');
+  }
   function insurerText(response) {
     var summary = response.summary || {};
     var lines = ['【' + text(response.insurer) + ' ' + text(response.month) + ' 소식지 정리】'];
     if (summary.note) lines.push(text(summary.note));
-    if (summary.concept) lines.push('한 줄 컨셉: ' + factText(summary.concept));
+    if (summary.headline) lines.push('이번 달 한 줄: ' + text(summary.headline));
+    if (summary.concept && summary.concept.text) lines.push('한 줄 컨셉: ' + factText(summary.concept));
     newsletterSections.forEach(function (pair) {
       var items = list(summary[pair[1]]);
       if (!items.length) return;
       lines.push('', '■ ' + pair[0]);
-      items.forEach(function (item) { lines.push('- ' + factText(item)); });
+      items.forEach(function (item) {
+        var mark = [item.badge, item.direction, item.date].filter(Boolean).join('·');
+        lines.push('- ' + (mark ? '[' + mark + '] ' : '') + factText(item));
+      });
     });
+    var faq = list(summary.faq).filter(function (item) { return item.q; });
+    if (faq.length) {
+      lines.push('', '■ 자주 묻는 질문');
+      faq.forEach(function (item) { lines.push('Q. ' + text(item.q), 'A. ' + text(item.a) + (item.page ? ' (p.' + item.page + ')' : '')); });
+    }
+    var talk = list(summary.agentTalk);
+    if (talk.length) { lines.push('', '■ 화법'); talk.forEach(function (item) { lines.push('- ' + factText(item)); }); }
     lines.push('', '원문 ' + (response.pages || 0) + '쪽 · 정리 ' + (response.lines || 0) + '줄');
     if (response.generatedAt) lines.push('생성 ' + response.generatedAt);
     if (list(summary.docs).length) lines.push('문서: ' + summary.docs.join(', '));
     lines.push('등록된 보험사 소식지 자료를 정리한 내용입니다. 실제 설계·고지 전에 원문과 전산을 확인하세요.');
     return lines.join('\n');
   }
-  function factText(item) {
-    return text(item.text) + (item.page ? ' (p.' + item.page + ')' : '') + (item.detail ? ' / ' + item.detail : '');
+  /* 보험사 카드 위쪽에 하나만 두는 '원문 보기': 1쪽부터 앞뒤로 넘겨 본다. */
+  function sourceViewer(response, alive) {
+    var summary = response.summary || {};
+    var docs = list(summary.docs).map(text);
+    var state = { doc: text(summary.concept && summary.concept.doc) || docs[0] || '', page: 1, sequence: 0 };
+    var panel = node('div', 'px-viewer');
+    panel.id = 'px-viewer-' + (++excerptSequence);
+    panel.hidden = true;
+    var toggle = node('button', 'px-btn px-primary px-viewer-toggle', '원문 보기');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', panel.id);
+    var output = node('div', 'px-excerpt');
+    output.setAttribute('role', 'status');
+    output.setAttribute('aria-live', 'polite');
+    var label = node('span', 'px-viewer-page');
+    var previous = node('button', 'px-btn', '◀ 이전 쪽');
+    var next = node('button', 'px-btn', '다음 쪽 ▶');
+    previous.type = 'button';
+    next.type = 'button';
+    function show() {
+      var sequence = ++state.sequence;
+      label.textContent = 'p.' + state.page;
+      previous.disabled = state.page <= 1;
+      loadPage(output, { insurer: response.insurer, month: response.month, page: state.page, doc: state.doc }, function () {
+        return sequence === state.sequence && !panel.hidden && panel.isConnected && (!alive || alive());
+      }, show, null);
+    }
+    previous.addEventListener('click', function () { if (state.page > 1) { state.page -= 1; show(); } });
+    next.addEventListener('click', function () { state.page += 1; show(); });
+    if (docs.length > 1) {
+      var picker = node('div', 'px-viewer-docs');
+      docs.forEach(function (doc) {
+        var pick = node('button', 'px-seg-btn', doc);
+        pick.type = 'button';
+        pick.setAttribute('aria-pressed', String(doc === state.doc));
+        pick.addEventListener('click', function () {
+          state.doc = doc;
+          state.page = 1;
+          picker.querySelectorAll('button').forEach(function (other) { other.setAttribute('aria-pressed', String(other === pick)); });
+          show();
+        });
+        picker.append(pick);
+      });
+      panel.append(picker);
+    }
+    var nav = node('div', 'px-viewer-nav');
+    nav.append(previous, label, next);
+    panel.append(nav, output);
+    toggle.addEventListener('click', function () {
+      var opening = panel.hidden;
+      panel.hidden = !opening;
+      toggle.setAttribute('aria-expanded', String(opening));
+      toggle.textContent = opening ? '원문 접기' : '원문 보기';
+      if (opening) show(); else state.sequence += 1;
+    });
+    return { toggle: toggle, panel: panel };
+  }
+  function directionOf(item) {
+    var value = text(item.direction);
+    if (value) return value;
+    if (/강화/.test(text(item.text))) return '강화';
+    if (/완화/.test(text(item.text))) return '완화';
+    return '';
   }
   function renderInsurer(host, response, alive) {
     var summary = response.summary || {};
-    var header = node('div', 'px-detail');
-    header.append(node('h3', '', response.insurer), node('span', 'px-tag', '기준월 ' + text(response.month)));
-    var metadata = ['원문 ' + (response.pages || 0) + '쪽', '정리 ' + (response.lines || 0) + '줄'];
-    if (response.generatedAt) metadata.push('생성 ' + response.generatedAt);
-    header.append(node('p', 'px-small px-muted', metadata.join(' · ')));
-    if (list(summary.docs).length) header.append(node('p', 'px-source', '문서: ' + summary.docs.join(', ')));
-    var actions = actionRow(insurerText(response), text(response.insurer) + ' 소식지 정리');
-    actions.append(button('보험사 목록으로', function () {
-      var previous = selectedInsurer;
-      clearDetail();
-      ui.scroll(target('nl-list'));
-      if (previous && previous.isConnected) previous.focus({ preventScroll: true });
-    }));
-    header.append(actions);
-    host.replaceChildren(header);
+    var insurer = response.insurer, month = response.month;
+    function fact(item, extra) {
+      extra = extra || {};
+      return row({ text: item.text, detail: item.detail, page: item.page, doc: item.doc, insurer: insurer, month: month, alive: alive, head: extra.head, tone: extra.tone });
+    }
+    var header = node('div', 'px-detail-head');
+    var title = node('h3', 'px-detail-title', insurer);
+    title.tabIndex = -1;
+    title.append(' ', node('span', 'px-kind', kindLabel(insurer)), ' ', node('span', 'px-tag', '기준월 ' + text(month)));
+    header.append(title);
+    var tags = list(summary.tags);
+    if (tags.length) {
+      var tagRow = node('div', 'px-badges');
+      tags.forEach(function (tag) { tagRow.append(badge(tag)); });
+      header.append(tagRow);
+    }
+    var viewer = sourceViewer(response, alive);
+    var actions = node('div', 'px-actions');
+    actions.append(viewer.toggle);
+    actionButtons(function () { return insurerText(response); }, text(insurer) + ' 소식지 정리').forEach(function (item) { actions.append(item); });
+    header.append(actions, viewer.panel);
+    host.replaceChildren(backButton(), header);
     if (summary.note) host.append(node('p', 'px-notice', summary.note));
-    if (summary.concept) {
-      var concept = section('이달의 한 줄 컨셉');
-      concept.append(fact(summary.concept, response.insurer, response.month, alive));
-      host.append(concept);
+
+    var blocks = [];
+    var headline = text(summary.headline);
+    var concept = summary.concept && summary.concept.text ? summary.concept : null;
+    if (headline || concept) {
+      var lead = block('이번 달 한 줄');
+      var big = fact({ text: headline || concept.text, page: concept ? concept.page : '', doc: concept ? concept.doc : '' });
+      big.classList.add('px-row--lead');
+      lead.append(big);
+      if (headline && concept && text(concept.text) !== headline) {
+        var sub = node('p', 'px-lead-sub');
+        sub.append(node('span', 'px-lead-label', '소식지 표어'), ' ', document.createTextNode(text(concept.text)));
+        lead.append(sub);
+      }
+      host.append(lead);
     }
     newsletterSections.forEach(function (pair) {
       var items = list(summary[pair[1]]);
       if (!items.length) return;
-      var group = section(pair[0], items.length);
-      var facts = node('div', 'px-list');
-      items.forEach(function (item) { facts.append(fact(item, response.insurer, response.month, alive)); });
-      group.append(facts);
-      host.append(group);
-    });
-    host.append(node('p', 'px-small px-muted', '보험사 소식지(' + text(response.month) + ') 기준입니다. 쪽 번호로 원문을 확인하세요.'));
-  }
-  function fact(item, insurer, month, alive) {
-    var wrapper = node('div', 'px-source');
-    wrapper.append(node('p', '', item.text));
-    if (item.detail) wrapper.append(node('p', 'px-small px-muted', item.detail));
-    if (item.page) addPageLookup(wrapper, insurer, month, item.page, alive);
-    return wrapper;
-  }
-
-  function addPageLookup(host, insurer, month, page, alive) {
-    var current = 0;
-    var excerpt = null;
-    var lookup = button('p.' + text(page) + ' 원문 보기', async function () {
-      current += 1;
-      var sequence = current;
-      if (excerpt) {
-        excerpt.remove();
-        excerpt = null;
-        lookup.setAttribute('aria-expanded', 'false');
-        lookup.textContent = 'p.' + text(page) + ' 원문 보기';
-        return;
-      }
-      excerpt = node('div', 'px-excerpt');
-      excerpt.id = 'px-excerpt-' + (++excerptSequence);
-      excerpt.setAttribute('role', 'status');
-      excerpt.setAttribute('aria-live', 'polite');
-      excerpt.textContent = '원문을 불러오고 있습니다…';
-      host.append(excerpt);
-      lookup.setAttribute('aria-controls', excerpt.id);
-      lookup.setAttribute('aria-expanded', 'true');
-      lookup.textContent = '원문 접기';
-      var output = excerpt;
-      function active() { return sequence === current && output.isConnected && (!alive || alive()); }
-      function finish(value, retry) {
-        if (!active()) return;
-        output.replaceChildren(node('p', '', value));
-        if (retry) output.append(button('원문 다시 조회', function () {
-          if (!active()) return;
-          current += 1;
-          output.remove();
-          excerpt = null;
-          lookup.setAttribute('aria-expanded', 'false');
-          lookup.click();
+      var key = pair[1];
+      var group = block(pair[0], items.length);
+      if (key === 'changes') {
+        group.append(rows(byDate(items, month), function (entry) {
+          var isDeadline = /마감|절판|판매\s?중지|중단|종료/.test(text(entry.item.text));
+          var day = dayBadge(entry.info, isDeadline ? '마감' : '');
+          return fact(entry.item, { head: day ? [day] : [] });
+        }));
+      } else {
+        group.append(rows(items, function (item) {
+          if (key === 'underwriting') {
+            var direction = directionOf(item);
+            return fact(item, { head: direction ? [badge(direction)] : [], tone: /강화/.test(direction) ? 'bad' : /완화/.test(direction) ? 'good' : '' });
+          }
+          return fact(item, { head: item.badge ? [badge(item.badge)] : [] });
         }));
       }
-      try {
-        var response = await ui.api('page', { insurer: insurer, month: month, page: page, doc: '' });
-        if (!active()) return;
-        processor(response);
-        if (!response || !response.ok) throw new Error(response && response.msg || '원문 조회를 시작하지 못했습니다.');
-        if (response.processor && !response.processor.online) {
-          finish('자료 조회가 지연되고 있습니다. 잠시 후 다시 시도해 주세요.', true);
-          return;
+      host.append(group);
+      blocks.push([pair[2], items.length, group]);
+    });
+    var faq = list(summary.faq).filter(function (item) { return item.q; });
+    if (faq.length) {
+      var faqBlock = block('자주 묻는 질문', faq.length);
+      faq.forEach(function (item) {
+        var entry = node('details', 'px-qa');
+        entry.append(node('summary', '', item.q));
+        if (item.a) entry.append(row({ text: item.a, page: item.page, doc: item.doc, insurer: insurer, month: month, alive: alive }));
+        if (ui.ask) {
+          var askMore = node('button', 'px-text-btn', '이 질문을 상품 질문으로 더 물어보기');
+          askMore.type = 'button';
+          askMore.addEventListener('click', function () { ui.ask(item.q, insurer); });
+          entry.append(askMore);
         }
-        if (!response.id) throw new Error('조회 번호를 받지 못했습니다. 다시 시도해 주세요.');
-        var startedAt = Date.now();
-        while (Date.now() - startedAt < 90000) {
-          await new Promise(function (resolve) { window.setTimeout(resolve, 2500); });
-          if (!active()) return;
-          var status = await ui.api('status', { id: response.id });
-          if (!active()) return;
-          processor(status);
-          if (!status || status.ok === false) throw new Error(status && status.msg || '조회 상태를 확인하지 못했습니다.');
-          if (status.status === '완료') {
-            var items = list(status.answer && status.answer.items);
-            finish(items.length ? items.map(function (item) {
-              return '[' + text(item.doc) + (item.page ? ' p.' + item.page : '') +
-                (item.month ? ' · 기준월 ' + item.month : '') + ']\n' + text(item.text);
-            }).join('\n\n') : '해당 쪽 원문을 찾지 못했습니다.', !items.length);
-            return;
-          }
-          if (status.status === '오류') { finish('원문 조회 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', true); return; }
-          if (status.giveUp) { finish(status.notice || '잠시 후 다시 시도해 주세요.', true); return; }
-        }
-        finish('원문 조회에 시간이 오래 걸리고 있습니다. 잠시 후 다시 시도해 주세요.', true);
-      } catch (error) {
-        finish(errorMessage(error, '원문을 불러오지 못했습니다.'), true);
-      }
-    }, 'px-small');
-    lookup.setAttribute('aria-expanded', 'false');
-    host.append(lookup);
+        faqBlock.append(entry);
+      });
+      host.append(faqBlock);
+      blocks.push(['질문', faq.length, faqBlock]);
+    }
+    var talk = list(summary.agentTalk);
+    if (talk.length) {
+      var talkBlock = block('화법');
+      var quote = node('div', 'px-talk');
+      talk.forEach(function (item) { quote.append(fact(item)); });
+      talkBlock.append(quote, button('화법 복사', function () { return ui.copy(talk.map(function (item) { return text(item.text); }).join('\n')); }, 'px-btn--small'));
+      host.append(talkBlock);
+      blocks.push(['화법', null, talkBlock]);
+    }
+    if (blocks.length > 1) {
+      var jump = node('div', 'px-jump');
+      jump.setAttribute('aria-label', '바로 가기');
+      blocks.forEach(function (entry) {
+        var go = node('button', 'px-jump-btn', entry[0]);
+        go.type = 'button';
+        if (entry[1] != null) go.append(' ', node('span', 'px-count', entry[1]));
+        go.addEventListener('click', function () {
+          ui.scroll(entry[2]);
+          var heading = entry[2].querySelector('h3');
+          if (heading) heading.focus({ preventScroll: true });
+        });
+        jump.append(go);
+      });
+      header.after(jump);
+    }
+    var metadata = ['원문 ' + (response.pages || 0) + '쪽', '정리 ' + (response.lines || 0) + '줄'];
+    if (response.generatedAt) metadata.push('생성 ' + response.generatedAt);
+    if (list(summary.docs).length) metadata.push('문서: ' + summary.docs.join(', '));
+    host.append(node('p', 'px-foot', '쪽번호(p.N)가 있는 줄을 누르면 그 쪽 원문이 펼쳐집니다. 보험사 소식지(' + text(month) + ') 기준 · ' + metadata.join(' · ')));
+    title.focus({ preventScroll: true });
   }
 
+  /* ---------- 지금 중요한 내용 ---------- */
   function who(item) {
     var parts = item.kind === 'field' ? ['현장 · 비공식', item.date, item.source, item.insurer] :
-      ['공식', item.insurer, item.page ? 'p.' + item.page : '', item.source];
+      ['공식', item.insurer, item.page ? 'p.' + item.page : '', item.date ? '날짜 ' + item.date : '', item.source];
     return parts.filter(Boolean).join(' · ');
   }
+  function mustItems(report) {
+    var must = list(report.mustKnow);
+    return must.length ? { items: must.slice(0, 7), title: '이번 주 꼭 알 것' } : { items: list(report.top5).slice(0, 7), title: '이번 달 꼭 알 것' };
+  }
   function reportText(report) {
-    var lines = ['【' + text(report.month) + ' 지금 중요한 내용!】', '', '■ 이번 달 바뀐 것 TOP 5'];
-    list(report.top5).forEach(function (item, index) { lines.push((index + 1) + '. ' + text(item.text) + ' [' + who(item) + ']'); });
+    var must = mustItems(report);
+    var lines = ['【' + text(report.month) + ' 지금 중요한 내용!】', '', '■ ' + must.title];
+    must.items.forEach(function (item, index) { lines.push((index + 1) + '. ' + text(item.text) + ' [' + who(item) + ']'); });
     function appendSection(title, items) {
       if (!items.length) return;
       lines.push('', '■ ' + title);
       items.forEach(function (item) { lines.push('- ' + text(item.text) + ' [' + who(item) + ']'); });
     }
     appendSection('이달의 흐름', list(report.flow));
-    list(report.sections).forEach(function (item) { appendSection(text(item.title), list(item.items)); });
-    appendSection('현장 소식(카톡 보험정보방)', list(report.field));
+    list(report.sections).forEach(function (item) { appendSection(topicTitles[item.key] || text(item.title), list(item.items)); });
+    appendSection('현장 소식(비공식 · 카톡 보험정보방)', list(report.field));
     lines.push('', reportMetadata(report), '현장 소식은 비공식 정보이므로 반드시 원수사 공지로 확인하세요.');
     return lines.join('\n');
   }
@@ -314,11 +706,17 @@
     return (report.generatedAt ? '생성 ' + report.generatedAt + ' · ' : '') + '소식지 ' + (counts.insurers || 0) +
       '개사 · 카톡방 자료 ' + (counts.kakao || 0) + '건';
   }
-  function reportItem(item, report, alive, tagName) {
-    var wrapper = node(tagName || 'div', 'px-source');
-    wrapper.append(node('p', '', item.text), node('p', 'px-small px-muted', who(item)));
-    if (item.kind !== 'field' && item.insurer && item.page) addPageLookup(wrapper, item.insurer, report.month, item.page, alive);
-    return wrapper;
+  /* 회사 횡단 한 줄: 회사명 칩 + 본문 + 쪽번호(누르면 원문). 현장 소식은 원문 조회가 없다. */
+  function reportRow(item, report, alive, options) {
+    options = options || {};
+    var field = item.kind === 'field';
+    var head = [];
+    if (options.day) head.push(options.day);
+    if (field) head.push(node('span', 'px-badge px-badge--field', '현장 · 비공식'));
+    if (item.insurer) head.push(chip(item.insurer));
+    if (field && item.date) head.push(node('span', 'px-row-meta', item.date));
+    if (field && item.source && options.source) head.push(node('span', 'px-row-meta', item.source));
+    return row({ text: item.text, page: field ? '' : item.page, doc: item.doc, insurer: item.insurer, month: report.month, alive: alive, head: head, tag: options.tag, tone: options.tone });
   }
   function loadNow(force) {
     if (!ui) return Promise.resolve();
@@ -334,10 +732,8 @@
     if (retry) retry.disabled = true;
     nowRequest = (async function () {
       try {
-        var response = await ui.api('now', { month: '' });
+        var response = await fetchNow(force);
         if (sequence !== nowSequence) return;
-        processor(response);
-        if (!response || !response.ok) throw new Error(response && response.msg || '자료를 불러오지 못했습니다.');
         if (!response.report) {
           setText('now-month', '저장된 자료 없음');
           message(host, response.msg || '아직 생성된 지금 중요한 내용이 없습니다. 새로고침으로 다시 확인할 수 있습니다.');
@@ -366,45 +762,140 @@
     return nowRequest;
   }
   function renderNow(host, report, alive) {
-    host.replaceChildren(actionRow(reportText(report), text(report.month) + ' 지금 중요한 내용'));
-    var topSection = section('이번 달 바뀐 것 TOP 5');
-    var top = list(report.top5);
-    if (top.length) {
-      var ordered = node('ol', 'px-list');
-      top.forEach(function (item) { ordered.append(reportItem(item, report, alive, 'li')); });
-      topSection.append(ordered);
-    } else topSection.append(node('p', 'px-empty', '저장된 핵심 변경 항목이 없습니다.'));
-    host.append(topSection);
+    host.replaceChildren();
+    var must = mustItems(report);
+    var mustBlock = block(must.title, must.items.length || null);
+    if (must.items.length) {
+      var cards = node('ol', 'px-must');
+      byDate(must.items, report.month).forEach(function (entry) {
+        var card = reportRow(entry.item, report, alive, { tag: 'li', day: dayBadge(entry.info, '마감'), source: true });
+        card.classList.add('px-must-card');
+        if (entry.info && entry.info.diff < 0) card.classList.add('px-must-card--over');
+        cards.append(card);
+      });
+      mustBlock.append(cards);
+    } else mustBlock.append(node('p', 'px-empty', '저장된 핵심 항목이 없습니다.'));
+    host.append(mustBlock);
+
     var flow = list(report.flow);
     if (flow.length) {
-      var flowSection = section('이달의 흐름');
-      var flowList = node('ul', 'px-list');
-      flow.forEach(function (item) { flowList.append(reportItem(item, report, alive, 'li')); });
-      flowSection.append(flowList);
-      host.append(flowSection);
+      var flowBlock = block('이달의 흐름');
+      flowBlock.append(rows(flow, function (item) { return reportRow(item, report, alive); }));
+      host.append(flowBlock);
     }
+    var faq = normalizeFaq(list(report.faq));
+    if (faq.length && ui.ask) {
+      var faqBlock = block('자주 묻는 질문');
+      faqBlock.append(node('p', 'px-small', '누르면 상품 질문 탭에서 바로 물어봅니다.'));
+      var chips = node('div', 'px-chips');
+      faq.forEach(function (item) {
+        var b = faqChip(item);
+        b.addEventListener('click', function () { ui.ask(item.q, item.insurer); });
+        chips.append(b);
+      });
+      faqBlock.append(chips);
+      host.append(faqBlock);
+    }
+
     var sections = list(report.sections).filter(function (item) { return list(item.items).length; });
     if (sections.length) {
-      var official = section('공식 자료 · 소식지 횡단 비교');
-      sections.forEach(function (item) {
-        var group = node('section', 'px-detail');
-        group.append(node('h4', 'px-detail-title', text(item.title) + ' · ' + item.items.length + '건'));
-        var items = node('div', 'px-list');
-        list(item.items).forEach(function (entry) { items.append(reportItem(entry, report, alive)); });
-        group.append(items);
+      var official = block('주제별 · 회사 한눈에');
+      official.append(node('p', 'px-small', '보험사 공식 소식지 기준입니다. 쪽번호가 있는 줄을 누르면 그 쪽 원문이 펼쳐집니다.'));
+      var filter = node('div', 'px-jump');
+      filter.setAttribute('role', 'group');
+      filter.setAttribute('aria-label', '주제 고르기');
+      var groups = [];
+      function choose(key) {
+        filter.querySelectorAll('button').forEach(function (item) { item.setAttribute('aria-pressed', String(item.getAttribute('data-key') === key)); });
+        groups.forEach(function (entry) { entry[1].hidden = key !== 'all' && entry[0] !== key; });
+      }
+      function filterButton(key, label, count) {
+        var item = node('button', 'px-jump-btn', label);
+        item.type = 'button';
+        item.setAttribute('data-key', key);
+        item.setAttribute('aria-pressed', String(key === 'all'));
+        if (count != null) item.append(' ', node('span', 'px-count', count));
+        item.addEventListener('click', function () { choose(key); });
+        filter.append(item);
+      }
+      filterButton('all', '전체');
+      official.append(filter);
+      sections.forEach(function (item, index) {
+        var key = text(item.key) || 'topic-' + index;
+        var title = topicTitles[key] || text(item.title);
+        var tone = key === 'underwriting_relaxed' ? 'good' : key === 'underwriting_tightened' ? 'bad' : key === 'deadlines' ? 'warn' : '';
+        var group = node('section', 'px-topic' + (tone ? ' px-topic--' + tone : ''));
+        var heading = node('h4', 'px-topic-title', title);
+        heading.append(' ', node('span', 'px-count', item.items.length));
+        group.append(heading);
+        var entries = key === 'deadlines' ? byDate(list(item.items), report.month) :
+          list(item.items).map(function (entry) { return { item: entry, info: null }; });
+        group.append(rows(entries, function (entry) {
+          return reportRow(entry.item, report, alive, { day: key === 'deadlines' ? dayBadge(entry.info, '마감') : null });
+        }));
         official.append(group);
+        groups.push([key, group]);
+        filterButton(key, title, item.items.length);
       });
       host.append(official);
     }
+
+    /* 현장 소식은 공식 자료와 섞지 않는다: 접어 둔 별도 블록 */
     var field = list(report.field);
-    var fieldSection = section('현장 소식 · 카톡 보험정보방', field.length);
-    fieldSection.append(node('p', 'px-notice', '현장 소식은 비공식 정보입니다. 실제 적용 전에 원수사 공지로 확인하세요.'));
-    if (field.length) {
-      var fieldList = node('div', 'px-list');
-      field.forEach(function (item) { fieldList.append(reportItem(item, report, alive)); });
-      fieldSection.append(fieldList);
-    } else fieldSection.append(node('p', 'px-empty', '최근 현장 소식이 없습니다.'));
-    host.append(fieldSection, node('p', 'px-small px-muted', reportMetadata(report)));
+    var fieldBlock = node('details', 'px-field');
+    var fieldTitle = node('summary', '', '현장 소식(비공식)');
+    fieldTitle.append(' ', node('span', 'px-count', field.length));
+    fieldBlock.append(fieldTitle, node('p', 'px-notice', '카톡 보험정보방 등에서 모은 비공식 정보입니다. 실제 적용 전에 반드시 원수사 공지로 확인하세요.'));
+    if (field.length) fieldBlock.append(rows(field, function (item) { return reportRow(item, report, alive, { source: true }); }, 12));
+    else fieldBlock.append(node('p', 'px-empty', '최근 현장 소식이 없습니다.'));
+    host.append(fieldBlock);
+
+    var actions = node('div', 'px-actions px-actions--end');
+    actionButtons(function () { return reportText(report); }, text(report.month) + ' 지금 중요한 내용').forEach(function (item) { actions.append(item); });
+    host.append(actions, node('p', 'px-foot', reportMetadata(report)));
+  }
+
+  /* ---------- 자주 묻는 질문(상품 질문 탭의 버튼 줄) ---------- */
+  function normalizeFaq(items) {
+    var seen = {}, out = [];
+    items.forEach(function (item) {
+      var q = text(item && (typeof item === 'string' ? item : item.q)).trim();
+      if (q.length < 2 || seen[q]) return;
+      seen[q] = true;
+      out.push({ q: q.slice(0, 200), insurer: text(item && item.insurer).slice(0, 30) });
+    });
+    return out.slice(0, 8);
+  }
+  /* 최신 월 지금중요 faq → 없으면 보험사 정리본 faq(앞쪽 몇 개사만, 세션에 기억). 실패해도 화면은 그대로 둔다. */
+  async function loadFaq() {
+    if (!ui) return [];
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(FAQ_CACHE_KEY) || 'null');
+      if (saved && Date.now() - saved.at < 30 * 60000 && Array.isArray(saved.items)) return normalizeFaq(saved.items);
+    } catch (_) { /* 저장소를 못 쓰면 매번 새로 만든다 */ }
+    var items = [];
+    try {
+      var now = await fetchNow();
+      items = normalizeFaq(list(now.report && now.report.faq));
+    } catch (_) { items = []; }
+    if (!items.length) {
+      try {
+        var news = await fetchNews();
+        var names = list(news.insurers).filter(function (item) { return !item.note; }).slice(0, 3);
+        var perInsurer = [];
+        for (var i = 0; i < names.length; i += 1) {
+          var detail = await fetchDetail(news.month, names[i].name);
+          var faq = list(detail.summary && detail.summary.faq);
+          if (!faq.length && i === 0) break; // 새 필드가 없는 달(11월 이전): 더 부르지 않는다.
+          perInsurer.push(faq.map(function (item) { return { q: item.q, insurer: detail.insurer }; }));
+        }
+        var mixed = [];
+        for (var round = 0; round < 8; round += 1) perInsurer.forEach(function (group) { if (group[round]) mixed.push(group[round]); });
+        items = normalizeFaq(mixed);
+      } catch (_) { items = []; }
+    }
+    try { sessionStorage.setItem(FAQ_CACHE_KEY, JSON.stringify({ at: Date.now(), items: items })); } catch (_) { /* 무시 */ }
+    return items;
   }
 
   function init(interfaceObject) {
@@ -414,7 +905,12 @@
     var nowRetry = target('now-retry');
     if (newsRetry) newsRetry.addEventListener('click', function () { loadNews(true); });
     if (nowRetry) nowRetry.addEventListener('click', function () { loadNow(true); });
+    document.querySelectorAll('#nl-kind button[data-kind]').forEach(function (item) {
+      item.addEventListener('click', function () { filterKind = item.getAttribute('data-kind'); renderList(); });
+    });
+    var search = target('nl-search');
+    if (search) search.addEventListener('input', function () { filterQuery = search.value; renderList(); });
   }
 
-  window.ProductLibrary = { init: init, loadNews: loadNews, loadNow: loadNow };
+  window.ProductLibrary = { init: init, loadNews: loadNews, loadNow: loadNow, loadFaq: loadFaq, rich: rich, row: row, faqChip: faqChip };
 }());

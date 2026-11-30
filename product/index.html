@@ -12,11 +12,11 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="../assets/glass.css?v=16">
-  <link rel="stylesheet" href="../assets/product.css?v=20261104-t10">
+  <link rel="stylesheet" href="../assets/product.css?v=20261130-r1">
   <script src="/assets/auth-config.js?v=2" defer></script>
   <script src="/assets/pa-client.js?v=1" defer></script>
-  <script src="../assets/product-library.js?v=20261121-login" defer></script>
-  <script src="../assets/product.js?v=20261121-login" defer></script>
+  <script src="../assets/product-library.js?v=20261130-r1" defer></script>
+  <script src="../assets/product.js?v=20261130-r1" defer></script>
 <link rel="stylesheet" href="/assets/intranet-light.css?v=20261110-unslop9">
 </head>
 <body class="product-page intranet-light">
@@ -44,9 +44,10 @@
       <div class="px-layout">
         <div class="px-main-column">
           <section class="px-card px-composer" aria-label="상품 질문 입력">
+            <div id="faq-box" class="px-faq" hidden><h2 class="px-faq-title" id="faq-title">자주 묻는 질문 <span class="px-small">누르면 바로 질문해요</span></h2><div id="faq-chips" class="px-chips" role="group" aria-labelledby="faq-title"></div></div>
             <form id="question-form" novalidate>
               <label class="px-field-label" for="question">질문</label>
-              <textarea id="question" rows="4" maxlength="600" aria-describedby="question-help question-count question-error" placeholder="예) 메리츠화재와 KB손보 암보험의 가입조건과 주의점을 비교해줘" required minlength="2"></textarea>
+              <textarea id="question" rows="3" maxlength="600" aria-describedby="question-help question-count question-error" placeholder="예) 메리츠화재와 KB손보 암보험의 가입조건과 주의점을 비교해줘" required minlength="2"></textarea>
               <div class="px-input-meta"><span id="question-help">고객 이름·연락처 등 개인정보는 입력하지 마세요.</span><span id="question-count">0 / 600</span></div>
               <section class="px-filters" id="filters" aria-labelledby="filters-title"><h3 class="px-filter-heading" id="filters-title">보험사·상품군 선택 <span id="filter-summary">선택 사항</span></h3><div class="px-filter-grid"><label>보험사<select id="insurer"><option value="">전체 보험사</option></select></label><label>상품군<select id="category"><option value="">전체 상품군</option></select></label></div></section>
               <p id="question-error" class="px-error" role="alert" hidden></p>
@@ -68,8 +69,8 @@
         </aside>
       </div>
     </section>
-    <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden><div class="px-card"><div class="px-section-top"><div><h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2></div><button id="news-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">현재 제공되는 소식지의 상품·시책·인수기준을 확인하세요. 쪽 번호로 원문을 확인할 수 있습니다.</p><div id="nl-list"></div></div><div id="nl-detail" class="px-card" hidden></div></section>
-    <section id="panel-now" role="tabpanel" aria-labelledby="tab-now" hidden><div class="px-card"><div class="px-section-top"><div><h2>지금 중요한 내용 <span id="now-month" class="px-tag"></span></h2></div><button id="now-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">보험사 공식 소식지와 현장 소식을 구분해 살펴보세요.</p><div id="now-body"></div></div></section>
+    <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden><div id="nl-list-card" class="px-card"><div class="px-section-top"><div><h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2></div><button id="news-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">보험사를 누르면 이번 달 상품·시책·인수기준·마감을 한눈에 볼 수 있어요.</p><div id="nl-tools" class="px-tools" hidden><div id="nl-kind" class="px-seg" role="group" aria-label="생명보험·손해보험 구분"><button type="button" class="px-seg-btn" data-kind="all" aria-pressed="true">전체 <span class="px-count"></span></button><button type="button" class="px-seg-btn" data-kind="life" aria-pressed="false">생보 <span class="px-count"></span></button><button type="button" class="px-seg-btn" data-kind="nonlife" aria-pressed="false">손보 <span class="px-count"></span></button></div><label class="sr" for="nl-search">보험사 이름 검색</label><input id="nl-search" class="px-search" type="search" placeholder="보험사 이름 검색" autocomplete="off" enterkeyhint="search" maxlength="30"></div><div id="nl-list"></div></div><div id="nl-detail" class="px-card px-ins-detail" hidden></div></section>
+    <section id="panel-now" role="tabpanel" aria-labelledby="tab-now" hidden><div class="px-card"><div class="px-section-top"><div><h2>지금 중요한 내용 <span id="now-month" class="px-tag"></span></h2></div><button id="now-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">꼭 알 것부터 보고, 주제별로 회사를 한눈에 비교하세요. 현장 소식(비공식)은 맨 아래에 따로 있습니다.</p><div id="now-body"></div></div></section>
     <footer class="px-footer"><span>PREMIUM · 상품 통합 분석기</span><p>자동 생성된 답변은 참고 자료입니다. 원문과 전산을 확인하세요.</p></footer>
   </main>
   <div id="toast" class="px-toast" role="status" hidden></div>
