@@ -1,32 +1,80 @@
 <!doctype html>
 <!-- 가입 승인/거절 확인 페이지. 메일 버튼 → 이 페이지 → [확인]을 눌러야 처리(메일 보안검사의 자동 열람으로 처리되는 것 방지). 비밀값 없음. -->
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JODcjA8xC7WZmLy1ito0FcALMhwdE9YhUBGtPTiJ/yU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FAHawmcPes7CqMZVRGOFe8O4Ure99bP2Uzd7aSp8Nn0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>가입 승인 확인 · 프라임에셋 프리미엄</title>
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/assets/intranet-light.css?v=20261110-unslop9">
+<link rel="stylesheet" href="/assets/intranet-tokens.css?v=20261201-p7">
 <style>
-:root{color-scheme:light}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:32px 16px;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;color:var(--text);
-background:var(--bg-0)}
-.card{width:100%;max-width:420px;padding:32px 28px;border-radius:20px;text-align:center;background:var(--bg-1);border:1px solid var(--line);
-box-shadow:none}
-.brand{font-size:13px;letter-spacing:.04em;color:var(--accent);margin:0 0 18px}
-h1{font-size:20px;line-height:1.45;margin:0 0 8px;font-weight:700;word-break:keep-all}
-.sub{color:var(--text-2);margin:0 0 24px;font-size:15px;min-height:1.2em}
-.btn{appearance:none;border:0;border-radius:12px;padding:14px 0;width:100%;font-size:16px;font-weight:700;cursor:pointer;color:var(--on-gold);background:var(--accent)}
-.btn.reject{background:var(--danger);color:#fff}
-.btn:disabled{opacity:.55;cursor:default}
-.note{margin:16px 0 0;font-size:13px;color:var(--text-3)}
-.ok{color:var(--accent)}.bad{color:var(--danger)}
-a{color:var(--accent)}
-</style><link rel="stylesheet" href="/assets/intranet-light.css?v=20261110-unslop9">
+body.intranet-light.intranet-decision {
+  box-sizing: border-box;
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  color: var(--p7-ink);
+  background: var(--p7-bg);
+}
+.intranet-decision .card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 24px;
+  border: 1px solid var(--p7-line);
+  border-radius: 12px;
+  text-align: center;
+}
+.intranet-decision .brand,
+body.intranet-decision .card .note {
+  margin: 0 0 16px;
+  color: var(--p7-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.intranet-decision h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; word-break: keep-all; }
+body.intranet-decision .card .sub { margin: 8px 0 0; color: var(--p7-muted); font-size: 16px; line-height: 24px; }
+.intranet-decision .people { margin: 16px 0 0; list-style: none; padding: 0; text-align: left; }
+.intranet-decision .people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px;
+  border-bottom: 1px solid var(--p7-line);
+  font-size: 14px;
+  line-height: 20px;
+}
+.intranet-decision .people strong { color: var(--p7-ink); font-size: 16px; line-height: 24px; font-weight: 600; }
+.intranet-decision .btn {
+  width: 100%;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--p7-green);
+  color: #fff;
+  font: 600 16px/24px var(--font);
+  cursor: pointer;
+}
+.intranet-decision .btn:hover { background: var(--accent-hover); }
+body.intranet-light.intranet-decision .btn:disabled { color: #576156; background: #e6e7e1; cursor: default; }
+body.intranet-decision .card .note:not(:empty) { margin: 16px 0 0; }
+body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
+.intranet-decision .bad { color: var(--danger); }
+.intranet-decision .ok, .intranet-decision a { color: var(--p7-green); }
+.intranet-decision a { min-width: 44px; justify-content: center; }
+@media (max-width: 600px) {
+  .intranet-decision h1 { font-size: 24px; line-height: 32px; }
+}
+</style>
 </head>
 <body class="intranet-light intranet-decision">
 <main class="card" aria-live="polite">
   <p class="brand">프라임에셋 프리미엄사업부</p>
   <h1 id="q">신청 내용을 확인하는 중…</h1>
-  <p id="b" class="sub"></p>
+  <div id="b" class="sub"></div>
   <button id="go" class="btn" type="button" hidden>확인</button>
   <p id="n" class="note"></p>
   <noscript><p class="note">신청을 확인하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
@@ -50,12 +98,24 @@ a{color:var(--accent)}
   if (v.a === "approve_all") {
     const w = { d: p.get("d") || "", a: "approve_all", e: v.e, s: v.s };
     if (!w.d || !w.e || !w.s) { fail("링크가 올바르지 않습니다."); return; }
-    b.style.whiteSpace = "pre-line";
-    const who = (r) => (r.people || []).map((x) => (x.name || "이름 없음") + " · " + (x.branch || "소속 없음")).join("\n");
+    function showPeople(result) {
+      const list = document.createElement("ul");
+      list.className = "people";
+      for (const person of result.people || []) {
+        const row = document.createElement("li");
+        const name = document.createElement("strong");
+        const branch = document.createElement("span");
+        name.textContent = person.name || "이름 없음";
+        branch.textContent = person.branch || "소속 없음";
+        row.append(name, branch);
+        list.append(row);
+      }
+      b.replaceChildren(list);
+    }
     (async () => {
       try {
         const r = await readResult(await fetch(API + "?" + new URLSearchParams({ ...w, format: "json" })));
-        if (r.result === "pending") { q.textContent = r.count + "명을 모두 승인할까요?"; b.textContent = who(r); go.textContent = "전체 승인 확인 (" + r.count + "명)"; go.hidden = false; }
+        if (r.result === "pending") { q.textContent = r.count + "명을 모두 승인할까요?"; showPeople(r); go.textContent = r.count + "명 모두 승인"; go.hidden = false; }
         else if (r.result === "already") { q.textContent = "이미 모두 처리된 신청입니다."; n.textContent = "다시 처리할 필요가 없습니다."; }
         else fail(r.message || r.text || "처리할 수 없는 요청입니다. 링크가 만료됐을 수 있습니다.");
       } catch { fail("확인 중 오류가 났습니다."); }
@@ -73,7 +133,7 @@ a{color:var(--accent)}
           const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...w, format: "json" })));
           go.hidden = true;
           if (r2.result === "already") { q.textContent = "모두 승인했습니다."; q.className = "ok"; b.textContent = ""; n.textContent = "이 창은 닫으셔도 됩니다."; }
-          else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "전체 승인 확인 (" + r2.count + "명)"; b.textContent = who(r2); n.textContent = "아직 처리되지 않은 사람이 있습니다. 다시 눌러 주세요."; }
+          else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = r2.count + "명 모두 승인"; showPeople(r2); n.textContent = "아직 처리되지 않은 사람이 있습니다. 다시 눌러 주세요."; }
           else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
         } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
       }
@@ -87,7 +147,7 @@ a{color:var(--accent)}
       if (r.result === "pending") {
         q.textContent = (r.name || "이름 없음") + "님 가입을 " + ACT[r.action || v.a] + "할까요?";
         b.textContent = [r.branch, r.phone].filter(Boolean).join(" · ");
-        go.textContent = ACT[r.action || v.a] + " 확인";
+        go.textContent = "가입 " + ACT[r.action || v.a];
         if ((r.action || v.a) === "reject") go.classList.add("reject");
         go.hidden = false;
       } else if (r.result === "already") { q.textContent = "이미 처리된 신청입니다."; n.textContent = "다시 처리할 필요가 없습니다."; }
@@ -112,7 +172,7 @@ a{color:var(--accent)}
         const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...v, format: "json" })));
         go.hidden = true;
         if (r2.result === "already") { q.textContent = ACT[v.a] + "했습니다."; q.className = "ok"; n.textContent = "이 창은 닫으셔도 됩니다."; }
-        else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = ACT[v.a] + " 확인"; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
+        else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "가입 " + ACT[v.a]; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
         else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
       } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
     }

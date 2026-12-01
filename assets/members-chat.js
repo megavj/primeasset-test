@@ -130,7 +130,7 @@
           try {
             const src = new URL(row.thumb);
             if (src.href.startsWith(articleStore) && /\.(?:png|webp|jpe?g|avif)$/i.test(src.pathname)) {
-              const img = el('img', { class: 'pa-latest-thumb', width: '56', height: '56', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+              const img = el('img', { class: 'pa-latest-thumb', width: '72', height: '48', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
               img.addEventListener('load', () => link.prepend(img), { once: true });
               img.src = src.href;
             }

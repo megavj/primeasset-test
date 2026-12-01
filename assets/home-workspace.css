@@ -195,9 +195,13 @@
 
 .pa-chat-shell .pa-latest-thumb {
   flex: none;
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
+  width: 72px;
+  height: 48px;
+  /* 기존 56px 자리를 유지해 긴 제목의 줄 수와 아래 바로가기 위치도 보존한다. */
+  margin-block: 4px;
+  margin-inline: -8px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .pa-chat-shell .pa-home-latest .pa-latest-copy {

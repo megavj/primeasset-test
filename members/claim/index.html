@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f7fa">
+<meta name="theme-color" content="#f5f4f0">
 <meta name="robots" content="noindex,nofollow">
 <title>보험보상답변기 · 설계사 전용 | 프라임에셋 프리미엄</title>
 <meta name="description" content="승인된 설계사 전용 보험보상 답변 도구">
@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="/assets/claim.css?v=20261104-t10">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=20261110-unslop9">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=20261106-t40">
+<link rel="stylesheet" href="/assets/intranet-tokens.css?v=20261201-p7">
+<link rel="stylesheet" href="/assets/member-tools.css?v=20261201-p7">
 </head>
 <body class="g-members g-claim intranet-light">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -55,12 +57,13 @@
       </div>
 
       <div class="cl-upload">
-        <label class="cl-drop" id="cl-drop" for="cl-file">
-          <strong>서류 첨부(선택)</strong>
-          <span>병원 서류·손해사정보고서가 있으면 함께 분석합니다. PDF·이미지·TIF·HEIC·ZIP·문서파일 · 파일당 40MB · 최대 10개(총 120MB)</span>
-        </label>
-        <input id="cl-file" class="cl-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt">
+        <div id="cl-drop" class="cl-drop">
+          <label class="cl-picker" for="cl-file">서류 첨부
+            <input id="cl-file" class="cl-file" type="file" aria-describedby="cl-file-types" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt">
+          </label>
+        </div>
         <ul id="cl-files" class="cl-files" aria-label="첨부한 파일"></ul>
+        <p id="cl-file-types" class="cl-hint">PDF·이미지·TIF·HEIC·ZIP·문서파일 · 파일당 40MB · 최대 10개(총 120MB)</p>
         <p class="cl-hint">분석 후 임시 파일을 휴지통으로 이동합니다. 주민번호·주소·연락처가 보이는 면은 가리고 올려 주세요.</p>
       </div>
 

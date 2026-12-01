@@ -28,7 +28,9 @@
         ['휴대폰', phoneUnavailable ? '확인하지 못했습니다' : p.phone == null ? '확인 중…' : formatPhone(p.phone) || '미입력'],
         ['등급', (p.grade || '미지정') + (p.is_admin ? ' · 관리자' : '')],
         ['승인 상태', status], ['계정', p.email || ctx.session.user.email || '미입력']
-      ].flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, mask(value))]));
+      ].flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, label === '승인 상태'
+        ? el('span', { class: 'ask-profile-state', 'data-status': p.status }, status)
+        : mask(value))]));
     }
     draw();
     async function loadPhone() {
@@ -189,7 +191,7 @@
         if (!accessError(ctx, error)) status.textContent = mask(error.message && /[가-힣]/.test(error.message) ? error.message : '저장된 답변을 불러오지 못했습니다. 다시 확인해 주세요.');
       } finally { loading = false; open.disabled = false; if (copy) copy.disabled = false; }
     }
-    return el('li', {}, heading, el('p', {}, mask(item.question || '질문 내용 없음')),
+    return el('li', {}, el('p', { class: 'ask-profile-question' }, mask(item.question || '질문 내용 없음')), heading,
       el('div', { class: 'ask-account-actions' }, open, copy), status, detail);   // 2026-11-17 UX: 질문마다 붙던 '응답 시간' 줄 삭제(평균은 상세 통계에 있음)
   }
   async function loadStats(ctx, container) {
@@ -220,9 +222,10 @@
           note(quota.allowed === false ? '현재 등급에서는 AI 질문을 이용할 수 없습니다. 이용 범위는 관리자가 등급에 따라 정합니다.'
             : quotaKnown ? '오늘 남은 질문 ' + count(quota.remaining) + (Number(quota.limit) > 0 ? '/' + count(quota.limit) : '') + '회 · 자정에 초기화'
             : '남은 질문 수를 확인하지 못했습니다.' + (Number(quota.limit) > 0 ? ' 하루 ' + count(quota.limit) + '회' : '') + ' · 자정에 초기화')),
-        el('div', { class: 'ask-profile-section-heading' }, el('h3', {}, '최근 질문 10개'), button('기록 새로고침', () => loadStats(ctx, container))),
+        el('div', { class: 'ask-profile-section-heading' }, el('h3', {}, '최근 질문'),
+          el('div', { class: 'ask-account-actions' }, button('기록 새로고침', () => loadStats(ctx, container)),
+            el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기'))),
         note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'), list,
-        el('div', { class: 'ask-account-actions' }, el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기')),
         details);
     } catch (error) {
       if (accessError(ctx, error)) return;

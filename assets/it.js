@@ -139,7 +139,7 @@
     $('it-answer-meta').textContent = [res.insurer, res.task, res.confidence === 'insufficient' ? '근거 부족' : ''].filter(Boolean).join(' · ');
     const detail = res.details || res.answer || '';
     $('it-answer').innerHTML = (res.summary ? '<p class="it-summary">' + inline(res.summary) + '</p>' : '') +
-      (steps.length ? '<ol class="it-answer-steps">' + steps.map((s) => '<li><h3>' + esc(s.title || '처리') + '</h3>' + renderAnswer(s.body || '') + (s.menuPath ? '<p class="it-menu-path">' + esc(s.menuPath) + '</p>' : '') + '</li>').join('') + '</ol>' : '') +
+      (steps.length ? '<ol class="it-answer-steps">' + steps.map((s) => '<li><h3>' + esc(s.title || '처리') + '</h3>' + (s.menuPath ? '<p class="it-menu-path">' + esc(s.menuPath) + '</p>' : '') + renderAnswer(s.body || '') + '</li>').join('') + '</ol>' : '') +
       (detail ? renderAnswer(detail) : !res.summary && !steps.length ? '<p class="it-empty">아래 관련 매뉴얼을 먼저 확인해 주세요.</p>' : '');
     const notes = items(res.cautions).map((s) => '주의 · ' + s).concat(items(res.fallback).map((s) => '막힐 때 · ' + s));
     if (res.helpdesk) notes.push('문의 · ' + res.helpdesk);

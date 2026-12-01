@@ -1,0 +1,193 @@
+/* 작성글·내 정보·회원 위키에서만 연결한다. */
+body.art-page .art-hero h1,
+body.ask-account .ask-account-heading h1,
+body.member-wiki .qa-article .qa-hero h1 {
+  margin:0;
+  font-size:28px;
+  font-weight:600;
+  line-height:36px;
+}
+.art-page .art-hero { margin:0 0 24px; }
+.art-page .art-hero-tools .art-guide-btn,
+.art-page .ag-sum { background:var(--p7-surface); border-color:var(--p7-line); }
+.art-page .art-topic .art-topic-in { min-height:48px; }
+.art-page .art-topic .art-topic-mine { min-height:44px; }
+.art-page .art-lead { max-width:75ch; line-height:24px; }
+.art-page .geumso {
+  border-color:var(--danger);
+  color:var(--danger);
+  background:var(--danger-soft);
+  font-size:14px;
+  line-height:20px;
+  font-weight:600;
+}
+.art-page .art-wrap .art-quota { border:0; background:none; padding-inline:0; }
+.art-page .art-wrap .art-quota.is-full { color:var(--danger); }
+.art-page .art-listbar { margin:8px 0 0; }
+.art-page .art-grid { display:block; background:var(--p7-surface); }
+.art-page .art-wrap .art-card {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:16px;
+  padding:12px 16px;
+  border:0;
+  border-bottom:1px solid var(--p7-line);
+  border-radius:0;
+}
+.art-page .art-wrap .art-thumb {
+  flex:none;
+  width:160px;
+  height:107px;
+  margin:0;
+  border:0;
+  border-radius:8px;
+  background:none;
+}
+.art-page .art-thumb img { object-fit:cover; }
+.art-page .art-wrap .art-card-body {
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"title actions" "meta actions" "summary actions" "series actions" "tags actions";
+  align-items:center;
+  padding:0;
+  gap:0 16px;
+}
+.art-page .art-wrap .art-card-title { grid-area:title; font:600 18px/26px var(--font); }
+.art-page .art-card-title a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  min-width:44px;
+  color:var(--p7-ink);
+  text-decoration:underline;
+  text-decoration-color:var(--p7-line);
+  text-underline-offset:4px;
+  overflow-wrap:anywhere;
+}
+.art-page .art-card-title a:hover { color:var(--p7-green); text-decoration-color:currentColor; }
+.art-page .art-card-meta { grid-area:meta; font-size:14px; line-height:20px; font-variant-numeric:tabular-nums; }
+.art-page .art-card-sum { grid-area:summary; margin-top:4px; font-size:16px; line-height:24px; }
+.art-page .art-card .art-series { grid-area:series; }
+.art-page .art-card .art-tags { grid-area:tags; margin-top:8px; gap:4px 8px; }
+.art-page .art-card .art-card-acts { grid-area:actions; display:flex; align-self:center; padding:0; margin:0; }
+.art-page .art-card .g-btn { height:auto; min-height:44px; min-width:56px; }
+.art-page .art-chip { border-radius:8px; }
+.art-page .art-chip[aria-pressed=true] { background:var(--accent-soft); color:var(--p7-green); }
+.art-page .art-chip-n { opacity:1; }
+.art-page .ag-src a, .art-page .art-src a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+.art-page .ag .ag-reset { min-height:44px; }
+.art-page .ag .ag-nav button { min-width:44px; }
+.art-page .art-body { font-size:16px; line-height:28px; }
+.art-page .art-body p { max-width:640px; }
+.art-page .art-view .art-view-title { font-size:24px; line-height:32px; }
+.art-page .art-body h2, .art-page .ag-head h2 { font:600 20px/28px var(--font); }
+.art-page .art-body h3 { font:600 18px/26px var(--font); }
+.art-page .art-topic-badge { border:0; border-radius:999px; min-height:24px; padding:2px 8px; font-size:14px; line-height:20px; }
+.art-page .art-topic-badge.is-queued { background:var(--wait-soft); color:var(--wait); }
+.art-page .art-topic-badge::before { content:""; display:inline-block; width:6px; height:6px; margin-right:4px; border-radius:50%; background:currentColor; vertical-align:middle; }
+.art-page .art-topic-badge.is-writing { background:var(--info-soft); color:var(--info); }
+
+body.ask-account .ask-account-card { border:0; border-radius:12px; padding:24px; }
+body.ask-account .me-tab { border-radius:0; font-size:16px; line-height:24px; }
+body.ask-account .ask-account-card h2 { margin-bottom:16px; font:600 20px/28px var(--font); }
+body.ask-account .ask-profile-quota { background:none; border:0; border-bottom:1px solid var(--p7-line); border-radius:0; padding:0 0 16px; margin:0 0 16px; }
+body.ask-account .ask-profile-quota p { margin:0; color:var(--p7-green); }
+body.ask-account .ask-profile-section-heading h3 { margin:0; font:600 18px/26px var(--font); }
+body.ask-account .ask-profile-section-heading .ask-account-actions { margin:0; gap:8px; }
+body.ask-account .ask-account-note { color:var(--p7-muted); }
+body.ask-account .ask-account-questions>li {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"question buttons" "meta buttons" "status status" "answer answer";
+  gap:4px 16px;
+  align-items:center;
+  min-height:56px;
+  padding:16px 0;
+  border:0;
+  border-bottom:1px solid var(--p7-line);
+}
+body.ask-account .ask-account-questions>li>.ask-profile-question { grid-area:question; align-self:end; margin:0; font:600 16px/24px var(--font); }
+body.ask-account .ask-account-questions>li>small { grid-area:meta; align-self:start; color:var(--p7-muted); font-size:14px; line-height:20px; font-variant-numeric:tabular-nums; }
+body.ask-account .ask-account-questions>li>.ask-account-actions { grid-area:buttons; gap:8px; margin:0; }
+body.ask-account .ask-account-questions>li>.ask-account-status { grid-area:status; }
+body.ask-account .ask-account-questions>li>.ask-profile-answer { grid-area:answer; }
+body.ask-account .ask-account-questions .ask-account-actions button { color:var(--p7-green); background:none; border:0; padding:8px; }
+body.ask-account .ask-account-questions .ask-account-actions button:hover { background:var(--accent-soft); }
+body.ask-account .ask-profile-details { border:0; margin:16px 0 0; padding:0; }
+body.ask-account .ask-profile-details :is(th,td):last-child { text-align:right; font-variant-numeric:tabular-nums; }
+body.ask-account .ask-profile-details .ask-account-table tr { height:48px; }
+body.ask-account .ask-account-input { min-height:48px; border-radius:8px; }
+body.ask-account .ask-profile-answer .pa-answer-rich { color:var(--p7-ink); font-size:16px; line-height:28px; }
+body.ask-account .ask-profile-answer .pa-answer-rich p { max-width:640px; }
+body.ask-account .ask-profile-answer .pa-hl-key { color:var(--p7-green); }
+body.ask-account .ask-account-profile { gap:12px 24px; }
+.ask-profile-state {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:2px 8px;
+  border-radius:999px;
+  color:var(--info);
+  background:var(--info-soft);
+  font:600 14px/20px var(--font);
+}
+.ask-profile-state::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.ask-profile-state[data-status=active] { color:var(--success); background:var(--success-soft); }
+.ask-profile-state[data-status=pending] { color:var(--wait); background:var(--wait-soft); }
+.ask-profile-state[data-status=suspended] { color:var(--danger); background:var(--danger-soft); }
+body.ask-account .art-locker-tabs { gap:4px; border-radius:0; background:none; border:0; border-bottom:1px solid var(--p7-line); padding:0; }
+body.ask-account .art-locker-tab { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; box-shadow:none; }
+body.ask-account .art-locker-tab.is-on { color:var(--p7-green); border-bottom-color:currentColor; }
+body.ask-account .art-locker-wrap :is(.art-locker-link,.art-locker h3 a) { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+body.ask-account .art-locker-wrap .art-locker-thumb:empty:not(img) { display:none; }
+body.ask-account .art-locker>li:not(:has(img.art-locker-thumb)) { grid-template-columns:minmax(0,1fr); }
+body.ask-account .art-locker>li:not(:has(img.art-locker-thumb)) .art-locker-text { grid-column:1/-1; }
+
+body.member-wiki main { padding-inline:24px; }
+body.member-wiki .qa-article { padding:0 24px 24px; background:var(--p7-surface); }
+body.member-wiki .qa-article .qa-hero { padding:24px 0 16px; }
+body.member-wiki .qa-eyebrow { color:var(--p7-muted); font-size:14px; line-height:20px; letter-spacing:0; }
+body.member-wiki .qa-eyebrow a { color:var(--p7-green); }
+body.member-wiki .qa-member-note {
+  margin:0;
+  padding:8px 0 16px;
+  border:0;
+  border-bottom:1px solid var(--p7-line);
+  border-radius:0;
+  color:var(--p7-muted);
+  font-size:14px;
+  line-height:20px;
+}
+body.member-wiki .qa-member-note a { display:inline-flex; align-items:center; min-height:44px; }
+body.member-wiki .qa-section { padding:24px 0; }
+body.member-wiki .qa-section :is(h2,h3) { margin:0 0 12px; font:600 20px/28px var(--font); }
+body.member-wiki .qa-article-body { color:var(--p7-ink); font-size:16px; line-height:28px; }
+body.member-wiki .qa-article-body p { max-width:640px; margin:0 0 12px; }
+body.member-wiki .qa-section>:last-child { margin-bottom:0; }
+body.member-wiki .qa-article-body :is(th,td) { padding:12px; border:0; border-bottom:1px solid var(--p7-line); }
+body.member-wiki .qa-article-body table tr { height:48px; }
+body.member-wiki .qa-article-body th { text-align:left; }
+body.member-wiki .qa-disclaimer { color:var(--p7-muted); font-size:14px; line-height:20px; }
+
+@media (max-width:640px) {
+  body.art-page .art-hero h1,
+  body.ask-account .ask-account-heading h1,
+  body.member-wiki .qa-article .qa-hero h1 { font-size:24px; line-height:32px; }
+  .art-page .art-wrap .art-card { padding:12px; gap:8px; }
+  .art-page .art-wrap .art-thumb { width:96px; height:64px; }
+  .art-page .art-wrap .art-card-body { gap:0 8px; }
+  .art-page .art-card .g-btn { min-width:44px; padding-inline:8px; }
+  body.ask-account .ask-account-card { padding:16px; }
+  body.ask-account .ask-account-heading { margin-bottom:16px; }
+  body.ask-account .ask-account-questions>li {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"question" "meta" "buttons" "status" "answer";
+  }
+  body.ask-account .ask-profile-section-heading { gap:8px; }
+  body.ask-account .ask-account-questions>li>.ask-account-actions { justify-self:start; }
+  body.member-wiki main { padding-inline:0; }
+  body.member-wiki .qa-article { padding:0 16px 24px; }
+  body.member-wiki .qa-article .qa-hero { padding:16px 0; }
+}

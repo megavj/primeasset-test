@@ -1,54 +1,151 @@
-/* 2026-11-24 이사님 지시: 관리자 화면 여백 줄이기(오밀조밀하게). 색·글꼴·구성은 그대로 두고 간격·높이만 줄입니다.
-   원복: 이 파일 <link> 한 줄 삭제(members/admin/index.html). */
+/* 관리자 업무 화면. 넓은 화면은 표, 800px 이하는 기존 항목별 목록을 사용한다. */
+body.g-admin.intranet-light {
+  --adm-border: var(--p7-line);
+  --adm-muted: var(--p7-muted);
+  color: var(--p7-ink);
+  background: var(--p7-bg);
+  font-size: 16px;
+  line-height: 1.5;
+}
+body.g-admin.intranet-light .g-sec--app { padding-top: 16px; }
+body.g-admin.intranet-light .g-admin-head { margin-bottom: 24px; gap: 16px; }
+body.g-admin.intranet-light .g-admin-head h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
+body.g-admin.intranet-light .intranet-back { margin-bottom: 4px; }
+body.g-admin.intranet-light .intranet-back a { display: inline-flex; align-items: center; min-height: 44px; }
+body.g-admin.intranet-light .adm-section-head { margin-bottom: 16px; }
+body.g-admin.intranet-light .adm-section-head h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+body.g-admin.intranet-light .adm-stack { gap: 24px; }
+body.g-admin.intranet-light .adm-shell { gap: 24px; }
+body.g-admin.intranet-light :is(.adm-panel,.adm-task-panel) {
+  padding: 24px;
+  background: var(--p7-surface);
+  border: 1px solid var(--p7-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+body.g-admin.intranet-light :is(.adm-panel,.adm-task-panel) h3 { font-size: 18px; line-height: 26px; font-weight: 600; }
+body.g-admin.intranet-light :is(.intranet-back,.adm-note,.adm-section-head .adm-note,#admin-updated,.admin-navigation-group p,.admin-navigation-hint,.admin-navigation-count,.g-foot,.adm-button--quick small,.adm-mm-name span,.adm-mm-name small,.adm-person span,.adm-person small,.adm-task-meta .adm-note) {
+  color: var(--p7-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+body.g-admin.intranet-light :is(.adm-button,.g-admin-head > .adm-actions > .adm-button,.adm-feedback .adm-button,.adm-section-head > .adm-button,.admin-command-close,.admin-command-trigger,.admin-command-result,.adm-mx-details > summary,.adm-mx-asgrade,.adm-mm-sort,.admin-navigation nav a) {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 16px;
+  line-height: 24px;
+}
+body.g-admin.intranet-light .adm-button { border-color: var(--p7-line); border-radius: 8px; font-weight: 600; }
+body.g-admin.intranet-light .adm-button--primary { color: #fff; background: var(--p7-green); border-color: var(--p7-green); }
+body.g-admin.intranet-light .adm-button--primary:hover { background: var(--accent-hover); }
+body.g-admin.intranet-light .adm-button--danger { color: var(--danger); background: #fff; border-color: var(--danger); }
+body.g-admin.intranet-light .admin-navigation a { color: var(--p7-ink); }
+body.g-admin.intranet-light .admin-navigation a[aria-current] {
+  color: var(--p7-green);
+  background: var(--accent-soft);
+  box-shadow: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+body.g-admin.intranet-light :is(.adm-input,.admin-command input) {
+  min-height: 48px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  font-size: 16px;
+  color: var(--p7-ink);
+}
+body.g-admin.intranet-light :is(.adm-button,.adm-input):disabled { opacity: 1; color: var(--disabled-fg,#576156); background: var(--disabled-bg,#e6e7e1); border-color: var(--p7-line); }
+body.g-admin.intranet-light .adm-toolbar, body.g-admin.intranet-light .adm-actions { gap: 8px; }
+body.g-admin.intranet-light .adm-field { gap: 4px; font-size: 16px; }
+body.g-admin.intranet-light .adm-stats { gap: 12px; }
+body.g-admin.intranet-light .adm-button--stat,
+body.g-admin.intranet-light .adm-button--stat:first-child { padding: 16px; background: #fff; border-color: var(--p7-line); }
+body.g-admin.intranet-light .adm-button--stat:hover { background: var(--accent-soft); }
+body.g-admin.intranet-light .adm-stat-inner { gap: 4px; }
+body.g-admin.intranet-light .adm-stat-inner > span { font-size: 16px; color: var(--p7-ink); }
+body.g-admin.intranet-light .adm-stat-inner strong,
+body.g-admin.intranet-light .adm-button--stat:first-child strong { font-size: 28px; line-height: 36px; color: var(--p7-ink); }
+body.g-admin.intranet-light .adm-stat-inner small { font-size: 14px; line-height: 20px; }
+body.g-admin.intranet-light .adm-summary-metric { border-color: var(--p7-line); background: var(--p7-bg); color: var(--p7-ink); }
+body.g-admin.intranet-light .adm-badge {
+  min-height: 24px;
+  border: 0;
+  border-radius: 999px;
+  gap: 8px;
+  padding: 2px 8px;
+  color: #3d5260;
+  background: #eaf0f2;
+  font-size: 14px;
+  line-height: 20px;
+}
+body.g-admin.intranet-light [class*="adm-badge--"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+body.g-admin.intranet-light .adm-badge--active { color: #24593d; background: #e8f2eb; }
+body.g-admin.intranet-light .adm-badge--pending { color: #7a4b0a; background: #fff2d8; }
+body.g-admin.intranet-light :is(.adm-badge--incomplete,.adm-badge--suspended) { color: #923a35; background: #fcece9; }
+body.g-admin.intranet-light :is(.adm-mm-name strong,.adm-person strong,.adm-button--quick strong) { font-size: 16px; line-height: 24px; }
+body.g-admin.intranet-light :is(.adm-mm-chip[aria-pressed=true],.adm-mm-card.is-selected,.adm-mm-table .adm-mm-tr.is-selected,.adm-mm-filter-tag) { color: var(--p7-green); background: var(--accent-soft); border-color: var(--p7-green); }
+body.g-admin.intranet-light .adm-mm-chip[aria-pressed=true] small { color: inherit; }
+body.g-admin.intranet-light .adm-mm-bulk { border: 1px solid var(--p7-green); background: var(--accent-soft); box-shadow: none; }
+body.g-admin.intranet-light .adm-mm-table tr.is-selected td { background: var(--accent-soft); }
+body.g-admin.intranet-light .adm-table { font-size: 16px; }
+body.g-admin.intranet-light .adm-table :is(th,td), body.g-admin.intranet-light .adm-mm-table .adm-table td {
+  padding: 8px 12px;
+  min-width: 0;
+  border-bottom-color: var(--p7-line);
+  text-align: left;
+}
+body.g-admin.intranet-light .adm-table thead th { background: var(--p7-bg); font-size: 14px; }
+body.g-admin.intranet-light .adm-table tr { height: 48px; }
+body.g-admin.intranet-light .adm-table tbody tr:hover { background: var(--p7-bg); }
+body.g-admin.intranet-light .adm-table .adm-actions { gap: 12px; flex-wrap: wrap; }
+body.g-admin.intranet-light :is(.adm-check,label.adm-select-page) { min-width: 44px; min-height: 44px; }
+body.g-admin.intranet-light input[type=checkbox] { accent-color: var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view=grades] :is(td[data-label="회원 수"], th:nth-child(3)) { text-align: right; }
+body.g-admin.intranet-light :focus-visible { outline: 2px solid var(--p7-green); outline-offset: 2px; }
 
-/* 공통: 표 칸·패널·묶음 간격 */
-body.g-admin.intranet-light .adm-table th,
-body.g-admin.intranet-light .adm-table td,
-body.g-admin.intranet-light .adm-mm-table .adm-table td { padding: 8px 10px; }
-body.g-admin.intranet-light .adm-panel,
-body.g-admin.intranet-light .adm-task-panel { padding: 14px 16px; }
-body.g-admin.intranet-light .adm-stack { gap: 12px; }
-body.g-admin.intranet-light .adm-layout { gap: 16px; }
-body.g-admin.intranet-light .adm-shell { gap: 14px; }
-body.g-admin.intranet-light .adm-table .adm-badge { margin: 2px 4px 2px 0; }
-body.g-admin.intranet-light .adm-table .adm-note { margin-top: 2px; }
-body.g-admin.intranet-light .adm-table td > br + .adm-badge { margin-top: 3px; }
-
-/* 위쪽 머리말·검색칸 간격 */
-body.g-admin .g-sec--app { padding-top: 16px; }
-body.g-admin .g-admin-head { margin-bottom: 14px; gap: 10px; }
-body.g-admin .g-admin-head .intranet-back { margin-bottom: 4px; }
-body.g-admin.intranet-light .adm-section-head { margin-bottom: 10px; }
-body.g-admin.intranet-light .adm-toolbar { gap: 8px; }
-body.g-admin.intranet-light .adm-field { gap: 4px; }
-body.g-admin.intranet-light .adm-bulk { padding: 10px; gap: 8px; }
-
-/* 휴대폰: 카드 한 장을 '왼쪽 항목명 · 오른쪽 내용' 한 줄씩으로 */
 @media (max-width: 800px) {
-  body.g-admin .g-sec--app { padding: 10px 10px 32px; }
-  body.g-admin .g-admin-head { margin-bottom: 10px; gap: 6px; }
-  body.g-admin .g-admin-head .intranet-back a { min-height: 32px; }
-  body.g-admin.intranet-light .adm-shell { gap: 10px; }
-  body.g-admin.intranet-light .adm-layout { gap: 12px; }
-  body.g-admin.intranet-light .adm-panel,
-  body.g-admin.intranet-light .adm-task-panel { padding: 12px; }
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) tr { padding: 6px 10px; margin-bottom: 8px; border-radius: 10px; }
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td {
-    display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center;
-    column-gap: 8px; row-gap: 2px; padding: 5px 0; border: 0;
+  body.g-admin.intranet-light .g-sec--app { padding: 16px 16px 32px; }
+  body.g-admin.intranet-light .g-admin-head { margin-bottom: 16px; gap: 12px; }
+  body.g-admin.intranet-light .g-admin-head h1 { font-size: 24px; line-height: 32px; }
+  body.g-admin.intranet-light :is(.adm-panel,.adm-task-panel) { padding: 16px; }
+  body.g-admin.intranet-light .adm-shell { gap: 16px; }
+  body.g-admin.intranet-light .adm-mm-cards { background: #fff; gap: 0; }
+  body.g-admin.intranet-light .adm-mm-card,
+  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) tr {
+    padding: 12px;
+    margin: 0;
+    height: auto;
+    border: 0;
+    border-bottom: 1px solid var(--p7-line);
+    border-radius: 0;
   }
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td + td { border-top: 1px solid #eef2f6; }
+  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 0;
+    border: 0;
+    text-align: left;
+  }
   body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td::before {
-    grid-column: 1; grid-row: 1; align-self: start; padding-top: 3px; font-size: 12px; line-height: 1.35; word-break: keep-all;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--p7-muted);
+    word-break: keep-all;
   }
   body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > * { grid-column: 2; justify-self: start; max-width: 100%; }
   body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > br { display: none; }
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > .adm-input,
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > .adm-actions,
-  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > .adm-person { justify-self: stretch; }
-  body.g-admin.intranet-light .adm-table .adm-check { min-height: 30px; min-width: 30px; }
-  body.g-admin.intranet-light .adm-table .adm-person { gap: 0; }
-  body.g-admin.intranet-light .adm-table-scroll .adm-table .adm-input { min-height: 36px; padding: 4px 10px; }
-  body.g-admin.intranet-light .adm-table .adm-actions { gap: 6px; flex-wrap: wrap; }
-  body.g-admin.intranet-light .adm-table .adm-actions .adm-button { min-height: 36px; padding: 5px 12px; }
+  body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > :is(.adm-input,.adm-actions,.adm-person) { justify-self: stretch; }
+  body.g-admin.intranet-light .adm-table .adm-actions { gap: 8px; }
 }

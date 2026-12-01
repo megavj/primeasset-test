@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f7fa">
+<meta name="theme-color" content="#f5f4f0">
 <meta name="robots" content="noindex,nofollow">
 <title>프리미엄 실전상담 통합코치 · 설계사 전용 | 프라임에셋 프리미엄</title>
 <meta name="description" content="승인된 설계사 전용 화법 코치·상담연습·영업능력 진단">
@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="/assets/coach.css?v=20261104-t10">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=20261110-unslop9">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=20261106-t40">
+<link rel="stylesheet" href="/assets/intranet-tokens.css?v=20261201-p7">
+<link rel="stylesheet" href="/assets/member-tools.css?v=20261201-p7">
 </head>
 <body class="g-members g-coach intranet-light">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -40,7 +42,7 @@
     <header class="coach-toolbar">
       <div class="seg" role="group" aria-label="코치 모드"><button id="mCoach" class="act" aria-pressed="true">화법도우미</button><button id="mRole" aria-pressed="false">상담연습</button><button id="mDiag" aria-pressed="false">영업능력 진단</button></div>
       <div class="acts">
-        <button class="ghost" id="modeBtn">📱 모바일</button>
+        <button class="ghost" id="modeBtn">모바일</button>
         <button class="ghost" id="newChat">새로 시작</button>
         <button class="ghost" id="adminBtn" hidden>관리자</button>
       </div>
@@ -48,15 +50,15 @@
 
     <div class="subbar">
       <div class="chips" id="chips"></div>
-      <div class="rolebar" id="rolebar"><button class="startbtn" id="startBtn">🎲 상담시작</button><span class="stage" id="stage">버튼을 누르면 무작위 고객이 카톡을 보냅니다</span></div>
+      <div class="rolebar" id="rolebar"><button class="startbtn" id="startBtn">상담시작</button><span class="stage" id="stage">버튼을 누르면 무작위 고객이 카톡을 보냅니다</span></div>
       <div class="rolebar" id="diagbar"><span class="stage">핵심 6문항 · 최근 1개월 실제 활동 기준 · 약 3분</span></div>
     </div>
 
-    <div class="mobtabs" hidden><button id="tabChat" class="act">💬 대화</button><button id="tabPanel">📋 분석</button></div>
+    <div class="mobtabs" hidden><button id="tabChat" class="act">대화</button><button id="tabPanel">분석</button></div>
 
     <div class="main coach-main">
       <div class="left" id="left">
-        <div class="drop">📎 PDF · 이미지 · TXT 를 놓으세요</div>
+        <div class="drop">PDF · 이미지 · TXT 를 놓으세요</div>
         <div class="kchat" id="kchat" role="log" aria-label="상담 대화" aria-live="polite" aria-relevant="additions"></div>
         <section class="diagform" id="diagform" aria-label="영업능력 진단 6문항">
           <div class="diagintro"><b>나의 영업능력 진단</b><span>잘 보이기 위한 답보다 실제 숫자와 행동을 적을수록 정확합니다. 작성 내용은 진단에만 사용하고 입력한 상담 원문은 이용 기록에 저장하지 않습니다.</span></div>
@@ -82,7 +84,7 @@
         </div>
       </div>
       <div class="right" id="right">
-        <h2 class="rhead" id="rhead">📋 분석 · 코칭</h2>
+        <h2 class="rhead" id="rhead">분석 · 코칭</h2>
         <div class="rwrap" id="rwrap" role="region" aria-labelledby="rhead" aria-live="polite" tabindex="-1"><div class="rempty">질문하면 분석·코칭이 여기에 표시됩니다.</div></div>
       </div>
     </div>
@@ -100,6 +102,6 @@
 <script src="/assets/pwa.js?v=1" defer></script>
 <script src="/assets/pa-client.js?v=1" defer></script>
 <script src="/assets/tool-session.js?v=20261104-t10" defer></script>
-<script src="/assets/coach.js?v=20261125-photo1" defer></script>
+<script src="/assets/coach.js?v=20261201-p7" defer></script>
 </body>
 </html>

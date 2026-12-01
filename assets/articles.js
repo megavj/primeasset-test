@@ -204,15 +204,17 @@
       const tags = tagChips(x.tags) || (fresh ? el('ul', { class: 'art-tags', 'aria-label': '글 분류' }) : null);
       if (fresh) tags.prepend(el('li', { class: 'is-new' }, '새 글'));
       return el('article', { class: 'art-card', 'data-article': x.id },
-        x.thumb ? el('a', { class: 'art-thumb', href: open, tabindex: '-1', 'aria-hidden': 'true' }, el('img', { class: 'art-thumb-bg', src: x.thumb, alt: '', loading: 'lazy', decoding: 'async' }), el('img', { src: x.thumb, alt: '', loading: 'lazy', decoding: 'async', width: '600', height: '400' })) : null,   // ART3: 비율이 달라도 자르지 않음(뒤는 흐린 같은 그림)
+        x.thumb ? el('a', { class: 'art-thumb', href: open, tabindex: '-1', 'aria-hidden': 'true' },
+          el('img', { src: x.thumb, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '107',
+            onerror: event => event.currentTarget.parentElement?.remove() })) : null,
         el('div', { class: 'art-card-body' },
           tags,
           K.seriesLabel(x.tags) ? el('p', { class: 'art-series' }, K.seriesLabel(x.tags)) : null,
           el('h2', { class: 'art-card-title' }, el('a', { href: open }, x.title)),
           el('p', { class: 'art-card-meta' }, [`${kDate(x.created_at)} 작성`, x.chars ? `약 ${Number(x.chars).toLocaleString('ko-KR')}자` : null].filter(Boolean).join(' · ')),
           x.summary ? el('p', { class: 'art-card-sum' }, x.summary) : null,
-          el('div', { class: 'art-row art-card-acts' }, el('a', { class: 'g-btn g-btn--ghost art-sm', href: open }, '글 보기'),
-            el('button', { type: 'button', class: 'g-btn g-btn--pri art-sm', disabled: !(S.quota && S.quota.remaining > 0), title: S.quota && S.quota.remaining > 0 ? null : '오늘 보관할 수 있는 수를 모두 썼습니다', 'aria-label': `보관: ${x.title}`, onclick: () => claim(x, ok => {
+          el('div', { class: 'art-row art-card-acts' },
+            el('button', { type: 'button', class: 'g-btn g-btn--ghost art-sm', disabled: !(S.quota && S.quota.remaining > 0), title: S.quota && S.quota.remaining > 0 ? null : '오늘 보관할 수 있는 수를 모두 썼습니다', 'aria-label': `보관: ${x.title}`, onclick: () => claim(x, ok => {
               if (ok === true) { S.list = S.list.filter(y => y.id !== x.id); location.hash = '#a=' + x.id; }
               else if (ok === 'gone') route();
               else listView(S.epoch);

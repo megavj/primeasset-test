@@ -71,7 +71,7 @@
   // 데스크탑/모바일
   var VIEW=window.innerWidth<860?'mob':'desk';
   var modeBtn=document.getElementById('modeBtn'), tabChat=document.getElementById('tabChat'), tabPanel=document.getElementById('tabPanel');
-  function applyView(){ app.classList.toggle('mob',VIEW==='mob'); app.classList.toggle('desk',VIEW==='desk'); modeBtn.textContent=VIEW==='mob'?'🖥 데스크탑':'📱 모바일'; }
+  function applyView(){ app.classList.toggle('mob',VIEW==='mob'); app.classList.toggle('desk',VIEW==='desk'); modeBtn.textContent=VIEW==='mob'?'데스크탑':'모바일'; }
   modeBtn.onclick=function(){ VIEW=VIEW==='mob'?'desk':'mob'; applyView(); };
   function setTab(){} applyView();
 
@@ -148,7 +148,7 @@
   send.addEventListener('click',submit);
   document.getElementById('newChat').onclick=function(){ if(BUSY||filePending)return; reset(); (MODE==='diagnostic'?document.querySelector('.diaganswer'):input).focus(); };
 
-  function startRoleplay(){ if(BUSY||filePending)return;convo=[]; kchat.innerHTML=''; SESSION=newSid(); addBubble('sys','🎲 새 고객을 부르는 중…'); sendToServer('상담시작', []); }
+  function startRoleplay(){ if(BUSY||filePending)return;convo=[]; kchat.innerHTML=''; SESSION=newSid(); addBubble('sys','새 고객을 부르는 중…'); sendToServer('상담시작', []); }
 
   function submit(){ if(BUSY||filePending)return;var text=input.value.trim();
     if(!text && !attachedFiles.length) return;
@@ -219,12 +219,12 @@
     else if(d.analysis) addBubble('sys', d.analysis);
     var html='';
     if(d.recommended) html+='<div class="sec">가장 추천하는 답변</div><div class="scard"><div class="stext">'+esc(d.recommended)+'</div><button class="copyrec">복사</button></div>';
-    if(d.summary) html+='<div class="qsum">📝 '+esc(d.summary)+'</div>';
+    if(d.summary) html+='<div class="qsum">'+esc(d.summary)+'</div>';
     if(d.analysis) html+='<div class="sec">상황 분석</div><div class="ptext">'+esc(d.analysis)+'</div>';
     if(d.coaching) html+='<div class="sec">코칭 포인트</div><div class="ptext">'+esc(d.coaching)+'</div>';
     if(d.expected_response) html+='<div class="sec">예상 고객 반응</div><div class="ptext">'+esc(d.expected_response)+'</div>';
     if(d.follow_up) html+='<div class="sec">그때 보낼 후속답변</div><div class="scard"><div class="stext">'+esc(d.follow_up)+'</div><button class="copyfollow">복사</button></div>';
-    if(d.compliance) html+='<div class="compl"><b>⚖ 준법 체크</b><br>'+esc(d.compliance)+'</div>';
+    if(d.compliance) html+='<div class="compl"><b>준법 체크</b><br>'+esc(d.compliance)+'</div>';
     setPanel(html||'<div class="rempty">표시할 내용이 없습니다.</div>');
     var cr=rwrap.querySelector('.copyrec'); if(cr)cr.onclick=function(){copyText(d.recommended||'');};
     var cf=rwrap.querySelector('.copyfollow'); if(cf)cf.onclick=function(){copyText(d.follow_up||'');}; }
@@ -232,7 +232,7 @@
   // 렌더: 상담연습
   function renderRole(d){
     if(d._parseFail){ addBubble('sys','답변을 받지 못했습니다. 아래 "다시 받기"를 눌러 주세요.'); addRetry(); setPanel('<div class="rempty">답변을 완성하지 못했습니다. 다시 받아 주세요.</div>'); return; }
-    if(d.stage){ document.getElementById('stage').textContent='🎬 '+d.stage; addBubble('sys','🎬 '+d.stage); }
+    if(d.stage){ document.getElementById('stage').textContent=d.stage; addBubble('sys',d.stage); }
     var fb=d.feedback;
     if(fb){ var ms=fb.model_script||fb.scripts||[];
       var html='<div class="sec">점수</div><div class="score">'+esc(String(fb.score==null?'-':fb.score))+'</div>'
@@ -240,7 +240,7 @@
         +'<div class="sec">보완할 점</div><div class="ptext">'+esc(fb.weaknesses||'-')+'</div>';
       if(fb.breakdown) html+='<div class="sec">항목별 평가</div><div class="ptext">'+Object.keys(fb.breakdown).map(function(k){return esc(k)+': '+esc(fb.breakdown[k]);}).join('<br>')+'</div>';
       if(ms.length) html+='<div class="sec">모범 카톡 화법</div>'+scards(ms)+'<button class="copyall">모범화법 전체 복사</button>';
-      if(fb.compliance) html+='<div class="compl"><b>⚖ 준법 체크</b><br>'+esc(fb.compliance)+'</div>';
+      if(fb.compliance) html+='<div class="compl"><b>준법 체크</b><br>'+esc(fb.compliance)+'</div>';
       setPanel(html, ms); }
     else setPanel('<div class="rempty">고객 카톡에 설계사처럼 답해보세요. 답변하면 점수·피드백·모범화법이 표시됩니다.</div>');
     if(d.customer) addBubble('you', d.customer); }

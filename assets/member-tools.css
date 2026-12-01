@@ -1,0 +1,299 @@
+/* 질문 도구의 기존 입력 배치와 대화 영역을 유지한다. */
+body.intranet-light :is(.cl-hero,.it-hero,.coach-hero) h1 {
+  /* 제목 활자만 줄이고 그 아래 첫 질문의 시작선은 보존한다. */
+  --title-slot:calc(clamp(26px,3vw,34px) * 1.35);
+  min-height:var(--title-slot);
+  font-size:28px;
+  line-height:min(36px,var(--title-slot));
+  font-weight:600;
+  letter-spacing:-.02em;
+}
+
+body.intranet-light :is(.cl-status,.it-status) {
+  /* 폼 제목이 커진 만큼 아래 여백을 조절해 질문칸의 시작선을 지킨다. */
+  margin-bottom:calc(14px + var(--fs-h3) * 1.2 - 28px);
+}
+
+body.intranet-light :is(.cl-status,.it-status) li {
+  /* 기존 행의 글자 폭과 줄바꿈을 유지한다. 배경만 가운데 24px에 칠한다. */
+  position:relative;
+  isolation:isolate;
+  gap:10px;
+  padding:6px 12px;
+  line-height:1.75;
+  border-color:transparent;
+  background:transparent;
+}
+
+body.intranet-light :is(.cl-status,.it-status) li::before {
+  content:"";
+  position:absolute;
+  inset:6.25px 0;
+  z-index:-1;
+  border-radius:999px;
+  background:var(--tool-status-bg);
+}
+
+body.g-coach #coach-status {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:24px;
+  padding:2px 12px;
+  border-radius:999px;
+  font-size:14px;
+  line-height:20px;
+  font-weight:600;
+  background:var(--tool-status-bg);
+}
+
+:is(.cl-status,.it-status) .is-ok, body.g-coach #coach-status.is-ready {
+  color:var(--success);
+  --tool-status-bg:var(--success-soft);
+}
+
+:is(.cl-status,.it-status) .is-warn, body.g-coach #coach-status {
+  color:var(--wait);
+  --tool-status-bg:var(--wait-soft);
+}
+
+:is(.cl-status,.it-status) .is-bad {
+  color:var(--danger);
+  --tool-status-bg:var(--danger-soft);
+}
+
+body.intranet-light :is(.cl-status,.it-status) :is(.cl-dot,.it-dot),
+.g-coach #coach-status::before {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+  flex:none;
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) .pa-card {
+  border-color:var(--p7-line);
+  border-radius:12px;
+  box-shadow:none;
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) .pa-h3,
+body.g-coach .coach-app .rhead {
+  font-size:20px;
+  line-height:28px;
+  font-weight:600;
+  color:var(--p7-ink);
+}
+
+/* 두 열이 위아래로 접힐 때도 분석 제목이 차지하던 높이(64px)를 유지한다. */
+body.g-coach .coach-app .rhead { padding-bottom:17px; }
+
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.cl-q,.it-q,.it-select),
+body.g-coach .coach-app textarea {
+  border-color:var(--control-border);
+  border-radius:8px;
+  background:var(--p7-surface);
+  color:var(--p7-ink);
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.cl-chip,.it-chip,.g-btn),
+body.g-coach .coach-app :is(.chip,.ghost,.iconbtn,#send,.startbtn,.diagsubmit) {
+  border-radius:8px;
+  font-weight:600;
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) .g-btn--ghost,
+body.intranet-light :is(.cl-chip,.it-chip) {
+  background:var(--p7-surface);
+  color:var(--p7-ink);
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.g-btn--ghost,.it-chip,.cl-chip):hover {
+  background:var(--p7-bg);
+  color:var(--p7-green);
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap,.coach-app) :is(button,select,textarea):disabled {
+  opacity:1;
+  color:var(--disabled-fg);
+  background:var(--disabled-bg);
+  border-color:var(--p7-line);
+}
+
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.cl-answer,.it-answer) {
+  font-size:16px;
+  line-height:28px;
+}
+
+:is(.cl-answer,.it-answer) :is(p,ul,ol) { max-width:640px; }
+:is(.cl-answer,.it-answer) tr { height:48px; }
+
+body.intranet-light :is(.cl-cases,.it-manuals) { gap:0; }
+body.intranet-light :is(.cl-cases,.it-manuals) > li {
+  min-height:48px;
+  padding:12px 0;
+  border:0;
+  border-bottom:1px solid var(--p7-line);
+  border-radius:0;
+  background:transparent;
+}
+
+body.intranet-light :is(.cl-case-meta,.it-manual-meta) span {
+  padding:0;
+  border:0;
+  font-size:14px;
+  line-height:20px;
+  font-variant-numeric:tabular-nums;
+}
+
+body.intranet-light :is(.cl-orig,.it-orig,.it-sources) a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+}
+
+/* 접근 가능한 원래 파일 입력이 버튼 전체를 덮는다. 드롭은 행 전체에서 받는다. */
+body.intranet-light .cl-drop {
+  display:flex;
+  padding:0;
+  border:0;
+  background:transparent;
+  cursor:default;
+}
+
+body.intranet-light .cl-drop.is-drag { outline:2px dashed var(--p7-green); }
+.cl-picker {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding:8px 16px;
+  overflow:hidden;
+  border:1px solid var(--control-border);
+  border-radius:8px;
+  background:var(--p7-surface);
+  font-size:16px;
+  line-height:24px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.cl-picker:hover { background:var(--p7-bg); }
+.cl-picker:has(:focus-visible) { outline:2px solid var(--p7-green); outline-offset:2px; }
+.cl-picker:has(:disabled) { background:var(--disabled-bg); color:var(--disabled-fg); }
+body.intranet-light .cl-picker .cl-file {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+
+.cl-files:empty { display:none; }
+.cl-files li {
+  min-height:48px;
+  margin:0;
+  padding:8px 0;
+  border:0;
+  border-bottom:1px solid var(--p7-line);
+  border-radius:0;
+  background:transparent;
+}
+.cl-files li span, body.intranet-light .cl-upload .cl-hint {
+  font-size:14px;
+  line-height:20px;
+  font-variant-numeric:tabular-nums;
+}
+body.intranet-light .cl-upload .cl-hint { margin:8px 0 0; }
+body.intranet-light .cl-upload { margin:0 0 24px; }
+
+body.g-it .it-select { height:48px; }
+body.g-it .it-filters label { margin-bottom:2px; }
+
+/* 전산 질문 결과: 같은 문구의 메뉴 경로와 링크만 강조한다. */
+body.g-it .it-answer .it-menu-path {
+  display:block;
+  padding:0;
+  color:var(--p7-green);
+  background:none;
+  font-size:16px;
+  line-height:24px;
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+body.g-it .it-followups :is(a.it-chip,button[data-followup]) {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  border:0;
+  padding:8px 4px;
+  color:var(--p7-green);
+  background:transparent;
+}
+body.g-it #it-links a { text-decoration:underline; text-underline-offset:4px; }
+body.g-it #it-clarification button { border:1px solid var(--control-border); }
+
+/* 모드를 같은 자리에 두고 선택 여부는 밑줄로 표시한다. */
+body.g-coach .coach-app .seg {
+  background:transparent;
+  border-color:transparent;
+  border-radius:0;
+}
+body.g-coach .coach-app .seg button {
+  position:relative;
+  min-height:44px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--p7-muted);
+}
+body.g-coach .coach-app .seg button.act { color:var(--p7-green); }
+body.g-coach .coach-app .seg button.act::after {
+  content:"";
+  position:absolute;
+  inset:auto 8px 0;
+  border-bottom:2px solid currentColor;
+}
+body.g-coach .coach-status-row { align-items:center; }
+body.g-coach .coach-app :is(.chip,.ghost,.iconbtn) {
+  background:var(--p7-surface);
+  color:var(--p7-ink);
+  border-color:var(--control-border);
+}
+body.g-coach .coach-app .kb.sys {
+  background:transparent;
+  border-color:transparent;
+  color:var(--p7-muted);
+}
+body.g-coach .coach-app .diagform { background:var(--p7-surface); }
+body.g-coach .coach-app :is(.diagintro,.dq,.scard,.qsum) {
+  padding:0;
+  margin:0 0 24px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+body.g-coach .coach-app .dq label {
+  color:var(--p7-ink);
+  font-size:16px;
+  line-height:24px;
+  font-weight:600;
+}
+body.g-coach .coach-app .dq .ex { font-size:14px; line-height:20px; }
+body.g-coach .coach-app .dq.missing textarea { border-color:var(--danger); }
+body.g-coach .coach-app .copyall, body.g-coach .coach-app .startbtn {
+  background:var(--p7-surface);
+  color:var(--p7-green);
+  border:1px solid var(--control-border);
+}
+body.g-coach .coach-app :is(.ghost,.chip,.copyall,.startbtn):hover { background:var(--p7-bg); }
+body.g-coach .coach-app :is(#send,.diagsubmit):hover { background:var(--accent-hover); }
+@media (max-width:720px) {
+  body.intranet-light :is(.cl-hero,.it-hero,.coach-hero) h1 {
+    font-size:24px;
+    line-height:32px;
+  }
+}
