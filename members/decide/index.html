@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- 가입 승인/거절 확인 페이지. 메일 버튼 → 이 페이지 → [확인]을 눌러야 처리(메일 보안검사의 자동 열람으로 처리되는 것 방지). 비밀값 없음. -->
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-c+8likXqCRlwvY7HuAD4YXdZN+XNSox27y4e531o0bg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FIa1yZXO6zhuHQnFcQsThIbJErclpebfT2FBcZx1aqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>가입 승인 확인 · 프라임에셋 프리미엄</title>
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
@@ -170,6 +170,11 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
     });
     return;
   }
+  function showSingleAlready(final) {
+    if (final === "approved") showAlready("이미 승인된 신청입니다.");
+    else if (final === "rejected") showAlready("이미 거절된 신청입니다.");
+    else showAlready(ALREADY);
+  }
   if (!v.m || !v.a || !v.e || !v.s || !ACT[v.a]) { fail("링크가 올바르지 않습니다."); return; }
   (async () => {
     try {
@@ -180,7 +185,7 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
         go.textContent = "가입 " + ACT[r.action || v.a];
         if ((r.action || v.a) === "reject") go.classList.add("reject");
         go.hidden = false;
-      } else if (r.result === "already") showAlready(ALREADY);
+      } else if (r.result === "already") showSingleAlready(r.final);
       else fail(r.message || r.text || "처리할 수 없는 요청입니다. 링크가 만료됐을 수 있습니다.");
     } catch { fail("확인 중 오류가 났습니다."); }
   })();
@@ -190,7 +195,7 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
       const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...v, confirm: "1", format: "json" }) });
       const r = await readResult(res);
       go.hidden = true;
-      if (r.result === "already") showAlready(ALREADY);
+      if (r.result === "already") showSingleAlready(r.final);
       else if (res.ok && (r.result === "approved" || r.result === "rejected" || r.ok || (!r.result && !r.error))) {
         const done = r.result === "rejected" || v.a === "reject" ? "거절했습니다." : "승인했습니다.";
         q.textContent = done; q.className = "ok"; b.textContent = r.message || (r.text && r.text.length < 120 ? r.text : "");
@@ -201,7 +206,7 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
       try {
         const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...v, format: "json" })));
         go.hidden = true;
-        if (r2.result === "already") showAlready(ALREADY);
+        if (r2.result === "already") showSingleAlready(r2.final);
         else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "가입 " + ACT[v.a]; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
         else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
       } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
