@@ -275,7 +275,7 @@ body .art-locker-wrap :is(p,h3){margin:0}
 
 /* 2026-11-24 제목 줄 도구: 제목 … [주제 입력칸][요청] [작성글 노하우] [내 보관함]
    목록을 쓸 수 있는 상태(body.art-on)에서만 보이고, 글을 읽는 동안(body.art-reading)에는 숨긴다.
-   넓은 화면은 한 줄, 자리가 모자라면 제목 아래로 내려가고, 휴대폰(≤640px)은 입력칸 한 줄 → 안내 → 버튼 한 줄. */
+   휴대폰에서도 주제 입력칸과 보내는 버튼을 같은 줄에 둔다. */
 .art-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .art-hero-row{flex-wrap:wrap;align-items:flex-start}
 .art-hero-tools{display:none;flex:1 1 580px;min-width:0;align-items:flex-start;justify-content:flex-end;gap:8px;margin-top:3px}
@@ -283,6 +283,8 @@ body.art-on .art-hero-tools{display:flex}
 body.art-reading .art-hero-tools{display:none}
 body.art-page .art-hero-tools .g-btn{flex:none;white-space:nowrap}
 .art-topic{position:relative;flex:1 1 300px;max-width:456px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;margin:0}
+.art-field-label{color:var(--text);font-weight:600;font-size:15px;line-height:20px}
+.art-topic>.art-field-label{grid-column:1/-1}
 body.art-page .art-topic-in{width:100%;min-width:0;min-height:44px;margin:0;padding:9px 14px;font-size:16px;line-height:1.4;background:var(--bg-1);text-overflow:ellipsis}
 .art-topic[aria-busy="true"] .art-topic-in{color:var(--text-2)}
 .art-topic-note{grid-column:1/-1;display:grid;gap:2px;min-width:0}
@@ -328,20 +330,17 @@ body.art-page .art-guide-btn:hover{border-color:var(--accent);background:var(--a
 .art-guide-btn svg{flex:none}
 @media (max-width:640px){
   .art-hero-tools{flex-basis:100%;margin:4px 0 8px}
-  body.art-on:not(.art-reading) .art-hero-tools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
-  .art-topic{display:contents}
-  body.art-page .art-topic-in{grid-row:1;grid-column:1/-1}
-  .art-topic-note{grid-row:2;grid-column:1/-1;margin-top:-4px}
+  body.art-on:not(.art-reading) .art-hero-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .art-topic{grid-column:1/-1;max-width:none}
+  .art-guide-btn{justify-self:start}
+  .art-hero-tools .art-hero-link{justify-self:end}
   /* 안내 두 줄: 개인정보 안내 / 하루 3개 … [내 요청 n] */
   .art-topic-hint{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:0}
   .art-topic-hint>span:first-child{grid-column:1/-1}
   .art-topic-quota::before{display:none}
   .art-topic-quota{padding:2px 0}
-  .art-topic-send{grid-row:3;grid-column:1}
-  .art-guide-btn{grid-row:3;grid-column:2}
-  .art-hero-tools .art-hero-link{grid-row:3;grid-column:3}
   body.art-page .art-hero-tools .g-btn{min-width:0;padding:8px 13px;font-size:15px}
-  .art-topic-list{position:static;grid-row:4;grid-column:1/-1;box-shadow:none}
+  .art-topic-list{position:static;grid-column:1/-1;box-shadow:none}
   .art-topic-items{max-height:none}
 }
 @media (max-width:359px){

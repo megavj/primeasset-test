@@ -103,6 +103,7 @@ body.g-admin.intranet-light .adm-table :is(th,td), body.g-admin.intranet-light .
 }
 body.g-admin.intranet-light .adm-table thead th { background: var(--p7-bg); font-size: 14px; }
 body.g-admin.intranet-light .adm-table tr { height: 48px; }
+body.g-admin.intranet-light .adm-table tr[data-signup-state]:has(.adm-check input:checked) { background: var(--accent-soft); }
 body.g-admin.intranet-light .adm-table tbody tr:hover { background: var(--p7-bg); }
 body.g-admin.intranet-light .adm-table .adm-actions { gap: 12px; flex-wrap: wrap; }
 body.g-admin.intranet-light :is(.adm-check,label.adm-select-page) { min-width: 44px; min-height: 44px; }
@@ -148,4 +149,5 @@ body.g-admin.intranet-light :focus-visible { outline: 2px solid var(--p7-green);
   body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > br { display: none; }
   body.g-admin.intranet-light .adm-table-scroll:not(.adm-matrix) td > :is(.adm-input,.adm-actions,.adm-person) { justify-self: stretch; }
   body.g-admin.intranet-light .adm-table .adm-actions { gap: 8px; }
+  body.g-admin.intranet-light [data-signup-state] .adm-actions { gap: 12px; }
 }

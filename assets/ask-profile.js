@@ -210,7 +210,10 @@
       const feedback = stats.feedback || {};
       const samples = stats.responseSampleCount;
       const average = Number(samples) > 0 && stats.avgResponseMs != null ? duration(stats.avgResponseMs) : '집계 없음';
-      const list = recent.length ? el('ol', { class: 'ask-account-questions' }, recent.map((item, index) => recentQuestion(ctx, item, index))) : note('아직 질문 기록이 없습니다. 인트라넷에서 첫 질문을 남겨 보세요.');
+      const historyRows = recent.length ? [
+        note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'),
+        el('ol', { class: 'ask-account-questions' }, recent.map((item, index) => recentQuestion(ctx, item, index)))
+      ] : [note('아직 질문 기록이 없습니다. 인트라넷에서 첫 질문을 남겨 보세요.')];
       const details = el('details', { class: 'ask-profile-details' }, el('summary', {}, '상세 통계 펼쳐 보기'),
         metrics([['총 질문 수', knownCount(stats.total)], ['이번 달', knownCount(stats.month)], ['평균 응답 시간', average]]),
         note(samples == null ? '응답 시간 표본 수를 확인하지 못했습니다.' : '완료 중 응답 시간이 기록된 ' + count(samples) + '건 기준'),
@@ -225,8 +228,7 @@
         el('div', { class: 'ask-profile-section-heading' }, el('h3', {}, '최근 질문'),
           el('div', { class: 'ask-account-actions' }, button('기록 새로고침', () => loadStats(ctx, container)),
             el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기'))),
-        note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'), list,
-        details);
+        ...historyRows, details);
     } catch (error) {
       if (accessError(ctx, error)) return;
       container.replaceChildren(note(mask(error.message && /[가-힣]/.test(error.message) ? error.message : '내 질문 기록을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.')), button('다시 불러오기', () => loadStats(ctx, container)));
@@ -241,11 +243,11 @@
       root.removeAttribute('aria-busy'); root.classList.add('ask-account-stack');
       const pCard = profileCard(context); pCard.id = 'account-info';
       const qCard = card('내 AI 질문 기록', body); qCard.id = 'ask-history';
-      const panes = [['account-info', '계정정보', pCard], ['ask-history', 'AI질문기록', qCard]];
+      const panes = [['account-info', '계정 정보', pCard], ['ask-history', '질문 기록', qCard]];
       loadStats(context, body);
       // TASK-ART: 작성글모음에서 보관한 글(내 글 보관함). 쓸 수 없는 등급이고 보관한 글도 없으면 칸이 스스로 숨는다.
       if (window.PA_ART_LOCKER && context.profile.status === 'active') panes.push(['art-locker', '보관함', window.PA_ART_LOCKER.mount(context)]);
-      // 상단 탭(2026-11-10 대표 요청): 계정정보 / AI질문기록 / 보관함 — 누른 탭의 내용만 보인다. 주소 #해시로 바로 열기.
+      // 주소 해시와 선택한 탭에 맞는 내용만 보여준다.
       const tabs = el('div', { class: 'me-tabs', role: 'tablist', 'aria-label': '내 정보 메뉴' });
       const show = (id, push) => {
         const live = panes.filter(([, , n]) => n.isConnected);

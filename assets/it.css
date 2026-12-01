@@ -93,9 +93,11 @@
 .it-filters{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .it-filters label,.it-q-label{display:block;margin-bottom:6px;color:var(--text-2);font-size:15px}
 .it-select{width:100%;min-height:46px;padding:10px 12px;border-radius:var(--r-in);border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit}
-.it-select:focus-visible,.it-chip:focus-visible,.it-examples-box summary:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
-.it-examples-box{margin:0 0 18px}
-.it-examples-box summary{cursor:pointer;color:var(--gold-hi);min-height:40px;display:list-item;align-content:center}
+.it-select:focus-visible,.it-chip:focus-visible,.it-form summary:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
+.it-options{margin:16px 0 0;border-top:1px solid var(--line)}
+.it-options summary,.it-examples-box summary{cursor:pointer;color:var(--gold-hi);min-height:44px;display:list-item;align-content:center}
+#it-selected:not(:empty){margin-left:8px;color:var(--text-2);font-size:15px}
+#it-clarification:not(:empty){margin:0 0 14px}
 .it-examples-box .it-examples{margin:10px 0 0}
 .it-summary{font-size:19px;font-weight:600}
 .it-answer-meta{color:var(--gold-hi);font-size:15px;margin:0 0 12px}

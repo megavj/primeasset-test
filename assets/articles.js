@@ -142,7 +142,8 @@
     const back = S.back; S.back = null;
     let shownCount = back ? Math.max(PAGE, back.shown) : PAGE;
 
-    const search = el('input', { type: 'search', class: 'pa-in art-search', placeholder: '제목·내용·보험 종류로 찾기', 'aria-label': '글 찾기', value: f.q, enterkeyhint: 'search', autocomplete: 'off' });
+    const search = el('input', { id: 'art-search', type: 'search', class: 'pa-in art-search', placeholder: '제목·내용·보험 종류로 찾기', value: f.q, enterkeyhint: 'search', autocomplete: 'off' });
+    const searchLabel = el('label', { class: 'art-field-label', for: 'art-search' }, '글 찾기');
     const status = el('p', { class: 'art-count', role: 'status', 'aria-live': 'polite' });
     const reset = el('button', { type: 'button', class: 'art-reset', hidden: true, onclick: () => { f.q = ''; f.ins = ''; f.ch = ''; f.fresh = false; search.value = ''; savePref(); changed(); } }, '조건 지우기');
     const grid = el('div', { class: 'art-grid' });
@@ -225,7 +226,7 @@
     busy(false);
     S.view = 'list'; S.shown = () => shownCount;
     document.body.classList.remove('art-reading'); document.body.classList.add('art-on');   // art-on: 제목 옆 [내 보관함] 표시(쓸 수 있는 상태일 때만)
-    root.replaceChildren(el('div', { class: 'art-find' }, quotaBar(), search), filter,
+    root.replaceChildren(el('div', { class: 'art-find' }, quotaBar(), searchLabel, search), filter,
       el('div', { class: 'art-listbar' }, el('div', { class: 'art-listbar-left' }, status, reset)), grid,
       el('div', { class: 'art-more-wrap' }, more));
     window.scrollTo({ top: back ? back.scroll : 0, behavior: 'instant' });

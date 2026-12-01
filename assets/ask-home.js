@@ -71,7 +71,11 @@
       const thread = el('div', { class: 'pa-chat-thread', role: 'region', 'aria-label': '업무 질문 대화', tabindex: '0' });
       const welcome = el('div', { class: 'pa-chat-welcome' }, el('h2', {}, '무엇을 도와드릴까요?'));
       const examples = el('div', { class: 'pa-chat-examples', 'aria-label': '예시 질문' },
-        ...['실손의료비 청구에 필요한 서류는 무엇인가요?', '계약 전 알릴 의무를 설명해 주세요.', '보험금 청구 절차를 알려 주세요.'].map(text => el('button', { type: 'button', onclick: () => { q.value = text; resizeInput(); matchTools(); q.focus(); } }, text)));
+        ...[
+          ['실손 청구 서류', '실손의료비 청구에 필요한 서류는 무엇인가요?'],
+          ['계약 전 알릴 의무', '계약 전 알릴 의무를 설명해 주세요.'],
+          ['보험금 청구 절차', '보험금 청구 절차를 알려 주세요.']
+        ].map(([label, question]) => el('button', { type: 'button', onclick: () => { q.value = question; resizeInput(); matchTools(); q.focus(); } }, label)));
       const body = el('div', { class: 'pa-chat-body' }, welcome, thread);
       const needsResize = chat && !CSS.supports('field-sizing', 'content');
       function resizeInput() {

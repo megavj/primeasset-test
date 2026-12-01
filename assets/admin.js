@@ -59,7 +59,7 @@
   const gname = id => S.grades.find(g => g.id === id)?.name || '등급 없음';
   let askClient = null, sessionOwner;
   let tab = 'tasks', busy = false, dirty = false, ready = false, loadVersion = 0;
-  const filters = {members:{q:'',grade:'',status:'',page:1},pending:{q:'',complete:'',page:1},requests:{q:'',page:1},matrix:{q:'',grade:''},resources:{q:'',view:'list',open:null}};
+  const filters = {members:{q:'',grade:'',status:'',page:1},pending:{q:'',complete:'yes',page:1},requests:{q:'',page:1},matrix:{q:'',grade:''},resources:{q:'',view:'list',open:null}};
   const TABS = {tasks:['업무 요약','승인할 회원과 필요한 관리 업무를 한눈에 확인하세요.'],pending:['가입 승인','가입 정보를 확인하고 등급을 지정해 승인합니다.'],requests:['지난 요청','예전에 회원이 보낸 이용 요청 중 아직 정리하지 않은 것입니다. 이제 회원 화면에는 요청 버튼이 없습니다.'],members:['회원 관리','이름을 누르면 상세 창이 열리고, 여러 명을 고르면 등급 변경·정지·정지 풀기를 한 번에 할 수 있습니다.'],matrix:['메뉴 권한','등급마다 회원이 볼 수 있는 메뉴와 AI 질문 횟수를 정합니다.'],grades:['등급 관리','가입 기본 등급과 등급 이름·순서를 관리합니다.'],admins:['관리자 관리','관리자 권한은 회원 등급과 별도로 관리합니다.'],notice:['새 소식','인트라넷 상단에 표시할 한 줄 소식을 작성합니다.'],hits:['방문 합계','날짜별 방문·문의 클릭 현황'],resources:['메뉴 관리','회원 업무 도구 화면의 메뉴를 추가·수정·숨김·삭제하고, 지운 메뉴를 30일 안에 되살립니다.'],branches:['본부 관리','함께하는 본부의 번호·주소·표시 순서를 관리합니다.'],audit:['변경 기록','최근 변경 내역을 확인합니다.'],articles:['작성글모음','AI가 쓴 글의 남은 수·보관 기록을 보고, 필요 없는 글을 지웁니다.'],backup:['백업','회원과 권한표를 파일로 내려받습니다.']};
 
   const confirmAction = message => window.confirm(message);
@@ -193,6 +193,9 @@
   // 2026-11-19: 관리자가 이름·휴대폰·소속을 직접 넣은 신청도 승인할 수 있다. 개인정보 동의는 대신하지 않고, 회원이 첫 로그인 때 직접 체크한다.
   const adminFilled = m => { const P = window.PA_SIGNUP; return !!(P && m && m.status === 'pending' && !m.consent_at && P.validName(m.name) && P.validPhone(m.phone) && P.validBranch(m.branch, S.branches)); };
   const approvable = m => profileComplete(m) || adminFilled(m);
+  const signupBadge = (m, ready) => ready
+    ? badge(adminFilled(m) ? '관리자 입력' : '정보 입력 완료','active')
+    : badge('정보 미입력','incomplete');
   const unapprovedMembers = () => S.members.filter(m => ['pending','incomplete'].includes(m.status)).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
   const pendingMembers = () => unapprovedMembers().filter(m => m.status === 'pending' && approvable(m));
   const incompleteMembers = () => unapprovedMembers().filter(m => m.status === 'incomplete' || !approvable(m));
@@ -272,8 +275,8 @@
         card.classList.toggle('adm-button--stat-empty', value === 0);
         return card;
       };
-      const featured = el('div',{class:'adm-task-panel' + (pending.length ? '' : ' adm-task-panel--empty')},el('div',{class:'adm-panel-heading'},el('div',{},el('h3',{},pending.length ? `가입 승인 대기 ${num(pending.length)}명` : '가입 승인 대기를 모두 확인했습니다')),button('가입 승인 열기',() => go('pending'),pending.length ? 'primary' : 'secondary')),
-        pending.length ? el('div',{},el('p',{class:'adm-note',role:'status'},`가입 승인 대기 전체 ${num(pending.length)}명 · 현재 ${num(preview.length)}명 표시${pending.length > preview.length ? ` · 나머지 ${num(pending.length - preview.length)}명은 가입 승인 전체 목록에서 확인할 수 있습니다(첫 화면 최대 20명).` : ''}`),el('div',{class:'adm-task-list'},...preview.map(m => el('div',{class:'adm-task-row'},person(m),el('div',{class:'adm-task-meta'},profileComplete(m) ? badge('정보 입력 완료','active') : badge('정보 미입력','incomplete'),el('span',{class:'adm-note'},fmt(m.created_at)),button('검토',() => go('pending',{q:m.email || m.name}))))))) : el('p',{class:'adm-note'},'새 가입 신청이 도착하면 이곳에서 확인할 수 있습니다.'));
+      const featured = el('div',{class:'adm-task-panel' + (pending.length ? '' : ' adm-task-panel--empty')},el('div',{class:'adm-panel-heading'},el('div',{},el('h3',{},pending.length ? `가입 승인 대기 ${num(pending.length)}명` : '가입 승인 대기를 모두 확인했습니다')),button('대기 목록 보기',() => go('pending'),pending.length ? 'primary' : 'secondary')),
+        pending.length ? el('div',{},el('p',{class:'adm-note',role:'status'},`가입 승인 대기 전체 ${num(pending.length)}명 · 현재 ${num(preview.length)}명 표시${pending.length > preview.length ? ` · 나머지 ${num(pending.length - preview.length)}명은 가입 승인 전체 목록에서 확인할 수 있습니다(첫 화면 최대 20명).` : ''}`),el('div',{class:'adm-task-list'},...preview.map(m => el('div',{class:'adm-task-row'},person(m),el('div',{class:'adm-task-meta'},signupBadge(m,true),el('span',{class:'adm-note'},fmt(m.created_at)),button('검토',() => go('pending',{q:m.email || m.name}))))))) : el('p',{class:'adm-note'},'새 가입 신청이 도착하면 이곳에서 확인할 수 있습니다.'));
       return el('div',{class:'adm-stack adm-overview'},el('div',{class:'adm-stats'},stat('가입 승인 대기',pending.length,'pending','가입 정보를 확인하고 승인'),stat('사용 중인 회원',S.members.filter(m => m.status === 'active').length,'members',`전체 회원 ${num(S.members.length)}명`,{status:'active',q:'',grade:''}),stat('정보 미입력',incomplete.length,'pending','정보 입력 후 승인 가능',{complete:'no'})),featured,incomplete.length ? el('section',{class:'adm-panel'},el('h3',{},`정보 미입력 ${num(incomplete.length)}명`),el('p',{class:'adm-note'},'가입 정보를 아직 완료하지 않은 계정입니다. 승인 대기 인원에 포함하지 않으며 승인할 수 없습니다.'),button('미입력 계정 보기',() => go('pending',{complete:'no'}))) : null,
         // TASK-ADM: 회원 요청 버튼을 없앴으므로 요청 카드 대신, 예전 요청이 남아 있을 때만 정리 안내를 보여 준다.
         S.requests.length ? el('p',{class:'adm-callout'},`정리하지 않은 지난 이용 요청 ${num(S.requests.length)}건이 남아 있습니다. `,button('지난 요청 정리',() => go('requests'))) : null,
@@ -298,20 +301,36 @@
         const list = allMembers.filter(m => matches(f.q,m.name,m.branch,m.email,m.phone) && (!f.complete || (f.complete === 'yes') === canApprove(m)));
         const paging = pager(list,f,() => {selected.clear();draw();});
         const slice = pageRows(list,f), eligible = slice.filter(canApprove);
-        const all = check('현재 페이지 승인 가능한 회원 모두 선택',eligible.length > 0 && eligible.every(m => selected.has(m.id)),e => { eligible.forEach(m => e.target.checked ? selected.add(m.id) : selected.delete(m.id)); draw(); });
-        all.querySelector('input').disabled = !eligible.length;
+        const all = el('input',{type:'checkbox','aria-label':'현재 페이지 승인 가능한 회원 모두 선택',disabled:!eligible.length});
+        const syncSelection = () => {
+          all.checked = eligible.length > 0 && selected.size === eligible.length;
+          all.indeterminate = selected.size > 0 && selected.size < eligible.length;
+          sync();
+        };
+        all.addEventListener('change',() => {
+          for (const m of eligible) {
+            if (all.checked) selected.add(m.id);
+            else selected.delete(m.id);
+          }
+          for (const box of body.querySelectorAll('[data-signup-state="ready"] input[type="checkbox"]')) box.checked = all.checked;
+          syncSelection();
+        });
         const shown = list.length ? `${num((f.page - 1) * 20 + 1)}~${num((f.page - 1) * 20 + slice.length)}번째` : '0명';
         const countNote = `가입 승인 대기 ${num(pending.length)}명 · 정보 미입력 ${num(incomplete.length)}명(정보 직접 입력 후 승인 가능) · 검색·필터 결과 ${num(list.length)}명 · 현재 ${shown} 표시`;
-        body.replaceChildren(el('p',{class:'adm-note',role:'status'},countNote),list.length ? el('div',{class:'adm-select-page'},all,el('span',{},'현재 페이지 승인 가능한 회원 선택')) : el('span'),list.length ? table(['선택','가입 정보','가입일·정보 입력','승인 등급','처리'],slice.map(m => {
+        body.replaceChildren(el('p',{class:'adm-note',role:'status'},countNote),list.length ? el('label',{class:'adm-select-page'},all,el('span',{},'현재 페이지 승인 가능한 회원 선택')) : el('span'),list.length ? table(['선택','가입 정보','가입일·정보 입력','승인 등급','처리'],slice.map(m => {
           const eligibleMember = canApprove(m);
           const gs = filter(gradeSelect(`${m.name || m.email} 승인 등급`,rowGrades.get(m.id) ?? defaultGrade()));
           gs.disabled = !eligibleMember;
           gs.addEventListener('change',()=>rowGrades.set(m.id,gs.value));
-          const selection = check(`${m.name || m.email} 선택`,selected.has(m.id),e => {e.target.checked ? selected.add(m.id) : selected.delete(m.id);sync();all.querySelector('input').checked = eligible.length > 0 && eligible.every(x => selected.has(x.id));});
+          const selection = check(`${m.name || m.email} 선택`,selected.has(m.id),e => {
+            if (e.target.checked) selected.add(m.id);
+            else selected.delete(m.id);
+            syncSelection();
+          });
           selection.querySelector('input').disabled = !eligibleMember;
-          return el('tr',{'data-signup-state':eligibleMember ? 'ready' : 'incomplete'},el('td',{},selection),el('td',{},person(m)),el('td',{},el('span',{},fmt(m.created_at)),el('br'),badge(eligibleMember ? (adminFilled(m) ? '관리자 입력' : '정보 입력 완료') : '정보 미입력', eligibleMember ? 'active' : 'incomplete'),adminFilled(m) ? el('small',{class:'adm-note'},'개인정보 동의는 회원이 첫 로그인 때 직접 체크') : !eligibleMember ? el('small',{class:'adm-note'},'본인 입력을 기다리거나 [정보 직접 입력]') : null),el('td',{},gs),el('td',{},el('div',{class:'adm-actions'},button('승인',() => { if (!canApprove(m)) return toast('정보 미입력 계정은 승인할 수 없습니다.',true); if (confirmAction(`${m.name || m.email} (${m.email || m.id}) 님을 ${gname(+gs.value)} 등급으로 가입 승인할까요?\n변경 범위: 승인 대기 → 사용 중, 선택한 등급 적용`)) mutate(() => checkedUpdate(m.id,{status:'active',grade_id:+gs.value},true),'가입을 승인했습니다.'); },'primary',{disabled:!eligibleMember || !S.grades.length}),m.status === 'pending' && !profileComplete(m) ? button(adminFilled(m) ? '입력 정보 고치기' : '정보 직접 입력',() => fillSignup(m),'secondary') : null,m.status === 'pending' ? button('거절',() => { if (confirmAction(`${m.name || m.email} 님의 가입을 거절하고 계정을 삭제할까요? 이 작업은 되돌릴 수 없습니다.`)) mutate(() => sb.rpc('reject_member',{p_id:m.id}),'가입을 거절했습니다.'); },'danger') : null)));
+          return el('tr',{'data-signup-state':eligibleMember ? 'ready' : 'incomplete'},el('td',{},selection),el('td',{},person(m)),el('td',{},el('span',{},fmt(m.created_at)),el('br'),signupBadge(m,eligibleMember),adminFilled(m) ? el('small',{class:'adm-note'},'개인정보 동의는 회원이 첫 로그인 때 직접 체크') : !eligibleMember ? el('small',{class:'adm-note'},'본인 입력을 기다리거나 [정보 직접 입력]') : null),el('td',{},gs),el('td',{},el('div',{class:'adm-actions'},button('승인',() => { if (!canApprove(m)) return toast('정보 미입력 계정은 승인할 수 없습니다.',true); if (confirmAction(`${m.name || m.email} (${m.email || m.id}) 님을 ${gname(+gs.value)} 등급으로 가입 승인할까요?\n변경 범위: 승인 대기 → 사용 중, 선택한 등급 적용`)) mutate(() => checkedUpdate(m.id,{status:'active',grade_id:+gs.value},true),'가입을 승인했습니다.'); },'primary',{disabled:!eligibleMember || !S.grades.length}),m.status === 'pending' && !profileComplete(m) ? button(adminFilled(m) ? '입력 정보 고치기' : '정보 직접 입력',() => fillSignup(m),'secondary') : null,m.status === 'pending' ? button('거절',() => { if (confirmAction(`${m.name || m.email} 님의 가입을 거절하고 계정을 삭제할까요? 이 작업은 되돌릴 수 없습니다.`)) mutate(() => sb.rpc('reject_member',{p_id:m.id}),'가입을 거절했습니다.'); },'danger') : null)));
         }),'가입 승인 및 정보 미입력 계정') : empty('조건에 맞는 계정이 없습니다','검색어나 정보 입력 필터를 확인해 주세요.'),paging);
-        sync();
+        syncSelection();
       };
       q.addEventListener('input',() => { f.q = q.value; f.page = 1; selected.clear(); draw(); }); complete.addEventListener('change',() => {f.complete = complete.value;f.page = 1;selected.clear();draw();});
       draw();

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/assets/glass.css?v=16">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=20261106-t44">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=20261106-t40">
-<link rel="stylesheet" href="/assets/articles.css?v=20261124-geumso">
+<link rel="stylesheet" href="/assets/articles.css?v=20261202-p11">
 <link rel="stylesheet" href="/assets/articles-guide.css?v=20261124-guide1">
 <link rel="stylesheet" href="/assets/intranet-workspace.css?v=20261118-intranet1">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=20261201-p7">
@@ -37,8 +37,8 @@
       <!-- 2026-11-24 이사님: [내 보관함] 왼쪽에 주제 입력칸 + [작성글 노하우]. 목록을 쓸 수 있는 상태(body.art-on)에서만 보이고, 글을 읽는 동안에는 숨긴다 -->
       <div class="art-hero-tools">
         <form class="art-topic" id="art-topic" novalidate>
-          <label class="art-sr" for="art-topic-in">원하는 게시글 주제</label>
-          <input class="pa-in art-topic-in" id="art-topic-in" type="text" maxlength="80" placeholder="원하는 게시글" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="art-topic-hint art-topic-msg">
+          <label class="art-field-label" for="art-topic-in">원하는 게시글 주제</label>
+          <input class="pa-in art-topic-in" id="art-topic-in" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="art-topic-hint art-topic-msg">
           <button class="g-btn g-btn--pri g-btn--sm art-topic-send" id="art-topic-send" type="submit">주제 요청</button>
           <div class="art-topic-note">
             <p class="art-topic-hint" id="art-topic-hint"><span>고객 이름·연락처는 적지 마세요</span><span class="art-topic-quota">요청 하루 3개<span id="art-topic-left"></span></span><button class="art-topic-mine" id="art-topic-mine" type="button" aria-expanded="false" aria-controls="art-topic-list" hidden>내 요청 <b id="art-topic-count">0</b></button></p>
@@ -50,7 +50,7 @@
         <a class="g-btn g-btn--ghost g-btn--sm art-hero-link" href="/members/me/#art-locker">내 보관함</a>
       </div>
     </div>
-    <p class="art-lead">마음에 드는 글은 <b>보관</b>을 누르면 <b>내 정보</b>에서 볼 수 있습니다.</p>
+    <p class="art-lead"><b>보관</b>하면 <b>내 정보의 보관함</b>으로 옮겨지고 다른 설계사 목록에서는 사라집니다.</p>
     <p class="geumso" role="note">블로그·카페·SNS처럼 불특정 다수에게 공개하는 자료는 반드시 금소법(금융소비자보호법) 심의를 받은 뒤 게시하세요.</p>
   </header>
   <div id="art-app" aria-busy="true"><div class="pa-card art-gate" role="status">불러오는 중…</div></div>
@@ -63,7 +63,7 @@
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/auth-config.js?v=2" defer></script>
 <script src="/assets/articles-core.js?v=20261124-geumso2" defer></script>
-<script src="/assets/articles.js?v=20261201-p8" defer></script>
+<script src="/assets/articles.js?v=20261202-p11" defer></script>
 <script src="/assets/articles-topics.js?v=20261124-guide1" defer></script>
 <script src="/assets/articles-guide.js?v=20261124-geumso2" defer></script>
 <script src="/assets/site-nav.js?v=20261124-signup2" defer></script>

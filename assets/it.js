@@ -15,6 +15,9 @@
 
   function gate(html) { const panel = $('it-gate'); panel.hidden = false; $('it-gate-msg').innerHTML = html; $('it-app').hidden = true; if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
   function formMsg(t) { $('it-form-msg').textContent = t || ''; }
+  function showSelection() {
+    $('it-selected').textContent = [$('it-insurer').value, $('it-task').value].filter(Boolean).join(' · ');
+  }
 
   function clearSession() {
     S.me = null; S.answer = ''; setBusy(false);
@@ -98,6 +101,7 @@
     if (!q) { formMsg('막힌 내용을 입력해 주세요.'); $('it-q').focus(); return; }
     if (q.length > 800) { formMsg('질문은 800자 이내로 적어 주세요.'); $('it-q').focus(); return; }
     S.lastQuestion = q; S.lastInsurer = $('it-insurer').value; S.lastTask = $('it-task').value;
+    showSelection();
     const generation = S.guard.current();
     setBusy(true);
     try {
@@ -239,8 +243,16 @@
 
   /* ---------- 연결 ---------- */
   $('it-form').addEventListener('submit', ask);
+  $('it-options').addEventListener('change', showSelection);
+  // 뒤로 가기 등 브라우저가 복원한 선택도 접힌 제목에 표시한다.
+  window.addEventListener('pageshow', showSelection);
   $('it-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!S.busy) $('it-form').requestSubmit(); } });
-  $('it-clear').addEventListener('click', () => { if (S.busy) return; $('it-q').value = ''; $('it-insurer').value = ''; $('it-task').value = ''; formMsg(''); $('it-result').hidden = true; $('it-q').focus(); });
+  $('it-clear').addEventListener('click', () => {
+    if (S.busy) return;
+    $('it-q').value = ''; $('it-insurer').value = ''; $('it-task').value = '';
+    showSelection(); $('it-options').open = false;
+    formMsg(''); $('it-result').hidden = true; $('it-q').focus();
+  });
   document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => { if (S.busy) return; $('it-q').value = b.dataset.example; $('it-q').focus(); }));
   $('it-copy').addEventListener('click', copyAnswer);
   $('it-followups').addEventListener('click', (ev) => {
