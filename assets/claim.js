@@ -42,6 +42,8 @@
     try { session = await S.guard.initialize(); } catch (e) { session = null; }
     if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
     const generation = S.guard.current();
+    // 프로필과 함께 요청하되, 가입·승인 안내를 결정하기 전에는 GAS 결과를 화면에 반영하지 않는다.
+    const whoami = api('whoami', {}, generation).then(me => ({ me }), error => ({ error }));
     let prof = null;
     try {
       // resolveProfile도 같은 본부 목록 요청을 사용한다.
@@ -57,8 +59,14 @@
       return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
     }
     legacyLink(generation);
-    try { const me = await api('whoami', {}, generation); S.guard.check(generation); S.me = me; }
-    catch (e) { if (e.code !== 'stale_session') gate(esc(e.message)); return; }
+    const result = await whoami;
+    if (generation !== S.guard.current()) return;
+    if ('error' in result) {
+      const error = result.error;
+      if (!error || error.code !== 'stale_session') gate(esc(error && error.message || '답변기에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+      return;
+    }
+    S.me = result.me;
     $('cl-gate').hidden = true;
     $('cl-app').disabled = false;
     $('cl-app').setAttribute('aria-busy', 'false');
