@@ -8,6 +8,7 @@
   const sessionKey = /^sb-[a-z0-9]+-auth-token$/;
   const path = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '') || '/';
   const isMembers = path === '/members';
+  const sdkMenu = path === '/members/claim' || path === '/members/me';
   const kakao = '<svg class="g-kakao-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#F5D75F" d="M12 3C6.48 3 2 6.47 2 10.75c0 2.75 1.85 5.17 4.65 6.54l-1.02 3.76c-.09.33.29.59.57.4l4.48-2.98c.43.04.87.06 1.32.06 5.52 0 10-3.48 10-7.78S17.52 3 12 3Z"/></svg>';
   const link = (key, href, label, extra = '') => '<a data-nav-key="' + key + '" href="' + href + '" ' + extra + '>' + label + '</a>';
   header.innerHTML = '<div class="g-bar pa-nav-bar">' +
@@ -134,7 +135,7 @@
     return response.json();
   }
   async function checkRole() {
-    if (!session || !config.url || !config.anonKey) return;
+    if (!session || !config.url || !config.anonKey || (sdkMenu && !window.PA_SB)) return;
     const token = session.access_token;
     if (roleToken === token && Date.now() - roleTime < 60000) return;
     roleToken = token; roleTime = Date.now();
@@ -142,7 +143,7 @@
     try {
       let data;
       if (window.PA_SB) {
-        const response = await window.PA_SB.rpc('my_profile');
+        const response = sdkMenu ? await window.PA_SIGNUP.readProfile(window.PA_SB, session) : await window.PA_SB.rpc('my_profile');
         if (response.error) throw response.error;
         data = response.data;
       } else {
@@ -168,14 +169,24 @@
     session = next;
     render();
     // SDK auth callbacks hold the auth lock; role lookup must run after that callback returns.
-    setTimeout(checkRole, 0);
+    const epoch = roleEpoch;
+    setTimeout(() => { if (!sdkMenu || epoch === roleEpoch) checkRole(); }, 0);
   }
   function bindAuth() {
     const sb = window.PA_SB;
     if (!sb || authClient === sb) return;
     authClient = sb;
     sb.auth.onAuthStateChange((event, next) => {
-      if (['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) setSession(next);
+      if (!['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) return;
+      if (!sdkMenu) { setSession(next); return; }
+      // bindAuth를 호출한 refresh가 이미 SDK의 최초 세션을 확인한다.
+      if (event === 'INITIAL_SESSION') return;
+      sdkRead = null;
+      if (!next || (session && next.access_token !== session.access_token)) {
+        window.PA_SIGNUP.forgetProfileRead();
+        setSession(null);
+      }
+      if (next) setTimeout(refresh, 0);
     });
   }
   // 이사 지시 2026-11-03: 메인에서 로그인하면 모든 페이지에서 로그인 유지. 만료된 출입증은 SDK로 자동 갱신(실패 시 로그아웃 표시).
@@ -186,7 +197,28 @@
     renewing = true;
     clientForLogout().then(sb => sb.auth.getSession()).catch(() => {}).finally(() => { renewing = false; });
   }
-  function refresh() { bindAuth(); const s = readSession(); setSession(s); renewIfNeeded(s); }
+  let sdkRead = null;
+  async function refresh() {
+    bindAuth();
+    if (!sdkMenu) {
+      const s = readSession(); setSession(s); renewIfNeeded(s);
+      return;
+    }
+    // 두 화면의 메뉴는 저장소에 남은 토큰으로 회원 조회를 시작하지 않는다.
+    if (!window.PA_SB) { setSession(null); return; }
+    if (sdkRead) return;
+    const read = {};
+    sdkRead = read;
+    let current = null;
+    try {
+      const result = await window.PA_SB.auth.getSession();
+      if (!result.error) current = result.data.session;
+    } catch (_) { /* 실패하면 비회원 메뉴 유지 */ }
+    if (read === sdkRead) {
+      sdkRead = null;
+      setSession(current);
+    }
+  }
   function closeMenu(focus) {
     const restoreFocus = focus || menu.contains(document.activeElement);
     header.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false');
@@ -204,7 +236,11 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && header.classList.contains('is-open')) closeMenu(true); });
   document.addEventListener('click', event => { if (!header.contains(event.target)) closeMenu(false); });
   window.addEventListener('hashchange', render);
-  window.addEventListener('pa:profile', () => { roleToken = ''; refresh(); }); // 가입정보 저장 직후 메뉴 갱신
+  window.addEventListener('pa:profile', () => {
+    roleToken = ''; roleEpoch++;
+    if (sdkMenu) { sdkRead = null; window.PA_SIGNUP.forgetProfileRead(); }
+    refresh();
+  }); // 가입정보 저장 직후 메뉴 갱신
   window.addEventListener('storage', event => { if (event.key === null || sessionKey.test(event.key || '')) refresh(); });
   window.addEventListener('pageshow', refresh);
   window.addEventListener('focus', refresh);

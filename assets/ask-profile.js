@@ -198,7 +198,8 @@
     if (ctx.profile.status !== 'active') { container.replaceChildren(note('AI 질문 기록은 가입 승인이 완료되면 확인할 수 있습니다.')); return; }
     container.setAttribute('aria-busy', 'true'); container.replaceChildren(note('내 질문 기록을 불러오는 중…'));
     try {
-      await ctx.verify();
+      // 연결한 계정에 묶인 Ask 클라이언트가 요청 직전 현재 세션과 토큰을 확인한다.
+      ctx.check();
       const response = await ctx.client.request('askMyStats', {});
       ctx.check();
       const stats = response.stats;
@@ -251,6 +252,7 @@
       const tabs = el('div', { class: 'me-tabs', role: 'tablist', 'aria-label': '내 정보 메뉴' });
       const show = (id, push) => {
         const live = panes.filter(([, , n]) => n.isConnected);
+        if (!live.length) return;
         if (!live.some(([k]) => k === id)) id = live[0][0];
         panes.forEach(([k, , n]) => { n.hidden = k !== id; });
         tabs.querySelectorAll('[role=tab]').forEach((b) => { const on = b.dataset.pane === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });

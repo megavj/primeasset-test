@@ -56,17 +56,23 @@
       gate(root, '로그인 정보가 바뀌었습니다', '다른 계정의 정보가 남지 않도록 화면을 비웠습니다. 다시 로그인한 뒤 열어 주세요.');
     }
     const subscription = sb.auth.onAuthStateChange((event, next) => {
-      if (owner === undefined || event === 'INITIAL_SESSION') return;
+      if (event === 'INITIAL_SESSION') return;
       const nextOwner = next && next.user ? next.user.id : null;
-      if (nextOwner !== owner) invalidate();
+      if (owner === undefined) owner = nextOwner;
+      else if (nextOwner !== owner) invalidate();
     }).data.subscription;
     try {
     const response = await sb.auth.getSession();
     if (response.error) throw new Error('로그인 상태를 확인하지 못했습니다. 연결을 확인해 주세요.');
     const session = response.data && response.data.session;
-    owner = session && session.user ? session.user.id : null;
+    const readOwner = session && session.user ? session.user.id : null;
+    if (owner !== undefined && owner !== readOwner) invalidate();
+    if (stale) { subscription.unsubscribe(); return null; }
+    owner = readOwner;
     if (!session) { subscription.unsubscribe(); gate(root, '로그인이 필요합니다', '설계사 인트라넷에 로그인하면 내 정보와 AI 질문 기록을 확인할 수 있습니다.'); return null; }
-    const profileResponse = await sb.rpc('my_profile');
+    // 본부 목록은 회원 등급과 독립적이다. resolveProfile은 같은 목록 요청을 재사용한다.
+    const profileRead = admin ? sb.rpc('my_profile') : signup.readProfile(sb, session);
+    const [profileResponse] = await Promise.all([profileRead, signup.loadBranches(sb)]);
     check();
     if (profileResponse.error) throw new Error('회원 정보를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.');
     const profile = await signup.resolveProfile(sb, profileResponse.data && profileResponse.data[0], session);
@@ -76,7 +82,7 @@
       subscription.unsubscribe(); gate(root, '관리자만 볼 수 있습니다', 'AI 질문 전체 통계는 승인된 관리자 계정에서만 확인할 수 있습니다.'); return null;
     }
     document.body.classList.add('pa-logged');
-    client = window.PA_ASK.create(sb);
+    client = window.PA_ASK.create(sb, owner);
     return { sb, session, profile, client, check,
       async verify() {
         check();

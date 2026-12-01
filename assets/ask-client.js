@@ -19,8 +19,8 @@
   }
   window.PA_ASK = Object.freeze({
     maskResidentId,
-    create(sb) {
-      let owner, closed = false;
+    create(sb, expectedOwner) {
+      let owner = expectedOwner, closed = false;
       const active = new Set();
       const auth = sb.auth.onAuthStateChange((event, session) => {
         if (owner !== undefined && (session && session.user ? session.user.id : null) !== owner) {

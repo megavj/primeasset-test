@@ -11,7 +11,15 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function gate(html) { const panel = $('cl-gate'); panel.hidden = false; $('cl-gate-msg').innerHTML = html; $('cl-app').hidden = true; if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
+  function gate(html) {
+    S.me = null;
+    $('cl-app').disabled = true;
+    $('cl-app').hidden = true;
+    const panel = $('cl-gate');
+    panel.hidden = false;
+    $('cl-gate-msg').innerHTML = html;
+    if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide());
+  }
   function formMsg(t) { $('cl-form-msg').textContent = t || ''; }
 
   function clearSession() {
@@ -35,7 +43,14 @@
     if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
     const generation = S.guard.current();
     let prof = null;
-    try { const r = await S.sb.rpc('my_profile'); if (r.error) throw r.error; S.guard.check(generation); prof = await window.PA_SIGNUP.resolveProfile(S.sb, r.data && r.data[0], session); S.guard.check(generation); }
+    try {
+      // resolveProfile도 같은 본부 목록 요청을 사용한다.
+      const [r] = await Promise.all([window.PA_SIGNUP.readProfile(S.sb, session), window.PA_SIGNUP.loadBranches(S.sb)]);
+      if (r.error) throw r.error;
+      S.guard.check(generation);
+      prof = await window.PA_SIGNUP.resolveProfile(S.sb, r.data && r.data[0], session);
+      S.guard.check(generation);
+    }
     catch (e) { if (generation === S.guard.current()) gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
     if (!window.PA_SIGNUP.complete(prof)) return gate('가입 정보를 먼저 입력해 주세요. 이름·휴대폰·소속 본부와 개인정보 동의를 완료해야 가입 신청이 접수됩니다. <a href="/members/#signup">가입 정보 입력</a>');
     if (!prof || prof.status !== 'active') {
@@ -45,7 +60,8 @@
     try { const me = await api('whoami', {}, generation); S.guard.check(generation); S.me = me; }
     catch (e) { if (e.code !== 'stale_session') gate(esc(e.message)); return; }
     $('cl-gate').hidden = true;
-    $('cl-app').hidden = false;
+    $('cl-app').disabled = false;
+    $('cl-app').setAttribute('aria-busy', 'false');
     renderStatus(S.me);
     if (S.me.user && S.me.user.admin) $('cl-admin').hidden = false;
     if (S.me.caution) $('cl-caution').textContent = S.me.caution;
@@ -91,7 +107,7 @@
   /* ---------- 질문 ---------- */
   async function ask(ev) {
     ev.preventDefault();
-    if (S.busy) return;
+    if (S.busy || !S.me) return;
     const q = $('cl-q').value.trim();
     formMsg('');
     if (!S.files.length && !q) { formMsg('질문을 입력하거나 서류를 첨부해 주세요.'); $('cl-q').focus(); return; }
@@ -223,7 +239,7 @@
 
   /* ---------- 서류(원본과 같은 제한) ---------- */
   function addFiles(list) {
-    if (S.busy) return;
+    if (S.busy || !S.me) return;
     const incoming = Array.from(list || []); const msgs = [];
     const previousLength = S.files.length;
     for (const f of incoming) {
@@ -244,6 +260,7 @@
   /* ---------- 관리자 ---------- */
   const yes = (v) => (v ? '있음' : '없음');
   async function loadAdmin() {
+    if (!S.me || !S.me.user || !S.me.user.admin) return;
     const generation = S.guard.current();
     const box = $('cl-admin-body');
     box.innerHTML = '<p class="cl-hint">불러오는 중…</p>';
@@ -266,6 +283,7 @@
     } catch (e) { if (generation !== S.guard.current()) return; box.innerHTML = '<p class="cl-hint">' + esc(e.message) + '</p>'; }
   }
   async function adminAction(id) {
+    if (!S.me || !S.me.user || !S.me.user.admin) return;
     const out = $('cl-admin-msg');
     try {
       if (id === 'cl-model-save') { await api('adminSave', { answerModel: $('cl-model').value }); out.textContent = '저장했어요.'; }

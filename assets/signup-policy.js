@@ -5,6 +5,20 @@
   // assets/branches.js와 같은 기존 본부 목록. DB를 읽지 못했을 때만 사용합니다.
   const FALLBACK = ['188', '227', '236', '242', '246', '249', '254', '255', '285', '308', '320', '338', '345', '346', '350', '364', '375', '379', '384'];
   let branches = FALLBACK.map(no => ({ no })), branchRequest = null;
+  // 같은 화면에서 동시에 요청한 본인 프로필만 공유한다. 성공·실패 후에는 다시 조회한다.
+  let pendingProfile = null;
+  function forgetProfileRead() { pendingProfile = null; }
+  function readProfile(sb, session) {
+    const token = session.access_token;
+    if (pendingProfile && pendingProfile.sb === sb && pendingProfile.token === token) return pendingProfile.promise;
+    const query = sb.rpc('my_profile').setHeader('Authorization', 'Bearer ' + token);
+    // PostgrestBuilder는 여러 번 await하면 여러 번 전송한다. 한 번 만든 Promise를 공유한다.
+    const promise = Promise.resolve(query).finally(() => {
+      if (pendingProfile && pendingProfile.promise === promise) forgetProfileRead();
+    });
+    pendingProfile = { sb, token, promise };
+    return promise;
+  }
   const digits = value => String(value || '').replace(/\D/g, '');
   const validName = value => Array.from(String(value || '').trim()).length >= 2;
   const validPhone = value => /^010\d{8}$/.test(digits(value));
@@ -80,5 +94,5 @@
     });
     section.append(steps); return section;
   }
-  window.PA_SIGNUP = { validName, validPhone, validBranch, complete, loadBranches, resolveProfile, fillBranches, guide };
+  window.PA_SIGNUP = { validName, validPhone, validBranch, complete, loadBranches, readProfile, forgetProfileRead, resolveProfile, fillBranches, guide };
 })();

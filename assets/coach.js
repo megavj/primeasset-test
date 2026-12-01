@@ -150,12 +150,12 @@
   function reset(){
     draft=drafts[MODE]={messages:[], files:[], filePending:0, busy:false, sessionId:newSid()};
     input.value=''; input.style.removeProperty('height'); renderAttach(); updateControls(); kchat.replaceChildren();
-    if(MODE==='coach'){ addBubble('sys','상황을 질문하거나 실제 상담 내용(PDF·이미지·텍스트)을 첨부하세요.\n추천 멘트는 왼쪽 카톡으로, 상세 분석·코칭은 오른쪽에 표시됩니다.');
+    if(MODE==='coach'){ addBubble('sys','상황을 질문하거나 실제 상담 내용(PDF·이미지·텍스트)을 첨부하세요.\n추천 멘트는 대화창에서, 자세한 피드백은 ‘분석 · 코칭’에서 확인하세요.');
       rwrap.innerHTML='<div class="rempty">질문하면 분석·코칭이 여기에 표시됩니다.</div>'; }
     else if(MODE==='roleplay'){ document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다'; addBubble('sys','상담연습 모드\n위 "상담시작"을 누르면 무작위 고객이 카톡을 보냅니다.\n설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
       rwrap.innerHTML='<div class="rempty">답변하면 점수·피드백·모범 카톡화법이 여기에 표시됩니다.</div>'; }
     else{ clearDiagnostic(); document.getElementById('diagSubmit').textContent='진단 결과 보기';
-      rwrap.innerHTML='<div class="rempty">왼쪽 핵심 6문항을 작성하고 진단 결과 보기를 누르면 총점·강점·보완점·7일 실행과제를 보여드립니다.</div>'; }
+      rwrap.innerHTML='<div class="rempty">핵심 6문항에 답한 뒤 ‘진단 결과 보기’를 누르면 총점·강점·보완점·7일 실행과제를 확인할 수 있습니다.</div>'; }
   }
 
   // 버블

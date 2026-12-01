@@ -6,11 +6,15 @@
     let epoch = 0, uid, active = new Set();
     function stale() { const e = new Error('로그인 정보가 바뀌었습니다. 화면을 다시 열어 주세요.'); e.code = 'stale_session'; return e; }
     function check(expected) { if (expected !== epoch) throw stale(); }
-    function changed(next) {
-      if (uid === undefined || next === uid) return;
-      uid = next; epoch++;
+    function invalidate() {
+      epoch++;
       active.forEach((c) => c.abort()); active.clear();
       onChange();
+    }
+    function changed(next) {
+      const previous = uid;
+      uid = next;
+      if (previous !== undefined && previous !== next) invalidate();
     }
     sb.auth.onAuthStateChange((event, session) => {
       if (event !== 'INITIAL_SESSION') changed(session && session.user ? session.user.id : null);
@@ -18,8 +22,12 @@
     return {
       current: () => epoch, check,
       async initialize() {
+        const generation = epoch;
         const r = await sb.auth.getSession(), session = r.data && r.data.session;
-        uid = session && session.user ? session.user.id : null;
+        check(generation);
+        const readOwner = session && session.user ? session.user.id : null;
+        if (uid !== undefined && uid !== readOwner) { invalidate(); throw stale(); }
+        uid = readOwner;
         return session;
       },
       async request(url, action, payload, expected = epoch) {
