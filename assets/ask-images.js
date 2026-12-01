@@ -54,6 +54,21 @@
     }];
   }
 
+  function zoomIcon() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const attrs = {
+      class: 'pa-ask-image-zoom', viewBox: '0 0 24 24', width: '20', height: '20',
+      fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false'
+    };
+    Object.entries(attrs).forEach(([name, value]) => svg.setAttribute(name, value));
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM15 15l6 6M7 10h6M10 7v6');
+    svg.append(path);
+    return svg;
+  }
+
   function render(result, question) {
     const items = forAnswer(result, question);
     if (!items.length) return null;
@@ -92,7 +107,8 @@
       button.setAttribute('aria-label', caption + ' 확대'); button.setAttribute('aria-haspopup', 'dialog');
       const image = document.createElement('img'); image.alt = item.alt || caption; image.decoding = 'async';
       image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
-      const text = document.createElement('span'); text.textContent = caption;
+      const text = document.createElement('span');
+      text.append(caption, zoomIcon());
       image.addEventListener('error', () => { button.remove(); if (!grid.childElementCount) gallery.remove(); }, { once: true });
       button.addEventListener('click', () => { if (image.complete && image.naturalWidth) open(image, caption, button); });
       button.append(image, text); grid.append(button); image.src = item.url;

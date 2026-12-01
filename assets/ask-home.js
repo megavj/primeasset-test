@@ -33,7 +33,8 @@
       const q = el('textarea', { class: 'pa-in pa-ask-input', id: 'pa-q', rows: '3', maxlength: '1200', placeholder: '예) 실손의료비 통원 청구에 필요한 서류는 무엇인가요?', 'aria-label': '업무 질문 또는 도구 찾기', 'aria-keyshortcuts': '/', autocomplete: 'off' });
       const quota = el('p', { class: 'pa-ask-quota', role: 'status' }, approved ? '오늘 남은 질문 확인 중…' : '승인 후 AI 질문을 이용할 수 있습니다.');
       const submit = el('button', { class: 'g-btn g-btn--pri', type: 'submit' }, '질문하기');
-      const out = el('p', { class: 'pa-ask-message', role: 'alert' });
+      const out = el('p', { class: 'pa-ask-message', id: 'pa-ask-message', role: 'alert' });
+      q.setAttribute('aria-describedby', out.id);
       const suggestions = el('div', { class: 'pa-ask-suggestions', hidden: '', 'aria-label': '입력과 맞는 업무 도구' });
       let status, steps, progress, thinking, thinkingText, partial, elapsed, liveText, liveLog, liveLast = '', elapsedTimer = null, elapsedStart = 0;
       function stopElapsed() { clearInterval(elapsedTimer); elapsedTimer = null; }
@@ -42,7 +43,7 @@
         status = el('p', { class: 'pa-ask-status', role: 'status', 'aria-live': 'polite' });
         elapsed = el('span', { class: 'pa-ask-elapsed', 'aria-label': '경과 시간', 'aria-live': 'off' }, '0초');
         // 2026-11-11 이사님 요청: 단계 칸 대신 실제 진행 문장이 실시간으로 바뀌며 보이도록.
-        liveText = el('span', { class: 'pa-ask-live-text' }, '질문을 보내고 있어요');
+        liveText = el('span', { class: 'pa-ask-live-text', role: 'status' }, '질문을 보내고 있어요');
         liveLog = el('ol', { class: 'pa-ask-live-log', 'aria-label': '지나온 진행 과정' });
         liveLast = '';
         steps = el('div', { class: 'pa-ask-live', 'aria-label': '답변 진행 상황' }, el('span', { class: 'pa-ask-live-dot', 'aria-hidden': 'true' }), liveText);
@@ -62,23 +63,31 @@
         el('p', { class: 'pa-ask-lock-title' }, lockIcon(), '현재 등급에서는 AI 질문을 이용할 수 없습니다'),
         el('p', { class: 'pa-ask-help' }, '이용 범위는 관리자가 등급에 따라 정합니다. 업무 도구와 보험자료는 그대로 이용할 수 있습니다.'));
       const form = el('form', { class: 'pa-ask-form', onsubmit: event => { event.preventDefault(); run(true); } },
-          q, suggestions,
-          el('div', { class: 'pa-ask-controls' }, submit), out, retry, retryNote);
+          q, out, suggestions,
+          el('div', { class: 'pa-ask-controls' }, submit), retry, retryNote);
       const node = el('section', { class: 'pa-ask', 'aria-labelledby': 'pa-ask-title' },
         el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문'), quota),
         form, lockBox, progress, answer);
       const thread = el('div', { class: 'pa-chat-thread', role: 'region', 'aria-label': '업무 질문 대화', tabindex: '0' });
       const welcome = el('div', { class: 'pa-chat-welcome' }, el('h2', {}, '무엇을 도와드릴까요?'));
       const examples = el('div', { class: 'pa-chat-examples', 'aria-label': '예시 질문' },
-        ...['실손의료비 청구에 필요한 서류는 무엇인가요?', '계약 전 알릴 의무를 설명해 주세요.', '보험금 청구 절차를 알려 주세요.'].map(text => el('button', { type: 'button', onclick: () => { q.value = text; matchTools(); q.focus(); } }, text)));
+        ...['실손의료비 청구에 필요한 서류는 무엇인가요?', '계약 전 알릴 의무를 설명해 주세요.', '보험금 청구 절차를 알려 주세요.'].map(text => el('button', { type: 'button', onclick: () => { q.value = text; resizeInput(); matchTools(); q.focus(); } }, text)));
       const body = el('div', { class: 'pa-chat-body' }, welcome, thread);
+      const needsResize = chat && !CSS.supports('field-sizing', 'content');
+      function resizeInput() {
+        if (!needsResize || !q.isConnected) return;
+        q.style.height = 'auto';
+        if (q.value) q.style.height = (q.scrollHeight + q.offsetHeight - q.clientHeight) + 'px';
+      }
       if (chat) {
         node.classList.add('pa-chat');
+        q.rows = 1;
         q.placeholder = '질문이나 도구 이름을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
         node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문'), quota), body, lockBox, form, examples);
       }
       function beginTurn(question) {
         node.classList.add('has-turn'); welcome.hidden = true; examples.hidden = true;
+        resizeInput();
         progress = makeProgress();
         answer = makeAnswer();
         const turn = el('article', { class: 'pa-chat-turn' }, el('div', { class: 'pa-chat-question' }, el('span', { class: 'sr' }, '내 질문: '), question), progress, answer);
@@ -90,7 +99,7 @@
         answerGeneration++; clearTimeout(deepTimer); stopElapsed(); last = null; retryKind = '';
         thread.replaceChildren(); answer = makeAnswer(); q.value = ''; out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
-        node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; q.focus();
+        node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; resizeInput(); q.focus();
         return true;
       }
       async function openHistory(item) {
@@ -151,8 +160,9 @@
       }
       function controls() {
         submit.disabled = busy || !approved || remaining === 0 || access === 'denied';
-        q.disabled = busy;
+        q.disabled = busy || !approved;
         retry.disabled = busy;
+        resizeInput();
       }
       const limitText = () => limit ? `하루 ${limit}회` : '하루 횟수 제한';
       function setQuota(value) {
@@ -196,6 +206,7 @@
           : el('p', {}, el('b', {}, tool.name), ' ', el('span', { class: 'pa-ask-locked' }, lockIcon(), '이용 권한 필요'))));
       }
       q.addEventListener('input', matchTools);
+      if (needsResize) q.addEventListener('input', resizeInput);
       q.addEventListener('keydown', event => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!submit.disabled) run(true); }
         if (event.key === 'Escape') suggestions.hidden = true;
@@ -204,19 +215,15 @@
         const follow = chat && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
         progress.hidden = false;
         const info = state && state.progress, mapped = info && info.stage || (value === 'ready' || value === 'writing' ? 'thinking' : value);
-        progress.setAttribute('aria-busy', String(mapped !== 'done'));
-        const index = { queued: 0, searching: 1, found: 2, thinking: 3, writing: 4, done: 5 }[mapped] ?? 1;
         const count = Number(info ? info.evidenceCount : state && state.evidenceCount);
-        const fallback = { queued: '질문을 받았습니다. 차례를 기다리고 있습니다.', searching: '보험자료에서 관련 근거를 찾고 있습니다.', found: `관련 자료 ${Number.isFinite(count) ? count : 0}건을 찾았습니다.`, thinking: '찾은 자료를 검토하며 답변을 준비하고 있습니다.', writing: '답변을 작성하고 있습니다.', done: '답변을 완성했습니다.' }[mapped] || '진행 상태를 확인하고 있습니다.';
-        const nowText = mapped === 'done' ? '답변을 완성했어요' : window.PA_ASK.maskResidentId(String(info && info.thinking || fallback));
+        const fallback = { queued: '질문을 받았습니다. 차례를 기다리고 있습니다.', searching: '보험자료에서 관련 근거를 찾고 있습니다.', found: `관련 자료 ${Number.isFinite(count) ? count : 0}건을 찾았습니다.`, thinking: '찾은 자료를 검토하며 답변을 준비하고 있습니다.', writing: '답변을 작성하고 있습니다.' }[mapped] || '진행 상태를 확인하고 있습니다.';
+        const nowText = window.PA_ASK.maskResidentId(String(info && info.thinking || fallback));
         if (nowText !== liveLast) {
           if (liveLast) { liveLog.append(el('li', {}, liveLast.replace(/^질문을 받았습니다.*$/, '질문 접수').replace(/(검색|검토|확인|분석|정리) ?중(?=$| ·| \()/g, '$1 완료').replace(/(찾|읽)는 중/g, m => m[0] === '찾' ? '찾음' : '읽음').replace(/하고 있어요$/, '했어요').replace(/있습니다\.$/, '있었습니다.'))); while (liveLog.children.length > 6) liveLog.firstChild.remove(); }
           liveLast = nowText; liveText.textContent = nowText;
           liveText.classList.remove('is-new'); void liveText.offsetWidth; liveText.classList.add('is-new');
         }
-        steps.classList.toggle('is-done', mapped === 'done');
-        status.textContent = mapped === 'done' ? '답변을 완성했습니다.' : '';
-        status.classList.toggle('sr', mapped === 'done');   // 바로 위 줄('답변을 완성했어요')과 같은 말이라 화면에서는 한 번만(낭독용으로는 남김)
+        status.textContent = '';
         if (state && Number.isFinite(Number(state.elapsedMs))) {
           const serverStart = Date.now() - Number(state.elapsedMs);
           elapsedStart = elapsedStart ? Math.min(elapsedStart, serverStart) : serverStart;
@@ -224,11 +231,10 @@
         if (!elapsedStart) elapsedStart = Date.now();
         const tick = () => { elapsed.textContent = `${Math.max(0, Math.floor((Date.now() - elapsedStart) / 1000))}초`; };
         tick();
-        if (!elapsedTimer && mapped !== 'done') elapsedTimer = setInterval(tick, 1000);
+        if (!elapsedTimer) elapsedTimer = setInterval(tick, 1000);
         if (info && typeof info.partialAnswer === 'string' && info.partialAnswer) {
           partial.textContent = window.PA_ASK.maskResidentId(info.partialAnswer); partial.hidden = false;
         }
-        if (mapped === 'done') { stopElapsed(); liveLog.hidden = true; partial.textContent = ''; partial.hidden = true; }
         if (follow) thread.scrollTop = thread.scrollHeight;
       }
       function renderAnswer(result, initialDeep, initialDeepQuota) {
@@ -239,7 +245,23 @@
         const fmt = window.PA_ASK_FORMAT;
         const richBody = raw => {
           const box = el('div', { class: 'pa-ask-answer-text' });
-          box.append(fmt.fragment(raw || '자료에서 찾지 못했습니다. 질문을 더 구체적으로 적어 주세요.'));
+          const safe = fmt.fragment(raw || '자료에서 찾지 못했습니다. 질문을 더 구체적으로 적어 주세요.', { tables: true });
+          let prose;
+          function appendBlock(block) {
+            if (block.nodeName === 'TABLE') {
+              for (const cell of block.querySelectorAll('td')) {
+                if (/^[+-]?[\d,]+(?:\.\d+)?\s*(?:%|원|만원|건|개|회|명)?$/.test(cell.textContent.trim())) cell.classList.add('is-number');
+              }
+              box.append(el('div', { class: 'pa-answer-table', role: 'region', tabindex: '0', 'aria-labelledby': titleId }, block));
+              prose = null;
+            } else if (block.querySelector?.('table')) {
+              [...block.childNodes].forEach(appendBlock);
+            } else {
+              if (!prose) { prose = el('div', { class: 'pa-answer-prose' }); box.append(prose); }
+              prose.append(block);
+            }
+          }
+          [...safe.childNodes].forEach(appendBlock);
           return box;
         };
         const references = sources => {
@@ -323,20 +345,27 @@
             finally { sendingFeedback = false; if (current()) syncFeedback(); }
           } }, label); feedback.append(button);
         });
-        const seconds = result.elapsedMs != null && result.elapsedMs !== '' && Number.isFinite(Number(result.elapsedMs)) ? Number(result.elapsedMs) / 1000 : null;
+        const recorded = result.elapsedMs != null && result.elapsedMs !== '' && Number.isFinite(Number(result.elapsedMs)) && Number(result.elapsedMs) >= 0;
+        const duration = recorded ? Number(result.elapsedMs) : elapsedStart ? Date.now() - elapsedStart : null;
+        stopElapsed();
+        progress.hidden = true;
         const copyNote = el('p', { class: 'pa-ask-help', role: 'status', 'aria-live': 'polite' });
         const content = el('div', { id: contentId }, body, window.PA_ASK_IMAGES?.render(result, last.question), references(sources),
-          el('p', { class: 'pa-ask-help' }, seconds !== null ? `응답 시간 ${seconds.toFixed(1)}초 · 세부 내용은 원문과 함께 확인해 주세요.` : '응답 시간 기록 없음 · 세부 내용은 원문과 함께 확인해 주세요.'));  // 2026-11-07 평가·다시답변 화면 제거(기록 보관)
-        const collapse = el('button', { type: 'button', class: 'g-btn g-btn--ghost', 'aria-expanded': 'true', 'aria-controls': contentId, onclick: () => {
-          content.hidden = !content.hidden; collapse.setAttribute('aria-expanded', String(!content.hidden)); collapse.textContent = content.hidden ? '답변 펼치기' : '답변 접기';
-        } }, '답변 접기');
-        answer.setAttribute('aria-labelledby', titleId);
-        answer.replaceChildren(el('h3', { id: titleId, tabindex: '-1' }, 'AI 답변'),
           el('div', { class: 'pa-ask-answer-actions' },
             el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(result, false, copyNote) }, '답변 복사'),
-            el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(result, true, copyNote) }, '근거 포함 복사'), collapse), copyNote, content);
+            el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(result, true, copyNote) }, '근거 포함 복사')),
+          copyNote, el('p', { class: 'pa-ask-help' }, '세부 내용은 원문과 함께 확인해 주세요.'));
+        const collapse = el('button', { type: 'button', class: 'g-btn g-btn--ghost', 'aria-expanded': 'true', 'aria-controls': contentId, onclick: () => {
+          content.hidden = !content.hidden; collapse.setAttribute('aria-expanded', String(!content.hidden)); collapse.textContent = content.hidden ? '펼치기' : '접기';
+        } }, '접기');
+        status.className = 'pa-answer-status';
+        status.textContent = '';
+        answer.setAttribute('aria-labelledby', titleId);
+        answer.replaceChildren(el('div', { class: 'pa-answer-head' }, el('h3', { id: titleId, tabindex: '-1' }, 'AI 답변'), status, collapse), content);
         renderDeep(initialDeep || result.deep, initialDeepQuota || result.deepQuota);
-        answer.hidden = false; stage('done', { elapsedMs: elapsedStart ? Math.max(Number(result.elapsedMs) || 0, Date.now() - elapsedStart) : result.elapsedMs, evidenceCount: sources.length }); retry.hidden = true; retryNote.hidden = true; retryKind = '';
+        answer.hidden = false;
+        status.textContent = duration === null ? '완료' : `완료 · ${Math.floor(duration / 1000)}초`;
+        retry.hidden = true; retryNote.hidden = true; retryKind = '';
       }
       function pause(ms) { return new Promise(resolve => { resumePause = resolve; timer = setTimeout(() => { resumePause = null; resolve(); }, ms); }); }
       async function run(fresh) {

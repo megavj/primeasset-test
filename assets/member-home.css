@@ -1,0 +1,219 @@
+/* members/index.html 전용. 홈이 이미 사용하는 변수에 같은 디자인 기준을 연결한다. */
+html:has(> .member-home) { background:#f5f4f0; }
+
+body.member-home {
+  --bg-0:#f5f4f0;
+  --bg-1:#fff;
+  --bg-2:var(--bg-0);
+  --text:#292d29;
+  --text-2:var(--text);
+  --text-3:#626760;
+  --accent:#246349;
+  --accent-hover:#194c37;
+  --accent-soft:#e7f0e9;
+  --signature:var(--accent);
+  --line:#dcddd7;
+  --line-2:var(--line);
+  --control-border:#858b82;
+  --success:#24593d;
+  --success-soft:#e8f2eb;
+  --wait:#7a4b0a;
+  --wait-soft:#fff2d8;
+  --danger:#923a35;
+  --danger-soft:#fcece9;
+  --info:#3d5260;
+  --info-soft:#eaf0f2;
+  --disabled-bg:#e6e7e1;
+  --disabled-fg:#576156;
+  --shadow-1:none;
+  --shadow-2:0 8px 24px rgb(41 45 41 / 14%);
+  --r-in:8px;
+  --r-card:12px;
+  --r-panel:12px;
+  --r-tile:8px;
+  --lh-body:1.5;
+  line-height:1.5;
+}
+
+.member-home ::selection { color:var(--text); background:var(--accent-soft); }
+
+body.member-home :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible,
+body.member-home input.pa-in:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+  box-shadow:none;
+}
+
+body.member-home :is(button,.g-btn) {
+  font-weight:600;
+  -webkit-tap-highlight-color:transparent;
+}
+
+body.member-home .g-btn {
+  border-radius:8px;
+  font-size:1rem;
+  line-height:1.5;
+  font-weight:600;
+}
+
+body.member-home .g-btn--ghost { background:var(--bg-1); }
+body.member-home .g-btn--ghost:hover { background:var(--accent-soft); }
+
+body.member-home :is(.g-btn,button,input,select,textarea):disabled {
+  opacity:1;
+  color:var(--disabled-fg);
+  background:var(--disabled-bg);
+  cursor:default;
+}
+
+body.member-home input.pa-in,
+body.member-home select.pa-in {
+  min-height:48px;
+  border-radius:8px;
+  background-color:var(--bg-1);
+  font-size:1rem;
+  line-height:1.5;
+}
+
+body.member-home input.pa-in:focus,
+body.member-home select.pa-in:focus {
+  border-color:var(--accent);
+  box-shadow:none;
+}
+
+/* 상단의 메뉴 순서와 본문의 시작선을 유지한다. */
+body.member-home .g-nav.pa-site-nav {
+  top:0;
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0;
+  background:var(--bg-1);
+  border-bottom:1px solid var(--line);
+}
+
+body.member-home .g-nav.pa-site-nav .g-bar {
+  max-width:1200px;
+  margin:0 auto;
+  padding:8px 16px;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+
+body.member-home .g-nav .g-logo { gap:8px; }
+body.member-home :is(#pa-nav-menu > a, #pa-nav-menu > button, #pa-nav-toggle) {
+  font-size:1rem;
+  line-height:1.5;
+}
+body.member-home #pa-nav-toggle svg { stroke-width:1.5; }
+@media (min-width:761px) {
+  body.member-home #pa-nav-menu > .pa-quick-mobile { display:none; }
+}
+body.member-home #pa-nav-menu > .pa-quick-mobile {
+  white-space:normal;
+  text-align:left;
+}
+body.member-home #pa-nav-menu > .pa-quick-mobile svg { flex:none; }
+body.member-home :is(#pa-nav-menu,.pa-site-tabs) [aria-current] {
+  color:var(--accent);
+  text-decoration:underline 2px var(--accent);
+  text-underline-offset:8px;
+  text-decoration-skip-ink:none;
+}
+body.member-home .g-nav .tc-nav-ind { display:none; }
+body.member-home .g-tabbar.pa-site-tabs .g-bar {
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:none;
+}
+body.member-home .g-tabbar.pa-site-tabs a {
+  min-width:44px;
+  gap:8px;
+  line-height:1.5;
+}
+
+/* 승인 전 홈에서도 기존 업무 묶음과 각 링크의 위치를 유지한다. */
+.member-home .pa-aiqa-home .pa-home-title {
+  font-size:1.75rem;
+  line-height:1.28572;
+}
+.member-home .pa-aiqa-home .pa-home-meta,
+.member-home .pa-aiqa-home .pa-count,
+.member-home .pa-aiqa-home .pa-qa-new time {
+  color:var(--text-3);
+  font-size:.875rem;
+  line-height:1.42858;
+  font-variant-numeric:tabular-nums;
+}
+.member-home .pa-aiqa-home .pa-section-heading h2,
+.member-home .pa-login .pa-card :is(.pa-h3,h3) {
+  font-size:1.25rem;
+  line-height:1.4;
+  font-weight:600;
+}
+.member-home .pa-aiqa-home .pa-work-group { border:0; }
+.member-home .pa-aiqa-home .pa-work-card,
+.member-home .pa-aiqa-home .pa-work-card.is-locked {
+  align-content:start;
+  gap:4px;
+  padding:8px 12px 12px;
+  border:0;
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+}
+.member-home .pa-aiqa-home .pa-work-card:has(a):hover { background:var(--bg-1); }
+.member-home .pa-aiqa-home .pa-work-card.is-locked:hover { background:transparent; }
+.member-home .pa-aiqa-home .pa-work-card :is(.pa-work-link b,.pa-tool-purpose,.pa-locked-name) {
+  display:block;
+  overflow:visible;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  -webkit-line-clamp:unset;
+}
+.member-home .pa-aiqa-home .pa-work-card :is(.pa-work-link b,.pa-locked-name) { font-weight:600; }
+.member-home .pa-aiqa-home .pa-work-card .pa-lock-state {
+  font-size:.875rem;
+  line-height:1.42858;
+  color:var(--text-3);
+}
+.member-home .pa-aiqa-home .pa-home-notice {
+  padding:16px 0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:transparent;
+}
+.member-home .pa-aiqa-home .pa-qa-new li {
+  border:0;
+  border-bottom:1px solid var(--line);
+}
+.member-home .pa-login .pa-card { box-shadow:none; }
+.member-home .pa-login .pa-pitch { font-weight:600; }
+.member-home .pa-login .pa-consent { min-height:44px; }
+.member-home .pa-login .pa-consent a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+}
+.member-home .pa-profile-prompt {
+  border-radius:12px;
+  background:var(--bg-1);
+  color:var(--text);
+  box-shadow:var(--shadow-2);
+}
+.member-home .pa-profile-prompt h2 { font-size:1.25rem; line-height:1.4; }
+.member-home .pa-profile-prompt p { color:var(--text); font-size:1rem; line-height:1.5; }
+.member-home .pa-profile-prompt .pa-profile-countdown {
+  background:var(--danger-soft);
+  color:var(--danger);
+  font-size:.875rem;
+}
+@media (max-width:720px) {
+  .member-home .pa-aiqa-home .pa-home-title { font-size:1.5rem; line-height:1.33334; }
+  body.member-home .g-nav.pa-site-nav .g-bar { padding-block:4px; }
+}
+@media (max-width:360px) {
+  body.member-home .g-nav .g-logo { min-width:44px; }
+}

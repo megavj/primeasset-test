@@ -3,6 +3,7 @@
   'use strict';
 
   const allowed = new Set(['b', 'strong', 'mark', 'span', 'br', 'p', 'ul', 'li']);
+  const tableTags = new Set(['table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th']);
   const discard = new Set([
     'script', 'style', 'iframe', 'frame', 'frameset', 'svg', 'math', 'object',
     'embed', 'applet', 'template', 'noscript', 'noembed', 'noframes', 'head',
@@ -100,7 +101,7 @@
     return out;
   }
 
-  function plainMarkdown(value) {
+  function plainMarkdown(value, keepPipes) {
     return plainLinks(value.replace(/\r\n?/g, '\n'))
       .replace(/^[ \t]*\[[^\]\n]+\]:[ \t]*\S+.*$/gm, '')
       .replace(/^[ \t]*(?:`{3,}|~{3,}).*$/gm, '')
@@ -110,7 +111,7 @@
       .replace(/[ \t]+#{1,6}[ \t]*$/gm, '')
       .replace(/^[ \t]*(?:>[ \t]*)+/gm, '')
       .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, '')
-      .replace(/\|/g, '  ')
+      .replace(/\|/g, keepPipes ? '|' : '  ')
       .replace(/`+/g, '')
       .replace(/~~/g, '')
       .replace(/\\([\\`*{}[\]()#+\-.!_>|~])/g, '$1');
@@ -123,9 +124,9 @@
       .replace(/\uE000/g, '*******');
   }
 
-  function appendText(target, value) {
+  function appendText(target, value, keepPipes = false) {
     // Existing privacy masks must survive Markdown emphasis cleanup, even in a separate tag.
-    const clean = plainMarkdown(value.replace(/\*{7}(?!\*)/g, '\uE000'));
+    const clean = plainMarkdown(value.replace(/\*{7}(?!\*)/g, '\uE000'), keepPipes);
     const bold = /(\*\*|__)(?=\S)([\s\S]*?\S)\1/g;
     let cursor = 0, match;
     while ((match = bold.exec(clean))) {
@@ -138,18 +139,67 @@
     target.append(document.createTextNode(unmark(clean.slice(cursor))));
   }
 
-  function copySafe(source, target) {
+  // Detect a pipe table only when a header row is followed by its Markdown separator.
+  function appendTableText(target, value) {
+    const lines = value.split(/\r?\n/);
+    function cells(line) {
+      const row = line.trim().replace(/^\|/, '');
+      const values = [];
+      let cell = '';
+      for (let i = 0; i < row.length; i++) {
+        if (row[i] === '\\' && i + 1 < row.length) {
+          cell += row[i] + row[++i];
+        } else if (row[i] === '|') {
+          values.push(cell.trim());
+          cell = '';
+        } else {
+          cell += row[i];
+        }
+      }
+      if (cell || !row.endsWith('|')) values.push(cell.trim());
+      return values;
+    }
+    let start = 0;
+    for (let i = 1; i < lines.length; i++) {
+      if (!lines[i - 1].includes('|') || !lines[i].includes('|')) continue;
+      const headers = cells(lines[i - 1]), dividers = cells(lines[i]);
+      if (dividers.length !== headers.length || !dividers.every(cell => /^:?-{3,}:?$/.test(cell))) continue;
+      appendText(target, lines.slice(start, i - 1).join('\n'));
+      const table = document.createElement('table');
+      const header = table.createTHead().insertRow();
+      for (const label of headers) {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        appendText(th, label, true);
+        header.append(th);
+      }
+      const body = table.createTBody();
+      while (i + 1 < lines.length && lines[i + 1].includes('|')) {
+        const values = cells(lines[i + 1]);
+        if (values.length !== headers.length) break;
+        const row = body.insertRow();
+        for (const value of values) appendText(row.insertCell(), value, true);
+        i++;
+      }
+      target.append(table);
+      start = i + 1;
+    }
+    appendText(target, lines.slice(start).join('\n'));
+  }
+
+  function copySafe(source, target, tables) {
     for (const node of source.childNodes) {
       if (node.nodeType === Node.TEXT_NODE) {
-        appendText(target, node.data);
+        if (tables && !target.closest?.('table') && node.data.includes('|') && node.data.includes('---')) appendTableText(target, node.data);
+        else appendText(target, node.data);
         continue;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
       const tag = node.localName.toLowerCase();
       if (node.namespaceURI !== htmlNamespace || discard.has(tag)) continue;
-      if (!allowed.has(tag)) {
+      if (!allowed.has(tag) && !(tables && tableTags.has(tag))) {
         if (blockWrappers.has(tag)) target.append(document.createTextNode('\n'));
-        copySafe(node, target);
+        copySafe(node, target, tables);
         if (blockWrappers.has(tag)) target.append(document.createTextNode('\n'));
         continue;
       }
@@ -159,7 +209,7 @@
         if (classes.has('pa-hl-warning')) clean.className = 'pa-hl-warning';
         else if (classes.has('pa-hl-key')) clean.className = 'pa-hl-key';
       }
-      copySafe(node, clean);
+      copySafe(node, clean, tables);
       target.append(clean);
     }
   }
@@ -180,7 +230,7 @@
         value += '\n';
         return;
       }
-      const block = node.nodeType === Node.ELEMENT_NODE && ['p', 'ul', 'li'].includes(node.localName);
+      const block = node.nodeType === Node.ELEMENT_NODE && (['p', 'ul', 'li'].includes(node.localName) || tableTags.has(node.localName));
       if (block) boundary();
       for (const child of node.childNodes) collect(child);
       if (block) boundary();
@@ -222,14 +272,14 @@
     remove.forEach(node => node.remove());
   }
 
-  function fragment(raw) {
+  function fragment(raw, { tables = false } = {}) {
     // The detached document has no browsing context; its template supplies an inert parse tree.
     const detached = document.implementation.createHTMLDocument('');
     const template = detached.createElement('template');
     // This is the only HTML parse. Neither the source document nor its nodes are inserted.
     template.innerHTML = withoutSourceAttributes(maskPlain(String(raw == null ? '' : raw)));
     const safe = document.createDocumentFragment();
-    copySafe(template.content, safe);
+    copySafe(template.content, safe, tables);
     trimBlockSpacing(safe);
     maskTree(safe);
     return safe;

@@ -30,12 +30,13 @@
       const savedLabels = read(labelKey, {});
       const labels = savedLabels && typeof savedLabels === 'object' && !Array.isArray(savedLabels) ? savedLabels : {};
       let alive = true, drawer = false, collapsed = read(collapseKey, false) === true, historyEpoch = 0, menuTrigger = null, menuItem = null;
+      let menuAnchorTop = 0;
       let recent = [], posts = [];
       const announce = el('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
       const moreMenu = el('div', { class: 'pa-pin-menu', id: 'pa-pin-menu', role: 'menu', hidden: '', 'aria-label': '항목 고정' });
       function closeMenu(focus = false) {
         moreMenu.hidden = true;
-        if (menuTrigger) { menuTrigger.setAttribute('aria-expanded', 'false'); if (focus && menuTrigger.isConnected) menuTrigger.focus(); }
+        if (menuTrigger) { menuTrigger.setAttribute('aria-expanded', 'false'); if (focus && menuTrigger.isConnected) menuTrigger.focus({ preventScroll: true }); }
         menuTrigger = null;
       }
       function togglePin(item) {
@@ -65,9 +66,10 @@
         pinAction.textContent = pins.includes(item.key) ? '고정 해제' : '상단 고정';
         moreMenu.hidden = false;
         const r = trigger.getBoundingClientRect(), m = moreMenu.getBoundingClientRect();
+        menuAnchorTop = r.top;
         moreMenu.style.left = Math.max(8, Math.min(innerWidth - m.width - 8, r.right - m.width)) + 'px';
         moreMenu.style.top = (r.bottom + m.height + 8 > innerHeight ? Math.max(8, r.top - m.height - 4) : r.bottom + 4) + 'px';
-        pinAction.focus();
+        pinAction.focus({ preventScroll: true });
       }
       const isMobile = () => matchMedia('(max-width: 760px)').matches;
       const toolsBody = el('div', { class: 'pa-side-items' });
@@ -82,24 +84,35 @@
       toolsBody.id = 'pa-side-tools';
       const toolsSection = section('directory', '업무 도구', el('div', {}, query, toolsBody));
       // 2026-11-12 이사님 승인: 빠른 확인 창 두 개(손생보 연락망 · 원수사 전산접속)
-      const quickBtn = (label, glyph, fn) => el('div', { class: 'pa-side-row' }, el('button', { type: 'button', class: 'pa-side-link', onclick: () => { if (!window.PA_QUICK) return; if (isMobile()) setDrawer(false); fn(); } }, icon(glyph), el('span', { class: 'pa-side-label' }, label)));
+      const quickActions = [
+        { label: '손생보 연락망', glyph: 'phone', open: () => window.PA_QUICK.openContacts(sb, profile) },
+        { label: '원수사 전산접속', glyph: 'portal', open: () => window.PA_QUICK.openPortals() }
+      ];
+      const quickBtn = ({ label, glyph, open }) => el('div', { class: 'pa-side-row' },
+        el('button', { type: 'button', class: 'pa-side-link', onclick: () => {
+          if (!window.PA_QUICK) return;
+          if (isMobile()) setDrawer(false);
+          open();
+        } }, icon(glyph), el('span', { class: 'pa-side-label' }, label)));
+      const mobileMenuActions = quickActions.map(({ label, glyph, open }) =>
+        el('button', { type: 'button', class: 'pa-quick-mobile', 'aria-haspopup': 'dialog', onclick: () => {
+          if (!window.PA_QUICK) return;
+          document.getElementById('pa-nav-toggle').focus({ preventScroll: true });
+          open();
+        } }, icon(glyph), label));
+      const addMobileMenuActions = () => document.getElementById('pa-nav-menu')?.prepend(...mobileMenuActions);
       // 2026-11-12 이사님 지시: 빠른 확인 두 개를 '새 대화' 위로(맨 위 고정)
       const quickSection = el('div', { class: 'pa-side-items pa-side-quick pa-side-quicktop', id: 'pa-quick' },
         // 2026-11-24 이사님 지시: 손생보 연락망 위에 '인트라넷 가이드' 강조 버튼(안내 페이지 새 탭)
-        el('div', { class: 'pa-side-row pa-side-guide-row' }, el('a', { class: 'pa-side-link pa-side-guide', href: '/guide/intranet/', target: '_blank', rel: 'noopener' }, icon('guide'), el('span', { class: 'pa-side-label' }, '인트라넷 가이드'), el('span', { class: 'pa-side-guide-new', 'aria-hidden': 'true' }, 'NEW'))),
-        quickBtn('손생보 연락망', 'phone', () => window.PA_QUICK.openContacts(sb, profile)),
-        quickBtn('원수사 전산접속', 'portal', () => window.PA_QUICK.openPortals()));
-      // 2026-11-17 UX: 가운데(질문창 아래) 바로가기 — 휴대폰에서는 사이드바가 접혀 있어 자주 쓰는 것이 두 번 눌러야 나왔다.
-      //   작성글모음·내 보관함은 서버가 내려준 메뉴(my_menu)에 작성글모음 주소가 '열림'으로 있을 때만 보인다(권한 판정은 그대로 서버·관리자 메뉴 설정).
+        el('div', { class: 'pa-side-row' }, el('a', { class: 'pa-side-link pa-side-guide', href: '/guide/intranet/', target: '_blank', rel: 'noopener' }, icon('guide'), el('span', { class: 'pa-side-label' }, '인트라넷 가이드'))),
+        ...quickActions.map(quickBtn));
+      // 작성글 입구는 관리자가 연 메뉴에서만 제공한다.
       const pathOf = url => { try { return new URL(url, location.origin).pathname; } catch (_) { return ''; } };
+      const toolIcons = { '/members/articles/': 'article', '/wiki/': 'guide', '/members/it/': 'ask', '/members/claim/': 'ask', '/members/': 'ask', '/qa/': 'qa' };
       const artTool = tools.find(t => t.unlocked && t.url && t.internal && pathOf(t.url) === '/members/articles/');
-      const shortBtn = (label, glyph, fn) => el('button', { type: 'button', class: 'pa-home-short-item', 'data-in-sidebar': '', onclick: () => { if (window.PA_QUICK) fn(); } }, icon(glyph), el('span', {}, label));
-      const shortLink = (label, glyph, href) => el('a', { class: 'pa-home-short-item', href }, icon(glyph), el('span', {}, label));
-      const shortcuts = el('nav', { class: 'pa-home-short', 'aria-label': '바로가기' },
-        shortBtn('손생보 연락망', 'phone', () => window.PA_QUICK.openContacts(sb, profile)),
-        shortBtn('원수사 전산접속', 'portal', () => window.PA_QUICK.openPortals()),
-        artTool ? shortLink('작성글모음', 'article', artTool.url) : null,
-        artTool ? shortLink('내 보관함', 'keep', '/members/me/#art-locker') : null);
+      const shortcuts = artTool ? el('nav', { class: 'pa-home-short', 'aria-label': '바로가기' },
+        el('a', { class: 'pa-home-short-item', href: artTool.url }, icon('article'), '작성글모음'),
+        el('a', { class: 'pa-home-short-item', href: '/members/me/#art-locker' }, icon('keep'), '내 보관함')) : null;
       // Reuse the same authenticated list as 작성글모음. It never includes other members' saved articles.
       const latestList = el('ul', { class: 'pa-latest-list' });
       const latest = artTool ? el('section', { class: 'pa-home-latest', hidden: '', 'aria-labelledby': 'pa-home-latest-title' },
@@ -108,25 +121,22 @@
       const articleStore = 'https://ztypllzgjivutzorhayz.supabase.co/storage/v1/object/public/articles/';
       const displayDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
       function articleCard(row, timestamp) {
-        const fallback = icon('article');
-        const media = el('span', { class: 'pa-latest-media', 'aria-hidden': 'true' }, fallback);
+        const koreanDay = Number.isFinite(timestamp) ? new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10) : '';
+        const link = el('a', { class: 'pa-latest-card', href: '/members/articles/#a=' + row.id },
+          el('span', { class: 'pa-latest-copy' }, el('span', { class: 'pa-latest-title' }, row.title.trim()),
+            koreanDay ? el('time', { class: 'pa-latest-date', datetime: koreanDay }, displayDay.format(timestamp)) : null));
         // Only the existing article bucket; do not fetch arbitrary image URLs from metadata.
         if (typeof row.thumb === 'string' && row.thumb.startsWith(articleStore) && !/[\\\s"'<>]/.test(row.thumb)) {
           try {
             const src = new URL(row.thumb);
             if (src.href.startsWith(articleStore) && /\.(?:png|webp|jpe?g|avif)$/i.test(src.pathname)) {
-              const img = el('img', { alt: '', decoding: 'async', loading: 'lazy', referrerpolicy: 'no-referrer' });
-              img.addEventListener('load', () => { fallback.remove(); img.classList.add('is-loaded'); }, { once: true });
-              img.addEventListener('error', () => img.remove(), { once: true });
-              media.append(img);
+              const img = el('img', { class: 'pa-latest-thumb', width: '56', height: '56', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+              img.addEventListener('load', () => link.prepend(img), { once: true });
               img.src = src.href;
             }
-          } catch (_) { /* Leave the quiet default cover. */ }
+          } catch (_) { /* 유효한 표지가 없으면 제목으로 시작한다. */ }
         }
-        const koreanDay = Number.isFinite(timestamp) ? new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10) : '';
-        return el('li', {}, el('a', { class: 'pa-latest-card', href: '/members/articles/#a=' + row.id }, media,
-          el('span', { class: 'pa-latest-copy' }, el('span', { class: 'pa-latest-title' }, row.title.trim()),
-            koreanDay ? el('time', { class: 'pa-latest-date', datetime: koreanDay }, displayDay.format(timestamp)) : null)));
+        return el('li', {}, link);
       }
       async function loadLatest() {
         if (!latest) return;
@@ -164,21 +174,14 @@
           el('a', { class: 'pa-side-privacy', href: '/privacy/' }, '개인정보처리방침')));
       const opener = el('button', { type: 'button', class: 'pa-chat-icon pa-side-open', 'aria-label': '사이드바 펼치기', 'aria-controls': sidebar.id, 'aria-expanded': 'false', onclick: () => {
         if (isMobile()) setDrawer(true); else { collapsed = false; write(collapseKey, false); syncSidebar(); close.focus(); }
-      } }, icon('menu'), el('span', { class: 'pa-side-open-label' }, '업무 도구'));   // 2026-11-17 UX: 휴대폰에서 이름 없는 ☰ 가 위 '메뉴'와 헷갈려 글자를 붙임
+      } }, icon('tool'), el('span', { class: 'pa-side-open-label' }, '업무 도구'));
       const backdrop = el('button', { type: 'button', class: 'pa-side-backdrop', tabindex: '-1', hidden: '', 'aria-label': '사이드바 닫기', onclick: () => setDrawer(false) });
       const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
       const hi = ask.node.querySelector('.pa-chat-welcome h2');
       if (hi) hi.replaceChildren(el('img', { class: 'pa-welcome-mark', src: '/assets/logo.svg', width: '30', height: '33', alt: '' }),
         el('span', {}, profile.name ? profile.name + '님 무엇을 도와드릴까요?' : hi.textContent));
-      const ex = ask.node.querySelector('.pa-chat-examples');
-      if (ex) {
-        if (latest) ex.before(latest);
-        ex.after(shortcuts);
-      } else {
-        if (latest) ask.node.append(latest);
-        ask.node.append(shortcuts);
-      }
+      if (latest) ask.node.append(latest, shortcuts);
       const node = el('section', { class: 'pa-chat-shell', id: 'home', 'aria-label': '설계사 인트라넷' }, backdrop, sidebar, center, announce);
       sidebar.append(moreMenu);
       function syncSidebar() {
@@ -210,7 +213,8 @@
       }
       function row(item) {
         const title = mask(item.title || '제목 없음').split(/\r?\n/)[0];
-        const glyph = icon(item.type), name = el('span', { class: 'pa-side-label' }, title);
+        const name = el('span', { class: 'pa-side-label' }, title);
+        const glyph = icon(item.tool?.internal ? toolIcons[pathOf(item.tool.url)] || 'tool' : item.type);
         let primary;
         if (item.type === 'tool') {
           const tool = item.tool;
@@ -278,7 +282,10 @@
         }
       }
       const outside = e => { if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== menuTrigger && !menuTrigger?.contains(e.target)) closeMenu(); };
-      const onScroll = () => closeMenu();
+      const onScroll = () => {
+        // 이미 화면 안에 들어온 항목의 늦은 스크롤 알림은 열린 메뉴를 닫지 않는다.
+        if (menuTrigger && menuTrigger.getBoundingClientRect().top !== menuAnchorTop) closeMenu();
+      };
       const onResize = () => {
         closeMenu(); if (!isMobile()) drawer = false;
         syncSidebar();
@@ -300,6 +307,9 @@
       return { node, refreshHistory,
         mount() {
           document.body.classList.add('pa-chat-layout');
+          // 회원 홈이 먼저 준비되면 뒤이어 실행되는 공통 상단 메뉴를 기다린다.
+          if (document.getElementById('pa-nav-menu')) addMobileMenuActions();
+          else document.addEventListener('DOMContentLoaded', addMobileMenuActions, { once: true });
           document.addEventListener('keydown', onKey); document.addEventListener('pointerdown', outside);
           window.addEventListener('resize', onResize); window.addEventListener('pa:chat-section', onSection); window.addEventListener('storage', onStorage);
           window.visualViewport?.addEventListener('resize', onResize);
@@ -310,6 +320,8 @@
         },
         dispose() {
           alive = false; historyEpoch++; api.dispose(); observer?.disconnect();
+          document.removeEventListener('DOMContentLoaded', addMobileMenuActions);
+          mobileMenuActions.forEach(button => button.remove());
           document.body.classList.remove('pa-chat-layout');
           const header = document.querySelector('.g-nav'); if (header) header.inert = false;
           document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', outside);

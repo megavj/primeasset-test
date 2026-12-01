@@ -1,0 +1,317 @@
+/* 회원 홈 HTML에서만 읽는 업무 도구·새 작성글 규칙. */
+.pa-chat-shell {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg-1);
+}
+
+.pa-chat-shell .pa-chat-toolbar {
+  flex: none;
+  min-height: 56px;
+  padding: 4px 16px;
+}
+
+@media (min-width: 761px) {
+  .pa-chat-shell:not(.is-collapsed) .pa-chat-toolbar {
+    height: 16px;
+    min-height: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  body.pa-chat-layout #main {
+    padding: 8px 0 0;
+  }
+
+  .pa-chat-shell .pa-chat {
+    padding: 0 16px 16px;
+  }
+}
+
+.pa-chat-shell .pa-side-open {
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+}
+
+.pa-chat-shell .pa-side-open-label,
+.pa-chat-shell .pa-side-new,
+.pa-chat-shell .pa-side-all,
+.pa-chat-shell .pa-pin-menu button {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.pa-chat-shell :is(.pa-side-open, .pa-side-close, .pa-side-new, .pa-side-more) {
+  border-radius: 8px;
+}
+
+.pa-chat-shell .pa-side-top {
+  padding: 8px 12px;
+}
+
+.pa-chat-shell .pa-side-link,
+.pa-chat-shell .pa-side-row {
+  border-radius: 0;
+}
+
+.pa-chat-shell .pa-side-link {
+  gap: 8px;
+  padding: 8px 4px 8px 12px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.pa-chat-shell .pa-side-link.pa-side-guide,
+.pa-chat-shell .pa-side-guide svg {
+  color: var(--text);
+}
+
+.pa-chat-shell .pa-side-link.pa-side-guide {
+  font-weight: 600;
+}
+
+.pa-chat-shell .pa-side-link[aria-current]:not([aria-current="false"]) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pa-chat-shell .pa-side-scroll {
+  margin-bottom: 16px;
+  padding: 0 8px;
+  scroll-padding-block-start: 4px;
+}
+
+.pa-chat-shell .pa-side-section {
+  padding: 24px 0 0;
+}
+
+.pa-chat-shell .pa-side-section h2 {
+  padding: 0 12px 8px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: normal;
+}
+
+.pa-chat-shell .pa-side-search {
+  height: 48px;
+  margin: 0 4px 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+
+.pa-chat-shell .pa-side-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pa-chat-shell :is(#news, #pa-chat-history, #pa-pinned) .pa-side-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pa-chat-shell :is(#news, #pa-chat-history, #pa-pinned) .pa-side-link:is(:focus-visible, :hover) .pa-side-label {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+
+.pa-chat-shell .pa-side-privacy,
+.pa-chat-shell .pa-side-note {
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pa-chat-shell .pa-side-me > a:first-child {
+  display: flex;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 24px;
+}
+
+.pa-chat-shell .pa-side-account {
+  padding-block: 0;
+}
+
+.pa-chat-shell .pa-side-account .pa-side-keep {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.pa-chat-shell .pa-home-latest {
+  margin: 24px auto 0;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-head {
+  margin: 0 0 4px;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-head h3 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-all {
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--accent);
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-list {
+  display: block;
+  padding: 0;
+  overflow: visible;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-card:hover,
+.pa-chat-shell .pa-home-latest .pa-latest-all:hover {
+  background: var(--bg-2);
+  color: var(--accent-hover);
+}
+
+.pa-chat-shell .pa-latest-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-copy {
+  gap: 4px;
+  padding: 0;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-title {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  min-height: 0;
+  overflow: visible;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.pa-chat-shell .pa-home-latest .pa-latest-date {
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pa-chat-shell .pa-home-short {
+  display: flex;
+  gap: 16px;
+  margin: 24px auto 0;
+}
+
+.pa-chat-shell .pa-chat.has-turn .pa-home-short {
+  display: none;
+}
+
+.pa-chat-shell .pa-home-short-item {
+  gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.pa-chat-shell .pa-home-short-item svg {
+  color: var(--text-3);
+}
+
+/* 사이드바에서 여는 연락망·전산접속 창. */
+.pa-qp {
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: var(--shadow-2);
+}
+
+.pa-qp :is(.pa-qp-search, .pa-qp-branch) {
+  height: 48px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.pa-qp :is(.pa-qp-close, .pa-qp-star, .pa-qp-dl, .pa-qp-tabs button) {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.pa-qp .pa-qp-tabs button[aria-selected=true],
+.pa-qp .pa-qp-block.is-mine {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.pa-qp :is(.pa-qp-star, .pa-qp-tel, .pa-qp-link) {
+  color: var(--accent);
+}
+
+.pa-qp :is(.pa-qp-tel, .pa-qp-link, .pa-qp-chip) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pa-qp .pa-qp-card h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.pa-qp :is(.pa-qp-head p, .pa-qp-foot, .pa-qp-kind, .pa-qp-pkind, .pa-qp-group h3,
+           .pa-qp-card dt, .pa-qp-branch-wrap, .pa-qp-mine) {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pa-qp :is(.pa-qp-card dd, .pa-qp-pname) {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.pa-qp .pa-qp-portal {
+  border-radius: 8px;
+}
+
+.pa-qp .pa-qp-portal:hover,
+.pa-qp .pa-qp-portal.is-fav {
+  border-color: var(--accent);
+  box-shadow: none;
+}
