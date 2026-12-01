@@ -8,9 +8,8 @@
       left=document.getElementById('left'), overlay=document.getElementById('overlay'), modal=document.getElementById('modal'),
       diagform=document.getElementById('diagform');
 
-  var MODE='coach', convo=[], attachedFiles=[], lastScripts=[], BUSY=false, filePending=0, fileGeneration=0;
+  var MODE='coach', drafts={}, draft;
   var SB=null, ME=null, guard=null;
-  var SESSION=newSid();
   function newSid(){ return 'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
   // 로그인 안내는 홈페이지와 같게, 실제 회원·관리자 권한은 사본 GAS에서 다시 확인합니다.
@@ -25,7 +24,9 @@
   }
   function safeUrl(value) { try { var u=new URL(String(value||'')); return u.protocol==='https:'&&!u.username&&!u.password; } catch(e){return false;} }
   function clearSession() {
-    ME=null; reset(); clearDiagnostic(); setBusy(false); LASTREQ=null; input.value=''; modal.replaceChildren(); overlay.close();
+    ME=null; drafts={}; reset(); clearDiagnostic(); modal.replaceChildren(); overlay.close();
+    document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다';
+    document.getElementById('toast').textContent='';
     document.getElementById('adminBtn').hidden=true;
     document.getElementById('coach-legacy-wrap').hidden=true;
     document.getElementById('coach-legacy').removeAttribute('href');
@@ -79,12 +80,39 @@
   document.getElementById('mCoach').onclick=function(){ switchMode('coach'); };
   document.getElementById('mRole').onclick=function(){ switchMode('roleplay'); };
   document.getElementById('mDiag').onclick=function(){ switchMode('diagnostic'); };
-  function switchMode(m){ if(BUSY||filePending||m===MODE) return; MODE=m;
+  function detachContents(element){
+    var fragment=document.createDocumentFragment();
+    fragment.append(...element.childNodes);
+    return fragment;
+  }
+  function switchMode(m){
+    if(!draft||m===MODE)return;
+    draft.text=input.value;
+    draft.chatScroll=kchat.scrollTop;
+    draft.panelScroll=rwrap.scrollTop;
+    draft.chat=detachContents(kchat);
+    draft.panel=detachContents(rwrap);
+    left.classList.remove('drag');
+    document.getElementById('toast').classList.remove('on');
+    MODE=m;
     ['mCoach','mRole','mDiag'].forEach(function(id,i){document.getElementById(id).setAttribute('aria-pressed',String(['coach','roleplay','diagnostic'][i]===m));});
     document.getElementById('mCoach').classList.toggle('act',m==='coach');
     document.getElementById('mRole').classList.toggle('act',m==='roleplay');
     document.getElementById('mDiag').classList.toggle('act',m==='diagnostic');
-    reset(); applyModeUI(); }
+    applyModeUI();
+    if(!drafts[m]){ reset(); return; }
+    draft=drafts[m];
+    input.value=draft.text;
+    if(draft.text)autosize();else input.style.removeProperty('height');
+    kchat.replaceChildren(draft.chat);
+    rwrap.replaceChildren(draft.panel);
+    kchat.scrollTop=draft.chatScroll;
+    rwrap.scrollTop=draft.panelScroll;
+    renderAttach();
+    updateControls();
+    showReply();
+    if(draft.fileError){toast(draft.fileError);draft.fileError=null;}
+  }
   function applyModeUI(){ var c=MODE==='coach', r=MODE==='roleplay', d=MODE==='diagnostic';
     document.getElementById('chips').style.display=c?'flex':'none';
     document.getElementById('rolebar').style.display=r?'flex':'none';
@@ -108,7 +136,7 @@
   document.getElementById('diagSubmit').onclick=submitDiagnostic;
   function updateDiagProgress(){ var n=0; Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){if(a.value.trim())n++;}); document.getElementById('diagCount').textContent=n+' / 6'; }
   function clearDiagnostic(){ Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){a.value='';a.closest('.dq').classList.remove('missing');}); document.getElementById('diagErr').style.display='none'; updateDiagProgress(); }
-  function submitDiagnostic(){ if(BUSY||filePending)return;var answers=[], missing=[]; Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){var v=a.value.trim();a.closest('.dq').classList.toggle('missing',!v);if(!v)missing.push(a);answers.push(v);});
+  function submitDiagnostic(){ if(draft.busy||draft.filePending)return;var answers=[], missing=[]; Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){var v=a.value.trim();a.closest('.dq').classList.toggle('missing',!v);if(!v)missing.push(a);answers.push(v);});
     if(missing.length){document.getElementById('diagErr').style.display='block';missing[0].focus();return;}
     document.getElementById('diagErr').style.display='none';
     var text='[영업능력 진단 6문항 답변]\n'+answers.map(function(v,i){return (i+1)+'. '+v;}).join('\n\n');
@@ -119,14 +147,14 @@
   overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.close();});
   overlay.addEventListener('close',function(){document.getElementById('adminBtn').focus();});
 
-  function reset(){ convo=[]; LASTREQ=null; lastScripts=[]; SESSION=newSid(); clearAttach(); kchat.innerHTML='';
-    document.getElementById('diagSubmit').textContent='진단 결과 보기';
-    document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다';
+  function reset(){
+    draft=drafts[MODE]={messages:[], files:[], filePending:0, busy:false, sessionId:newSid()};
+    input.value=''; input.style.removeProperty('height'); renderAttach(); updateControls(); kchat.replaceChildren();
     if(MODE==='coach'){ addBubble('sys','상황을 질문하거나 실제 상담 내용(PDF·이미지·텍스트)을 첨부하세요.\n추천 멘트는 왼쪽 카톡으로, 상세 분석·코칭은 오른쪽에 표시됩니다.');
       rwrap.innerHTML='<div class="rempty">질문하면 분석·코칭이 여기에 표시됩니다.</div>'; }
-    else if(MODE==='roleplay'){ addBubble('sys','상담연습 모드\n위 "상담시작"을 누르면 무작위 고객이 카톡을 보냅니다.\n설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
+    else if(MODE==='roleplay'){ document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다'; addBubble('sys','상담연습 모드\n위 "상담시작"을 누르면 무작위 고객이 카톡을 보냅니다.\n설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
       rwrap.innerHTML='<div class="rempty">답변하면 점수·피드백·모범 카톡화법이 여기에 표시됩니다.</div>'; }
-    else{ clearDiagnostic();
+    else{ clearDiagnostic(); document.getElementById('diagSubmit').textContent='진단 결과 보기';
       rwrap.innerHTML='<div class="rempty">왼쪽 핵심 6문항을 작성하고 진단 결과 보기를 누르면 총점·강점·보완점·7일 실행과제를 보여드립니다.</div>'; }
   }
 
@@ -146,45 +174,66 @@
   input.addEventListener('input',autosize);
   input.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();} });
   send.addEventListener('click',submit);
-  document.getElementById('newChat').onclick=function(){ if(BUSY||filePending)return; reset(); (MODE==='diagnostic'?document.querySelector('.diaganswer'):input).focus(); };
+  document.getElementById('newChat').onclick=function(){ if(draft.busy||draft.filePending)return; reset(); (MODE==='diagnostic'?document.querySelector('.diaganswer'):input).focus(); };
 
-  function startRoleplay(){ if(BUSY||filePending)return;convo=[]; kchat.innerHTML=''; SESSION=newSid(); addBubble('sys','새 고객을 부르는 중…'); sendToServer('상담시작', []); }
+  function startRoleplay(){
+    if(draft.busy||draft.filePending)return;
+    if(!draft.messages.length)kchat.replaceChildren();
+    draft.messages=[]; draft.sessionId=newSid();
+    addBubble('sys','새 고객을 부르는 중…'); sendToServer('상담시작', []);
+  }
 
-  function submit(){ if(BUSY||filePending)return;var text=input.value.trim();
+  function submit(){ if(draft.busy||draft.filePending)return;var text=input.value.trim(), attachedFiles=draft.files;
     if(!text && !attachedFiles.length) return;
     if(MODE==='coach'){ if(!text&&attachedFiles.length) text='첨부한 상담 내용을 분석해 주세요.'; addReq(text, attachedFiles.length); }
     else{ addBubble('me', text); }
-    var fs=attachedFiles.slice(); clearAttach(); input.value=''; autosize(); sendToServer(text,fs); }
+    draft.files=[]; renderAttach(); input.value=''; autosize(); sendToServer(text,attachedFiles); }
 
   async function sendToServer(text,files){
-    if(BUSY||filePending)return;
-    var generation=guard.current();
+    if(draft.busy||draft.filePending)return;
+    var generation=guard.current(), owner=draft, mode=MODE, convo=owner.messages;
     // 진단 재시도도 마지막 사용자 입력을 중복해서 쌓지 않습니다.
     if(convo.length&&convo[convo.length-1].role==='user')convo.pop();
-    convo.push({role:'user',content:text});setBusy(true);LASTREQ={text:text,files:files};
+    convo.push({role:'user',content:text});owner.busy=true;updateControls();owner.lastRequest={text:text,files:files};
     var t=document.createElement('div');t.className='typing';t.setAttribute('role','status');t.innerHTML='<i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><b class="tstage">질문 분석 중…</b>';
     var stg=['질문 분석 중…','상황 정리 중…','멘트 작성 중…','마무리 중…'],si=0;
     var stT=setInterval(function(){si=Math.min(si+1,stg.length-1);var el=t.querySelector('.tstage');if(el)el.textContent=stg[si];},6000);
     if(MODE!=='diagnostic'){kchat.appendChild(t);down();}else{document.getElementById('diagSubmit').textContent='진단 중…';}
     try{
-      var res=await api('callClaude',{req:{mode:MODE,messages:convo,sessionId:SESSION,files:files}},generation);
-      if(!ME||generation!==guard.current())return;
-      if(!validResult(MODE,res.data))throw new Error('답변을 완성하지 못했습니다. 다시 받아 주세요.');
+      var res=await api('callClaude',{req:{mode:mode,messages:convo,sessionId:owner.sessionId,files:files}},generation);
+      if(!ME||generation!==guard.current()||owner!==drafts[mode])return;
+      if(!validResult(mode,res.data))throw new Error('답변을 완성하지 못했습니다. 다시 받아 주세요.');
       convo.push({role:'assistant',content:JSON.stringify(res.data||{})});
-      (MODE==='coach'?renderCoach:(MODE==='roleplay'?renderRole:renderDiagnostic))(res.data||{});
-      if(MODE==='diagnostic')document.getElementById('diagSubmit').textContent='다시 진단하기';
+      owner.reply={data:res.data};
     }catch(err){
-      if(generation!==guard.current())return;
-      if(MODE==='diagnostic'){document.getElementById('diagSubmit').textContent='다시 시도';toast(err.message||'통신 오류');}
-      else{addBubble('sys','⚠ '+(err.message||'통신 오류'));addRetry();}
+      if(generation!==guard.current()||owner!==drafts[mode])return;
+      owner.reply={error:err.message||'통신 오류'};
       if(err.code==='unauthorized'||err.code==='forbidden'){showGate(esc(err.message)+' <a href="/members/#login">로그인하기</a>');}
-    }finally{clearInterval(stT);t.remove();if(generation===guard.current())setBusy(false);if(ME&&!app.hidden)(MODE==='diagnostic'?document.getElementById('diagSubmit'):input).focus({preventScroll:true});}
+    }finally{
+      clearInterval(stT);t.remove();owner.busy=false;
+      if(draft===owner&&generation===guard.current()){
+        updateControls();showReply();
+        if(ME&&!app.hidden)(MODE==='diagnostic'?document.getElementById('diagSubmit'):input).focus({preventScroll:true});
+      }
+    }
+  }
+
+  function showReply(){
+    var reply=draft.reply;
+    if(!reply)return;
+    draft.reply=null;
+    if(reply.error){
+      if(MODE==='diagnostic'){document.getElementById('diagSubmit').textContent='다시 시도';toast(reply.error);}
+      else{addBubble('sys','⚠ '+reply.error);addRetry();}
+      return;
+    }
+    (MODE==='coach'?renderCoach:(MODE==='roleplay'?renderRole:renderDiagnostic))(reply.data);
+    if(MODE==='diagnostic')document.getElementById('diagSubmit').textContent='다시 진단하기';
   }
 
   // v32: 실패 시 같은 질문으로 다시 받기(입력 다시 칠 필요 없음)
-  var LASTREQ=null;
-  function addRetry(){ if(!LASTREQ) return; var b=document.createElement('button'); b.className='retrybtn'; b.textContent='↻ 다시 받기';
-    b.onclick=function(){ if(send.disabled) return; b.remove(); if(convo.length&&convo[convo.length-1].role==='user') convo.pop(); sendToServer(LASTREQ.text, LASTREQ.files||[]); };
+  function addRetry(){ var request=draft.lastRequest; if(!request) return; var b=document.createElement('button'); b.className='retrybtn'; b.textContent='↻ 다시 받기';
+    b.onclick=function(){ if(send.disabled) return; b.remove(); sendToServer(request.text, request.files); };
     kchat.appendChild(b); down(); }
 
   function validResult(mode,d) {
@@ -246,7 +295,7 @@
     if(d.customer) addBubble('you', d.customer); }
 
   function renderDiagnostic(d){
-    if(d._parseFail){setPanel('<div class="rempty">진단 답변을 받지 못했습니다. 아래 "다시 받기"를 눌러 주세요.</div><button class="retrybtn" id="diagRetry">↻ 다시 받기</button>');document.getElementById('diagRetry').onclick=function(){if(LASTREQ&&!BUSY)sendToServer(LASTREQ.text,LASTREQ.files||[]);};return;}
+    if(d._parseFail){setPanel('<div class="rempty">진단 답변을 받지 못했습니다. 아래 "다시 받기"를 눌러 주세요.</div><button class="retrybtn" id="diagRetry">↻ 다시 받기</button>');document.getElementById('diagRetry').onclick=function(){if(draft.lastRequest&&!draft.busy)sendToServer(draft.lastRequest.text,draft.lastRequest.files);};return;}
     if(d.status==='questions'){
       setPanel('<div class="ptext">'+esc(d.message||'')+'</div>'+(d.questions||[]).map(function(q){return '<div class="qsum">'+esc(q)+'</div>';}).join('')+'<div class="rempty">질문에 번호별로 답해 주세요. 답변이 부족하면 빠진 번호만 다시 안내합니다.</div>');return;
     }
@@ -261,7 +310,7 @@
     setPanel(html,d.actions||[]);Array.prototype.forEach.call(rwrap.querySelectorAll('.suse'),function(b){b.hidden=true;}); }
 
   function scards(a){ return a.map(function(s,i){ return '<div class="scard"><div class="stext">'+esc(s)+'</div><button class="suse" data-i="'+i+'">이 답변 입력창에 넣기</button><button class="scopy" data-i="'+i+'">복사</button></div>'; }).join(''); }
-  function setPanel(html,scripts){ rwrap.innerHTML=html; lastScripts=scripts||[];
+  function setPanel(html,scripts){ rwrap.innerHTML=html; var lastScripts=scripts||[];
     Array.prototype.forEach.call(rwrap.querySelectorAll('.scopy'),function(b){ b.onclick=function(){ copyText(lastScripts[+b.getAttribute('data-i')]||''); }; });
     Array.prototype.forEach.call(rwrap.querySelectorAll('.suse'),function(b){ b.onclick=function(){ input.value=lastScripts[+b.getAttribute('data-i')]||''; autosize(); input.focus(); toast('입력창에 넣었어요. 수정 후 전송하세요'); if(VIEW==='mob'){ try{document.getElementById('left').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}catch(e){} } }; });
     var ca=rwrap.querySelector('.copyall'); if(ca) ca.onclick=function(){ copyText(lastScripts.join('\n\n')); };
@@ -271,23 +320,33 @@
   var fileInput=document.getElementById('fileInput');
   document.getElementById('fileBtn').onclick=function(){ fileInput.click(); };
   fileInput.onchange=function(){ for(var i=0;i<fileInput.files.length;i++) handleFile(fileInput.files[i]); fileInput.value=''; };
-  left.addEventListener('dragover',function(e){ e.preventDefault();if(MODE!=='coach'||BUSY)return;left.classList.add('drag'); });
+  left.addEventListener('dragover',function(e){ e.preventDefault();if(MODE!=='coach'||!draft||draft.busy)return;left.classList.add('drag'); });
   left.addEventListener('dragleave',function(e){ if(!left.contains(e.relatedTarget)) left.classList.remove('drag'); });
-  left.addEventListener('drop',function(e){e.preventDefault();left.classList.remove('drag');if(MODE!=='coach'||BUSY)return;var fs=e.dataTransfer.files;for(var i=0;i<fs.length;i++)handleFile(fs[i]);});
+  left.addEventListener('drop',function(e){e.preventDefault();left.classList.remove('drag');if(MODE!=='coach'||!draft||draft.busy)return;var fs=e.dataTransfer.files;for(var i=0;i<fs.length;i++)handleFile(fs[i]);});
   function handleFile(file){
-    if(BUSY||MODE!=='coach'||!ME)return;
-    if(attachedFiles.length+filePending>=10){toast('파일은 최대 10개까지 가능합니다');return;}
-    var generation=fileGeneration;filePending++;setBusy(BUSY);
-    readFile(file).then(function(f){if(generation===fileGeneration){attachedFiles.push(f);renderAttach();}}).catch(function(m){if(generation===fileGeneration)toast(m);}).finally(function(){filePending=Math.max(0,filePending-1);setBusy(BUSY);});
+    if(!ME||MODE!=='coach'||draft.busy)return;
+    var owner=draft;
+    if(owner.files.length+owner.filePending>=10){toast('파일은 최대 10개까지 가능합니다');return;}
+    owner.filePending++;updateControls();
+    readFile(file).then(function(f){
+      if(drafts.coach!==owner)return;
+      owner.files.push(f);
+      if(draft===owner)renderAttach();
+    }).catch(function(m){
+      if(drafts.coach!==owner)return;
+      if(draft===owner)toast(m);else owner.fileError=m;
+    }).finally(function(){
+      owner.filePending--;
+      if(draft===owner)updateControls();
+    });
   }
   function renderAttach(){
-    var a=document.getElementById('attach');
+    var a=document.getElementById('attach'), attachedFiles=draft.files;
     if(!attachedFiles.length){ a.classList.remove('on'); a.innerHTML=''; return; }
     a.classList.add('on');
     a.innerHTML=attachedFiles.map(function(f,i){ var ic=f.kind==='pdf'?'📄':f.kind==='image'?'🖼️':'📝'; return '<span class="achip"><span class="nm">'+ic+' '+esc(f.name)+'</span><button type="button" class="x" aria-label="'+esc(f.name)+' 첨부 제거" data-i="'+i+'">✕</button></span>'; }).join('');
-    Array.prototype.forEach.call(a.querySelectorAll('.x'),function(b){ b.onclick=function(){ if(BUSY)return;attachedFiles.splice(+b.getAttribute('data-i'),1); renderAttach(); }; });
+    Array.prototype.forEach.call(a.querySelectorAll('.x'),function(b){ b.onclick=function(){ if(draft.busy)return;attachedFiles.splice(+b.getAttribute('data-i'),1); renderAttach(); }; });
   }
-  function clearAttach(){ fileGeneration++;attachedFiles=[]; renderAttach(); }
   // 2026-11-25: AI는 사진 한 장 5MB·8000px를 넘으면 거절합니다. 휴대폰 원본 사진은 보내기 전에 긴 변 2000px JPG로 줄입니다.
   var IMG_MAX_SIDE=2000, IMG_MAX_B64=3800000, IMG_KEEP_TYPES=/^image\/(jpeg|png|gif|webp)$/;
   function dataUrlOf(file){ return new Promise(function(ok,no){ var r=new FileReader(); r.onload=function(){ok(String(r.result));}; r.onerror=no; r.readAsDataURL(file); }); }
@@ -334,9 +393,9 @@
     catch(e){toast('복사하지 못했어요. 내용을 직접 선택해 복사해 주세요.');}
   }
   var toastT;function toast(m){var el=document.getElementById('toast');el.textContent=m;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on');},6000);}
-  function setBusy(b){
-    BUSY=b;var locked=b||filePending>0;
-    ['send','input','newChat','mCoach','mRole','mDiag','startBtn','diagSubmit'].forEach(function(id){document.getElementById(id).disabled=locked;});
+  function updateControls(){
+    var b=draft.busy,locked=b||draft.filePending>0;
+    ['send','input','newChat','startBtn','diagSubmit'].forEach(function(id){document.getElementById(id).disabled=locked;});
     document.getElementById('fileBtn').disabled=b;
     document.querySelectorAll('.diaganswer,.chip,.attach .x').forEach(function(el){el.disabled=b;});
     app.setAttribute('aria-busy',String(b));

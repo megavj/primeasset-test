@@ -15,6 +15,7 @@
   function formMsg(t) { $('cl-form-msg').textContent = t || ''; }
 
   function clearSession() {
+    if (clearDialog.open) clearDialog.close();
     S.me = null; S.answer = ''; setBusy(false);
     $('cl-q').value = ''; $('cl-result').hidden = true;
     ['cl-answer', 'cl-admin-body', 'cl-originals', 'cl-sources', 'cl-cases', 'cl-followups'].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
@@ -273,8 +274,30 @@
   }
 
   /* ---------- 연결 ---------- */
+  function clearQuestion() {
+    $('cl-q').value = '';
+    S.files = [];
+    renderFiles();
+    $('cl-file').value = '';
+    formMsg('');
+    $('cl-result').hidden = true;
+    $('cl-q').focus();
+  }
+  const clearDialog = $('cl-clear-dialog');
   $('cl-form').addEventListener('submit', ask);
-  $('cl-clear').addEventListener('click', () => { if (S.busy) return; $('cl-q').value = ''; S.files = []; renderFiles(); $('cl-file').value = ''; formMsg(''); $('cl-result').hidden = true; $('cl-q').focus(); });
+  $('cl-clear').addEventListener('click', () => {
+    if (S.busy) return;
+    if (!$('cl-q').value.trim() && !S.files.length) { clearQuestion(); return; }
+    if (typeof clearDialog.showModal === 'function') {
+      clearDialog.hidden = false;
+      clearDialog.showModal();
+    } else if (window.confirm($('cl-clear-title').textContent)) clearQuestion();
+  });
+  $('cl-clear-cancel').addEventListener('click', () => clearDialog.close());
+  $('cl-clear-confirm').addEventListener('click', () => {
+    clearDialog.close();
+    clearQuestion();
+  });
   document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => { $('cl-q').value = b.dataset.example; $('cl-q').focus(); }));
   $('cl-file').addEventListener('change', (e) => addFiles(e.target.files));
   $('cl-files').addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b && !S.busy) { S.files.splice(Number(b.dataset.remove), 1); renderFiles(); $('cl-file').focus(); } });

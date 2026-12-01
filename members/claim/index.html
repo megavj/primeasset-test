@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/assets/signup-guide.css?v=20261106-t40">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=20261201-p7">
 <link rel="stylesheet" href="/assets/member-tools.css?v=20261201-p7">
+<link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=20261124-signup2">
 </head>
 <body class="g-members g-claim intranet-light">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -73,6 +74,11 @@
       </div>
       <p id="cl-form-msg" class="cl-form-msg" role="alert"></p>
     </form>
+    <dialog id="cl-clear-dialog" class="pa-profile-prompt" role="alertdialog" aria-labelledby="cl-clear-title" hidden>
+      <h2 id="cl-clear-title">작성 중인 질문과 첨부를 지울까요?</h2>
+      <button id="cl-clear-confirm" type="button" class="g-btn g-btn--pri">확인</button>
+      <button id="cl-clear-cancel" type="button" class="pa-profile-later" autofocus>취소</button>
+    </dialog>
 
     <section id="cl-progress" class="pa-card cl-progress" hidden aria-labelledby="cl-progress-title">
       <h2 id="cl-progress-title" class="pa-h3">답변을 만드는 중 <span id="cl-elapsed" class="cl-elapsed">00:00</span></h2>
@@ -126,6 +132,6 @@
 <script src="/assets/pwa.js?v=1" defer></script>
 <script src="/assets/pa-client.js?v=1" defer></script>
 <script src="/assets/tool-session.js?v=20261104-t10" defer></script>
-<script src="/assets/claim.js?v=20261109-menu" defer></script>
+<script src="/assets/claim.js?v=20261201-p9" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- 가입 승인/거절 확인 페이지. 메일 버튼 → 이 페이지 → [확인]을 눌러야 처리(메일 보안검사의 자동 열람으로 처리되는 것 방지). 비밀값 없음. -->
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FAHawmcPes7CqMZVRGOFe8O4Ure99bP2Uzd7aSp8Nn0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-c+8likXqCRlwvY7HuAD4YXdZN+XNSox27y4e531o0bg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>가입 승인 확인 · 프라임에셋 프리미엄</title>
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
@@ -88,7 +88,14 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
   const v = { m: p.get("m") || "", a: p.get("a") || "", e: p.get("e") || "", s: p.get("s") || "" };
   const q = document.getElementById("q"), b = document.getElementById("b"), go = document.getElementById("go"), n = document.getElementById("n");
   const ADMIN = '관리자 화면(<a href="/members/admin/">열기</a>)에서 처리해 주세요.';
-  const fail = (msg) => { q.textContent = msg; q.className = "bad"; go.hidden = true; n.innerHTML = ADMIN; };
+  const ALREADY = "이미 처리된 신청입니다.";
+  const fail = (msg) => { q.textContent = msg; q.className = "bad"; b.replaceChildren(); go.hidden = true; n.innerHTML = ADMIN; };
+  function showAlready(message) {
+    q.textContent = message;
+    b.replaceChildren();
+    go.hidden = true;
+    n.textContent = "다시 처리할 필요가 없습니다.";
+  }
   // 결과가 JSON이든 글자/HTML이든 읽어서 쉬운 문장으로 보여 줌(무료 주소는 HTML을 글자로 돌려줄 수 있음)
   const readResult = async (res) => {
     const t = await res.text();
@@ -98,10 +105,23 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
   if (v.a === "approve_all") {
     const w = { d: p.get("d") || "", a: "approve_all", e: v.e, s: v.s };
     if (!w.d || !w.e || !w.s) { fail("링크가 올바르지 않습니다."); return; }
-    function showPeople(result) {
+    let seen = [];
+    function showPending(result, retry = false) {
+      const pending = result.people;
+      if (!Array.isArray(pending) || String(pending.length) !== String(result.count)) {
+        fail("처리 결과를 확인하지 못했습니다.");
+        return;
+      }
+      const count = pending.length;
+      if (count === 0) { showAlready("이미 모두 처리된 신청입니다."); return; }
+      const processed = seen.slice();
       const list = document.createElement("ul");
       list.className = "people";
-      for (const person of result.people || []) {
+      for (const person of pending) {
+        // 응답에 ID가 없으면 같은 이름·소속의 신청도 각각 한 명씩 대조한다.
+        const index = processed.findIndex(previous => person.id != null && previous.id != null
+          ? previous.id === person.id : previous.name === person.name && previous.branch === person.branch);
+        if (index !== -1) processed.splice(index, 1);
         const row = document.createElement("li");
         const name = document.createElement("strong");
         const branch = document.createElement("span");
@@ -110,13 +130,23 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
         row.append(name, branch);
         list.append(row);
       }
+      seen = pending.concat(processed);
+      q.textContent = count + "명을 모두 승인할까요?";
       b.replaceChildren(list);
+      go.textContent = count + "명 모두 승인";
+      go.disabled = false;
+      go.hidden = false;
+      n.replaceChildren();
+      for (const person of processed) {
+        n.append([person.name || "이름 없음", person.branch || "소속 없음", ALREADY].join(" · "), document.createElement("br"));
+      }
+      if (retry) n.append("아직 처리되지 않은 사람이 있습니다. 다시 눌러 주세요.");
     }
     (async () => {
       try {
         const r = await readResult(await fetch(API + "?" + new URLSearchParams({ ...w, format: "json" })));
-        if (r.result === "pending") { q.textContent = r.count + "명을 모두 승인할까요?"; showPeople(r); go.textContent = r.count + "명 모두 승인"; go.hidden = false; }
-        else if (r.result === "already") { q.textContent = "이미 모두 처리된 신청입니다."; n.textContent = "다시 처리할 필요가 없습니다."; }
+        if (r.result === "pending") showPending(r);
+        else if (r.result === "already") showAlready("이미 모두 처리된 신청입니다.");
         else fail(r.message || r.text || "처리할 수 없는 요청입니다. 링크가 만료됐을 수 있습니다.");
       } catch { fail("확인 중 오류가 났습니다."); }
     })();
@@ -126,14 +156,14 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
         const r = await readResult(await fetch(API, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...w, confirm: "1", format: "json" }) }));
         go.hidden = true;
         if (r.result === "approved") { q.textContent = r.message || "모두 승인했습니다."; q.className = "ok"; b.textContent = ""; n.textContent = "이 창은 닫으셔도 됩니다."; }
-        else if (r.result === "already") { q.textContent = "이미 모두 처리된 신청입니다."; b.textContent = ""; }
+        else if (r.result === "already") showAlready("이미 모두 처리된 신청입니다.");
         else fail(r.message || r.text || "처리하지 못했습니다.");
       } catch {
         try {
           const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...w, format: "json" })));
           go.hidden = true;
-          if (r2.result === "already") { q.textContent = "모두 승인했습니다."; q.className = "ok"; b.textContent = ""; n.textContent = "이 창은 닫으셔도 됩니다."; }
-          else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = r2.count + "명 모두 승인"; showPeople(r2); n.textContent = "아직 처리되지 않은 사람이 있습니다. 다시 눌러 주세요."; }
+          if (r2.result === "already") showAlready("이미 모두 처리된 신청입니다.");
+          else if (r2.result === "pending") showPending(r2, true);
           else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
         } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
       }
@@ -150,7 +180,7 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
         go.textContent = "가입 " + ACT[r.action || v.a];
         if ((r.action || v.a) === "reject") go.classList.add("reject");
         go.hidden = false;
-      } else if (r.result === "already") { q.textContent = "이미 처리된 신청입니다."; n.textContent = "다시 처리할 필요가 없습니다."; }
+      } else if (r.result === "already") showAlready(ALREADY);
       else fail(r.message || r.text || "처리할 수 없는 요청입니다. 링크가 만료됐을 수 있습니다.");
     } catch { fail("확인 중 오류가 났습니다."); }
   })();
@@ -160,18 +190,18 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
       const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...v, confirm: "1", format: "json" }) });
       const r = await readResult(res);
       go.hidden = true;
-      if (res.ok && (r.result === "approved" || r.result === "rejected" || r.ok || (!r.result && !r.error))) {
+      if (r.result === "already") showAlready(ALREADY);
+      else if (res.ok && (r.result === "approved" || r.result === "rejected" || r.ok || (!r.result && !r.error))) {
         const done = r.result === "rejected" || v.a === "reject" ? "거절했습니다." : "승인했습니다.";
         q.textContent = done; q.className = "ok"; b.textContent = r.message || (r.text && r.text.length < 120 ? r.text : "");
         n.textContent = "이 창은 닫으셔도 됩니다.";
-      } else if (r.result === "already") { q.textContent = "이미 처리된 신청입니다."; }
-      else fail(r.message || r.text || "처리하지 못했습니다.");
+      } else fail(r.message || r.text || "처리하지 못했습니다.");
     } catch {
       // 처리 응답을 읽지 못한 경우(브라우저 보안 제한 등): 상태를 다시 조회해 실제 처리 여부를 확인
       try {
         const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...v, format: "json" })));
         go.hidden = true;
-        if (r2.result === "already") { q.textContent = ACT[v.a] + "했습니다."; q.className = "ok"; n.textContent = "이 창은 닫으셔도 됩니다."; }
+        if (r2.result === "already") showAlready(ALREADY);
         else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "가입 " + ACT[v.a]; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
         else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
       } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
