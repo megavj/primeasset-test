@@ -22,7 +22,7 @@
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   window.PA_MEMBERS_CHAT = Object.freeze({
     create({ sb, ask, tools, choRx, owner, profile, banner, onAuthFailure }) {
-      const api = window.PA_ASK.create(sb), mask = window.PA_ASK.maskResidentId;
+      const api = window.PA_ASK.create(sb, owner), mask = window.PA_ASK.maskResidentId;
       const pinKey = 'pa_pinned_tools_v1:' + owner, labelKey = 'pa_pin_labels_v1:' + owner, collapseKey = 'pa_chat_sidebar_v1:' + owner;
       const saved = read(pinKey, []);
       let pins = [...new Set((Array.isArray(saved) ? saved : []).filter(k => typeof k === 'string'))];
@@ -250,11 +250,15 @@
         try {
           const response = await api.request('askMyStats', {});
           if (!alive || generation !== historyEpoch) return;
-          recent = (Array.isArray(response.stats?.recent) ? response.stats.recent : []).slice(0, 10);
+          const rows = Array.isArray(response.stats?.recent) ? response.stats.recent : [];
+          recent = rows.filter(item => item && (!item.userId || item.userId === owner)).slice(0, 10);
+          ask.setRecentHistory(recent);
           historyBody.replaceChildren(...(recent.length ? recent.map(x => row(asQuestion(x))) : [el('p', { class: 'pa-side-note' }, '아직 질문 내역이 없습니다.')]));
           drawPins();
         } catch (error) {
-          if (!alive || generation !== historyEpoch || authError(error)) return;
+          if (!alive || generation !== historyEpoch) return;
+          ask.setRecentHistory([]);
+          if (authError(error)) return;
           historyBody.replaceChildren(el('p', { class: 'pa-side-note' }, '질문 내역을 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: refreshHistory }, '다시 시도'));
         }
       }

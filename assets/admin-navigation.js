@@ -12,14 +12,26 @@
   let currentSelect = null, currentKey = 'tasks', currentCounts = {};
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const href = key => key === 'ask' ? '/members/admin/ask/' : '/members/admin/#' + key;
-  const visible = key => key !== 'requests' || currentKey === key || Number(currentCounts.requests) > 0;
+  const visible = key => key !== 'requests' || currentKey === key || currentCounts.requests === '—' || Number(currentCounts.requests) > 0;
   media.addEventListener('change', event => document.querySelectorAll('.admin-navigation').forEach(wrap => { wrap.open = event.matches; }));
   function countBadge(key) {
     const value = currentCounts[key];
-    if (!(Number(value) > 0)) return null;
+    if (value !== '—' && !(Number(value) > 0)) return null;
     const badge = make('span', String(value), 'admin-navigation-count');
-    badge.setAttribute('aria-label', value + '건');
+    if (value !== '—') badge.setAttribute('aria-label', value + '건');
     return badge;
+  }
+  function updateRequests(value) {
+    currentCounts.requests = value;
+    const link = document.querySelector('#pa-app .admin-navigation a[data-tab="requests"]');
+    if (!link) return;
+    link.querySelector('.admin-navigation-count')?.remove();
+    const count = countBadge('requests');
+    if (count) link.append(count);
+    if (!visible('requests')) {
+      if (document.activeElement === link) link.addEventListener('blur', () => link.remove(), {once:true});
+      else link.remove();
+    }
   }
   function create(current, select, counts) {
     currentSelect = select; currentKey = current; currentCounts = counts || {};
@@ -90,6 +102,6 @@
   }
   document.addEventListener('click', event => { if (event.target.closest('[data-admin-command]')) openCommand(); });
   document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') { if (document.querySelector('.admin-navigation')) { event.preventDefault(); openCommand(); } } });
-  window.PA_ADMIN_NAV = { create, openCommand };
+  window.PA_ADMIN_NAV = { create, openCommand, updateRequests };
   document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-admin-navigation]').forEach(node => node.replaceChildren(create(node.dataset.adminNavigation || 'ask'))));
 })();

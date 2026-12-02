@@ -27,7 +27,7 @@
   const uuid = () => typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : 'ask-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   window.PA_ASK_HOME = Object.freeze({
     create({ sb, approved, tools, choRx, owner, onAuthFailure, chat = false, onHistoryChange }) {
-      const api = window.PA_ASK.create(sb);
+      const api = window.PA_ASK.create(sb, owner);
       let alive = true, busy = false, last = null, timer = null, resumePause = null, retryKind = '', quotaKnown = false, remaining = null;
       let deepTimer = null, answerGeneration = 0, limit = null, access = approved ? 'checking' : 'pending';
       const q = el('textarea', { class: 'pa-in pa-ask-input', id: 'pa-q', rows: '3', maxlength: '1200', placeholder: '예) 실손의료비 통원 청구에 필요한 서류는 무엇인가요?', 'aria-label': '업무 질문 또는 도구 찾기', 'aria-keyshortcuts': '/', autocomplete: 'off' });
@@ -36,6 +36,15 @@
       const out = el('p', { class: 'pa-ask-message', id: 'pa-ask-message', role: 'alert' });
       q.setAttribute('aria-describedby', out.id);
       const suggestions = el('div', { class: 'pa-ask-suggestions', hidden: '', 'aria-label': '입력과 맞는 업무 도구' });
+      let completedHistory = [], matchedHistory = null;
+      const historyDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short' });
+      const historyMatch = el('button', { class: 'pa-history-match', type: 'button', hidden: '', onclick: async () => {
+        if (matchedHistory && access === 'allowed') {
+          const opened = await openHistory(matchedHistory);
+          const focusTarget = opened ? answer.querySelector('h3') : null;
+          if (alive && access === 'allowed') (focusTarget || q).focus({ preventScroll: true });
+        }
+      } });
       let status, steps, progress, thinking, thinkingText, partial, elapsed, liveText, liveLog, liveLast = '', elapsedTimer = null, elapsedStart = 0;
       function stopElapsed() { clearInterval(elapsedTimer); elapsedTimer = null; }
       function makeProgress() {
@@ -75,7 +84,7 @@
           ['실손 청구 서류', '실손의료비 청구에 필요한 서류는 무엇인가요?'],
           ['계약 전 알릴 의무', '계약 전 알릴 의무를 설명해 주세요.'],
           ['보험금 청구 절차', '보험금 청구 절차를 알려 주세요.']
-        ].map(([label, question]) => el('button', { type: 'button', onclick: () => { q.value = question; resizeInput(); matchTools(); q.focus(); } }, label)));
+        ].map(([label, question]) => el('button', { type: 'button', onclick: () => { q.value = question; q.dispatchEvent(new Event('input')); q.focus(); } }, label)));
       const body = el('div', { class: 'pa-chat-body' }, welcome, thread);
       const needsResize = chat && !CSS.supports('field-sizing', 'content');
       function resizeInput() {
@@ -87,7 +96,7 @@
         node.classList.add('pa-chat');
         q.rows = 1;
         q.placeholder = '질문이나 도구 이름을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
-        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문'), quota), body, lockBox, form, examples);
+        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문'), quota), body, lockBox, form, historyMatch, examples);
       }
       function beginTurn(question) {
         node.classList.add('has-turn'); welcome.hidden = true; examples.hidden = true;
@@ -103,36 +112,54 @@
         answerGeneration++; clearTimeout(deepTimer); stopElapsed(); last = null; retryKind = '';
         thread.replaceChildren(); answer = makeAnswer(); q.value = ''; out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
+        updateHistoryMatch(); syncRetryPriority();
         node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; resizeInput(); q.focus();
         return true;
       }
       async function openHistory(item) {
         if (!chat || busy || !alive) return false;
+        const generation = ++answerGeneration;
+        const available = () => alive && answerGeneration === generation;
         busy = true; controls(); out.textContent = ''; suggestions.hidden = true;
-        answerGeneration++; clearTimeout(deepTimer); thread.replaceChildren();
-        last = { id: item.id, question: window.PA_ASK.maskResidentId(item.question || '저장된 질문') };
-        beginTurn(last.question); progress.hidden = false; status.textContent = '저장된 답변을 불러오는 중…';
+        retry.hidden = true; retryNote.hidden = true; retryKind = ''; updateHistoryMatch();
+        clearTimeout(deepTimer); thread.replaceChildren();
         try {
           await verifySession();
+          if (!available()) return false;
+          last = { id: item.id, question: window.PA_ASK.maskResidentId(item.question || '저장된 질문') };
+          beginTurn(last.question); progress.hidden = false; status.textContent = '저장된 답변을 불러오는 중…';
           // 기록 조회는 읽기만 합니다. 새 접수·답변 생성 요청은 보내지 않습니다.
           const response = await api.request('askStatus', { id: item.id });
-          if (!alive) return false;
+          if (!available()) return false;
           if (['done', 'completed'].includes(response.status)) renderAnswer(response.result || response, response.deep, response.deepQuota);
-          else { progress.hidden = true; answer.hidden = false; answer.append(el('p', {}, ['error', 'failed'].includes(response.status) ? '답변을 완성하지 못한 질문입니다.' : '저장된 답변이 아직 없습니다. 내 정보에서 진행 상태를 확인해 주세요.')); }
+          else {
+            completedHistory = completedHistory.filter(saved => saved.id !== item.id);
+            progress.hidden = true; answer.hidden = false;
+            answer.append(el('p', {}, ['error', 'failed'].includes(response.status) ? '답변을 완성하지 못한 질문입니다.' : '저장된 답변이 아직 없습니다. 내 정보에서 진행 상태를 확인해 주세요.'));
+          }
           return true;
-        } catch (error) { if (!invalidateAuth(error) && alive) { progress.hidden = true; out.textContent = error.message; } return false; }
+        } catch (error) {
+          setRecentHistory([]);
+          if (!invalidateAuth(error) && alive) {
+            progress.hidden = true;
+            if (error.code === 'ask_forbidden') lock(); else out.textContent = error.message;
+          }
+          return false;
+        }
         finally { busy = false; if (alive) controls(); }
       }
       function lock() {
         if (!alive) return;
+        if (access === 'allowed') { answerGeneration++; thread.replaceChildren(); answer.replaceChildren(); answer.hidden = true; }
         access = 'denied'; node.classList.add('is-locked');   // 2026-11-17 UX: 잠겼을 때는 예시 질문도 숨김(눌러도 질문할 수 없으므로)
+        setRecentHistory([]);
         form.hidden = true; lockBox.hidden = false; progress.hidden = true;
         quota.textContent = 'AI 질문 이용 권한 없음';
         controls();
       }
       function unlock() {
         if (!alive || access === 'allowed') return;
-        access = 'allowed'; node.classList.remove('is-locked'); form.hidden = false; lockBox.hidden = true; controls();
+        access = 'allowed'; node.classList.remove('is-locked'); form.hidden = false; lockBox.hidden = true; controls(); updateHistoryMatch();
       }
       async function checkAccess() {
         if (!approved) return;
@@ -150,6 +177,7 @@
         if (!alive) return true;
         alive = false; answerGeneration++; clearTimeout(deepTimer); stopElapsed(); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause();
         api.dispose(); q.value = ''; last = null; q.disabled = true; submit.disabled = true;
+        setRecentHistory([]);
         answer.replaceChildren(); thread.replaceChildren(); answer.hidden = true; progress.hidden = true; suggestions.replaceChildren(); suggestions.hidden = true;
         retry.hidden = true; retryNote.hidden = true; quota.textContent = '로그인·이용 권한 확인 필요';
         out.textContent = '이전 질문과 답변을 비웠습니다. 로그인·이용 권한을 확인한 뒤 다시 열어 주세요.';
@@ -166,7 +194,13 @@
         submit.disabled = busy || !approved || remaining === 0 || access === 'denied';
         q.disabled = busy || !approved;
         retry.disabled = busy;
+        syncRetryPriority();
         resizeInput();
+      }
+      function syncRetryPriority() {
+        const resume = !busy && !retry.hidden && retryKind === 'resume' && last?.id &&
+          last.question === window.PA_ASK.maskResidentId(q.value.trim());
+        form.classList.toggle('pa-resume-first', Boolean(resume));
       }
       const limitText = () => limit ? `하루 ${limit}회` : '하루 횟수 제한';
       function setQuota(value) {
@@ -209,11 +243,34 @@
           ? el('a', { href: tool.url, ...(tool.internal ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, el('b', {}, tool.name), el('span', {}, tool.internal ? '이 도구 열기 →' : '이 도구 열기 · 새 창 ↗'))
           : el('p', {}, el('b', {}, tool.name), ' ', el('span', { class: 'pa-ask-locked' }, lockIcon(), '이용 권한 필요'))));
       }
-      q.addEventListener('input', matchTools);
+      function setRecentHistory(items) {
+        completedHistory = !alive || access === 'denied' ? [] : items
+          .filter(item => item?.id && typeof item.question === 'string' &&
+            ['done', 'completed'].includes(item.status) && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt)))
+          .map(item => {
+            const question = window.PA_ASK.maskResidentId(item.question);
+            return { id: item.id, question, title: question.split(/\r?\n/, 1)[0], createdAt: item.createdAt };
+          })
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        updateHistoryMatch();
+      }
+      function updateHistoryMatch() {
+        const text = q.value.trim().toLowerCase();
+        const match = alive && !busy && access === 'allowed' && [...text].length >= 2
+          ? completedHistory.find(item => item.title.toLowerCase().includes(text)) || null : null;
+        if (match === matchedHistory) return;
+        matchedHistory = match;
+        historyMatch.hidden = !match;
+        historyMatch.replaceChildren();
+        if (match) historyMatch.append(el('span', { class: 'sr' }, '답변 다시 보기 '),
+          el('span', { class: 'pa-history-title' }, match.title),
+          el('time', { datetime: match.createdAt }, historyDate.format(new Date(match.createdAt))));
+      }
+      q.addEventListener('input', () => { matchTools(); updateHistoryMatch(); syncRetryPriority(); });
       if (needsResize) q.addEventListener('input', resizeInput);
       q.addEventListener('keydown', event => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!submit.disabled) run(true); }
-        if (event.key === 'Escape') suggestions.hidden = true;
+        if (event.key === 'Escape') { suggestions.hidden = true; historyMatch.hidden = true; historyMatch.replaceChildren(); matchedHistory = null; }
       });
       function stage(value, state) {
         const follow = chat && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
@@ -382,6 +439,7 @@
         if (fresh) last = { question, requestId: uuid(), id: null };
         if (!last) return;
         busy = true; controls(); out.textContent = ''; retry.hidden = true; retryNote.hidden = true;
+        updateHistoryMatch();
         if (fresh) { answerGeneration++; clearTimeout(deepTimer); if (chat) beginTurn(last.question); else { const previous = progress; progress = makeProgress(); previous.replaceWith(progress); answer.hidden = true; answer.replaceChildren(); } }
         stage(last.id ? 'searching' : 'queued');
         try {
@@ -435,7 +493,7 @@
       };
       scheduleQuotaReset();
       controls(); checkAccess().then(loadQuota);
-      return { node, resetChat, openHistory, get busy() { return busy; }, dispose() { alive = false; answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
+      return { node, resetChat, openHistory, setRecentHistory, get busy() { return busy; }, dispose() { alive = false; setRecentHistory([]); answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
     }
   });
 })();

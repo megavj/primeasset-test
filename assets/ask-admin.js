@@ -40,10 +40,12 @@
   function safeLink(value) {
     try { const u = new URL(value); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
   }
-  function appliedText() {
+  function appliedText(compact = false) {
     const f = filters, option = controls.userId && controls.userId.selectedOptions[0];
-    return [f.startDate && f.endDate ? f.startDate + ' ~ ' + f.endDate : periods[f.period], '한국시간 접수일', f.userId ? (option && option.textContent || '선택 설계사') : '전체 설계사', f.category || '전체 분야', results[f.result] || '전체 결과', f.search ? '검색: ' + mask(f.search) : '', f.includeTests ? '테스트 포함' : '테스트 제외'].filter(Boolean).join(' · ');
+    const period = f.startDate && f.endDate && (!compact || f.period === 'custom') ? f.startDate + ' ~ ' + f.endDate : periods[f.period];
+    return [period, !compact && '한국시간 접수일', f.userId ? (option && option.textContent || '선택 설계사') : '전체 설계사', mask(f.category) || (!compact && '전체 분야'), results[f.result] || (!compact && '전체 결과'), f.search ? '검색: ' + mask(f.search) : '', f.includeTests ? '테스트 포함' : '테스트 제외'].filter(Boolean).join(' · ');
   }
+  let filterSummary;
   function field(label, control) { return el('label', { class: 'ask-account-field', for: control.id }, label, control); }
   function select(id, options) { return el('select', { id, class: 'ask-account-input' }, options.map(([value, label]) => el('option', { value }, label))); }
   function scrollToQuestions() { if (questionSection) { questionSection.scrollIntoView({ block: 'start' }); questionSection.focus({ preventScroll: true }); } }
@@ -79,7 +81,10 @@
     } }, el('div', { class: 'ask-admin-filter-grid' }, field('기간', controls.period), field('설계사', controls.userId), field('분야', controls.category), field('결과', controls.result)),
       controls.dateRange, field('질문 검색어', controls.search),
       el('div', { class: 'ask-admin-filter-actions' }, el('label', { class: 'ask-account-consent', for: controls.includeTests.id }, controls.includeTests, '테스트 질문 포함'), apply, reset), status);
-    syncControls(); return card('조회 조건', filterForm);
+    filterSummary = el('span', { class: 'ask-admin-filter-applied', role: 'status' });
+    syncControls();
+    return el('details', { class: 'ask-account-card ask-admin-filter-panel' },
+      el('summary', {}, el('strong', {}, '조회 조건'), filterSummary), filterForm);
   }
   function updateOptions(options) {
     const users = options.users || [], categories = options.categories || [];
@@ -95,7 +100,6 @@
   function summaryCard() {
     const c = stats.cost || {}, excluded = Number(c.excludedQuestions) || (Number(c.missingUsage) || 0) + (Number(c.unpricedQuestions) || 0);
     return card('선택 기간 이용 요약',
-      el('p', { class: 'ask-admin-applied' }, appliedText()),
       filters.includeTests ? el('p', { class: 'ask-admin-test-banner' }, '테스트 질문을 포함한 화면입니다. 숫자·차트·표·목록·CSV 모두 같은 조건입니다.') : null,
       el('dl', { class: 'ask-account-metrics ask-admin-key-metrics' },
         metric('질문 수', count(stats.total) + '건', '처리 중·실패 포함, 고유 질문', scrollToQuestions),
@@ -287,7 +291,7 @@
   }
   async function load() {
     const ticket = ++sequence; closeDialog(); snapshot = null; stats = null; page = 1; userPage = 1;
-    content.setAttribute('aria-busy', 'true'); content.replaceChildren(note('집계와 조회 조건을 불러오는 중…')); status.textContent = '조회 중…';
+    content.setAttribute('aria-busy', 'true'); content.replaceChildren(note('집계와 조회 조건을 불러오는 중…')); filterSummary.textContent = status.textContent = '조회 중…';
     Array.from(filterForm.elements).forEach(control => { control.disabled = true; });
     try {
       const response = await ctx.client.request('askAdminStats', Object.assign({}, filters, { reportVersion: 37 })); ctx.check(); if (ticket !== sequence) return;
@@ -295,8 +299,8 @@
       stats = response.stats; snapshot = response.snapshot; pricing = response.pricing || {}; Object.assign(filters, response.filters || {});
       updateOptions(stats.filterOptions || response.filterOptions || { users: stats.byUser || [], categories: stats.byCategory || [] });
       content.replaceChildren(summaryCard(), chartsCard(), userTableCard(response.directoryStatus), questionsCard(), exportCard(), pricingCard());
-      status.textContent = appliedText(); await loadQuestions();
-    } catch (error) { if (ticket !== sequence || accessError(error)) return; status.textContent = '통계 불러오기 실패'; content.replaceChildren(card('통계를 불러오지 못했습니다', note(errorMessage(error)), button('다시 불러오기', load))); }
+      filterSummary.textContent = appliedText(true); status.textContent = appliedText(); await loadQuestions();
+    } catch (error) { if (ticket !== sequence || accessError(error)) return; filterSummary.textContent = status.textContent = '통계 불러오기 실패'; content.replaceChildren(card('통계를 불러오지 못했습니다', note(errorMessage(error)), button('다시 불러오기', load))); }
     finally { if (ticket === sequence) { content.removeAttribute('aria-busy'); Array.from(filterForm.elements).forEach(control => { control.disabled = false; }); } }
   }
   async function boot() {

@@ -59,6 +59,7 @@
   const gname = id => S.grades.find(g => g.id === id)?.name || '등급 없음';
   let askClient = null, sessionOwner;
   let tab = 'tasks', busy = false, dirty = false, ready = false, loadVersion = 0;
+  let menusReady = false, requestsReady = false;
   const filters = {members:{q:'',grade:'',status:'',page:1},pending:{q:'',complete:'yes',page:1},requests:{q:'',page:1},matrix:{q:'',grade:''},resources:{q:'',view:'list',open:null}};
   const TABS = {tasks:['업무 요약','승인할 회원과 필요한 관리 업무를 한눈에 확인하세요.'],pending:['가입 승인','가입 정보를 확인하고 등급을 지정해 승인합니다.'],requests:['지난 요청','예전에 회원이 보낸 이용 요청 중 아직 정리하지 않은 것입니다. 이제 회원 화면에는 요청 버튼이 없습니다.'],members:['회원 관리','이름을 누르면 상세 창이 열리고, 여러 명을 고르면 등급 변경·정지·정지 풀기를 한 번에 할 수 있습니다.'],matrix:['메뉴 권한','등급마다 회원이 볼 수 있는 메뉴와 AI 질문 횟수를 정합니다.'],grades:['등급 관리','가입 기본 등급과 등급 이름·순서를 관리합니다.'],admins:['관리자 관리','관리자 권한은 회원 등급과 별도로 관리합니다.'],notice:['새 소식','인트라넷 상단에 표시할 한 줄 소식을 작성합니다.'],hits:['방문 합계','날짜별 방문·문의 클릭 현황'],resources:['메뉴 관리','회원 업무 도구 화면의 메뉴를 추가·수정·숨김·삭제하고, 지운 메뉴를 30일 안에 되살립니다.'],branches:['본부 관리','함께하는 본부의 번호·주소·표시 순서를 관리합니다.'],audit:['변경 기록','최근 변경 내역을 확인합니다.'],articles:['작성글모음','AI가 쓴 글의 남은 수·보관 기록을 보고, 필요 없는 글을 지웁니다.'],backup:['백업','회원과 권한표를 파일로 내려받습니다.']};
 
@@ -121,9 +122,10 @@
       if ((r.data || []).length < 1000) return rows;
     }
   }
-  async function requestData() {
+  async function requestData(version) {
     try {
       const r = await sb.rpc('list_access_requests');
+      if (version !== loadVersion) return;
       if (r.error) throw r.error;
       if (!Array.isArray(r.data)) throw new Error('invalid response');
       // 예전 서버에 남은 미입력 가입 요청도 실제 승인 요청 수에서 제외한다.
@@ -131,7 +133,29 @@
         const member = S.members.find(m => m.email && m.email === r.member_email);
         return member && member.status !== 'incomplete' && (member.status !== 'pending' || profileComplete(member));
       }); S.requestError = null;
-    } catch (e) { S.requests = []; S.requestError = e; }
+    } catch (e) {
+      if (version !== loadVersion) return;
+      S.requests = []; S.requestError = e;
+    }
+    requestsReady = true;
+    window.PA_ADMIN_NAV.updateRequests(requestCount());
+    const old = document.getElementById('admin-request-callout');
+    if (old) old.replaceWith(requestCallout());
+    fillWaitingView();
+  }
+  const requestCount = () => requestsReady && !S.requestError ? S.requests.length : '—';
+  function requestCallout() {
+    return el('p',{id:'admin-request-callout',class:'adm-callout',hidden:!S.requests.length || null},
+      S.requests.length ? [`정리하지 않은 지난 이용 요청 ${num(S.requests.length)}건이 남아 있습니다. `,button('지난 요청 정리',() => go('requests'))] : []);
+  }
+  async function loadMenus(version) {
+    const [allMenus,perms,groups] = await Promise.all([
+      readAll('resources',[['kind'],['category'],['sort'],['id']]),
+      readAll('grade_permissions',[['grade_id'],['resource_id']]),readAll('menu_groups',[['sort'],['name']])]);
+    if (version !== loadVersion) return;
+    Object.assign(S,{resources:allMenus.filter(r => !r.deleted_at),trash:allMenus.filter(r => r.deleted_at),groups,perms:new Set(perms.map(p => p.grade_id + ':' + p.resource_id))});
+    menusReady = true;
+    fillWaitingView();
   }
   async function load(recheck = true) {
     const version = ++loadVersion;
@@ -146,15 +170,17 @@
       if (!window.PA_SIGNUP.complete(profile)) { gate('가입 정보를 먼저 입력해 주세요','이름·휴대폰·소속 본부와 개인정보 동의를 입력한 뒤 이용해 주세요.',false,true); return; }
       S.profile = profile;
     }
-    const [grades,members,allMenus,perms,branches,groups] = await Promise.all([
+    const [grades,members,branches] = await Promise.all([
       readAll('grades',[['sort'],['id']]),readAll('members',[['created_at',{ascending:false}],['id']]),
-      readAll('resources',[['kind'],['category'],['sort'],['id']]),readAll('grade_permissions',[['grade_id'],['resource_id']]),readAll('branches',[['sort'],['no']]),readAll('menu_groups',[['sort'],['name']])]);
+      readAll('branches',[['sort'],['no']])]);
     if (version !== loadVersion) return;
-    // TASK-MENU: 지운 메뉴(deleted_at)는 모든 관리 화면에서 빼고 '지운 메뉴'함에만 보인다.
-    Object.assign(S,{grades,members,resources:allMenus.filter(r => !r.deleted_at),trash:allMenus.filter(r => r.deleted_at),groups,branches,perms:new Set(perms.map(p => p.grade_id + ':' + p.resource_id))});
-    await requestData();
-    if (version !== loadVersion) return;
+    Object.assign(S,{grades,members,branches,requests:[],requestError:null});
+    menusReady = false; requestsReady = false;
     S.loadedAt = new Date(); ready = true; render();
+    const remaining = Promise.all([loadMenus(version),requestData(version)]);
+    // 저장 뒤에는 호출자가 목록 갱신 결과까지 확인하고 기존 처리 잠금을 푼다.
+    if (recheck) await remaining;
+    else remaining.catch(e => { if (version === loadVersion) gate('관리 화면을 불러오지 못했습니다',errorText(e),true); });
   }
   function gate(title, description, retry = false, signup = false) {
     if (askClient) { askClient.dispose(); askClient = null; }
@@ -199,11 +225,15 @@
   const unapprovedMembers = () => S.members.filter(m => ['pending','incomplete'].includes(m.status)).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
   const pendingMembers = () => unapprovedMembers().filter(m => m.status === 'pending' && approvable(m));
   const incompleteMembers = () => unapprovedMembers().filter(m => m.status === 'incomplete' || !approvable(m));
+  const viewReady = () => tab === 'tasks' || tab === 'pending' || (tab === 'requests' ? requestsReady : menusReady);
+  const currentView = () => (modules[tab] || views[tab] || settings[tab])();
+  function fillWaitingView() {
+    const waiting = document.getElementById('admin-view-loading');
+    if (waiting && viewReady()) waiting.replaceWith(currentView());
+  }
   function render(focus = false) {
-    const pending = pendingMembers().length;
-    const count = key => key === 'pending' ? pending : key === 'requests' ? (S.requestError ? '—' : S.requests.length) : null;
-    const nav = window.PA_ADMIN_NAV.create(tab, go, {pending:count('pending'), requests:count('requests')});
-    const view = (modules[tab] || views[tab] || settings[tab])();
+    const nav = window.PA_ADMIN_NAV.create(tab, go, {pending:pendingMembers().length,requests:requestCount()});
+    const view = viewReady() ? currentView() : el('div',{id:'admin-view-loading',class:'adm-loading',role:'status'},'불러오는 중…');
     const main = el('section',{class:'adm-content','aria-labelledby':'admin-view-title','data-admin-view':tab},
       el('div',{class:'adm-section-head'},el('div',{},el('h2',{id:'admin-view-title',tabindex:'-1'},TABS[tab][0]),el('p',{class:'adm-note'},TABS[tab][1])),button('새로고침',() => { if (discard()) { dirty = false; edited.clear(); boot(); } },'secondary',{'aria-label':'관리 자료 새로고침'})),el('p',{id:'admin-draft-note',class:'adm-draft-note',role:'status',hidden:true},'저장하지 않은 변경이 있습니다. 이 화면의 저장 버튼으로 적용해 주세요.'),view);
     box.replaceChildren(el('fieldset',{id:'admin-lock',class:'adm-lock adm-shell',disabled:busy},el('legend',{class:'sr'},'관리자 업무'),nav,el('div',{class:'adm-layout'},main)));
@@ -279,7 +309,7 @@
         pending.length ? el('div',{},el('p',{class:'adm-note',role:'status'},`가입 승인 대기 전체 ${num(pending.length)}명 · 현재 ${num(preview.length)}명 표시${pending.length > preview.length ? ` · 나머지 ${num(pending.length - preview.length)}명은 가입 승인 전체 목록에서 확인할 수 있습니다(첫 화면 최대 20명).` : ''}`),el('div',{class:'adm-task-list'},...preview.map(m => el('div',{class:'adm-task-row'},person(m),el('div',{class:'adm-task-meta'},signupBadge(m,true),el('span',{class:'adm-note'},fmt(m.created_at)),button('검토',() => go('pending',{q:m.email || m.name}))))))) : el('p',{class:'adm-note'},'새 가입 신청이 도착하면 이곳에서 확인할 수 있습니다.'));
       return el('div',{class:'adm-stack adm-overview'},el('div',{class:'adm-stats'},stat('가입 승인 대기',pending.length,'pending','가입 정보를 확인하고 승인'),stat('사용 중인 회원',S.members.filter(m => m.status === 'active').length,'members',`전체 회원 ${num(S.members.length)}명`,{status:'active',q:'',grade:''}),stat('정보 미입력',incomplete.length,'pending','정보 입력 후 승인 가능',{complete:'no'})),featured,incomplete.length ? el('section',{class:'adm-panel'},el('h3',{},`정보 미입력 ${num(incomplete.length)}명`),el('p',{class:'adm-note'},'가입 정보를 아직 완료하지 않은 계정입니다. 승인 대기 인원에 포함하지 않으며 승인할 수 없습니다.'),button('미입력 계정 보기',() => go('pending',{complete:'no'}))) : null,
         // TASK-ADM: 회원 요청 버튼을 없앴으므로 요청 카드 대신, 예전 요청이 남아 있을 때만 정리 안내를 보여 준다.
-        S.requests.length ? el('p',{class:'adm-callout'},`정리하지 않은 지난 이용 요청 ${num(S.requests.length)}건이 남아 있습니다. `,button('지난 요청 정리',() => go('requests'))) : null,
+        requestCallout(),
         el('section',{id:'admin-ai-summary',class:'adm-panel','aria-label':'이번 달 AI 이용 현황'}),el('div',{},el('section',{class:'adm-panel'},el('h3',{},'자주 하는 관리'),el('div',{class:'adm-quick-links'},...[[ 'matrix','메뉴 권한 조정','등급별 페이지·도구 접근'],['resources','메뉴 추가·정리','이름·주소·순서·지운 메뉴'],['articles','작성글모음 현황','남은 글·보관 기록'],['notice','새 소식 작성','인트라넷에 보일 한 줄'],['hits','방문 합계 확인','날짜별 방문·문의 클릭']].map(([key,title,detail]) => button(el('span',{},el('strong',{},title),el('small',{},detail)),() => go(key),'quick'))))));
     },
     pending() {
@@ -337,7 +367,13 @@
       return el('div',{class:'adm-stack'},el('div',{class:'adm-toolbar'},field('대기 회원 검색',q),field('가입 정보',complete),button('검색·필터 초기화',() => go('pending'))),el('p',{class:'adm-note'},'이름·휴대폰·소속 본부가 모두 있는 신청만 승인할 수 있습니다. 회원이 입력하지 않았으면 [정보 직접 입력]으로 넣은 뒤 승인하세요. 이때 개인정보 동의는 회원이 첫 로그인 때 직접 체크합니다.'),el('div',{class:'adm-bulk'},summary,field('선택 회원에게 부여할 등급',grade),approve),body);
     },
     requests() {
-      if (S.requestError) return el('div',{class:'adm-panel'},empty('승인 요청을 불러오지 못했습니다','연결 상태 또는 승인 요청 기능의 서버 설정을 확인해 주세요. 다른 관리 기능은 계속 사용할 수 있습니다.'),button('요청 다시 불러오기',() => mutate(async () => {await requestData();if(S.requestError)throw S.requestError;render();return {};},'요청 목록을 확인했습니다.',{reload:false})));
+      if (S.requestError) return el('div',{class:'adm-panel'},empty('승인 요청을 불러오지 못했습니다','연결 상태 또는 승인 요청 기능의 서버 설정을 확인해 주세요. 다른 관리 기능은 계속 사용할 수 있습니다.'),button('요청 다시 불러오기',() => mutate(async () => {
+        const version = loadVersion;
+        await requestData(version);
+        if (version !== loadVersion) throw new Error('session');
+        if (S.requestError) throw S.requestError;
+        render(); return {};
+      },'요청 목록을 확인했습니다.',{reload:false})));
       const f = filters.requests, chosen = new Set();
       const q = filter(input('승인 요청 검색',f.q,{type:'search',placeholder:'회원 · 소속 · 등급 · 요청 메뉴'}));
       const body = el('div'), note = el('span',{class:'adm-note','role':'status'},'0건 선택');

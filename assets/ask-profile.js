@@ -23,16 +23,18 @@
     let phoneUnavailable = false;
     const summary = el('dl', { class: 'ask-account-profile' });
     function draw() {
-      summary.replaceChildren(...[
+      const editable = form.hidden ? [
         ['이름', p.name || '미입력'], ['소속 본부', p.branch || '미입력'],
-        ['휴대폰', phoneUnavailable ? '확인하지 못했습니다' : p.phone == null ? '확인 중…' : formatPhone(p.phone) || '미입력'],
+        ['휴대폰', phoneUnavailable ? '확인하지 못했습니다' : p.phone == null ? '확인 중…' : formatPhone(p.phone) || '미입력']
+      ] : [];
+      summary.replaceChildren(...[
+        ...editable,
         ['등급', (p.grade || '미지정') + (p.is_admin ? ' · 관리자' : '')],
         ['승인 상태', status], ['계정', p.email || ctx.session.user.email || '미입력']
       ].flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, label === '승인 상태'
         ? el('span', { class: 'ask-profile-state', 'data-status': p.status }, status)
         : mask(value))]));
     }
-    draw();
     async function loadPhone() {
       if (p.phone != null) return;
       await ctx.verify();
@@ -42,7 +44,6 @@
       p.phone = response.data && response.data.phone || '';
       phoneUnavailable = false; draw();
     }
-    loadPhone().catch(error => { if (error.code !== 'stale_session') { phoneUnavailable = true; draw(); } });
     const message = el('p', { class: 'ask-account-status', role: 'status', 'aria-live': 'polite' });
     const name = el('input', { class: 'ask-account-input', id: 'ask-profile-name', name: 'name', autocomplete: 'name', required: true, maxlength: '60' });
     const branch = el('select', { class: 'ask-account-input', id: 'ask-profile-branch', name: 'organization', autocomplete: 'organization', required: true });
@@ -51,7 +52,7 @@
     phone.addEventListener('blur', () => { phone.value = formatPhone(phone.value); });
     const consent = el('input', { id: 'ask-profile-consent', type: 'checkbox', required: true });
     const submit = el('button', { type: 'submit', class: 'g-btn g-btn--pri' }, '변경 저장');
-    const cancel = button('취소', () => { form.hidden = true; edit.hidden = false; message.textContent = ''; edit.focus(); });
+    const cancel = button('취소', () => { message.textContent = ''; setEditing(false); });
     const form = el('form', { class: 'ask-account-form', id: 'ask-profile-form', hidden: true },
       el('div', { class: 'ask-account-fields' },
         el('label', { class: 'ask-account-field', for: name.id }, '이름', name),
@@ -66,11 +67,19 @@
         await ctx.verify();
         await loadPhone();
         name.value = p.name || ''; window.PA_SIGNUP.fillBranches(branch, p.branch); phone.value = formatPhone(p.phone); consent.checked = false;
-        form.hidden = false; edit.hidden = true; name.focus();
+        setEditing(true);
       } catch (error) {
         if (error.code !== 'stale_session') message.textContent = '내 정보를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
       } finally { edit.disabled = false; }
     });
+    function setEditing(editing) {
+      form.hidden = !editing;
+      edit.hidden = editing;
+      draw();
+      (editing ? name : edit).focus();
+    }
+    draw();
+    loadPhone().catch(error => { if (error.code !== 'stale_session') { phoneUnavailable = true; draw(); } });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!window.PA_SIGNUP.validName(name.value)) { message.textContent = '이름을 2자 이상 입력해 주세요.'; name.focus(); return; }
@@ -87,7 +96,7 @@
         ctx.check();
         if (response.error) throw response.error;
         p.name = values.p_name; p.branch = values.p_branch; p.phone = values.p_phone;
-        draw(); form.hidden = true; edit.hidden = false; message.textContent = '내 정보를 저장했습니다.'; edit.focus();
+        message.textContent = '내 정보를 저장했습니다.'; setEditing(false);
         window.dispatchEvent(new Event('pa:profile'));
       } catch (error) {
         if (error.code !== 'stale_session') message.textContent = '저장하지 못했습니다. 입력 내용과 연결을 확인한 뒤 다시 시도해 주세요.';
@@ -101,7 +110,7 @@
         location.replace('/members/#login');
       } catch (_) { message.textContent = '로그아웃하지 못했습니다. 다시 시도해 주세요.'; logout.disabled = false; }
     });
-    return card('계정 정보', summary, form, message,
+    return card('계정 정보', form, summary, message,
       el('div', { class: 'ask-account-actions' }, edit,
         p.is_admin === true && p.status === 'active' ? el('a', { class: 'g-btn g-btn--ghost', href: '/members/admin/' }, '관리자 화면') : null,
         p.is_admin === true && p.status === 'active' ? el('a', { class: 'g-btn g-btn--ghost', href: '/members/admin/ask/' }, 'AI 질문 통계') : null, logout),
@@ -115,6 +124,22 @@
     }
     return true;
   }
+  function copyButton(label, action) {
+    let timer;
+    const control = button(label, async () => {
+      const copied = await action();
+      clearTimeout(timer);
+      control.classList.toggle('is-copied', !!copied);
+      control.textContent = copied ? '복사했습니다' : label;
+      if (copied) timer = setTimeout(() => {
+        control.textContent = label;
+        control.classList.remove('is-copied');
+      }, 1500);
+    });
+    control.classList.add('ask-profile-copy');
+    control.setAttribute('aria-label', label);
+    return control;
+  }
   async function copyText(value, status, ctx) {
     try {
       await ctx.verify();
@@ -125,7 +150,9 @@
         document.body.append(field); field.select();
         const copied = document.execCommand('copy'); field.remove(); if (focus && focus.isConnected) focus.focus(); if (!copied) throw new Error('copy_failed');
       }
-      ctx.check(); status.textContent = '복사했습니다.';
+      ctx.check();
+      status.replaceChildren(el('span', { class: 'ask-profile-copy-announcement' }, '복사했습니다.'));
+      return true;
     } catch (error) { if (!accessError(ctx, error)) status.textContent = '복사하지 못했습니다. 내용을 선택하여 복사해 주세요.'; }
   }
   function resultLabel(item) {
@@ -140,10 +167,11 @@
     let cached = null, loading = false;
     const open = button(completed ? '답변 다시 보기' : '진행 상태 확인', () => load(false));
     open.setAttribute('aria-controls', detail.id); open.setAttribute('aria-expanded', 'false');
-    const copy = completed ? button('답변 복사', () => load(true)) : null;
+    const copy = completed ? copyButton('답변 복사', () => load(true)) : null;
     const heading = el('small', {}, date(item.createdAt) + ' · ' + mask(item.category || '미분류') + ' · ' + resultLabel(item));
     function render(result) {
       const sources = Array.isArray(result.sources) ? result.sources : [];
+      const sourceStatus = el('p', { class: 'ask-account-status', role: 'status', 'aria-live': 'polite' });
       const refs = sources.map((source, i) => `${i + 1}. ${source.title || '참고 자료'}${source.page ? ' · ' + source.page + '쪽' : ''}${safeLink(source.url) ? '\n' + safeLink(source.url) : ''}`).join('\n');
       detail.replaceChildren(el('h4', {}, '저장된 답변'), answerBody(result.answer),
         el('h4', {}, '근거 자료 (' + sources.length + ')'), sources.length ? el('ol', { class: 'ask-profile-sources' }, sources.map(source => {
@@ -151,12 +179,13 @@
           const url = safeLink(source.url);
           return el('li', {}, url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title + ' · 새 창 ↗') : title);
         })) : note('저장된 근거 자료가 없습니다.'),
-        el('div', { class: 'ask-account-actions' }, button('근거 포함 복사', () => copyText(answerPlain(result.answer) + '\n\n근거 자료\n' + (refs || '근거 자료 없음'), status, ctx))),
+        el('div', { class: 'ask-account-actions' }, copyButton('근거 포함 복사', () => copyText(answerPlain(result.answer) + '\n\n근거 자료\n' + (refs || '근거 자료 없음'), sourceStatus, ctx))),
+        sourceStatus,
         note('내용은 원문과 함께 확인해 주세요.'));
       if (false && result.deep && result.deep.status) {  // 2026-11-07 다시답변 화면 제거
         const d = result.deep;
         detail.append(el('h4', {}, '더 깊게 다시 답변'), d.status === 'done' ? answerBody(d.answer) : note(d.status === 'error' ? '다시 답변을 만들지 못했습니다' : '더 깊게 다시 답변하고 있습니다(1~3분)'));
-        if (d.status === 'done') detail.append(note('위 첫 답변과 같은 근거 자료를 사용했습니다.'), button('다시 답변 복사', () => copyText(answerPlain(d.answer), status, ctx)));
+        if (d.status === 'done') detail.append(note('위 첫 답변과 같은 근거 자료를 사용했습니다.'), copyButton('다시 답변 복사', () => copyText(answerPlain(d.answer), sourceStatus, ctx)));
       }
 
     }
@@ -185,7 +214,7 @@
           render(cached);
         }
         ctx.check();
-        if (copyOnly) await copyText(answerPlain(cached.answer), status, ctx);
+        if (copyOnly) return await copyText(answerPlain(cached.answer), status, ctx);
         else { detail.hidden = false; open.textContent = '답변 접기'; open.setAttribute('aria-expanded', 'true'); status.textContent = ''; }
       } catch (error) {
         if (!accessError(ctx, error)) status.textContent = mask(error.message && /[가-힣]/.test(error.message) ? error.message : '저장된 답변을 불러오지 못했습니다. 다시 확인해 주세요.');
