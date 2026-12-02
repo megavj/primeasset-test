@@ -20,9 +20,9 @@
   }
 
   function clearSession() {
-    S.me = null; S.answer = ''; setBusy(false);
-    $('it-q').value = ''; $('it-result').hidden = true;
-    ['it-answer', 'it-admin-body', 'it-originals', 'it-sources', 'it-cases', 'it-followups'].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
+    S.me = null; setBusy(false);
+    $('it-q').value = ''; closeResult();
+    ['it-admin-body', 'it-originals', 'it-sources', 'it-cases', 'it-followups'].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
     $('it-admin').hidden = true; $('it-admin').open = false;
     $('it-legacy-wrap').hidden = true; $('it-legacy').removeAttribute('href');
     S.lastQuestion = ''; S.lastInsurer = ''; S.lastTask = '';
@@ -82,7 +82,7 @@
     ['it-q', 'it-insurer', 'it-task', 'it-clear'].forEach((id) => { $(id).disabled = on; });
     document.querySelectorAll('[data-example], [data-followup], [data-insurer]').forEach((b) => { b.disabled = on; });
     $('it-app').setAttribute('aria-busy', String(on));
-    if (on) { S.started = Date.now(); S.step = -1; tick(); clearInterval(S.timer); S.timer = setInterval(tick, 1000); $('it-progress').hidden = false; $('it-result').hidden = true; }
+    if (on) { S.started = Date.now(); S.step = -1; tick(); clearInterval(S.timer); S.timer = setInterval(tick, 1000); $('it-progress').hidden = false; closeResult(); }
     else { clearInterval(S.timer); $('it-progress').hidden = true; }
   }
   function step(n, text) {
@@ -134,6 +134,20 @@
     try { return await api('answer', { id: sub.id }, generation); } finally { clearTimeout(later); }
   }
   /* ---------- 결과 ---------- */
+  function closeResult() {
+    $('it-result').hidden = true;
+    $('it-answer').replaceChildren();
+    S.answer = '';
+  }
+  function renderStep(step, checkable) {
+    const title = esc(step.title || '처리');
+    const heading = checkable
+      ? '<label class="it-step-check"><input type="checkbox" autocomplete="off">' + title + '</label>'
+      : title;
+    return '<li><h3>' + heading + '</h3>' +
+      (step.menuPath ? '<p class="it-menu-path">' + esc(step.menuPath) + '</p>' : '') +
+      renderAnswer(step.body || '') + '</li>';
+  }
   function showResult(res) {
     const search = res.manualSearch || {}, steps = items(res.steps);
     const badge = $('it-manual-badge');
@@ -143,7 +157,7 @@
     $('it-answer-meta').textContent = [res.insurer, res.task, res.confidence === 'insufficient' ? '근거 부족' : ''].filter(Boolean).join(' · ');
     const detail = res.details || res.answer || '';
     $('it-answer').innerHTML = (res.summary ? '<p class="it-summary">' + inline(res.summary) + '</p>' : '') +
-      (steps.length ? '<ol class="it-answer-steps">' + steps.map((s) => '<li><h3>' + esc(s.title || '처리') + '</h3>' + (s.menuPath ? '<p class="it-menu-path">' + esc(s.menuPath) + '</p>' : '') + renderAnswer(s.body || '') + '</li>').join('') + '</ol>' : '') +
+      (steps.length ? '<ol class="it-answer-steps">' + steps.map(s => renderStep(s, steps.length >= 2)).join('') + '</ol>' : '') +
       (detail ? renderAnswer(detail) : !res.summary && !steps.length ? '<p class="it-empty">아래 관련 매뉴얼을 먼저 확인해 주세요.</p>' : '');
     const notes = items(res.cautions).map((s) => '주의 · ' + s).concat(items(res.fallback).map((s) => '막힐 때 · ' + s));
     if (res.helpdesk) notes.push('문의 · ' + res.helpdesk);
@@ -251,9 +265,16 @@
     if (S.busy) return;
     $('it-q').value = ''; $('it-insurer').value = ''; $('it-task').value = '';
     showSelection(); $('it-options').open = false;
-    formMsg(''); $('it-result').hidden = true; $('it-q').focus();
+    formMsg(''); closeResult(); $('it-q').focus();
   });
-  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => { if (S.busy) return; $('it-q').value = b.dataset.example; $('it-q').focus(); }));
+  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => {
+    if (S.busy) return;
+    const input = $('it-q');
+    const separator = input.value && !input.value.endsWith('\n') ? '\n' : '';
+    const next = input.value + separator + b.dataset.example;
+    if (next.length <= input.maxLength) input.value = next;
+    input.focus();
+  }));
   $('it-copy').addEventListener('click', copyAnswer);
   $('it-followups').addEventListener('click', (ev) => {
     const button = ev.target.closest('[data-followup]');

@@ -105,6 +105,20 @@
 .it-answer .it-answer-steps{margin:14px 0;padding-left:26px}
 .it-answer-steps>li{padding:8px 0 10px 8px;border-bottom:1px solid var(--line)}
 .it-answer-steps h3{margin:0 0 6px}
+.it-step-check {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  cursor:pointer;
+}
+.it-step-check input {
+  flex:none;
+  width:20px;
+  height:20px;
+  margin:0;
+  accent-color:var(--p7-green);
+}
 .it-answer .it-menu-path{display:inline-block;padding:6px 10px;border-radius:var(--r-in);background:var(--gold-soft);color:var(--gold-hi);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .it-answer-notes{margin-top:14px;padding:10px 14px;border:1px solid var(--line-2);border-radius:var(--r-tile);background:var(--gold-soft);font-size:15px}
 .it-answer-notes p{margin:4px 0;white-space:pre-wrap}

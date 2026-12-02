@@ -129,7 +129,18 @@
   function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
   var DEFAULTS=shuffle(POOL).slice(0,8);
   function setChips(list){ var c=document.getElementById('chips'); c.innerHTML='';
-    (list&&list.length?list:DEFAULTS).forEach(function(q){ var el=document.createElement('button'); el.type='button'; el.className='chip'; el.textContent=q; el.onclick=function(){ if(send.disabled)return; input.value=q; autosize(); submit(); }; c.appendChild(el); }); }
+    (list&&list.length?list:DEFAULTS).forEach(function(q){
+      var el=document.createElement('button'); el.type='button'; el.className='chip'; el.textContent=q;
+      el.onclick=function(){
+        if(send.disabled)return;
+        var separator=input.value && !input.value.endsWith('\n') ? '\n' : '';
+        input.value+=separator+q;
+        autosize();
+        input.focus();
+      };
+      c.appendChild(el);
+    });
+  }
   document.getElementById('startBtn').onclick=function(){ startRoleplay(); };
 
   Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){ a.addEventListener('input',updateDiagProgress); });
@@ -397,7 +408,8 @@
     var b=draft.busy,locked=b||draft.filePending>0;
     ['send','input','newChat','startBtn','diagSubmit'].forEach(function(id){document.getElementById(id).disabled=locked;});
     document.getElementById('fileBtn').disabled=b;
-    document.querySelectorAll('.diaganswer,.chip,.attach .x').forEach(function(el){el.disabled=b;});
+    document.querySelectorAll('.chip').forEach(function(el){el.disabled=locked;});
+    document.querySelectorAll('.diaganswer,.attach .x').forEach(function(el){el.disabled=b;});
     app.setAttribute('aria-busy',String(b));
   }
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}

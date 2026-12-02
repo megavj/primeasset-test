@@ -161,6 +161,27 @@ body.member-wiki .qa-member-note {
   line-height:20px;
 }
 body.member-wiki .qa-member-note a { display:inline-flex; align-items:center; min-height:44px; }
+.wm-contents { padding:8px 0; border-bottom:1px solid var(--p7-line); }
+.wm-contents summary {
+  width:fit-content;
+  min-width:44px;
+  min-height:44px;
+  padding:8px;
+  color:var(--p7-green);
+  font-weight:600;
+  cursor:pointer;
+}
+.wm-contents ul { margin:0; padding-inline-start:24px; }
+.wm-contents a {
+  display:inline-flex;
+  align-items:center;
+  min-width:44px;
+  min-height:44px;
+  max-width:100%;
+  color:var(--p7-green);
+  text-decoration:underline;
+  overflow-wrap:anywhere;
+}
 body.member-wiki .qa-section { padding:24px 0; }
 body.member-wiki .qa-section :is(h2,h3) { margin:0 0 12px; font:600 20px/28px var(--font); }
 body.member-wiki .qa-article-body { color:var(--p7-ink); font-size:16px; line-height:28px; }

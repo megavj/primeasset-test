@@ -150,3 +150,13 @@
   .g-coach .modal{padding:20px 16px}
 }
 @media(prefers-reduced-motion:reduce){.coach-app *,.g-coach .toast{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* 첫 안내 말풍선과 입력칸 사이의 빈 대화 공간을 접는다. */
+.coach-app:has(#mCoach.act) .coach-main:has(.kchat > .sys:only-child){min-height:0}
+.coach-app:has(#mCoach.act) .kchat:has(> .sys:only-child){flex:none;min-height:0;max-height:none;padding:8px 12px}
+.coach-app:has(#mCoach.act) .kchat > .sys:only-child{margin:0}
+@media(max-width:760px){
+  .coach-app:has(#mCoach.act) .kchat > .sys:only-child{max-width:100%;padding:4px 0;line-height:1.5}
+  .coach-app:has(#mCoach.act) .box #input{flex-basis:9em;padding:8px;line-height:1.5}
+  .coach-app:has(#mCoach.act) .box #send{min-width:64px;height:auto}
+}

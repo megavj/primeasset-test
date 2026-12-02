@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCChb5Yr2pSC1DNoVLcPlpqg-4I9rAMter-Xnc4z16zzpZUVdc0b9spnHfS4C_RHHlJw/exec';
-  const CHUNK = 1024 * 1024, MAX_FILES = 10, FILE_MAX = 40 * 1048576, TOTAL_MAX = 120 * 1048576;
+  const MB = 1024 * 1024, CHUNK = MB, MAX_FILES = 10, FILE_MAX = 40 * MB, TOTAL_MAX = 120 * MB;
   const OK_EXT = /\.(pdf|jpe?g|png|tiff?|heic|zip|docx?|xlsx?|pptx?|hwp|hwpx|txt)$/i;
   const $ = (id) => document.getElementById(id);
   const S = { sb: null, me: null, files: [], busy: false, answer: '', timer: 0, started: 0, step: -1 };
@@ -246,6 +246,9 @@
   }
 
   /* ---------- 서류(원본과 같은 제한) ---------- */
+  const fileUsage = $('cl-file-usage');
+  const initialFileLimit = fileUsage.textContent;
+  function totalFileBytes() { return S.files.reduce((sum, file) => sum + file.size, 0); }
   function addFiles(list) {
     if (S.busy || !S.me) return;
     const incoming = Array.from(list || []); const msgs = [];
@@ -256,12 +259,16 @@
       if (!OK_EXT.test(f.name)) { msgs.push(f.name + ': 지원하지 않는 형식이에요.'); continue; }
       S.files.push(f);
     }
-    if (S.files.reduce((a, f) => a + f.size, 0) > TOTAL_MAX) { S.files.splice(previousLength); msgs.push('전체 첨부 용량은 120MB까지예요.'); }
+    if (totalFileBytes() > TOTAL_MAX) { S.files.splice(previousLength); msgs.push('전체 첨부 용량은 120MB까지예요.'); }
     formMsg(msgs.join(' '));
-    renderFiles();
+    renderFiles(true);
   }
   function kind(n) { if (/진단|소견/i.test(n)) return '진단서/소견서'; if (/손해사정|심사/i.test(n)) return '손해사정보고서'; if (/약관|증권/i.test(n)) return '약관/증권'; if (/검사|의무기록|진료/i.test(n)) return '의무기록'; return '기타 문서'; }
-  function renderFiles() {
+  function renderFiles(showUsage = false) {
+    const usedMB = Number((totalFileBytes() / MB).toFixed(1));
+    fileUsage.textContent = showUsage
+      ? `${S.files.length}/${MAX_FILES}개 · ${usedMB}/${TOTAL_MAX / MB}MB`
+      : initialFileLimit;
     $('cl-files').innerHTML = S.files.map((f, i) => '<li><span><b>' + esc(f.name) + '</b><br>' + (f.size / 1048576).toFixed(1) + 'MB · ' + kind(f.name) + '</span><button type="button" class="g-btn g-btn--ghost cl-btn-sm" data-remove="' + i + '" aria-label="' + esc(f.name) + ' 첨부 빼기">빼기</button></li>').join('');
   }
 
@@ -324,9 +331,15 @@
     clearDialog.close();
     clearQuestion();
   });
-  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => { $('cl-q').value = b.dataset.example; $('cl-q').focus(); }));
+  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => {
+    const input = $('cl-q');
+    const separator = input.value && !input.value.endsWith('\n') ? '\n' : '';
+    const next = input.value + separator + b.dataset.example;
+    if (next.length <= input.maxLength) input.value = next;
+    input.focus();
+  }));
   $('cl-file').addEventListener('change', (e) => addFiles(e.target.files));
-  $('cl-files').addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b && !S.busy) { S.files.splice(Number(b.dataset.remove), 1); renderFiles(); $('cl-file').focus(); } });
+  $('cl-files').addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b && !S.busy) { S.files.splice(Number(b.dataset.remove), 1); renderFiles(true); $('cl-file').focus(); } });
   const drop = $('cl-drop');
   ['dragenter', 'dragover'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add('is-drag'); }));
   ['dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove('is-drag'); }));

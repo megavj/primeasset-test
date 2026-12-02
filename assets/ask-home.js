@@ -84,7 +84,15 @@
           ['실손 청구 서류', '실손의료비 청구에 필요한 서류는 무엇인가요?'],
           ['계약 전 알릴 의무', '계약 전 알릴 의무를 설명해 주세요.'],
           ['보험금 청구 절차', '보험금 청구 절차를 알려 주세요.']
-        ].map(([label, question]) => el('button', { type: 'button', onclick: () => { q.value = question; q.dispatchEvent(new Event('input')); q.focus(); } }, label)));
+        ].map(([label, question]) => el('button', { type: 'button', onclick: () => {
+          const separator = q.value && !q.value.endsWith('\n') ? '\n' : '';
+          const next = q.value + separator + question;
+          if (next.length <= q.maxLength) {
+            q.value = next;
+            q.dispatchEvent(new Event('input'));
+          }
+          q.focus();
+        } }, label)));
       const body = el('div', { class: 'pa-chat-body' }, welcome, thread);
       const needsResize = chat && !CSS.supports('field-sizing', 'content');
       function resizeInput() {
