@@ -318,14 +318,22 @@ function isCho(q){return /^[ㄱ-ㅎ\s]+$/.test(q);}
 function norm(s){return s.toLowerCase().replace(/\s+/g,'');}
 function match(text,q){q=norm(q);if(!q)return true;return isCho(q)?norm(cho(text)).indexOf(q)>-1:norm(text).indexOf(q)>-1;}
 var INDEX=WIKI.index;
+// 별칭은 띄어쓰기를 제외하고 일치할 때만 해당 문서를 찾는다.
+var SEARCH_ALIASES={
+  'topics/silson/':['실비','실비보험','의료실비','실손보험','실손의료보험'],
+  'articles/claim/01/':['실손24','실비청구','실손청구','실비보험청구','실손보험청구','청구서류']
+};
 
 var palScrim=document.getElementById('palScrim'),palInput=document.getElementById('palInput'),palRes=document.getElementById('palRes'),sel=0,results=[];
 function hl(t,q){if(!q||isCho(q))return t;var i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+'<mark>'+t.slice(i,i+q.length)+'</mark>'+t.slice(i+q.length);}
 function runSearch(){
-  var q=palInput.value.trim();
+  var q=palInput.value.trim(), normalized=norm(q);
   // 제목이 검색어와 같음 → 제목이 검색어로 시작 → 제목에 포함 → 분류 이름에만 포함 순
   function rank(x){var nq=norm(q),t=isCho(nq)?norm(cho(x.t)):norm(x.t);return t===nq?0:t.indexOf(nq)===0?1:t.indexOf(nq)>-1?2:3;}
-  results=q?INDEX.map(function(x,i){return [x,i];}).filter(function(p){return match(p[0].t+' '+p[0].s,q);}).sort(function(a,b){return rank(a[0])-rank(b[0])||a[1]-b[1];}).slice(0,14).map(function(p){return p[0];}):INDEX.filter(function(x){return x.s==='지식 분류';});
+  results=q?INDEX.map(function(x,i){return [x,i];}).filter(function(p){
+    var item=p[0], aliases=SEARCH_ALIASES[item.u];
+    return match(item.t+' '+item.s,q)||(aliases&&aliases.indexOf(normalized)!==-1);
+  }).sort(function(a,b){return rank(a[0])-rank(b[0])||a[1]-b[1];}).slice(0,14).map(function(p){return p[0];}):INDEX.filter(function(x){return x.s==='지식 분류';});
   sel=0;
   palRes.innerHTML=results.length?results.map(function(x,i){return '<a href="'+pageUrl(x.u)+'" data-pi="'+i+'"'+(i===0?' class="sel"':'')+'>'+hl(x.t,q)+'<span>'+x.s+'</span></a>';}).join(''):'<div class="pal-empty">"'+q.replace(/</g,'&lt;')+'"에 맞는 문서가 없습니다. 다른 단어나 초성으로 찾아보세요.</div>';
 }

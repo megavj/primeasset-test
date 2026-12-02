@@ -469,6 +469,24 @@
     if (input) { e.preventDefault(); input.focus(); if (!document.body.classList.contains("pa-chat-layout")) input.scrollIntoView({ block: "center", behavior: "instant" }); }
   });
 
+  function takeReturnURL() {
+    // 같은 탭에서 시작한 위키 방문을 우선한다. 메일 앱이 새 탭을 열면 기존 30분 복귀값을 쓴다.
+    let tab, shared;
+    try { tab = sessionStorage.getItem("pa_wiki_return"); sessionStorage.removeItem("pa_wiki_return"); } catch (_) {}
+    try {
+      shared = localStorage.getItem("pa_return");
+      if (!tab || tab === shared) localStorage.removeItem("pa_return");
+    } catch (_) {}
+    try {
+      const entry = JSON.parse(tab || shared);
+      if (!entry || !Number.isFinite(entry.t) || !/^\/(qa|product|wiki)\//.test(entry.u)) return null;
+      const age = Date.now() - entry.t;
+      const url = new URL(entry.u, location.origin);
+      if (age >= 0 && age < GOTO_TTL && url.origin === location.origin && /^\/(qa|product|wiki)\//.test(url.pathname)) return url.href;
+    } catch (_) {}
+    return null;
+  }
+
   let logged = false, currentOwner = null, authTimer = null;
   async function boot() {
     const epoch = ++renderEpoch;
@@ -510,7 +528,10 @@
     }
     clearDraft(storageOwner);
     if (p.status === "suspended") return show(msg("이용이 정지된 계정입니다", "문의는 관리자에게 해 주세요."), logoutBtn());
-    if (p.status === "active") { try { const r = JSON.parse(localStorage.getItem("pa_return") || "null"); localStorage.removeItem("pa_return"); if (r && Date.now() - r.t < 30 * 60 * 1000 && /^\/(qa|product|wiki)\/[^\s]*$/.test(r.u) && !r.u.startsWith("//")) { location.replace(r.u); return; } } catch (_) {} } // 2026-11-21 공유 보험자료 → 로그인 → 원래 글로 복귀
+    if (p.status === "active") {
+      const returnURL = takeReturnURL();
+      if (returnURL) { location.replace(returnURL); return; }
+    }
     if (p.status === "pending") return intranetView(p, null, epoch, storageOwner); // 안내·요청 버튼은 intranetView 가 메뉴 목록과 함께 그림(pendingCard)
     return intranetView(p, /^(게스트|guest)$/i.test(p.grade || "") ? msg("게스트 등급입니다", "잠긴 메뉴는 관리자가 등급에 따라 열어 드립니다") : null, epoch, storageOwner);
   }
