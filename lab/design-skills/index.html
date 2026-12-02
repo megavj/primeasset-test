@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>디자인 스킬 비교 · 시험 페이지</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{--bg:#f6f5f2;--ink:#17171a;--sub:#5b5b63;--line:#e3e1dc;--card:#fff;--acc:#c2410c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;line-height:1.6;word-break:keep-all}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:clamp(24px,4vw,34px);margin:0 0 8px;letter-spacing:-.02em}
+.lead{color:var(--sub);margin:0 0 20px;font-size:16px}
+.note{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:15px;color:var(--sub);margin-bottom:24px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.pick{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 16px;font:inherit;font-size:15px;min-height:44px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.pick[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pick:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sp{flex:1}
+.stage{background:#e9e7e2;border-radius:18px;padding:16px;display:flex;justify-content:center;overflow:hidden}
+.stage iframe{border:0;border-radius:12px;background:#000;width:100%;height:760px;box-shadow:0 10px 40px rgba(0,0,0,.12);transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.stage.m iframe{width:390px;height:780px}
+.open{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.info{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.info h2{margin:0 0 6px;font-size:20px}
+.info .what{color:var(--sub);margin:0 0 10px}
+.info ul{margin:0;padding-left:20px}
+.info li{margin:4px 0}
+.k{font-weight:600}
+h3{margin:40px 0 10px;font-size:20px}
+.sheet img{width:100%;border-radius:12px;border:1px solid var(--line);background:#fff}
+footer{margin-top:40px;color:var(--sub);font-size:13px}
+@media (max-width:700px){.stage{padding:0;background:none}.stage iframe,.stage.m iframe{width:100%;height:720px}.dev{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>디자인 스킬 비교 — 같은 화면, 5가지 방식</h1>
+<p class="lead">같은 지시서와 같은 AI로 <b>디자인 스킬만 바꿔서</b> 만든 "설계사 인트라넷 · 질문하기" 시안입니다. 이사님이 주신 두 참고 자료(질감 그라데이션 색, 누를 때의 움직임)는 모두 똑같이 넣었습니다.</p>
+<div class="note">직접 눌러 보세요: 질문 종류 탭 → 입력창 클릭 → 예시 질문 또는 보내기 → 답변의 <b>근거 자료</b> 펼치기 → <b>다시 묻기</b> · 음성 버튼. 모두 가짜 데이터이며 실제 인트라넷과 연결되지 않습니다. 휴대폰에서는 아래 "새 창으로 보기"가 가장 편합니다.</div>
+
+<div class="bar" role="group" aria-label="시안 선택">
+  <button class="pick" data-i="1" aria-pressed="true">① 스킬 없음</button>
+  <button class="pick" data-i="2" aria-pressed="false">② Impeccable</button>
+  <button class="pick" data-i="3" aria-pressed="false">③ Emil</button>
+  <button class="pick" data-i="4" aria-pressed="false">④ Taste</button>
+  <button class="pick" data-i="5" aria-pressed="false">⑤ 애플 디자인</button>
+</div>
+<div class="bar">
+  <span class="dev" role="group" aria-label="화면 크기">
+    <button class="pick sz" data-s="pc" aria-pressed="true">PC 크기</button>
+    <button class="pick sz" data-s="m" aria-pressed="false">휴대폰 크기</button>
+  </span>
+  <span class="sp"></span>
+  <a class="open" id="open" href="1/" target="_blank" rel="noopener">새 창으로 보기 ↗</a>
+</div>
+<div class="stage" id="stage"><iframe id="frame" src="1/" title="디자인 시안 미리보기"></iframe></div>
+
+<section class="info" id="info" aria-live="polite"></section>
+
+<h3>한눈에 비교 (휴대폰 첫 화면)</h3>
+<div class="sheet"><img src="compare-mobile.jpg" alt="다섯 가지 시안의 휴대폰 첫 화면 비교" loading="lazy"></div>
+
+<footer>시험 페이지 · 검색엔진 비노출 · 2026-12-02 팀쿡 제작. 스킬은 설치하지 않고 별도 작업 폴더에서만 읽혀 만들었으며, 안전을 위해 스킬 안의 실행 프로그램은 돌리지 않았습니다(Impeccable·Taste의 자동 화면 검사 기능은 이번 비교에 빠짐).</footer>
+</div>
+<script>
+const D={
+1:{n:"① 스킬 없음 (기준선)",w:"아무 디자인 스킬 없이 지시서만으로 만든 결과입니다. 다른 시안과 비교하는 기준입니다.",g:["어두운 바탕 + 보라빛 질감 그라데이션, 가운데 큰 질문 카드","요소는 다 갖췄지만 'AI가 흔히 만드는' 느낌이 남", "테두리가 겹겹이 있어 조금 무겁고, 보조 글씨가 흐림"],s:"설치 없음"},
+2:{n:"② Impeccable (별 12만)",w:"AI의 뻔한 디자인을 피하게 하는 '디자인 감독' 스킬. 화면 성격(업무 도구·홍보·읽기)을 먼저 정하고 금지 규칙과 품질 기준으로 다듬습니다.",g:["크고 왼쪽 정렬된 제목, 잡지 같은 편집 느낌","최근 질문을 질문창 옆에 두어 한 화면에 정리","보내기 버튼 빛이 다소 강하고, PC 오른쪽 위가 비어 보임"],s:"기능이 가장 많음(검사·다듬기·과감하게·차분하게 등). 화면 캡처 자동검사는 프로그램 실행이 필요"},
+3:{n:"③ Emil Kowalski (별 6만)",w:"Vercel·Linear 출신 디자이너의 '움직임·손맛' 스킬. 애니메이션 속도·곡선, 누를 때 반응 같은 세부를 다룹니다.",g:["가장 절제됨: 선택한 탭을 빛 대신 크림색으로 차분하게 표시","누르면 살짝 눌리고, 닫힐 때가 열릴 때보다 빠른 등 움직임이 섬세","입력 안내 글씨가 어두운 바탕에서 흐린 편"],s:"가볍고 단순(글 파일 2~3개). 움직임 다듬기에 강함"},
+4:{n:"④ Taste (별 12만)",w:"분위기(고급·미니멀 등)를 정하고 정렬·버튼 체계·문구 규칙을 엄격히 지키게 하는 스킬.",g:["왼쪽 질문 · 오른쪽 답변과 근거가 나란히 — 업무 도구형 배치","문구가 짧고 사실 위주, 버튼·정렬 체계가 일정","질문하기 전에는 오른쪽 답변 칸이 비어 보임"],s:"자료가 큼(약 39MB). 브라우저 자동 검사는 프로그램 실행이 필요"},
+5:{n:"⑤ 애플 디자인 (별 4천, 처음 보내주신 자료)",w:"애플 디자인 원칙(HIG)으로 만들고 검사하는 스킬. 글씨 크기·누르는 영역·명암을 숫자로 맞춥니다.",g:["밝은 아이보리 바탕(기기 설정에 따라 어두운 화면도 자동 지원)","위계가 가장 정돈되고 글씨가 큼 — 40~60대 사용에 유리","'AI 답변·틀릴 수 있음·개인정보 입력 금지' 안내가 자동으로 들어감","선택 탭의 무지개 테두리가 조금 튐, 휴대폰 작은 버튼 3개"],s:"앱 화면용 규칙이 섞여 있음. 검사 기준표로 쓰기 좋음"}
+};
+const f=document.getElementById('frame'),o=document.getElementById('open'),info=document.getElementById('info'),st=document.getElementById('stage');
+function show(i){document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));f.src=i+'/';o.href=i+'/';const d=D[i];
+info.innerHTML='<h2>'+d.n+'</h2><p class="what">'+d.w+'</p><ul>'+d.g.map(x=>'<li>'+x+'</li>').join('')+'</ul><p><span class="k">설치한다면:</span> '+d.s+'</p>';}
+document.querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.i)));
+document.querySelectorAll('.sz').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.sz').forEach(x=>x.setAttribute('aria-pressed',x===b));st.classList.toggle('m',b.dataset.s==='m')}));
+show(1);
+</script>
+</body>
+</html>

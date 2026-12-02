@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<title>프라임에셋 프리미엄 · 설계사 인트라넷</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* ── Tokens ─────────────────────────────────────────── */
+:root{
+  /* Easing: emil-design-eng / animate 스킬의 커브 그대로 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* 차분한 중성: 숯 · 연기 · 아이보리 */
+  --bg:#0a0a0b;
+  --surface:#151517;
+  --surface-2:#1c1c1f;
+  --surface-3:#26262a;
+  --line:rgba(255,255,255,.07);
+  --line-2:rgba(255,255,255,.13);
+  --text:#f3f0ea;
+  --muted:#a6a5ad;
+  --faint:#8a8992;
+
+  /* 따뜻한 강조: 녹·감 / 모래 */
+  --accent:#b94e25;
+  --accent-hover:#c65a2f;
+  --sand:#d8c29d;
+
+  /* 선택된 곳에만 흐르는 빛 */
+  --g-pink:#f472b6; --g-violet:#a78bfa; --g-sky:#7dd3fc; --g-amber:#fbbf24;
+  --focus:#c4b5fd;
+
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  font-size:17px;line-height:1.6;letter-spacing:-.005em;
+  -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit;-webkit-tap-highlight-color:transparent}
+ul,ol{list-style:none;margin:0;padding:0}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 누르는 모든 것: 160ms scale(.97) 피드백 */
+.tap{transition:transform 160ms var(--ease-out)}
+.tap:active{transform:scale(.97)}
+
+/* ── Header ─────────────────────────────────────────── */
+.top{
+  position:sticky;top:0;z-index:30;
+  background:rgba(10,10,11,.78);
+  -webkit-backdrop-filter:saturate(140%) blur(14px);backdrop-filter:saturate(140%) blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.top-in{position:relative;max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
+.logo{display:inline-flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font-weight:700;font-size:17px;letter-spacing:-.02em;white-space:nowrap}
+.logo-mark{
+  width:24px;height:24px;border-radius:8px;flex:none;
+  background:var(--grain),linear-gradient(140deg,#1d2156 0%,#5a4f93 45%,#b9a6cf 72%,#eaa47e 100%);
+  background-size:120px,cover;background-blend-mode:overlay,normal;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+}
+.nav{margin-left:auto}
+.nav ul{display:flex;gap:2px}
+.nav a{
+  display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;
+  color:var(--muted);text-decoration:none;font-size:15.5px;font-weight:500;white-space:nowrap;
+  transition:color 150ms ease,background-color 150ms ease;
+}
+.nav a[aria-current="page"]{color:var(--text);background:var(--surface-2)}
+.menu-btn{display:none}
+
+@media (hover:hover) and (pointer:fine){
+  .nav a:hover{color:var(--text)}
+}
+
+@media (max-width:900px){
+  .top-in{padding:0 12px 0 20px;height:60px}
+  .menu-btn{
+    display:inline-flex;align-items:center;justify-content:center;margin-left:auto;
+    width:44px;height:44px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);
+  }
+  .menu-btn .bars{position:relative;width:18px;height:12px}
+  .menu-btn .bars span{
+    position:absolute;left:0;right:0;height:1.8px;border-radius:2px;background:var(--text);
+    transition:transform 200ms var(--ease-out);
+  }
+  .menu-btn .bars span:first-child{top:2px}
+  .menu-btn .bars span:last-child{bottom:2px}
+  .menu-btn[aria-expanded="true"] .bars span:first-child{transform:translateY(3.1px) rotate(45deg)}
+  .menu-btn[aria-expanded="true"] .bars span:last-child{transform:translateY(-3.1px) rotate(-45deg)}
+
+  /* 접힌 메뉴: 트리거(오른쪽 위)에서 펼쳐지는 팝오버 */
+  .nav{
+    position:absolute;top:calc(100% + 8px);right:12px;width:min(280px,calc(100vw - 24px));
+    padding:8px;border-radius:20px;background:var(--surface);border:1px solid var(--line-2);
+    box-shadow:0 24px 48px rgba(0,0,0,.5);
+    transform-origin:top right;
+    opacity:0;transform:scale(.96);visibility:hidden;
+    /* exit: 더 빠르게 */
+    transition:opacity 150ms var(--ease-out),transform 150ms var(--ease-out),visibility 0s linear 150ms;
+  }
+  .nav[data-open]{
+    opacity:1;transform:none;visibility:visible;
+    transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out),visibility 0s;
+  }
+  .nav[data-instant]{transition:none}
+  .nav ul{flex-direction:column;gap:2px}
+  .nav a{display:flex;min-height:48px;padding:0 16px;font-size:17px;border-radius:14px}
+}
+
+/* ── Hero (그라데이션은 여기에만) ───────────────────── */
+.hero{position:relative;isolation:isolate;padding:72px 24px 8px}
+.hero-bg{
+  position:absolute;inset:0 0 auto 0;height:600px;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(60% 38% at 50% 76%, rgba(236,164,120,.40), rgba(236,164,120,0) 70%),
+    radial-gradient(55% 50% at 10% 64%, rgba(168,152,204,.28), rgba(168,152,204,0) 70%),
+    radial-gradient(60% 60% at 90% 14%, rgba(76,70,170,.55), rgba(76,70,170,0) 70%),
+    linear-gradient(180deg,#0b1029 0%,#161a44 40%,#2a2a5b 68%,#3a3260 100%);
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 58%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0%,#000 58%,transparent 100%);
+}
+.hero-bg::after{
+  content:"";position:absolute;inset:0;
+  background-image:var(--grain);background-size:200px;
+  mix-blend-mode:overlay;opacity:.42;
+}
+.hero-in{max-width:780px;margin:0 auto}
+.eyebrow{font-size:15px;font-weight:500;color:rgba(243,240,234,.74)}
+.hero h1{font-size:clamp(30px,4.2vw,44px);line-height:1.22;font-weight:700;letter-spacing:-.03em;margin:8px 0 10px}
+.lede{font-size:17px;color:rgba(243,240,234,.8);margin-bottom:28px}
+
+/* ── Tabs: 복제 목록 + clip-path (RECIPES: Tab indicator) ── */
+.tabs{
+  position:relative;display:flex;width:fit-content;max-width:100%;padding:4px;margin-bottom:14px;
+  border-radius:999px;background:rgba(10,10,11,.5);border:1px solid var(--line-2);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.tab{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-height:44px;padding:0 20px;border-radius:999px;
+  font-size:16px;font-weight:600;white-space:nowrap;color:rgba(243,240,234,.74);
+}
+.tabs-copy{
+  position:absolute;inset:0;padding:4px;display:flex;pointer-events:none;
+  clip-path:inset(0 100% 0 0);
+  transition:clip-path 250ms var(--ease-in-out);
+}
+.tabs-copy .tab{background:var(--text);color:#111113}
+.tabs-copy[data-instant]{transition:none}
+
+/* ── Glow ring: 선택·포커스된 것에만 흐르는 빛 ───────── */
+.ring{position:relative;border-radius:24px;background:var(--line-2)}
+.ring-halo,.ring-edge{position:absolute;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity 250ms ease}
+.ring-halo{
+  inset:2px;z-index:0;
+  background:conic-gradient(from 200deg,var(--g-pink),var(--g-violet),var(--g-sky),var(--g-amber),var(--g-pink));
+  filter:blur(18px);
+}
+.ring-edge{inset:0;z-index:1;overflow:hidden}
+.ring-edge::before{
+  content:"";position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;
+  background:conic-gradient(var(--g-pink),var(--g-violet),var(--g-sky),var(--g-amber),var(--g-pink));
+  transform:translate(-50%,-50%) rotate(0deg);
+  animation:ring-spin 6s linear infinite paused; /* 상시 회전 = linear, 꺼져 있을 땐 멈춤 */
+}
+.ring-body{position:relative;z-index:2;margin:1px;border-radius:calc(24px - 1px)}
+.ring.is-on > .ring-edge,.composer:has(textarea:focus) > .ring-edge{opacity:1}
+.ring.is-on > .ring-halo,.composer:has(textarea:focus) > .ring-halo{opacity:.32}
+.ring.is-on > .ring-edge::before,.composer:has(textarea:focus) > .ring-edge::before{animation-play-state:running}
+@keyframes ring-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+
+/* ── Composer ──────────────────────────────────────── */
+.composer .ring-body{background:var(--surface)}
+.composer textarea{
+  display:block;width:100%;min-height:124px;max-height:280px;resize:none;
+  background:transparent;border:0;outline:none;color:var(--text);
+  font:inherit;font-size:19px;line-height:1.6;padding:22px 24px 6px;
+}
+.composer textarea::placeholder{color:#8d8c95}
+.composer-bar{display:flex;align-items:center;gap:10px;padding:10px 12px 12px}
+.bar-space{flex:1}
+.kbd-hint{font-size:13.5px;color:var(--faint);white-space:nowrap}
+@media (pointer:coarse),(max-width:640px){.kbd-hint{display:none}}
+
+.voice-ring{border-radius:999px;background:var(--line)}
+.voice-ring .ring-body{border-radius:999px}
+.voice-ring.is-on .ring-halo{opacity:.4}
+.voice{
+  display:inline-flex;align-items:center;gap:8px;min-height:46px;min-width:122px;padding:0 18px 0 14px;
+  border-radius:999px;background:var(--surface-2);font-size:15.5px;font-weight:600;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease;
+}
+.voice .glyph{position:relative;display:grid;place-items:center;width:22px;height:22px}
+.voice .glyph > *{grid-area:1/1;transition:opacity 200ms ease,filter 200ms ease,transform 200ms var(--ease-out)}
+.wave{display:flex;align-items:center;gap:2.5px;height:20px;opacity:0;filter:blur(2px);transform:scale(.9)}
+.wave i{display:block;width:2.6px;height:18px;border-radius:2px;background:var(--text);transform:scaleY(.3)}
+.voice.is-listening .mic{opacity:0;filter:blur(2px);transform:scale(.9)}
+.voice.is-listening .wave{opacity:1;filter:none;transform:none}
+.voice.is-listening .wave i{animation:wave var(--d) var(--ease-in-out) var(--delay) infinite alternate}
+.wave i:nth-child(1){--d:560ms;--delay:-120ms}
+.wave i:nth-child(2){--d:430ms;--delay:-300ms}
+.wave i:nth-child(3){--d:690ms;--delay:-80ms}
+.wave i:nth-child(4){--d:480ms;--delay:-410ms}
+.wave i:nth-child(5){--d:610ms;--delay:-230ms}
+@keyframes wave{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+
+.send{
+  display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px 0 18px;border-radius:999px;
+  background:var(--accent);color:#fff;font-size:16px;font-weight:700;white-space:nowrap;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,opacity 150ms ease;
+}
+.send[aria-disabled="true"]{opacity:.55;cursor:progress}
+@media (hover:hover) and (pointer:fine){
+  .send:not([aria-disabled="true"]):hover{background:var(--accent-hover)}
+  .voice:hover{background:var(--surface-3)}
+}
+
+.compose-hint{min-height:22px;margin:8px 4px 0;font-size:14.5px;color:var(--sand)}
+
+/* ── Chips ─────────────────────────────────────────── */
+.chips-label{font-size:14px;color:var(--muted);margin:6px 2px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;
+  background:rgba(21,21,23,.72);border:1px solid var(--line-2);color:rgba(243,240,234,.86);
+  font-size:15.5px;font-weight:500;text-align:left;
+  transition:transform 160ms var(--ease-out),border-color 150ms ease,background-color 150ms ease;
+}
+@media (hover:hover) and (pointer:fine){
+  .chip:hover{border-color:rgba(255,255,255,.24);background:rgba(28,28,31,.9)}
+}
+
+/* ── Answer card ───────────────────────────────────── */
+.answer{
+  margin-top:28px;background:var(--surface);border:1px solid var(--line-2);border-radius:20px;
+  padding:22px 24px 18px;box-shadow:0 30px 60px rgba(0,0,0,.35);
+}
+.answer-meta{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.ai-dot{width:8px;height:8px;border-radius:50%;background:conic-gradient(var(--g-pink),var(--g-violet),var(--g-sky),var(--g-amber),var(--g-pink))}
+.answer-q{font-size:18.5px;line-height:1.45;font-weight:700;letter-spacing:-.015em;margin:6px 0 14px}
+.loading-text{font-size:15.5px;color:var(--muted);margin-bottom:14px}
+.sk{position:relative;overflow:hidden;height:12px;border-radius:6px;background:var(--surface-3);margin-bottom:12px}
+.sk:nth-child(2){width:100%}.sk:nth-child(3){width:92%}.sk:nth-child(4){width:96%}.sk:nth-child(5){width:58%}
+.sk::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent);
+  transform:translateX(-100%);animation:shimmer 1.1s linear infinite;
+}
+@keyframes shimmer{to{transform:translateX(100%)}}
+
+.answer-body{font-size:17px;line-height:1.78;color:#e7e4dd;transition:filter 200ms ease,opacity 200ms ease}
+.answer-body.transitioning{filter:blur(2px);opacity:.55}
+.answer-note{font-size:13.5px;color:var(--faint);margin-top:10px}
+
+.answer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.act{
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 14px;border-radius:999px;
+  background:var(--surface-2);border:1px solid var(--line);font-size:15.5px;font-weight:600;white-space:nowrap;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease;
+}
+.act .i{width:18px;height:18px}
+.act[aria-expanded="true"]{background:var(--surface-3);border-color:var(--line-2)}
+.act-push{margin-left:auto}
+.chev{transition:transform 200ms var(--ease-out)}
+.act[aria-expanded="true"] .chev{transform:rotate(180deg)}
+@media (hover:hover) and (pointer:fine){
+  .act:hover{background:var(--surface-3)}
+}
+
+.regen.is-spinning .spin-icon{animation:spin 650ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.copy .glyph{position:relative;display:grid;place-items:center;width:18px;height:18px}
+.copy .glyph .i{grid-area:1/1;transition:opacity 200ms ease,filter 200ms ease,transform 200ms var(--ease-out)}
+.copy .ic-check{opacity:0;filter:blur(2px);transform:scale(.9);color:#9be4b5}
+.copy.is-done .ic-copy{opacity:0;filter:blur(2px);transform:scale(.9)}
+.copy.is-done .ic-check{opacity:1;filter:none;transform:none}
+
+.evidence{overflow:hidden}
+.evidence-in{display:grid;gap:8px;padding-top:12px}
+.doc{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+.doc .i{color:var(--sand)}
+.doc-name{font-size:15.5px;font-weight:600;line-height:1.4}
+.doc-meta{font-size:13.5px;color:var(--muted)}
+
+/* ── 강조 띠 (숲·바다 그라데이션) ───────────────────── */
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.band{
+  position:relative;isolation:isolate;overflow:hidden;margin-top:44px;
+  display:flex;align-items:center;gap:14px;padding:14px 14px 14px 20px;border-radius:18px;
+  background:
+    radial-gradient(40% 120% at 72% 0%, rgba(169,207,208,.22), rgba(169,207,208,0) 70%),
+    linear-gradient(105deg,#040a09 0%,#0d2522 30%,#1a4743 55%,#3c5d45 80%,#7f987f 100%);
+  border:1px solid rgba(255,255,255,.06);
+}
+.band::after{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--grain);background-size:200px;mix-blend-mode:overlay;opacity:.45}
+.badge{flex:none;display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:var(--sand);color:#1d160c;font-size:13px;font-weight:700}
+.band p{font-size:15.5px;font-weight:500;flex:1;min-width:0}
+.band a{
+  flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 14px 0 16px;border-radius:999px;
+  background:rgba(5,10,9,.6);text-decoration:none;font-size:15px;font-weight:600;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease;
+}
+.band a .i{width:16px;height:16px}
+
+/* ── 아래 영역 ──────────────────────────────────────── */
+.lower{display:grid;grid-template-columns:5fr 7fr;gap:20px;margin-top:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px}
+.panel h2{font-size:18px;font-weight:700;letter-spacing:-.015em;margin:2px 4px 12px}
+.recent{
+  width:100%;display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 12px;border-radius:14px;text-align:left;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease;
+}
+.recent time{flex:none;width:86px;font-size:14px;color:var(--sand);font-variant-numeric:tabular-nums}
+.recent span{flex:1;font-size:16.5px;font-weight:500;line-height:1.45}
+.recent .i{color:var(--faint);width:18px;height:18px}
+.recent-list li + li{border-top:1px solid var(--line)}
+
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.short{
+  display:flex;flex-direction:column;gap:4px;min-height:128px;padding:18px;border-radius:16px;
+  background:var(--surface-2);border:1px solid var(--line);text-decoration:none;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease,border-color 150ms ease;
+}
+.short-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--surface-3);margin-bottom:8px;color:#fff}
+.short b{font-size:17px;font-weight:700}
+.short small{font-size:14.5px;line-height:1.5;color:var(--muted)}
+@media (hover:hover) and (pointer:fine){
+  .recent:hover{background:var(--surface-2)}
+  .short:hover{background:var(--surface-3);border-color:var(--line-2)}
+  .band a:hover{background:rgba(5,10,9,.8)}
+}
+.tap-soft:active{transform:scale(.98)}
+
+/* ── Footer ────────────────────────────────────────── */
+.foot{margin-top:48px;padding:16px 0 40px;border-top:1px solid var(--line);font-size:13.5px;color:var(--faint);line-height:1.5}
+.foot a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-underline-offset:3px}
+.foot .memo{margin-top:2px}
+
+/* ── Mobile ────────────────────────────────────────── */
+@media (max-width:900px){
+  .lower{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .hero{padding:40px 16px 4px}
+  .hero-bg{height:520px}
+  .lede{font-size:16px;margin-bottom:22px}
+  .tabs{width:100%}
+  .tab{flex:1;padding:0 6px;font-size:15.5px}
+  .composer textarea{font-size:18px;padding:18px 18px 4px;min-height:132px}
+  .composer-bar{padding:8px 10px 10px}
+  .answer{padding:18px 16px 14px;margin-top:22px}
+  .act-push{margin-left:0}
+  .wrap{padding:0 16px}
+  .band{flex-wrap:wrap;padding:14px 14px 12px 16px;margin-top:36px}
+  .band p{flex-basis:100%;order:1}
+  .band .badge{order:0}
+  .band a{order:2;margin-left:auto}
+  .panel{padding:16px 12px}
+  .shortcuts{gap:8px}
+  .short{padding:14px;min-height:132px}
+  .recent time{width:76px}
+}
+
+/* ── Reduced motion: 줄이되 0은 아님 (opacity 위주) ─── */
+@media (prefers-reduced-motion:reduce){
+  .tap:active,.tap-soft:active{transform:none}
+  .ring-edge::before{animation:none}
+  .tabs-copy{transition:none}
+  .nav,.nav[data-open]{transform:none}
+  .voice .glyph > *,.copy .glyph .i{transform:none !important}
+  .voice.is-listening .wave i{transform:scaleY(.65);animation-name:fade-pulse}
+  .regen.is-spinning .spin-icon{animation:fade-pulse 650ms ease infinite alternate}
+  .sk::after{animation:none}
+  .menu-btn .bars span{transition:none}
+}
+@keyframes fade-pulse{from{opacity:.35}to{opacity:1}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#" aria-label="프라임에셋 프리미엄 홈"><span class="logo-mark" aria-hidden="true"></span>프라임에셋 프리미엄</a>
+    <button class="menu-btn tap" id="menuBtn" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="메뉴 열기">
+      <span class="bars" aria-hidden="true"><span></span><span></span></span>
+    </button>
+    <nav class="nav" id="siteNav" aria-label="주 메뉴">
+      <ul>
+        <li><a href="#" aria-current="page">홈</a></li>
+        <li><a href="#">상담코치</a></li>
+        <li><a href="#">보상청구</a></li>
+        <li><a href="#">전산질문</a></li>
+        <li><a href="#">작성글</a></li>
+        <li><a href="#">보험위키</a></li>
+        <li><a href="#">내 정보</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-in">
+      <p class="eyebrow">설계사님, 안녕하세요</p>
+      <h1 id="heroTitle">무엇이 궁금하세요?</h1>
+      <p class="lede">상품 · 보상 · 전산 질문에 근거 자료와 함께 쉽게 답해 드려요.</p>
+
+      <div class="tabs" id="qtabs" role="tablist" aria-label="질문 종류">
+        <button class="tab" role="tab" id="tab-ins" aria-selected="true" aria-controls="composer" tabindex="0" type="button">보험 질문</button>
+        <button class="tab" role="tab" id="tab-claim" aria-selected="false" aria-controls="composer" tabindex="-1" type="button">보상청구</button>
+        <button class="tab" role="tab" id="tab-it" aria-selected="false" aria-controls="composer" tabindex="-1" type="button">전산질문</button>
+        <div class="tabs-copy" id="tabsCopy" aria-hidden="true">
+          <span class="tab">보험 질문</span><span class="tab">보상청구</span><span class="tab">전산질문</span>
+        </div>
+      </div>
+
+      <form id="askForm" novalidate>
+        <div class="ring composer" id="composer" role="tabpanel" aria-labelledby="tab-ins">
+          <span class="ring-halo" aria-hidden="true"></span>
+          <span class="ring-edge" aria-hidden="true"></span>
+          <div class="ring-body">
+            <label class="sr-only" for="q">질문 입력</label>
+            <textarea id="q" name="q" rows="3" placeholder="무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?" aria-describedby="composeHint"></textarea>
+            <div class="composer-bar">
+              <div class="ring voice-ring" id="voiceRing">
+                <span class="ring-halo" aria-hidden="true"></span>
+                <span class="ring-edge" aria-hidden="true"></span>
+                <button class="voice ring-body tap" id="voiceBtn" type="button" aria-pressed="false" aria-label="음성으로 질문하기">
+                  <span class="glyph" aria-hidden="true">
+                    <svg class="i mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+                    <span class="wave"><i></i><i></i><i></i><i></i><i></i></span>
+                  </span>
+                  <span id="voiceLabel">음성</span>
+                </button>
+              </div>
+              <span class="bar-space"></span>
+              <span class="kbd-hint" aria-hidden="true">Enter 보내기 · Shift+Enter 줄바꿈</span>
+              <button class="send tap" id="sendBtn" type="submit">
+                보내기
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="compose-hint" id="composeHint"></p>
+      </form>
+
+      <p class="chips-label" id="chipsLabel">이렇게 물어보세요</p>
+      <div class="chips" role="group" aria-labelledby="chipsLabel">
+        <button class="chip tap" type="button" data-q="실손 자기부담금 얼마예요?">실손 자기부담금 얼마예요?</button>
+        <button class="chip tap" type="button" data-q="암 진단비 청구 서류">암 진단비 청구 서류</button>
+        <button class="chip tap" type="button" data-q="전산 비밀번호 초기화">전산 비밀번호 초기화</button>
+        <button class="chip tap" type="button" data-q="고지의무 위반하면?">고지의무 위반하면?</button>
+      </div>
+
+      <article class="answer" id="answerCard" aria-labelledby="answerQ" hidden>
+        <div class="answer-meta"><span class="ai-dot" aria-hidden="true"></span><span id="answerTag">AI 답변</span></div>
+        <h2 class="answer-q" id="answerQ"></h2>
+
+        <div id="answerLoading">
+          <p class="loading-text">답변을 찾는 중…</p>
+          <div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>
+        </div>
+
+        <div id="answerDone" hidden>
+          <p class="answer-body" id="answerBody"></p>
+          <p class="answer-note">참고용 예시 답변이에요. 최종 안내 전에 약관과 지침 원문을 확인해 주세요.</p>
+          <div class="answer-actions">
+            <button class="act tap" id="evBtn" type="button" aria-expanded="false" aria-controls="evPanel">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+              근거 자료 <span class="sr-only">2개</span>
+              <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <button class="act regen tap act-push" id="regenBtn" type="button">
+              <svg class="i spin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>
+              다시 묻기
+            </button>
+            <button class="act copy tap" id="copyBtn" type="button">
+              <span class="glyph" aria-hidden="true">
+                <svg class="i ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5V5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v8a1 1 0 0 0 1 1h.5"/></svg>
+                <svg class="i ic-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              </span>
+              <span id="copyLabel">복사</span>
+            </button>
+          </div>
+          <div class="evidence" id="evPanel" hidden>
+            <ul class="evidence-in" id="evList" aria-label="근거 자료 목록"></ul>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <aside class="band" aria-label="공지">
+      <span class="badge">공지</span>
+      <p>3.10.5 간편보험 고지 기준이 12월 1일부터 바뀌었어요.</p>
+      <a href="#" class="tap">자세히<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    </aside>
+
+    <div class="lower">
+      <section class="panel" aria-labelledby="recentTitle">
+        <h2 id="recentTitle">최근 질문</h2>
+        <ul class="recent-list">
+          <li><button class="recent tap-soft" type="button" data-q="3.10.5 간편보험 고지 기준이 뭔가요?" data-tab="0">
+            <time datetime="2026-12-01">2026.12.01</time><span>3.10.5 간편보험 고지 기준이 뭔가요?</span>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+          <li><button class="recent tap-soft" type="button" data-q="입원비 청구할 때 영수증 원본이 필요한가요?" data-tab="1">
+            <time datetime="2026-11-28">2026.11.28</time><span>입원비 청구할 때 영수증 원본이 필요한가요?</span>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+          <li><button class="recent tap-soft" type="button" data-q="전자서명 화면에서 오류가 계속 나요" data-tab="2">
+            <time datetime="2026-11-26">2026.11.26</time><span>전자서명 화면에서 오류가 계속 나요</span>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-labelledby="shortTitle">
+        <h2 id="shortTitle">바로가기</h2>
+        <div class="shortcuts">
+          <a class="short tap-soft" href="#">
+            <span class="short-ic" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L4 20z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span>
+            <b>상담코치</b><small>고객 상황별 상담 말씀을 연습해요</small>
+          </a>
+          <a class="short tap-soft" href="#">
+            <span class="short-ic" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <b>보상청구</b><small>청구 서류와 진행 상황을 확인해요</small>
+          </a>
+          <a class="short tap-soft" href="#">
+            <span class="short-ic" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>
+            <b>작성글</b><small>내가 쓴 글과 받은 답변을 모아 봐요</small>
+          </a>
+          <a class="short tap-soft" href="#">
+            <span class="short-ic" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></svg></span>
+            <b>보험위키</b><small>상품·약관 용어를 쉽게 찾아봐요</small>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <p>프라임에셋 프리미엄사업부 · <a href="#">개인정보처리방침</a></p>
+      <p class="memo">디자인 메모: 숯빛 어두운 바탕에 저녁 하늘 질감 그라데이션은 첫 영역에만, 흐르는 빛 테두리는 사용자가 고르거나 포커스한 곳에만 쓰고 움직임은 짧고 빠르게(Emil Kowalski 방식) 절제했습니다.</p>
+    </footer>
+  </div>
+</main>
+
+<p class="sr-only" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  const WAIT = 1500;
+
+  /* Apple식 스프링 { duration: 0.5, bounce: 0.2 } → CSS linear() 로 변환 (펼침의 살짝 탄성) */
+  const SPRING = (() => {
+    const d = 0.5, bounce = 0.2, w = 2 * Math.PI / d, z = 1 - bounce, wd = w * Math.sqrt(1 - z * z);
+    const T = Math.log(1000) / (z * w), n = 40, pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = T * i / n;
+      pts.push((1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t))).toFixed(4));
+    }
+    pts[n] = '1';
+    const ok = window.CSS && CSS.supports('animation-timing-function', 'linear(0, 1)');
+    return { easing: ok ? `linear(${pts.join(', ')})` : EASE_OUT, duration: Math.round(T * 1000) };
+  })();
+
+  const live = $('#live');
+  const announce = (msg) => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = msg; }); };
+
+  document.querySelectorAll('a[href="#"]').forEach(a => a.addEventListener('click', e => e.preventDefault()));
+
+  /* ── 모바일 메뉴 ── */
+  const menuBtn = $('#menuBtn'), nav = $('#siteNav');
+  const menuOpen = () => menuBtn.getAttribute('aria-expanded') === 'true';
+  function setMenu(open, instant) {
+    if (instant) nav.setAttribute('data-instant', '');
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+    nav.toggleAttribute('data-open', open);
+    if (instant) { nav.offsetWidth; requestAnimationFrame(() => nav.removeAttribute('data-instant')); }
+  }
+  menuBtn.addEventListener('click', e => {
+    const kb = e.detail === 0; // 키보드로 연 메뉴는 애니메이션 없이
+    setMenu(!menuOpen(), kb);
+    if (menuOpen() && kb) nav.querySelector('a').focus();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && menuOpen()) { setMenu(false, true); menuBtn.focus(); }
+  });
+  document.addEventListener('click', e => {
+    if (menuOpen() && !nav.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+  });
+  nav.addEventListener('click', e => { if (e.target.closest('a') && menuOpen()) setMenu(false); });
+  matchMedia('(min-width: 901px)').addEventListener('change', () => setMenu(false, true));
+
+  /* ── 질문 종류 탭 (clip-path 인디케이터) ── */
+  const tabsEl = $('#qtabs'), copy = $('#tabsCopy'), composer = $('#composer');
+  const tabs = [...tabsEl.querySelectorAll(':scope > .tab')];
+  let cur = 0;
+  function paintTab(instant) {
+    const t = tabs[cur], L = t.offsetLeft, W = t.offsetWidth, R = copy.clientWidth - L - W;
+    if (instant) copy.setAttribute('data-instant', '');
+    copy.style.clipPath = `inset(4px ${R}px 4px ${L}px round 999px)`;
+    if (instant) { copy.offsetWidth; requestAnimationFrame(() => copy.removeAttribute('data-instant')); }
+  }
+  function selectTab(i, { instant = false, focus = false } = {}) {
+    cur = i;
+    tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === i)); t.tabIndex = j === i ? 0 : -1; });
+    composer.setAttribute('aria-labelledby', tabs[i].id);
+    paintTab(instant);
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach((t, i) => t.addEventListener('click', e => selectTab(i, { instant: e.detail === 0 })));
+  tabsEl.addEventListener('keydown', e => {
+    const map = { ArrowRight: cur + 1, ArrowLeft: cur - 1, Home: 0, End: tabs.length - 1 };
+    if (!(e.key in map)) return;
+    e.preventDefault();
+    selectTab((map[e.key] + tabs.length) % tabs.length, { instant: true, focus: true }); // 키보드 조작은 즉시
+  });
+  new ResizeObserver(() => paintTab(true)).observe(tabsEl);
+  if (document.fonts) document.fonts.ready.then(() => paintTab(true));
+  paintTab(true);
+
+  /* ── 입력창 ── */
+  const form = $('#askForm'), input = $('#q'), hint = $('#composeHint'), sendBtn = $('#sendBtn');
+  const autosize = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 280) + 'px'; };
+  input.addEventListener('input', () => { autosize(); if (hint.textContent) hint.textContent = ''; });
+  input.addEventListener('focus', () => composer.classList.add('is-on'));
+  input.addEventListener('blur', () => composer.classList.remove('is-on'));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(input.value); }
+  });
+  form.addEventListener('submit', e => { e.preventDefault(); ask(input.value); });
+
+  /* ── 음성 입력 (흉내) ── */
+  const voiceBtn = $('#voiceBtn'), voiceRing = $('#voiceRing'), voiceLabel = $('#voiceLabel');
+  const VOICE_TEXT = '암 진단비 청구할 때 어떤 서류가 필요한가요?';
+  let listenTimer = null;
+  function setListening(on, fill) {
+    clearTimeout(listenTimer);
+    voiceBtn.setAttribute('aria-pressed', String(on));
+    voiceBtn.classList.toggle('is-listening', on);
+    voiceRing.classList.toggle('is-on', on);
+    voiceLabel.textContent = on ? '듣는 중' : '음성';
+    voiceBtn.setAttribute('aria-label', on ? '듣는 중, 누르면 멈춤' : '음성으로 질문하기');
+    if (on) {
+      announce('듣고 있어요. 말씀해 주세요.');
+      listenTimer = setTimeout(() => setListening(false, true), 3200);
+    } else if (fill) {
+      input.value = VOICE_TEXT; autosize();
+      selectTab(1);
+      announce('말씀하신 내용을 입력창에 옮겼어요. 보내기를 누르세요.');
+      input.focus();
+    }
+  }
+  voiceBtn.addEventListener('click', () => setListening(voiceBtn.getAttribute('aria-pressed') !== 'true', false));
+
+  /* ── 가짜 답변 데이터 ── */
+  const KB = [
+    { keys: ['실손', '자기부담'], tab: 0,
+      body: ['실손보험 자기부담금은 가입한 시기(세대)에 따라 달라요. 4세대 실손은 급여 진료비의 20%, 비급여 진료비의 30%를 고객이 부담해요. 외래 진료는 최소 공제금액(급여 1만 원, 비급여 3만 원)과 비교해 더 큰 금액을 빼고 드려요. 상담 전에 고객의 가입 시기부터 확인해 주세요.',
+             '핵심은 고객이 언제 가입했는지예요. 4세대 실손이라면 급여 20%, 비급여 30%가 자기부담금이에요. 통원은 정해진 최소 공제금액이 있어서 소액 청구는 받는 돈이 적을 수 있어요. 세대별 비교표를 함께 보여 드리면 고객이 훨씬 쉽게 이해해요.'],
+      docs: ['실손의료보험 세대별 비교표 (2026년판)', '4세대 실손 자기부담금 안내서'] },
+    { keys: ['암', '진단비'], tab: 1,
+      body: ['암 진단비 청구에는 보통 세 가지 서류가 필요해요. 보험금 청구서, 질병 코드가 적힌 진단서, 그리고 조직검사 결과지예요. 청구 금액이 크면 진료 기록 사본을 추가로 요청할 수 있어요. 서류는 모바일 청구 메뉴에서 사진으로 올리면 돼요.',
+             '기본 서류는 청구서, 진단서, 조직검사 결과지 세 가지예요. 진단서에는 질병 코드가 꼭 적혀 있어야 해요. 금액이 큰 건은 심사 중에 진료 기록을 더 요청할 수 있으니 미리 알려 주세요. 사진으로 올려도 되니 원본을 우편으로 보낼 필요는 없어요.'],
+      docs: ['보험금 청구 서류 안내 (질병 진단)', '암 진단비 지급 심사 기준 요약'] },
+    { keys: ['비밀번호', '초기화', '로그인'], tab: 2,
+      body: ['전산 비밀번호는 로그인 화면의 \'비밀번호 찾기\'에서 직접 바꿀 수 있어요. 휴대폰 본인 확인을 마치면 바로 새 비밀번호를 정할 수 있어요. 5번 틀려서 잠겼다면 지점 전산 담당자에게 잠금 해제를 요청해 주세요. 새 비밀번호는 영문·숫자·특수문자를 섞어 10자 이상이어야 해요.',
+             '가장 빠른 방법은 로그인 화면의 \'비밀번호 찾기\'예요. 본인 확인 후 곧바로 새 비밀번호를 만들 수 있어요. 계정이 잠긴 경우에는 혼자 풀 수 없으니 지점 전산 담당자에게 연락해 주세요. 바꾼 뒤에는 휴대폰 앱에서도 다시 로그인해야 해요.'],
+      docs: ['설계사 전산 이용 안내서 (계정·보안)', '계정 잠금 해제 요청 절차'] },
+    { keys: ['고지의무', '위반'], tab: 0,
+      body: ['고지의무를 어기면 보험사가 계약을 해지하거나 보험금을 주지 않을 수 있어요. 다만 보험사가 그 사실을 안 날부터 1개월, 계약한 날부터 3년이 지나면 해지할 수 없어요. 보장이 시작되고 2년 동안 보험금 받을 일이 없었다면 해지하지 못하는 경우도 있어요. 청약할 때 고객이 아는 병력은 빠짐없이 적도록 꼭 안내해 주세요.',
+             '알려야 할 병력을 숨기면 계약 해지나 보험금 거절로 이어질 수 있어요. 그래도 정해진 기간이 지나면 보험사가 해지할 수 없어요. 자세한 기간은 근거 자료의 요약표에 정리돼 있어요. 가장 좋은 예방은 청약서를 쓸 때 병력을 빠짐없이 적는 거예요.'],
+      docs: ['고지의무 위반 처리 기준 요약', '청약서 작성 시 알릴 의무 안내'] },
+    { keys: ['3.10.5', '간편'], tab: 0,
+      body: ['간편보험의 \'3.10.5\'는 세 가지 질문을 뜻해요. 3개월 안에 입원·수술·추가 검사 소견이 있었는지, 10년 안에 입원이나 수술을 했는지, 5년 안에 주요 질병 진단을 받았는지 확인해요. 모두 \'아니요\'면 간편 심사로 가입할 수 있어요. 하나라도 \'예\'라면 일반 심사나 다른 간편 유형을 함께 살펴보세요.',
+             '3.10.5는 3개월, 10년, 5년 세 기간을 묻는 간편 심사 기준이에요. 세 질문에 모두 \'아니요\'라면 간편 심사로 가입할 수 있어요. 12월 1일 개정으로 일부 질문 문구가 바뀌었으니 새 기준표를 확인해 주세요. 하나라도 \'예\'라면 일반 심사를 먼저 검토해 보세요.'],
+      docs: ['간편보험 3.10.5 고지 기준표 (2026.12 개정)', '간편 심사 상품별 인수 지침'] },
+  ];
+  const DEFAULTS = [
+    { body: ['질문을 확인했어요. 이 답변은 사내 상품 자료와 인수 지침에서 찾은 내용을 쉽게 정리한 거예요. 상품마다 기준이 조금씩 다를 수 있으니 상품 이름을 함께 적어 주시면 더 정확해요. 아래 근거 자료에서 원문을 확인할 수 있어요.'],
+      docs: ['상품별 인수 지침 모음 (2026 하반기)', '보험 용어 쉬운 풀이집'] },
+    { body: ['보상청구 질문으로 확인했어요. 청구에는 보험금 청구서와 진단·사고를 증명하는 서류가 기본이에요. 100만 원 이하 소액 청구는 영수증과 진료비 세부내역서만으로 되는 경우가 많고, 사진 사본도 받아요. 정확한 서류는 \'보상청구\' 메뉴에서 사고 유형을 고르면 바로 안내돼요.'],
+      docs: ['보험금 청구 서류 안내 (공통)', '소액 청구 간소화 기준'] },
+    { body: ['전산 질문으로 확인했어요. 대부분의 오류는 로그아웃 후 다시 로그인하거나 앱을 최신 버전으로 바꾸면 해결돼요. 같은 오류가 계속되면 화면을 캡처해 \'전산질문\' 게시판에 올려 주세요. 평일 오전 9시부터 오후 6시까지 전산 담당자가 답해 드려요.'],
+      docs: ['설계사 전산 이용 안내서', '자주 묻는 전산 오류 해결법'] },
+  ];
+  const findEntry = (q) => KB.find(k => k.keys.some(key => q.includes(key)));
+
+  /* ── 답변 카드 ── */
+  const card = $('#answerCard'), qEl = $('#answerQ'), tagEl = $('#answerTag');
+  const loadEl = $('#answerLoading'), doneEl = $('#answerDone'), bodyEl = $('#answerBody');
+  const evBtn = $('#evBtn'), evPanel = $('#evPanel'), evList = $('#evList');
+  const regenBtn = $('#regenBtn'), copyBtn = $('#copyBtn'), copyLabel = $('#copyLabel');
+  let busy = false, state = null;
+
+  function setBusy(on) {
+    busy = on;
+    sendBtn.setAttribute('aria-disabled', String(on));
+    card.setAttribute('aria-busy', String(on));
+  }
+
+  function ask(raw) {
+    const q = raw.trim();
+    if (!q) { hint.textContent = '질문을 먼저 적어 주세요.'; input.focus(); return; }
+    if (busy) return;
+    if (voiceBtn.getAttribute('aria-pressed') === 'true') setListening(false, false);
+    hint.textContent = '';
+    const entry = findEntry(q);
+    state = { q, tabName: tabs[cur].textContent, data: entry || DEFAULTS[cur], v: 0 };
+    setBusy(true);
+
+    qEl.textContent = q;
+    tagEl.textContent = `AI 답변 · ${state.tabName}`;
+    closeEvidence(true);
+    loadEl.hidden = false; doneEl.hidden = true;
+
+    if (card.hidden) {
+      card.hidden = false;
+      card.animate(
+        RM.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 250, easing: EASE_OUT }
+      );
+    }
+    card.scrollIntoView({ block: 'nearest', behavior: RM.matches ? 'auto' : 'smooth' });
+    announce('답변을 찾는 중이에요.');
+
+    setTimeout(() => {
+      renderAnswer();
+      loadEl.hidden = true; doneEl.hidden = false;
+      doneEl.animate([{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: 200, easing: 'ease' });
+      setBusy(false);
+      announce('답변이 준비됐어요. ' + bodyEl.textContent);
+    }, WAIT);
+  }
+
+  function renderAnswer() {
+    const d = state.data;
+    bodyEl.textContent = d.body[state.v % d.body.length];
+    evList.replaceChildren(...d.docs.map((name, i) => {
+      const li = document.createElement('li');
+      li.className = 'doc';
+      li.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><div><p class="doc-name"></p><p class="doc-meta"></p></div>';
+      li.querySelector('.doc-name').textContent = name;
+      li.querySelector('.doc-meta').textContent = i === 0 ? 'PDF · 사내 자료실' : 'PDF · 인수 지침';
+      return li;
+    }));
+  }
+
+  /* 근거 자료: 스프링(bounce 0.2)으로 열고, 닫을 땐 200ms ease-out 으로 빠르게 */
+  const evInner = evList;
+  let evAnims = [];
+  const stopEv = () => { evAnims.forEach(a => a.cancel()); evAnims = []; };
+  function closeEvidence(instant) {
+    if (instant) { stopEv(); evPanel.hidden = true; evBtn.setAttribute('aria-expanded', 'false'); }
+  }
+  evBtn.addEventListener('click', () => {
+    const open = evBtn.getAttribute('aria-expanded') !== 'true';
+    const from = evPanel.hidden ? 0 : evPanel.getBoundingClientRect().height;
+    stopEv();
+    evBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      evPanel.hidden = false;
+      if (RM.matches) { evAnims = [evPanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease' })]; return; }
+      const to = evInner.offsetHeight;
+      evAnims = [
+        evPanel.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: SPRING.duration, easing: SPRING.easing }),
+        evInner.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 250, easing: EASE_OUT }),
+      ];
+    } else {
+      const a = RM.matches
+        ? evPanel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease' })
+        : evPanel.animate([{ height: from + 'px' }, { height: '0px' }], { duration: 200, easing: EASE_OUT });
+      const b = evInner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: EASE_OUT, fill: 'forwards' });
+      evAnims = [a, b];
+      a.onfinish = () => { evPanel.hidden = true; b.cancel(); evAnims = []; };
+    }
+  });
+
+  /* 다시 묻기: 아이콘이 돌고, 본문은 blur로 교차 */
+  function stopSpin() {
+    if (RM.matches) { regenBtn.classList.remove('is-spinning'); return; }
+    // 한 바퀴를 마친 지점에서 멈춰 아이콘이 튀지 않게
+    regenBtn.querySelector('.spin-icon').addEventListener('animationiteration', () => regenBtn.classList.remove('is-spinning'), { once: true });
+  }
+  regenBtn.addEventListener('click', () => {
+    if (busy || !state) return;
+    setBusy(true);
+    regenBtn.classList.add('is-spinning');
+    regenBtn.setAttribute('aria-busy', 'true');
+    bodyEl.classList.add('transitioning');
+    announce('답변을 다시 찾는 중이에요.');
+    setTimeout(() => {
+      state.v += 1;
+      renderAnswer();
+      bodyEl.classList.remove('transitioning');
+      regenBtn.removeAttribute('aria-busy');
+      stopSpin();
+      setBusy(false);
+      announce('새 답변을 준비했어요. ' + bodyEl.textContent);
+    }, WAIT);
+  });
+
+  /* 복사 */
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); return ok;
+  }
+  let copyTimer;
+  copyBtn.addEventListener('click', async () => {
+    if (!state) return;
+    const text = `Q. ${state.q}\n\n${bodyEl.textContent}`;
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); } catch (_) { ok = fallbackCopy(text); }
+    copyBtn.classList.toggle('is-done', ok);
+    copyLabel.textContent = ok ? '복사됨' : '복사 실패';
+    announce(ok ? '답변을 복사했어요.' : '복사하지 못했어요.');
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyBtn.classList.remove('is-done'); copyLabel.textContent = '복사'; }, 1800);
+  });
+
+  /* 예시 칩 · 최근 질문: 탭을 맞추고 바로 질문 */
+  document.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', e => {
+    if (busy) return;
+    const q = btn.dataset.q, entry = findEntry(q);
+    const tab = entry ? entry.tab : Number(btn.dataset.tab || cur);
+    if (tab !== cur) selectTab(tab, { instant: e.detail === 0 });
+    input.value = q; autosize();
+    ask(q);
+  }));
+})();
+</script>
+</body>
+</html>

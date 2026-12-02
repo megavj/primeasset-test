@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F3EE">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0E13">
+<title>홈 · 프라임에셋 프리미엄 설계사 인트라넷</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* ───────────── Tokens ─────────────
+   Light is the default; dark follows the system setting (no in-app switch).
+   Contrast (WCAG): text on surface ≥ 15:1, text-2 on surface ≥ 6.5:1,
+   white on accent #C2410C = 5.2:1, placeholder ≥ 5:1. */
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+:root{
+  color-scheme: light dark;
+  --bg:#F5F3EE; --surface:#FFFFFF; --surface-2:#EFECE6; --seg-on:#FFFFFF;
+  --text:#1B1C20; --text-2:#575A62; --placeholder:#6B6E76;
+  --line:rgba(27,28,32,.12); --line-strong:rgba(27,28,32,.28);
+  --accent:#C2410C; --accent-hover:#A8380A; --on-accent:#FFFFFF;
+  --error:#B42318;
+  --focus:#1D4ED8;
+  --g1:#DB2777; --g2:#7C3AED; --g3:#0284C7; --g4:#D97706;
+  --shadow:0 1px 2px rgba(20,20,40,.06), 0 10px 30px -12px rgba(20,20,40,.18);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  --ease-spring:cubic-bezier(.34,1.45,.64,1);
+  --r-card:22px; --r-sky:28px;
+  --font:"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0D0E13; --surface:#17181E; --surface-2:#22232B; --seg-on:#30323C;
+    --text:#F1F0EC; --text-2:#A6A9B1; --placeholder:#8C8F98;
+    --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.26);
+    --error:#FF8A80;
+    --focus:#8FD3FF;
+    --g1:#F472B6; --g2:#A78BFA; --g3:#7DD3FC; --g4:#FBBF24;
+    --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 14px 36px -14px rgba(0,0,0,.7);
+  }
+}
+
+/* ───────────── Base ───────────── */
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; scroll-padding-top:84px; }
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:1.0625rem; line-height:1.6;
+  word-break:keep-all; overflow-wrap:anywhere;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,p,ul{ margin:0; }
+ul{ padding:0; list-style:none; }
+a{ color:inherit; text-decoration:none; }
+button,input,textarea{ font:inherit; color:inherit; }
+button{ cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.i{ width:1.25em; height:1.25em; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.sr-only{ position:absolute!important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+:focus-visible{ outline:2px solid var(--focus); outline-offset:3px; }
+
+.skip{ position:absolute; left:12px; top:-60px; z-index:100; display:inline-flex; align-items:center; min-height:44px; padding:0 18px; border-radius:999px; background:var(--surface); color:var(--text); box-shadow:var(--shadow); font-weight:600; }
+.skip:focus{ top:10px; }
+
+/* ───────────── App bar (functional layer: the only translucent surface) ───────────── */
+.appbar{
+  position:sticky; top:0; z-index:50;
+  background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding-top:env(safe-area-inset-top);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .appbar{
+    background:color-mix(in srgb, var(--bg) 78%, transparent);
+    -webkit-backdrop-filter:blur(24px) saturate(1.4); backdrop-filter:blur(24px) saturate(1.4);
+  }
+}
+.bar{ max-width:1248px; margin:0 auto; min-height:64px; padding:0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.logo{ display:inline-flex; align-items:center; gap:10px; min-height:44px; font-weight:700; font-size:1.0625rem; letter-spacing:-.01em; white-space:nowrap; }
+.logo .mark{ width:26px; height:26px; border-radius:8px; flex:none;
+  background:radial-gradient(80% 80% at 80% 100%, #EFA987 0, transparent 70%), linear-gradient(160deg,#141A45,#3C3C86 70%,#9A8DC6); }
+.logo b{ font-weight:500; color:var(--text-2); }
+
+.nav-d{ display:none; }
+.nav-d ul{ display:flex; gap:2px; }
+.nav-d a{ display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:999px; font-size:.9375rem; font-weight:600; color:var(--text-2); transition:background-color .2s, color .2s; }
+.nav-d a:hover{ background:var(--surface-2); color:var(--text); }
+.nav-d a[aria-current="page"]{ background:var(--surface-2); color:var(--text); font-weight:700; }
+
+.menu-btn{ display:inline-flex; align-items:center; gap:6px; min-height:44px; min-width:44px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-weight:600; font-size:.9375rem; }
+.menu-btn .i-close{ display:none; }
+.menu-btn[aria-expanded="true"] .i-menu{ display:none; }
+.menu-btn[aria-expanded="true"] .i-close{ display:block; }
+
+.nav-m{ position:absolute; left:0; right:0; top:100%; background:var(--surface); border-bottom:1px solid var(--line); box-shadow:var(--shadow); padding:8px 16px 16px; }
+.nav-m:not([hidden]){ animation:drop .28s var(--ease-out); }
+.nav-m a{ display:flex; align-items:center; justify-content:space-between; min-height:52px; padding:0 12px; border-radius:14px; font-weight:600; }
+.nav-m a:hover{ background:var(--surface-2); }
+.nav-m a[aria-current="page"]{ background:var(--surface-2); font-weight:700; }
+.nav-m .now{ font-size:.8125rem; font-weight:600; color:var(--text-2); }
+@keyframes drop{ from{ opacity:0; transform:translateY(-6px); } }
+
+@media (min-width:960px){
+  .nav-d{ display:block; }
+  .menu-btn,.nav-m{ display:none!important; }
+  .bar{ padding:0 24px; }
+}
+
+/* ───────────── Sky panel (the one gradient + grain surface) ───────────── */
+.sky{
+  position:relative; isolation:isolate; overflow:hidden;
+  margin:12px; border-radius:var(--r-sky);
+  padding:36px 16px 24px;
+  color:#FFFFFF;
+  background:
+    radial-gradient(70% 55% at 88% 104%, rgba(239,169,135,.9) 0%, rgba(239,169,135,0) 62%),
+    radial-gradient(60% 50% at 6% 100%, rgba(154,141,198,.75) 0%, rgba(154,141,198,0) 66%),
+    linear-gradient(180deg, #0B1030 0%, #191E54 36%, #31327A 70%, #4C4588 100%);
+}
+.sky::before{
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background-image:var(--grain); background-size:180px 180px;
+  opacity:.2; mix-blend-mode:overlay;
+}
+.sky-inner{ max-width:760px; margin:0 auto; }
+.eyebrow{ display:flex; align-items:center; justify-content:center; gap:6px; font-size:.9375rem; font-weight:600; color:#DCDDF3; }
+.sky h1{ margin-top:8px; text-align:center; font-size:clamp(1.75rem, 1.35rem + 1.8vw, 2.5rem); line-height:1.25; font-weight:700; letter-spacing:-.025em; }
+.lede{ margin:10px auto 0; max-width:34em; text-align:center; color:#D7D9F0; font-size:1rem; }
+
+@media (min-width:768px){
+  /* Left edge matches .lower and the app bar: 24px gutters, 1200px content. */
+  .sky{ margin:16px max(24px, calc((100% - 1200px) / 2)) 0; padding:64px 32px 44px; }
+}
+
+/* ───────────── Ask card ───────────── */
+.ask{
+  position:relative; margin-top:24px;
+  background:var(--surface); color:var(--text);
+  border:1px solid var(--line); border-radius:var(--r-card);
+  padding:12px; box-shadow:var(--shadow);
+  transition:box-shadow .35s var(--ease-out), border-color .25s;
+}
+.ask:focus-within{ outline:2px solid #A8DEFF; outline-offset:2px; } /* fallback ring sits on the dusk panel */
+
+/* Flowing hairline: a masked conic gradient. Shown only while focused / selected / listening. */
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+  .halo::before{
+    content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1.5px; pointer-events:none;
+    background:conic-gradient(from var(--ang), var(--g1), var(--g2), var(--g3), var(--g4), var(--g1));
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    opacity:0; transition:opacity .3s var(--ease-out);
+  }
+  .halo.is-on::before{ opacity:1; animation:flow 5s linear infinite; }
+  .ask:focus-within{ outline:none; border-color:transparent; }
+  .ask:focus-within::before{ opacity:1; animation:flow 5s linear infinite; }
+}
+.ask:focus-within{
+  box-shadow:var(--shadow),
+    -14px 8px 34px -18px var(--g1),
+     14px 8px 34px -18px var(--g3),
+     0 18px 38px -20px var(--g2);
+}
+@keyframes flow{ to{ --ang:360deg; } }
+
+/* Segmented control: question type */
+.seg{
+  position:relative; display:grid; grid-template-columns:repeat(3,1fr);
+  margin:0; padding:4px; border:0; min-width:0;
+  background:var(--surface-2); border-radius:999px;
+}
+.seg input{ position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
+.seg label{
+  position:relative; z-index:1; display:flex; align-items:center; justify-content:center;
+  min-height:48px; padding:0 6px; border-radius:999px; text-align:center;
+  font-size:1rem; font-weight:600; color:var(--text-2); cursor:pointer;
+  transition:color .25s;
+}
+.seg input:checked + label{ color:var(--text); font-weight:700; }
+.seg input:focus-visible + label{ outline:2px solid var(--focus); outline-offset:2px; }
+.seg-ind{
+  position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / 3);
+  border-radius:999px; background:var(--seg-on);
+  box-shadow:0 1px 2px rgba(0,0,0,.12), 0 4px 12px -4px rgba(0,0,0,.2);
+  transform:translateX(calc(var(--i, 0) * 100%));
+  transition:transform .45s var(--ease-spring);
+}
+.seg-ind.halo::before{ opacity:.85; }
+.seg:has(input:focus-visible) .seg-ind::before{ animation:flow 5s linear infinite; opacity:1; }
+
+/* Text entry */
+.field{ position:relative; margin-top:8px; }
+.field textarea{
+  display:block; width:100%; resize:none; border:0; background:transparent;
+  padding:12px 8px 8px; font-size:1.125rem; line-height:1.55; color:var(--text);
+  min-height:6.4em; max-height:16em;
+  field-sizing:content;
+}
+.field textarea::placeholder{ color:var(--placeholder); opacity:1; }
+.field textarea:focus{ outline:none; }
+
+.listen{ display:flex; align-items:center; gap:14px; margin:4px 8px 6px; padding:12px 14px; border-radius:16px; background:var(--surface-2); }
+.listen[hidden]{ display:none; }
+.wave{ display:flex; align-items:center; gap:3px; height:32px; flex:none; }
+.wave span{
+  width:3px; height:100%; border-radius:3px;
+  background:linear-gradient(180deg, var(--g1), var(--g2) 50%, var(--g3));
+  transform:scaleY(var(--h, .5)); transform-origin:center;
+  animation:wave var(--d, .9s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes wave{ from{ transform:scaleY(.18); } to{ transform:scaleY(var(--h, .9)); } }
+.listen p{ font-size:.9375rem; color:var(--text-2); }
+.listen strong{ color:var(--text); }
+
+.ask-foot{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 12px; padding:4px 4px 0; }
+.hint{ display:flex; align-items:flex-start; gap:6px; flex:1 1 260px; font-size:.875rem; line-height:1.45; color:var(--text-2); }
+.hint .i{ width:1.15em; height:1.15em; margin-top:1px; }
+.hint.is-error{ color:var(--error); font-weight:600; }
+.actions{ display:flex; gap:8px; margin-left:auto; }
+
+/* Buttons: pill */
+.btn{
+  position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:48px; padding:0 20px; border-radius:999px; border:1px solid transparent;
+  font-size:1rem; font-weight:600; white-space:nowrap;
+  transition:background-color .2s, border-color .2s, box-shadow .3s var(--ease-out);
+}
+.btn-primary{ background:var(--accent); color:var(--on-accent); }
+.btn-primary:hover{ background:var(--accent-hover); }
+.btn-primary[aria-disabled="true"]{ cursor:progress; }
+.btn-quiet{ background:var(--surface-2); color:var(--text); border-color:var(--line); }
+.btn-quiet:hover{ border-color:var(--line-strong); }
+.mic[aria-pressed="true"]{
+  background:var(--surface); border-color:transparent;
+  box-shadow:-8px 4px 22px -12px var(--g1), 8px 4px 22px -12px var(--g3);
+}
+.mic .i-stop{ display:none; }
+.mic[aria-pressed="true"] .i-mic{ display:none; }
+.mic[aria-pressed="true"] .i-stop{ display:block; }
+
+/* Example chips */
+/* Chips sit on the dusk panel in both appearances, so their focus ring is the light sky tone (≈9:1 on #191E54). */
+.chips{ --focus:#A8DEFF; display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:18px; }
+.chip{
+  display:inline-flex; align-items:center; min-height:44px; padding:0 16px;
+  border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--text);
+  font-size:.9375rem; font-weight:500;
+  transition:border-color .2s, background-color .2s;
+}
+.chip:hover{ border-color:var(--line-strong); }
+
+/* ───────────── Answer zone ───────────── */
+.answer-zone{ max-width:808px; margin:20px auto 0; padding:0 12px; scroll-margin-top:84px; }
+.answer-zone[hidden]{ display:none; }
+@media (min-width:768px){ .answer-zone{ padding:0 24px; margin-top:28px; } }
+
+.thinking,.answer{
+  position:relative; background:var(--surface); border:1px solid var(--line);
+  border-radius:var(--r-card); padding:20px; box-shadow:var(--shadow);
+  animation:rise .45s var(--ease-out);
+}
+@keyframes rise{ from{ opacity:0; transform:translateY(10px); } }
+.think-head{ display:flex; align-items:center; gap:10px; font-size:1.0625rem; }
+.dots{ display:inline-flex; gap:4px; }
+.dots i{ width:7px; height:7px; border-radius:50%; background:var(--text-2); animation:dot 1s ease-in-out infinite; }
+.dots i:nth-child(2){ animation-delay:.15s; } .dots i:nth-child(3){ animation-delay:.3s; }
+@keyframes dot{ 0%,100%{ opacity:.3; } 50%{ opacity:1; } }
+.think-sub{ margin-top:4px; font-size:.9375rem; color:var(--text-2); }
+.skel{ display:grid; gap:10px; margin-top:16px; }
+.skel i{ display:block; height:12px; border-radius:6px; background:var(--surface-2); }
+
+.answer{ overflow:hidden; }
+.answer::after{ /* accent band: dusk palette, 3px */
+  content:""; position:absolute; left:0; right:0; top:0; height:3px;
+  background:linear-gradient(90deg,#191E54,#4C4588 40%,#9A8DC6 70%,#EFA987);
+}
+.ans-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ai-badge,.ans-type{ display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 10px; border-radius:999px; font-size:.8125rem; font-weight:600; }
+.ai-badge{ background:var(--surface-2); color:var(--text); }
+.ans-type{ color:var(--text-2); border:1px solid var(--line); }
+.ans-q{ margin-top:12px; font-size:1.1875rem; line-height:1.45; font-weight:700; letter-spacing:-.01em; }
+.ans-body{ margin-top:12px; display:grid; gap:10px; max-width:62ch; transition:opacity .3s; }
+.ans-body p{ font-size:1.0625rem; line-height:1.75; }
+.answer[aria-busy="true"] .ans-body{ opacity:.4; }
+.ans-note{ margin-top:12px; font-size:.9375rem; font-weight:600; color:var(--text); }
+.caution{ display:flex; gap:6px; margin-top:14px; font-size:.875rem; line-height:1.5; color:var(--text-2); }
+.caution .i{ margin-top:1px; width:1.15em; height:1.15em; }
+
+.sources{ margin-top:16px; border-radius:16px; background:var(--surface-2); }
+.disc{
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  min-height:52px; padding:0 16px; border:0; border-radius:16px; background:transparent;
+  font-size:1rem; font-weight:700; text-align:left;
+}
+.disc-count{ margin-left:4px; font-weight:500; color:var(--text-2); }
+.chev{ transition:transform .45s var(--ease-spring); }
+.disc[aria-expanded="true"] .chev{ transform:rotate(180deg); }
+.disc-panel{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .4s var(--ease-out); }
+.disc-panel.open{ grid-template-rows:1fr; }
+.disc-clip{ min-height:0; overflow:hidden; }
+.src-list{
+  padding:0 8px 8px; display:grid; gap:4px;
+  opacity:0; transform:translateY(-10px) scale(.98); transform-origin:top center;
+  transition:opacity .2s, transform .55s var(--ease-spring);
+}
+.disc-panel.open .src-list{ opacity:1; transform:none; }
+.src-list a{ display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 10px; border-radius:12px; background:var(--surface); }
+.src-list a:hover{ box-shadow:inset 0 0 0 1px var(--line-strong); }
+.src-name{ display:block; font-size:.9375rem; font-weight:600; line-height:1.4; }
+.src-meta{ display:block; font-size:.8125rem; color:var(--text-2); }
+
+.ans-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.ans-actions .btn{ min-height:44px; padding:0 16px; font-size:.9375rem; }
+.retry .i{ transition:transform .2s; }
+.retry.spinning .i{ animation:spin .9s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.copy .i-check{ display:none; }
+.copy.done .i-copy{ display:none; }
+.copy.done .i-check{ display:block; }
+
+/* ───────────── Lower: recent + shortcuts ───────────── */
+.lower{ max-width:1248px; margin:40px auto 0; padding:0 12px; display:grid; gap:36px; }
+@media (min-width:768px){ .lower{ padding:0 24px; } }
+@media (min-width:960px){ .lower{ grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px; margin-top:56px; } }
+.sec-h{ font-size:1.25rem; font-weight:700; letter-spacing:-.015em; margin:0 4px 12px; }
+
+.group{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); overflow:hidden; }
+.group li + li{ border-top:1px solid var(--line); margin:0 16px; }
+.group li + li .recent-item{ margin:0 -16px; width:calc(100% + 32px); }
+.recent-item{
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px;
+  width:100%; min-height:72px; padding:14px 16px; border:0; background:transparent; text-align:left;
+  transition:background-color .2s;
+}
+.recent-item:hover{ background:var(--surface-2); }
+.recent-item:focus-visible{ outline-offset:-3px; }
+.rq{ display:block; font-size:1.0625rem; font-weight:600; line-height:1.45; }
+.rmeta{ display:block; margin-top:2px; font-size:.875rem; color:var(--text-2); }
+.recent-item .i{ color:var(--text-2); }
+
+.sc-grid{ display:grid; gap:10px; }
+@media (min-width:600px){ .sc-grid{ grid-template-columns:1fr 1fr; } }
+.sc{
+  display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:14px;
+  min-height:88px; height:100%; padding:16px; border-radius:var(--r-card);
+  background:var(--surface); border:1px solid var(--line);
+  transition:border-color .2s;
+}
+.sc:hover{ border-color:var(--line-strong); }
+.sc-ic{ display:grid; place-items:center; width:48px; height:48px; border-radius:14px; background:var(--surface-2); }
+.sc-ic .i{ width:24px; height:24px; }
+.sc-t{ display:block; font-size:1.0625rem; font-weight:700; }
+.sc-d{ display:block; margin-top:2px; font-size:.9375rem; line-height:1.45; color:var(--text-2); }
+.sc > .i{ color:var(--text-2); }
+
+/* ───────────── Footer ───────────── */
+.foot{
+  max-width:1248px; margin:56px auto 0;
+  padding:20px max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-top:1px solid var(--line); font-size:.8125rem; line-height:1.6; color:var(--text-2);
+}
+@media (min-width:768px){ .foot{ padding-left:24px; padding-right:24px; } }
+.foot a{ display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:3px; }
+.foot .memo{ margin-top:2px; }
+
+/* ───────────── Accessibility settings ───────────── */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important; scroll-behavior:auto!important; }
+  .wave span{ animation:none!important; transform:scaleY(var(--h, .6)); }
+  .retry.spinning .i, .dots i{ animation:none!important; }
+}
+@media (prefers-reduced-transparency: reduce){
+  .appbar{ background:var(--bg)!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+}
+@media (prefers-contrast: more){
+  :root{ --line:var(--line-strong); --text-2:var(--text); --placeholder:var(--text-2); }
+  .sky::before{ opacity:0; }
+  .halo::before, .ask:focus-within::before{ background:var(--focus)!important; animation:none!important; }
+  .chip,.btn-quiet,.menu-btn{ border-color:var(--text); }
+}
+@media (forced-colors: active){
+  .halo::before,.ask::before{ display:none; }
+  .ask:focus-within{ outline:2px solid Highlight; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#q">질문창으로 바로 가기</a>
+
+<header class="appbar">
+  <div class="bar">
+    <a class="logo" href="#"><span class="mark" aria-hidden="true"></span><span>프라임에셋 <b>프리미엄</b></span></a>
+
+    <nav class="nav-d" aria-label="주요 메뉴">
+      <ul>
+        <li><a href="#" aria-current="page">홈</a></li>
+        <li><a href="#">상담코치</a></li>
+        <li><a href="#">보상청구</a></li>
+        <li><a href="#">전산질문</a></li>
+        <li><a href="#">작성글</a></li>
+        <li><a href="#">보험위키</a></li>
+        <li><a href="#">내 정보</a></li>
+      </ul>
+    </nav>
+
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="mnav">
+      <svg class="i i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="i i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <span class="menu-label">메뉴</span>
+    </button>
+  </div>
+  <nav class="nav-m" id="mnav" aria-label="주요 메뉴" hidden>
+    <ul>
+      <li><a href="#" aria-current="page">홈 <span class="now" aria-hidden="true">지금 화면</span></a></li>
+      <li><a href="#">상담코치</a></li>
+      <li><a href="#">보상청구</a></li>
+      <li><a href="#">전산질문</a></li>
+      <li><a href="#">작성글</a></li>
+      <li><a href="#">보험위키</a></li>
+      <li><a href="#">내 정보</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="sky" aria-labelledby="askTitle">
+    <div class="sky-inner">
+      <p class="eyebrow">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+        AI 질문하기
+      </p>
+      <h1 id="askTitle">무엇이 궁금하세요?</h1>
+      <p class="lede">상품·보상청구·전산 문제까지, 사내 자료에서 찾아 쉽게 알려 드려요.</p>
+
+      <form class="ask halo" id="askForm" novalidate>
+        <fieldset class="seg" id="seg">
+          <legend class="sr-only">질문 종류</legend>
+          <input type="radio" name="qtype" id="qt1" value="보험 질문" checked><label for="qt1">보험 질문</label>
+          <input type="radio" name="qtype" id="qt2" value="보상청구"><label for="qt2">보상청구</label>
+          <input type="radio" name="qtype" id="qt3" value="전산질문"><label for="qt3">전산질문</label>
+          <span class="seg-ind halo" aria-hidden="true"></span>
+        </fieldset>
+
+        <div class="field">
+          <label for="q" class="sr-only">질문 내용</label>
+          <textarea id="q" name="q" rows="3" aria-describedby="qHint" placeholder="무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?"></textarea>
+        </div>
+
+        <div class="listen" id="listen" hidden>
+          <div class="wave" aria-hidden="true"></div>
+          <p><strong>듣는 중이에요.</strong> 말씀이 끝나면 ‘멈추기’를 누르세요.</p>
+        </div>
+
+        <div class="ask-foot">
+          <p class="hint" id="qHint">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg>
+            <span>고객 이름·주민번호·연락처는 적지 마세요.</span>
+          </p>
+          <div class="actions">
+            <button type="button" class="btn btn-quiet mic halo" id="micBtn" aria-pressed="false">
+              <svg class="i i-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+              <svg class="i i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5"/></svg>
+              <span class="lbl">말로 묻기</span>
+            </button>
+            <button type="submit" class="btn btn-primary" id="sendBtn">
+              <span class="lbl">보내기</span>
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <ul class="chips" aria-label="예시 질문 (누르면 바로 물어봐요)">
+        <li><button type="button" class="chip" data-type="보험 질문" data-q="실손 자기부담금 얼마예요?">실손 자기부담금 얼마예요?</button></li>
+        <li><button type="button" class="chip" data-type="보상청구" data-q="암 진단비 청구 서류">암 진단비 청구 서류</button></li>
+        <li><button type="button" class="chip" data-type="전산질문" data-q="전산 비밀번호 초기화">전산 비밀번호 초기화</button></li>
+        <li><button type="button" class="chip" data-type="보험 질문" data-q="고지의무 위반하면?">고지의무 위반하면?</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="answer-zone" id="answerZone" aria-label="답변" hidden></section>
+
+  <div class="lower">
+    <section aria-labelledby="recentH">
+      <h2 class="sec-h" id="recentH">최근 질문</h2>
+      <ul class="group">
+        <li><button type="button" class="recent-item" data-type="보상청구" data-q="통원 치료비 청구할 때 영수증만 내도 되나요?">
+          <span><span class="rq">통원 치료비 청구할 때 영수증만 내도 되나요?</span>
+          <span class="rmeta"><time datetime="2026-12-01">12월 1일</time> · 보상청구<span class="sr-only"> · 질문창에 다시 넣기</span></span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17L7 7M7 15V7h8"/></svg>
+        </button></li>
+        <li><button type="button" class="recent-item" data-type="보험 질문" data-q="간편보험 3.10.5에서 ‘10년 이내 입원’은 어떻게 세나요?">
+          <span><span class="rq">간편보험 3.10.5에서 ‘10년 이내 입원’은 어떻게 세나요?</span>
+          <span class="rmeta"><time datetime="2026-11-28">11월 28일</time> · 보험 질문<span class="sr-only"> · 질문창에 다시 넣기</span></span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17L7 7M7 15V7h8"/></svg>
+        </button></li>
+        <li><button type="button" class="recent-item" data-type="전산질문" data-q="모바일 청약에서 전자서명이 다음으로 안 넘어가요">
+          <span><span class="rq">모바일 청약에서 전자서명이 다음으로 안 넘어가요</span>
+          <span class="rmeta"><time datetime="2026-11-26">11월 26일</time> · 전산질문<span class="sr-only"> · 질문창에 다시 넣기</span></span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17L7 7M7 15V7h8"/></svg>
+        </button></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="scH">
+      <h2 class="sec-h" id="scH">바로가기</h2>
+      <ul class="sc-grid">
+        <li><a class="sc" href="#">
+          <span class="sc-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8.5 10.5h7"/></svg></span>
+          <span><span class="sc-t">상담코치</span><span class="sc-d">상담 전에 말할 순서와 화법을 연습해요</span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a></li>
+        <li><a class="sc" href="#">
+          <span class="sc-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 14.5l2 2 4-4"/></svg></span>
+          <span><span class="sc-t">보상청구</span><span class="sc-d">고객 대신 청구 서류를 접수하고 진행을 확인해요</span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a></li>
+        <li><a class="sc" href="#">
+          <span class="sc-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></span>
+          <span><span class="sc-t">작성글</span><span class="sc-d">남긴 질문과 메모를 한곳에서 다시 봐요</span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a></li>
+        <li><a class="sc" href="#">
+          <span class="sc-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6a2 2 0 0 1 2-2h11v14H7a2 2 0 0 0-2 2 2 2 0 0 0 2 2h11"/><path d="M9 8.5h5"/></svg></span>
+          <span><span class="sc-t">보험위키</span><span class="sc-d">상품·약관·용어를 쉽게 풀어 둔 사전이에요</span></span>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p>프라임에셋 프리미엄사업부 · <a href="#">개인정보처리방침</a></p>
+  <p class="memo">디자인 메모: Apple HIG 기준(본문 17px·터치 44px·명암 4.5:1 이상) 위에, 입자감 있는 저녁 하늘은 질문 패널에만, 빛과 움직임은 누르거나 선택한 곳에만.</p>
+</footer>
+
+<div id="status" class="sr-only" role="status" aria-live="polite"></div>
+
+<template id="tplThinking">
+  <div class="thinking halo is-on">
+    <p class="think-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><strong>답변을 찾는 중</strong></p>
+    <p class="think-sub">약관과 사내 지침에서 관련 내용을 살펴보고 있어요.</p>
+    <div class="skel" aria-hidden="true"><i></i><i></i><i style="width:62%"></i></div>
+  </div>
+</template>
+
+<template id="tplAnswer">
+  <article class="answer" aria-labelledby="ansQ">
+    <div class="ans-head">
+      <span class="ai-badge"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>AI 답변</span>
+      <span class="ans-type"></span>
+    </div>
+    <h2 class="ans-q" id="ansQ"></h2>
+    <div class="ans-body"></div>
+    <p class="ans-note" hidden></p>
+    <p class="caution"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>AI 답변은 틀릴 수 있어요. 고객에게 안내하기 전에 근거 자료를 꼭 확인하세요.</span></p>
+    <div class="sources">
+      <button type="button" class="disc" aria-expanded="false" aria-controls="srcPanel">
+        <span>근거 자료<span class="disc-count"></span></span>
+        <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="disc-panel" id="srcPanel"><div class="disc-clip"><ul class="src-list"></ul></div></div>
+    </div>
+    <div class="ans-actions">
+      <button type="button" class="btn btn-quiet retry">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+        <span class="lbl">다시 묻기</span>
+      </button>
+      <button type="button" class="btn btn-quiet copy">
+        <svg class="i i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        <svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+        <span class="lbl">복사</span>
+      </button>
+    </div>
+  </article>
+</template>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const statusEl = $('#status');
+  const say = (msg) => { statusEl.textContent = ''; setTimeout(() => { statusEl.textContent = msg; }, 60); };
+  const scrollBehavior = () => (reduceMotion.matches ? 'auto' : 'smooth');
+
+  /* ── Mobile menu ── */
+  const menuBtn = $('#menuBtn'), mnav = $('#mnav');
+  const setMenu = (open) => {
+    menuBtn.setAttribute('aria-expanded', String(open));
+    $('.menu-label', menuBtn).textContent = open ? '닫기' : '메뉴';
+    mnav.hidden = !open;
+    if (open) $('a', mnav).focus();
+  };
+  menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); menuBtn.focus(); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!mnav.hidden && !mnav.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+  });
+  matchMedia('(min-width: 960px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+
+  /* ── Question type (segmented control) ── */
+  const TYPES = ['보험 질문', '보상청구', '전산질문'];
+  const PLACEHOLDER = {
+    '보험 질문': '무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?',
+    '보상청구': '무엇이든 물어보세요. 예) 입원비 청구할 때 어떤 서류가 필요한가요?',
+    '전산질문': '무엇이든 물어보세요. 예) 모바일 청약에서 전자서명이 안 넘어가요.'
+  };
+  const form = $('#askForm'), q = $('#q'), seg = $('#seg');
+  const radios = $$('input[name="qtype"]', seg);
+  const currentType = () => radios.find((r) => r.checked).value;
+  const syncType = () => {
+    const i = radios.findIndex((r) => r.checked);
+    seg.style.setProperty('--i', i);
+    q.placeholder = PLACEHOLDER[TYPES[i]];
+  };
+  const setType = (t) => { const i = TYPES.indexOf(t); if (i > -1) { radios[i].checked = true; syncType(); } };
+  radios.forEach((r) => r.addEventListener('change', syncType));
+  syncType();
+
+  /* ── Inline validation ── */
+  const hint = $('#qHint'), hintText = $('span', hint);
+  const HINT_DEFAULT = hintText.textContent;
+  const showError = () => {
+    q.setAttribute('aria-invalid', 'true');
+    hint.classList.add('is-error');
+    hintText.textContent = '질문을 적거나 아래 예시 질문을 눌러 주세요.';
+    q.focus();
+  };
+  const clearError = () => {
+    if (!q.hasAttribute('aria-invalid')) return;
+    q.removeAttribute('aria-invalid');
+    hint.classList.remove('is-error');
+    hintText.textContent = HINT_DEFAULT;
+  };
+  q.addEventListener('input', clearError);
+  q.addEventListener('keydown', (e) => {
+    // Enter sends, Shift+Enter adds a line. Ignore while Korean IME is composing.
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      ask(q.value);
+    }
+  });
+
+  /* ── Voice input (simulated) ── */
+  const mic = $('#micBtn'), listen = $('#listen'), wave = $('.wave', listen);
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement('span');
+    s.style.setProperty('--d', (0.55 + ((i * 37) % 45) / 100).toFixed(2) + 's');
+    s.style.setProperty('--delay', (-(i * 0.11)).toFixed(2) + 's');
+    s.style.setProperty('--h', (0.35 + ((i * 53) % 62) / 100).toFixed(2));
+    wave.append(s);
+  }
+  const SPOKEN = {
+    '보험 질문': '간편보험 3.10.5 고지 기준 알려 주세요',
+    '보상청구': '암 진단비 청구 서류 알려 주세요',
+    '전산질문': '전산 비밀번호 초기화 방법 알려 주세요'
+  };
+  let listenTimer = null;
+  const isListening = () => mic.getAttribute('aria-pressed') === 'true';
+  const startListen = () => {
+    mic.setAttribute('aria-pressed', 'true');
+    mic.classList.add('is-on');
+    $('.lbl', mic).textContent = '멈추기';
+    listen.hidden = false;
+    say('듣는 중이에요. 말씀이 끝나면 멈추기를 누르세요.');
+    listenTimer = setTimeout(() => stopListen(true), 4500);
+  };
+  const stopListen = (fill) => {
+    clearTimeout(listenTimer);
+    mic.setAttribute('aria-pressed', 'false');
+    mic.classList.remove('is-on');
+    $('.lbl', mic).textContent = '말로 묻기';
+    listen.hidden = true;
+    if (fill) {
+      q.value = SPOKEN[currentType()];
+      clearError();
+      q.focus();
+      say('말씀하신 내용을 질문창에 적었어요. 확인하고 보내기를 누르세요.');
+    }
+  };
+  mic.addEventListener('click', () => (isListening() ? stopListen(true) : startListen()));
+
+  /* ── Fake knowledge base ── */
+  const KB = [
+    { re: /실손|자기부담/,
+      answers: [
+        ['실손보험 자기부담금은 고객이 언제 가입했는지(세대)에 따라 달라요.',
+         '2021년 7월 이후 가입한 4세대 실손은 급여 진료비의 20%, 비급여 진료비의 30%를 고객이 내요.',
+         '통원 치료는 여기에 최소 공제금액이 따로 있어서, 비율로 계산한 금액과 공제금액 중 큰 쪽을 빼고 보상해요.',
+         '안내 전에 고객 증권에서 가입일부터 확인해 주세요.'],
+        ['먼저 고객의 가입 시기를 확인하세요. 세대마다 자기부담 비율이 달라요.',
+         '4세대(2021년 7월 이후)는 급여 20%, 비급여 30%예요.',
+         '그 전에 가입한 상품은 비율이 더 낮은 경우가 많아요.',
+         '헷갈릴 때는 보험위키의 ‘실손 세대별 비교표’를 고객과 함께 보면 편해요.']],
+      sources: [['실손의료보험 세대별 자기부담금 비교표', 'PDF · 상품지원팀 · 2026년 11월'], ['보험위키 · 실손보험 통원 공제금액 정리', '위키 문서 · 2026년 10월']] },
+    { re: /암|진단비/,
+      answers: [
+        ['암 진단비를 청구할 때는 보통 네 가지 서류가 필요해요.',
+         '보험금 청구서, 질병코드가 적힌 진단서, 조직검사 결과지, 고객 신분증 사본이에요.',
+         '진단서에 질병코드가 빠져 있으면 다시 받아야 하니, 병원에서 꼭 확인해 달라고 안내해 주세요.',
+         '서류는 사진으로 찍어 보상청구 메뉴에서 바로 접수할 수 있어요.'],
+        ['기본 서류는 청구서, 진단서, 조직검사 결과지, 신분증 사본이에요.',
+         '진단서에는 병명과 질병코드가 함께 있어야 해요.',
+         '고액 청구라면 보험사가 진료 기록을 더 요청할 수 있으니 미리 말씀해 두면 좋아요.',
+         '접수 후 진행 상황은 보상청구 메뉴에서 확인할 수 있어요.']],
+      sources: [['보상청구 서류 안내서 · 진단비 편', 'PDF · 보상지원팀 · 2026년 9월'], ['암 진단비 지급 기준 요약', '사내 공지 · 2026년 8월']] },
+    { re: /비밀번호|초기화|로그인/,
+      answers: [
+        ['인트라넷 로그인 화면에서 ‘비밀번호 찾기’를 누르세요.',
+         '등록된 휴대폰으로 본인인증을 하면 임시 비밀번호가 문자로 와요.',
+         '임시 비밀번호로 로그인한 뒤 바로 새 비밀번호로 바꿔 주세요.',
+         '다섯 번 넘게 틀려 잠겼다면 전산지원팀에 잠금 해제를 요청해야 해요.'],
+        ['비밀번호는 로그인 화면의 ‘비밀번호 찾기’에서 직접 바꿀 수 있어요.',
+         '휴대폰 본인인증 후 받은 임시 비밀번호로 들어가서 새 비밀번호를 정하면 돼요.',
+         '새 비밀번호는 영문·숫자·특수문자를 섞어 9자 이상으로 정해 주세요.',
+         '계정이 잠겼다면 전산지원팀 내선으로 문의해 주세요.']],
+      sources: [['인트라넷 사용 설명서 · 로그인과 비밀번호', 'PDF · 전산지원팀 · 2026년 7월'], ['전산지원팀 자주 묻는 질문', '위키 문서 · 2026년 11월']] },
+    { re: /고지의무|위반/,
+      answers: [
+        ['고지의무를 어기면 보험사가 계약을 해지하거나 보험금을 주지 않을 수 있어요.',
+         '다만 보장이 시작된 뒤 일정 기간이 지나도록 보험금 받을 일이 없었다면 해지할 수 없어요.',
+         '설계사가 사실대로 알리는 것을 막았거나 다르게 적으라고 한 경우에도 해지가 제한돼요.',
+         '청약할 때는 고객이 질문표를 직접 읽고 답하도록 꼭 안내해 주세요.'],
+        ['위반이 확인되면 계약 해지나 보험금 부지급으로 이어질 수 있어요.',
+         '위반한 내용과 보험금 사유가 서로 관계없다면 보험금은 지급될 수 있어요.',
+         '해지 가능 기간과 예외는 약관의 ‘계약 전 알릴 의무’ 조항에서 확인할 수 있어요.',
+         '분쟁을 막으려면 청약 때 고지 내용을 고객과 함께 한 번 더 읽어 보세요.']],
+      sources: [['표준약관 해설 · 계약 전 알릴 의무 위반의 효과', 'PDF · 컴플라이언스팀 · 2026년 6월'], ['완전판매 체크리스트', '사내 공지 · 2026년 10월']] },
+    { re: /간편|3\.10\.5|고지/,
+      answers: [
+        ['3.10.5 간편보험은 고객에게 세 가지만 물어봐요.',
+         '최근 3개월 안에 입원·수술·추가검사 소견이 있었는지, 10년 안에 입원이나 수술을 했는지, 5년 안에 주요 질병으로 진단·입원·수술을 받았는지예요.',
+         '세 질문 모두 ‘아니요’면 가입할 수 있고, 하나라도 ‘예’면 다른 유형을 살펴봐야 해요.',
+         '기간은 청약일을 기준으로 거꾸로 세면 돼요.'],
+        ['숫자 3·10·5는 묻는 기간을 뜻해요. 3개월, 10년, 5년이에요.',
+         '3개월은 의사 소견, 10년은 입원·수술, 5년은 주요 질병 이력을 봐요.',
+         '하나라도 해당하면 같은 상품의 다른 고지 유형을 비교해 보세요.',
+         '자세한 질병 목록은 상품설명서 부록에 있어요.']],
+      sources: [['간편보험 3.10.5 고지 기준 안내', 'PDF · 상품지원팀 · 2026년 10월'], ['보험위키 · 간편보험 유형 비교', '위키 문서 · 2026년 11월']] }
+  ];
+  const DEFAULTS = {
+    '보험 질문': { answers: [
+        ['질문과 가장 가까운 자료를 찾아 정리했어요.',
+         '상품마다 기준이 달라서, 고객이 가입한 상품 이름과 가입 시기를 함께 적어 주시면 더 정확하게 답할 수 있어요.',
+         '아래 근거 자료에서 원문을 꼭 확인해 주세요.'],
+        ['비슷한 질문에서 자주 쓰인 자료를 기준으로 다시 정리했어요.',
+         '상품 이름을 넣어 다시 물어보시면 해당 약관을 바로 찾아 드려요.',
+         '원문은 아래 근거 자료에 있어요.']],
+      sources: [['상품 요약서 모음 · 2026년 하반기', 'PDF · 상품지원팀'], ['보험위키 · 자주 묻는 상품 질문', '위키 문서']] },
+    '보상청구': { answers: [
+        ['보상청구는 청구서, 신분증 사본, 그리고 사고나 진료를 증명하는 서류가 기본이에요.',
+         '어떤 담보를 청구하는지에 따라 추가 서류가 달라져요.',
+         '담보 이름을 함께 적어 주시면 필요한 서류를 정확히 알려 드릴게요.'],
+        ['청구할 담보(입원비·수술비·진단비 등)를 먼저 정해 주세요.',
+         '담보마다 필요한 서류 목록이 보상청구 서류 안내서에 정리돼 있어요.',
+         '서류는 사진으로 찍어 바로 접수할 수 있어요.']],
+      sources: [['보상청구 서류 안내서 · 전체 편', 'PDF · 보상지원팀'], ['보상청구 접수 화면 사용법', '위키 문서']] },
+    '전산질문': { answers: [
+        ['비슷한 전산 문의를 찾아 정리했어요.',
+         '화면을 껐다가 다시 열거나, 앱을 최신 버전으로 업데이트하면 해결되는 경우가 많아요.',
+         '그래도 안 되면 어느 화면에서 멈췄는지 적어 다시 물어봐 주세요.'],
+        ['먼저 로그아웃 후 다시 로그인해 보세요.',
+         '모바일이라면 앱 업데이트 여부를, PC라면 브라우저 새로고침을 확인해 주세요.',
+         '같은 문제가 반복되면 전산지원팀에 화면 이름과 함께 알려 주세요.']],
+      sources: [['인트라넷 사용 설명서', 'PDF · 전산지원팀'], ['전산지원팀 자주 묻는 질문', '위키 문서']] }
+  };
+  const findEntry = (text, type) => KB.find((k) => k.re.test(text)) || DEFAULTS[type];
+
+  /* ── Ask → thinking (1.5s) → answer ── */
+  const zone = $('#answerZone'), send = $('#sendBtn');
+  let busy = false, current = null;
+
+  const reveal = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.top < 64 || r.top > window.innerHeight - 160) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+  };
+
+  function ask(raw) {
+    const text = (raw || '').trim();
+    if (!text) { showError(); say('질문을 적거나 예시 질문을 눌러 주세요.'); return; }
+    if (busy) return;
+    if (isListening()) stopListen(false);
+    clearError();
+    busy = true;
+    send.setAttribute('aria-disabled', 'true');
+    $('.lbl', send).textContent = '찾는 중';
+    zone.replaceChildren($('#tplThinking').content.cloneNode(true));
+    zone.hidden = false;
+    reveal(zone);
+    say('답변을 찾는 중이에요.');
+    const type = currentType();
+    const entry = findEntry(text, type);
+    setTimeout(() => {
+      current = { text, type, entry, v: 0 };
+      renderAnswer();
+      busy = false;
+      send.removeAttribute('aria-disabled');
+      $('.lbl', send).textContent = '보내기';
+      say('답변이 도착했어요. ' + entry.answers[0][0]);
+    }, 1500);
+  }
+
+  function fillBody(node, st) {
+    const body = $('.ans-body', node);
+    body.replaceChildren(...st.entry.answers[st.v].map((t) => {
+      const p = document.createElement('p'); p.textContent = t; return p;
+    }));
+  }
+
+  function renderAnswer() {
+    // Each answer card keeps its own state, so a pending retry never touches a newer answer.
+    const cur = { ...current };
+    const node = $('#tplAnswer').content.firstElementChild.cloneNode(true);
+    $('.ans-type', node).textContent = cur.type;
+    $('.ans-q', node).textContent = cur.text;
+    fillBody(node, cur);
+
+    // Sources disclosure
+    $('.disc-count', node).textContent = ' ' + cur.entry.sources.length + '건';
+    $('.src-list', node).replaceChildren(...cur.entry.sources.map(([name, meta]) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg><span><span class="src-name"></span><span class="src-meta"></span></span></a>';
+      $('.src-name', li).textContent = name;
+      $('.src-meta', li).textContent = meta;
+      return li;
+    }));
+    const disc = $('.disc', node), panel = $('.disc-panel', node);
+    panel.inert = true;
+    disc.addEventListener('click', () => {
+      const open = disc.getAttribute('aria-expanded') !== 'true';
+      disc.setAttribute('aria-expanded', String(open));
+      panel.classList.toggle('open', open);
+      panel.inert = !open;
+    });
+
+    // Retry
+    const retry = $('.retry', node), note = $('.ans-note', node);
+    retry.addEventListener('click', () => {
+      if (node.getAttribute('aria-busy') === 'true') return;
+      node.setAttribute('aria-busy', 'true');
+      retry.classList.add('spinning');
+      $('.lbl', retry).textContent = '다시 찾는 중';
+      note.hidden = true;
+      say('답변을 다시 찾는 중이에요.');
+      setTimeout(() => {
+        cur.v = (cur.v + 1) % cur.entry.answers.length;
+        fillBody(node, cur);
+        node.removeAttribute('aria-busy');
+        retry.classList.remove('spinning');
+        $('.lbl', retry).textContent = '다시 묻기';
+        note.textContent = '새로 찾은 답변이에요. 처음 답변과 표현이 다를 수 있어요.';
+        note.hidden = false;
+        say('새 답변이 도착했어요.');
+      }, 1500);
+    });
+
+    // Copy
+    const copy = $('.copy', node);
+    let copyTimer = null;
+    copy.addEventListener('click', async () => {
+      const txt = ['질문: ' + cur.text, '', ...cur.entry.answers[cur.v], '', '근거 자료',
+        ...cur.entry.sources.map(([n]) => '- ' + n)].join('\n');
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; }
+      catch (_) { ok = legacyCopy(txt); }
+      clearTimeout(copyTimer);
+      if (ok) {
+        copy.classList.add('done');
+        $('.lbl', copy).textContent = '복사했어요';
+        say('답변을 복사했어요.');
+        copyTimer = setTimeout(() => { copy.classList.remove('done'); $('.lbl', copy).textContent = '복사'; }, 2400);
+      } else {
+        note.textContent = '복사하지 못했어요. 답변 글을 길게 눌러 직접 복사해 주세요.';
+        note.hidden = false;
+        say(note.textContent);
+      }
+    });
+
+    zone.replaceChildren(node);
+  }
+
+  function legacyCopy(txt) {
+    const t = document.createElement('textarea');
+    t.value = txt; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    t.remove();
+    return ok;
+  }
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); ask(q.value); });
+
+  /* ── Example chips: fill and ask ── */
+  $$('.chip').forEach((c) => c.addEventListener('click', () => {
+    setType(c.dataset.type);
+    q.value = c.dataset.q;
+    clearError();
+    ask(q.value);
+  }));
+
+  /* ── Recent questions: put back into the field ── */
+  $$('.recent-item').forEach((b) => b.addEventListener('click', () => {
+    setType(b.dataset.type);
+    q.value = b.dataset.q;
+    clearError();
+    form.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+    q.focus({ preventScroll: true });
+    say('질문창에 넣었어요. 보내기를 누르면 다시 물어볼 수 있어요.');
+  }));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
+<title>프라임에셋 프리미엄 · 설계사 인트라넷</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+@property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+
+:root{
+  --bg:#0b0b0d;
+  --surface:#141418;
+  --card:#17171b;
+  --card-2:#1d1d22;
+  --line:#26262c;
+  --line-2:#34343c;
+  --text:#f4f4f5;
+  --text-2:#d4d4d8;
+  --sub:#a1a1aa;
+  --mute:#8a8a93;
+  /* 빛 (선택·포커스 전용) */
+  --pink:#f472b6; --violet:#a78bfa; --sky:#7dd3fc; --amber:#fbbf24;
+  /* 따뜻한 강조 */
+  --sand:#d8bb8c; --ochre:#c08a3e; --persimmon:#e0702f; --rust:#a8452c; --crimson:#b3172f;
+  --accent:#c2501d;
+  --accent-hi:#d65e26;
+  --hh:64px;
+  --spring:cubic-bezier(.34,1.45,.55,1);
+  --ease:cubic-bezier(.22,.8,.24,1);
+  --noise:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--hh) + 12px)}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-size:17px;line-height:1.6;letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;
+}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+svg{flex:none}
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* 키보드 포커스 */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:#fff;color:#000;padding:10px 16px;border-radius:999px;font-weight:600}
+.skip:focus-visible{top:10px}
+
+/* ── 흐르는 빛 테두리 (선택·포커스된 곳에만) ── */
+.ring{position:relative}
+.ring::before,.ring::after{
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(from var(--a),var(--pink),var(--violet),var(--sky),var(--amber),var(--pink));
+  opacity:0;transition:opacity .4s var(--ease);
+}
+.ring::before{
+  padding:1px;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+}
+.ring::after{z-index:-1;inset:3px;filter:blur(16px)}
+.ring.is-on::before{opacity:1}
+.ring.is-on::after{opacity:.38}
+.ring.is-flow::before,.ring.is-flow::after{animation:flow 5s linear infinite}
+.ring:focus-visible{outline:none}
+.ring:focus-visible::before{opacity:1;animation:flow 5s linear infinite}
+.ring:focus-visible::after{opacity:.35;animation:flow 5s linear infinite}
+@keyframes flow{to{--a:360deg}}
+
+/* ── 상단 ── */
+.topbar{
+  position:sticky;top:0;z-index:50;height:var(--hh);
+  background:rgba(14,15,30,.55);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
+.topbar-in{max-width:1200px;height:100%;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.02em;white-space:nowrap;min-height:44px}
+.logo-mark{
+  width:26px;height:26px;border-radius:8px;
+  background-image:var(--noise),linear-gradient(140deg,var(--sand),var(--persimmon) 55%,var(--crimson));
+  background-blend-mode:overlay,normal;background-size:120px,cover;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+}
+.nav{margin-left:auto}
+.nav ul{list-style:none;margin:0;padding:0;display:flex;gap:2px}
+.nav a{
+  display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;
+  color:var(--sub);font-size:15px;font-weight:500;transition:color .2s,background-color .2s;
+}
+.nav a:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.nav a[aria-current="page"]{color:var(--text);background:rgba(255,255,255,.09)}
+.menu-btn{
+  display:none;margin-left:auto;width:48px;height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.05);align-items:center;justify-content:center;
+}
+.menu-btn span{position:relative;display:block;width:18px;height:2px;background:#fff;border-radius:2px;transition:background-color .2s}
+.menu-btn span::before,.menu-btn span::after{content:"";position:absolute;left:0;width:18px;height:2px;background:#fff;border-radius:2px;transition:transform .35s var(--spring)}
+.menu-btn span::before{transform:translateY(-6px)}
+.menu-btn span::after{transform:translateY(6px)}
+.menu-btn[aria-expanded="true"] span{background:transparent}
+.menu-btn[aria-expanded="true"] span::before{transform:rotate(45deg)}
+.menu-btn[aria-expanded="true"] span::after{transform:rotate(-45deg)}
+
+@media (max-width:1023px){
+  .menu-btn{display:inline-flex}
+  .nav{
+    position:absolute;top:calc(100% + 8px);left:12px;right:12px;margin:0;
+    background:#141418;border:1px solid var(--line-2);border-radius:20px;padding:8px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);
+    opacity:0;visibility:hidden;transform:translateY(-8px) scale(.98);transform-origin:top center;
+    transition:opacity .25s var(--ease),transform .4s var(--spring),visibility 0s linear .4s;
+  }
+  .nav.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s var(--ease),transform .4s var(--spring),visibility 0s}
+  .nav ul{flex-direction:column;gap:2px}
+  .nav a{min-height:52px;padding:0 16px;font-size:17px;border-radius:14px;color:var(--text-2)}
+}
+
+/* ── 첫 영역: 저녁 하늘 그라데이션 + 입자 ── */
+.hero{
+  position:relative;margin-top:calc(-1 * var(--hh));padding:calc(var(--hh) + 56px) 20px 56px;
+  background-image:
+    var(--noise),
+    radial-gradient(70% 55% at 88% 6%,rgba(242,178,138,.55),rgba(242,178,138,0) 70%),
+    radial-gradient(60% 50% at 8% 14%,rgba(170,160,212,.42),rgba(170,160,212,0) 70%),
+    linear-gradient(180deg,#141a44 0%,#2a2c6c 30%,#1b1b45 58%,#0f0f1c 82%,var(--bg) 100%);
+  background-blend-mode:soft-light,normal,normal,normal;
+  background-size:240px,auto,auto,auto;
+}
+.hero-in{max-width:880px;margin:0 auto}
+.eyebrow{margin:0 0 10px;color:rgba(255,255,255,.72);font-size:15px;font-weight:500}
+.hero h1{margin:0;font-size:clamp(28px,4.4vw,44px);line-height:1.25;letter-spacing:-.035em;font-weight:700}
+.lead{margin:10px 0 0;color:rgba(255,255,255,.78);font-size:17px}
+
+.ask{
+  position:relative;isolation:isolate;margin-top:28px;
+  background:rgba(17,17,21,.94);border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:20px;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.04);
+}
+
+/* 탭 */
+.tabs{
+  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,1fr);
+  padding:4px;border-radius:999px;background:#0c0c0f;border:1px solid var(--line);
+}
+.tab-ind{
+  position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:#25252b;
+  transition:transform .5s var(--spring),width .5s var(--spring);
+}
+.tabs:hover .tab-ind::before,.tabs:hover .tab-ind::after,
+.tabs:focus-within .tab-ind::before,.tabs:focus-within .tab-ind::after{animation:flow 5s linear infinite}
+.tab{
+  position:relative;min-height:48px;border:0;background:transparent;border-radius:999px;
+  color:var(--sub);font-size:16px;font-weight:600;padding:0 8px;transition:color .3s;
+}
+.tab:hover{color:var(--text-2)}
+.tab[aria-selected="true"]{color:#fff}
+.tab:focus-visible{outline-offset:-2px}
+
+/* 입력창 */
+.composer{
+  margin-top:14px;background:#0e0e11;border:1px solid var(--line);border-radius:22px;padding:16px 16px 12px;
+  transition:border-color .3s;
+}
+.composer:focus-within{border-color:transparent}
+.composer textarea{
+  display:block;width:100%;min-height:124px;resize:none;border:0;background:transparent;outline:none;
+  font-size:18px;line-height:1.6;color:var(--text);padding:2px 4px;
+}
+.composer textarea::placeholder{color:#7d7d87}
+.composer textarea:focus-visible{outline:none} /* 입력창은 흐르는 빛 테두리로 포커스를 보여 줌 */
+.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+
+.pill{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;
+  border-radius:999px;border:1px solid transparent;font-size:16px;font-weight:600;white-space:nowrap;
+  transition:background-color .25s,border-color .25s,transform .2s var(--spring),opacity .2s;
+}
+.pill:active{transform:scale(.97)}
+.pill[disabled]{opacity:.55;cursor:default}
+.pill[disabled]:active{transform:none}
+
+.voice{background:#1f1f25;border-color:var(--line-2);color:#fff;padding:0 18px 0 16px}
+.voice:hover{background:#26262d}
+.voice:active{transform:none}
+.voice .wave{display:none;align-items:center;gap:3px;height:20px}
+.voice .wave i{display:block;width:3px;height:100%;border-radius:3px;background:#fff;transform:scaleY(.25);transform-origin:center}
+.voice.listening{background:#24242b}
+.voice.listening .mic{display:none}
+.voice.listening .wave{display:inline-flex}
+.voice.listening .wave i{animation:wave 1s ease-in-out infinite}
+.voice.listening .wave i:nth-child(2){animation-delay:-.75s;animation-duration:.9s}
+.voice.listening .wave i:nth-child(3){animation-delay:-.4s;animation-duration:1.15s}
+.voice.listening .wave i:nth-child(4){animation-delay:-.6s;animation-duration:.85s}
+.voice.listening .wave i:nth-child(5){animation-delay:-.2s;animation-duration:1.05s}
+@keyframes wave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+
+.send{background:var(--accent);color:#fff;box-shadow:0 8px 24px -10px rgba(214,94,38,.8)}
+.send:hover{background:var(--accent-hi)}
+.send svg{transition:transform .3s var(--spring)}
+.send:hover svg{transform:translateX(2px)}
+
+.status{min-height:22px;margin:10px 4px 0;font-size:14px;color:var(--sub)}
+.status.warn{color:#fbbf8f}
+
+/* 예시 칩 */
+.chips-label{margin:14px 4px 8px;font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.chip{
+  min-height:44px;padding:0 16px;border-radius:999px;background:#19191e;border:1px solid var(--line);
+  color:var(--text-2);font-size:15px;font-weight:500;transition:background-color .2s,border-color .2s,color .2s,transform .2s var(--spring);
+}
+.chip:hover{background:#212127;border-color:var(--line-2);color:#fff}
+.chip:active{transform:scale(.97)}
+
+/* 답변 */
+.answer-area{margin-top:20px}
+.answer-area:empty{display:none}
+.card-a{
+  position:relative;isolation:isolate;overflow:hidden;background:#16161a;border:1px solid var(--line);border-radius:24px;padding:24px;
+  animation:rise .55s var(--ease) both;
+}
+.card-a::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:3px;
+  background-image:var(--noise),linear-gradient(90deg,var(--sand),var(--ochre) 28%,var(--persimmon) 55%,var(--rust) 78%,var(--crimson));
+  background-blend-mode:overlay,normal;background-size:120px,cover;
+}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+.a-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#222228;color:var(--text-2);font-size:13px;font-weight:600}
+.badge .dot{width:6px;height:6px;border-radius:50%;background:var(--persimmon)}
+.a-q{margin:12px 0 0;font-size:19px;line-height:1.45;font-weight:700;letter-spacing:-.02em}
+.a-body{margin-top:12px;color:var(--text-2);font-size:17px;line-height:1.8;transition:opacity .3s}
+.a-body p{margin:0}
+.card-a.refreshing .a-body{opacity:.35}
+.a-note{margin:12px 0 0;font-size:13px;color:var(--mute)}
+
+.evid{margin-top:18px}
+.evid-btn{
+  width:100%;min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:16px;
+  background:#1c1c21;border:1px solid var(--line);font-size:16px;font-weight:600;text-align:left;transition:background-color .2s;
+}
+.evid-btn:hover{background:#212127}
+.evid-btn .cnt{color:var(--sub);font-weight:500;font-size:14px}
+.evid-btn .chev{margin-left:auto;transition:transform .5s var(--spring)}
+.evid-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.evid-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--spring)}
+.evid-panel.open{grid-template-rows:1fr}
+.evid-panel>div{overflow:hidden;min-height:0}
+.evid-list{
+  list-style:none;margin:0;padding:8px 0 0;display:grid;gap:8px;
+  opacity:0;transform:translateY(-8px) scale(.98);transform-origin:top;transition:opacity .3s var(--ease),transform .55s var(--spring);
+}
+.evid-panel.open .evid-list{opacity:1;transform:none}
+.evid-list li{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:14px;background:#121215;border:1px solid var(--line);font-size:15px;color:var(--text-2)}
+.evid-list .ic{width:32px;height:32px;border-radius:10px;background:#222228;display:grid;place-items:center;color:#fff}
+.evid-list .pg{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+
+.a-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.ghost{background:#1c1c21;border-color:var(--line-2);color:#fff}
+.ghost:hover{background:#24242a}
+.spin{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 로딩 */
+.card-load{display:flex;flex-direction:column;gap:14px}
+.load-head{display:flex;align-items:center;gap:12px;font-weight:600}
+.dots{display:inline-flex;gap:5px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.3;animation:blink 1.1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.18s}
+.dots i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.sk{height:12px;border-radius:8px;background:linear-gradient(90deg,#1f1f24 0%,#2a2a31 40%,#1f1f24 80%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+.sk:nth-child(3){width:86%}
+.sk:nth-child(4){width:64%}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+
+/* ── 아래 영역 ── */
+.below{max-width:1200px;margin:0 auto;padding:24px 20px 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:24px}
+.sec-title{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px;padding:0 4px}
+.sec-title h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.sec-title a{font-size:14px;color:var(--sub);min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
+.sec-title a:hover{color:#fff}
+
+.recent{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px}
+.recent ul{list-style:none;margin:0;padding:0}
+.recent li+li{border-top:1px solid var(--line)}
+.rq{
+  width:100%;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;text-align:left;
+  min-height:72px;padding:14px 14px;border:0;background:transparent;border-radius:16px;transition:background-color .2s;
+}
+.rq:hover{background:#1e1e23}
+.rq time{grid-row:span 2;font-variant-numeric:tabular-nums;font-size:14px;color:var(--sub);width:44px}
+.rq .t{font-size:16px;font-weight:600;color:var(--text)}
+.rq .k{font-size:13px;color:var(--mute)}
+
+.shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.sc{
+  position:relative;display:flex;flex-direction:column;gap:6px;min-height:136px;padding:18px;border-radius:22px;
+  background-color:var(--card);border:1px solid var(--line);transition:border-color .25s,background-color .25s;
+}
+.sc:hover{border-color:var(--line-2);background-color:#1b1b20}
+.sc .ic{width:42px;height:42px;border-radius:13px;background:#232329;display:grid;place-items:center;color:#fff;margin-bottom:8px}
+.sc .tt{font-size:17px;font-weight:700}
+.sc .ds{font-size:14px;color:var(--sub);line-height:1.5}
+.sc .go{position:absolute;top:18px;right:18px;color:var(--mute);transition:transform .3s var(--spring),color .2s}
+.sc:hover .go{transform:translate(2px,-2px);color:#fff}
+/* 대표 카드: 숲·바다 그라데이션 + 입자 */
+.sc.feature{
+  border-color:rgba(255,255,255,.1);
+  background-image:
+    var(--noise),
+    radial-gradient(80% 70% at 100% 0%,rgba(150,190,180,.38),rgba(150,190,180,0) 70%),
+    linear-gradient(155deg,#55704f 0%,#3c6a63 38%,#1d4b4d 66%,#0a1414 100%);
+  background-blend-mode:soft-light,normal,normal;background-size:200px,auto,auto;
+}
+.sc.feature:hover{background-color:transparent;border-color:rgba(255,255,255,.2)}
+.sc.feature .ic{background:rgba(255,255,255,.14)}
+.sc.feature .ds{color:rgba(255,255,255,.8)}
+.sc.feature .go{color:rgba(255,255,255,.7)}
+
+/* ── 아래 작은 글씨 ── */
+.foot{border-top:1px solid var(--line);padding:24px 20px calc(36px + env(safe-area-inset-bottom))}
+.foot-in{max-width:1200px;margin:0 auto;font-size:13px;color:var(--mute);line-height:1.7}
+.foot p{margin:0}
+.foot a{display:inline-flex;align-items:center;min-height:44px;color:var(--sub);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.25)}
+.foot a:hover{color:#fff}
+.memo{color:#6f6f78}
+
+/* ── 반응형 ── */
+@media (max-width:900px){
+  .below{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .topbar-in{padding:0 12px 0 16px}
+  .hero{padding:calc(var(--hh) + 32px) 14px 36px}
+  .lead{font-size:16px}
+  .ask{padding:14px;border-radius:24px;margin-top:22px}
+  .tab{font-size:15px;padding:0 4px}
+  .composer{padding:14px 12px 10px}
+  .composer textarea{min-height:112px;font-size:17px}
+  .pill{padding:0 18px}
+  .card-a{padding:20px 18px}
+  .a-q{font-size:18px}
+  .below{padding:16px 14px 44px}
+  .sc{min-height:128px;padding:16px}
+  .sc .go{top:16px;right:16px}
+}
+@media (max-width:360px){
+  .shortcuts{grid-template-columns:minmax(0,1fr)}
+  .voice .vlabel{display:none}
+}
+
+/* ── 움직임 줄이기 ── */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .ring::before,.ring::after{animation:none!important}
+  .voice.listening .wave i{animation:none!important;transform:scaleY(.6)}
+  .voice.listening .wave i:nth-child(2n){transform:scaleY(.9)}
+  .spin,.dots i,.sk{animation:none!important}
+  .dots i{opacity:.7}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#ask-input">질문하기로 바로 가기</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="logo" href="#" aria-label="프라임에셋 프리미엄 홈">
+      <span class="logo-mark" aria-hidden="true"></span>
+      <span>프라임에셋 프리미엄</span>
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="gnb" aria-label="메뉴 열기"><span></span></button>
+    <nav class="nav" id="gnb" aria-label="주 메뉴">
+      <ul>
+        <li><a href="#" aria-current="page">홈</a></li>
+        <li><a href="#">상담코치</a></li>
+        <li><a href="#">보상청구</a></li>
+        <li><a href="#">전산질문</a></li>
+        <li><a href="#">작성글</a></li>
+        <li><a href="#">보험위키</a></li>
+        <li><a href="#">내 정보</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-in">
+      <p class="eyebrow" id="today">오늘도 반가워요</p>
+      <h1 id="hero-title">설계사님, 무엇이 궁금하세요?</h1>
+      <p class="lead">상품 기준, 보상청구 서류, 전산 사용법까지 편하게 물어보세요.</p>
+
+      <div class="ask">
+        <div class="tabs" role="tablist" aria-label="질문 종류">
+          <span class="tab-ind ring is-on" aria-hidden="true"></span>
+          <button class="tab" role="tab" id="tab-0" aria-selected="true" aria-controls="ask-panel" tabindex="0">보험 질문</button>
+          <button class="tab" role="tab" id="tab-1" aria-selected="false" aria-controls="ask-panel" tabindex="-1">보상청구</button>
+          <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="ask-panel" tabindex="-1">전산질문</button>
+        </div>
+
+        <div id="ask-panel" role="tabpanel" aria-labelledby="tab-0">
+          <form class="composer ring" id="ask-form" autocomplete="off">
+            <label class="sr-only" for="ask-input">질문 입력</label>
+            <textarea id="ask-input" rows="3" placeholder="무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?"></textarea>
+            <div class="tools">
+              <button type="button" class="pill voice ring" id="voice-btn" aria-pressed="false">
+                <svg class="mic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="vlabel">음성으로</span>
+              </button>
+              <button type="submit" class="pill send" id="send-btn">
+                보내기
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+          </form>
+          <p class="status" id="status" aria-live="polite"></p>
+
+          <p class="chips-label" id="chips-label">이렇게 물어보셔도 돼요</p>
+          <ul class="chips" aria-labelledby="chips-label">
+            <li><button type="button" class="chip" data-tab="0">실손 자기부담금 얼마예요?</button></li>
+            <li><button type="button" class="chip" data-tab="1">암 진단비 청구 서류</button></li>
+            <li><button type="button" class="chip" data-tab="2">전산 비밀번호 초기화</button></li>
+            <li><button type="button" class="chip" data-tab="0">고지의무 위반하면?</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="answer-area" id="answer" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section aria-labelledby="recent-title">
+      <div class="sec-title"><h2 id="recent-title">최근 질문</h2><a href="#">전체 보기</a></div>
+      <div class="recent">
+        <ul>
+          <li><button type="button" class="rq" data-tab="0"><time datetime="2026-12-01">12.01</time><span class="t">4세대 실손 비급여 한도가 궁금해요</span><span class="k">보험 질문</span></button></li>
+          <li><button type="button" class="rq" data-tab="1"><time datetime="2026-11-28">11.28</time><span class="t">입원 일당 청구할 때 필요한 서류</span><span class="k">보상청구</span></button></li>
+          <li><button type="button" class="rq" data-tab="2"><time datetime="2026-11-25">11.25</time><span class="t">청약 화면에서 서명 버튼이 안 눌려요</span><span class="k">전산질문</span></button></li>
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="sc-title">
+      <div class="sec-title"><h2 id="sc-title">바로가기</h2></div>
+      <ul class="shortcuts">
+        <li><a class="sc feature ring" href="#">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg></span>
+          <span class="tt">상담코치</span><span class="ds">고객 상담 대본과 화법을 연습해요</span>
+          <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </a></li>
+        <li><a class="sc ring" href="#">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.1 8 9 4.6-.9 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <span class="tt">보상청구</span><span class="ds">청구 서류와 진행 상황을 확인해요</span>
+          <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </a></li>
+        <li><a class="sc ring" href="#">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg></span>
+          <span class="tt">작성글</span><span class="ds">내가 쓴 질문과 메모를 모아 봐요</span>
+          <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </a></li>
+        <li><a class="sc ring" href="#">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13M9 8h6"/></svg></span>
+          <span class="tt">보험위키</span><span class="ds">상품·약관 용어를 쉽게 찾아봐요</span>
+          <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </a></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p>프라임에셋 프리미엄사업부 · <a href="#">개인정보처리방침</a></p>
+    <p class="memo">디자인 메모: 검정에 가까운 바탕 위에 저녁 하늘 그라데이션(고운 입자)은 첫 영역과 대표 카드에만, 흐르는 빛 테두리와 움직임은 누르거나 선택한 곳에만 쓴 절제된 다크 UI.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const esc = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  /* 날짜 인사 */
+  const now = new Date();
+  const h = now.getHours();
+  const greet = h < 12 ? '좋은 아침이에요' : h < 18 ? '좋은 오후예요' : '오늘도 수고 많으셨어요';
+  $('#today').textContent = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }) + ' · ' + greet;
+
+  /* 휴대폰 메뉴 */
+  const menuBtn = $('.menu-btn'), nav = $('#gnb');
+  const setMenu = (open) => {
+    nav.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+  };
+  menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); }
+  });
+  document.addEventListener('click', e => {
+    if (nav.classList.contains('open') && !nav.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+  });
+  $$('a[href="#"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); setMenu(false); }));
+
+  /* 탭 */
+  const tabs = $$('[role="tab"]');
+  const ind = $('.tab-ind');
+  const panel = $('#ask-panel');
+  const TAB_NAMES = ['보험 질문', '보상청구', '전산질문'];
+  let current = 0;
+  const moveInd = () => {
+    const t = tabs[current];
+    ind.style.width = t.offsetWidth + 'px';
+    ind.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+  };
+  const selectTab = (i, focus) => {
+    current = i;
+    tabs.forEach((t, k) => {
+      const on = k === i;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    panel.setAttribute('aria-labelledby', tabs[i].id);
+    moveInd();
+    if (focus) tabs[i].focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(i));
+    t.addEventListener('keydown', e => {
+      let n = null;
+      if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') n = 0;
+      else if (e.key === 'End') n = tabs.length - 1;
+      if (n !== null) { e.preventDefault(); selectTab(n, true); }
+    });
+  });
+  ind.style.transition = 'none';
+  moveInd();
+  requestAnimationFrame(() => requestAnimationFrame(() => { ind.style.transition = ''; }));
+  window.addEventListener('resize', moveInd);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
+
+  /* 입력창 빛: 포커스된 동안만 흐름 */
+  const form = $('#ask-form'), input = $('#ask-input'), status = $('#status');
+  input.addEventListener('focus', () => form.classList.add('is-on', 'is-flow'));
+  input.addEventListener('blur', () => form.classList.remove('is-on', 'is-flow'));
+
+  /* 음성 입력 흉내 */
+  const voice = $('#voice-btn'), vlabel = $('.vlabel', voice);
+  const VOICE_SAMPLES = [
+    '간편보험 가입할 때 최근 3개월 진료 기록도 알려야 하나요?',
+    '입원비 청구할 때 영수증 원본이 꼭 필요한가요?',
+    '청약서 출력이 안 될 때는 어떻게 하나요?'
+  ];
+  let listening = false, vTimer = null;
+  const stopVoice = (fill) => {
+    listening = false; clearTimeout(vTimer);
+    voice.classList.remove('listening', 'is-on', 'is-flow');
+    voice.setAttribute('aria-pressed', 'false');
+    vlabel.textContent = '음성으로';
+    if (fill) {
+      input.value = VOICE_SAMPLES[current];
+      status.classList.remove('warn');
+      status.textContent = '말씀하신 내용을 적었어요. 확인 후 보내기를 눌러 주세요.';
+      input.focus();
+    }
+  };
+  voice.addEventListener('click', () => {
+    if (listening) { stopVoice(true); return; }
+    listening = true;
+    voice.classList.add('listening', 'is-on', 'is-flow');
+    voice.setAttribute('aria-pressed', 'true');
+    vlabel.textContent = '듣는 중';
+    status.classList.remove('warn');
+    status.textContent = '듣고 있어요. 말씀이 끝나면 버튼을 한 번 더 눌러 주세요.';
+    vTimer = setTimeout(() => stopVoice(true), 4000);
+  });
+
+  /* 가짜 답변 데이터 */
+  const DATA = {
+    '실손 자기부담금 얼마예요?': {
+      a: ['4세대 실손은 급여 항목은 20%, 비급여 항목은 30%를 고객이 내요.',
+          '통원 치료는 최소 공제금액(급여 1만 원, 비급여 3만 원)과 비교해서 더 큰 금액을 빼요.',
+          '가입한 시기(세대)에 따라 비율이 달라서, 먼저 증권의 가입일을 확인해 주세요.',
+          '도수치료 같은 비급여 3종은 따로 한도가 있어요.'],
+      d: [['실손의료보험 표준약관 해설 (2026년판)', 'p.14'], ['세대별 실손 자기부담률 안내표', '1쪽 요약']]
+    },
+    '암 진단비 청구 서류': {
+      a: ['기본 서류는 보험금 청구서, 질병코드가 적힌 진단서, 조직검사 결과지예요.',
+          '청구 금액이 100만 원을 넘으면 원본 서류가 필요할 수 있어요.',
+          '고객 신분증 사본과 통장 사본도 함께 받아 두면 다시 요청받는 일이 줄어요.',
+          '모바일 청구로 사진을 올리면 보통 3영업일 안에 결과가 나와요.'],
+      d: [['보상청구 구비서류 안내 (질병 진단)', 'p.3'], ['모바일 청구 이용 가이드', 'p.7']]
+    },
+    '전산 비밀번호 초기화': {
+      a: ['로그인 화면의 ‘비밀번호 찾기’에서 휴대폰 본인인증을 하면 바로 바꿀 수 있어요.',
+          '5번 이상 틀려 잠긴 경우에는 지점 전산 담당자에게 잠금 해제를 요청해 주세요.',
+          '새 비밀번호는 영문, 숫자, 특수문자를 섞어 9자 이상으로 만들어야 해요.',
+          '바꾼 뒤에는 모바일 앱에서도 다시 로그인해 주세요.'],
+      d: [['인트라넷 계정 관리 안내', 'p.2'], ['전산 자주 묻는 질문 모음', '12번']]
+    },
+    '고지의무 위반하면?': {
+      a: ['계약 전에 알려야 할 내용을 빠뜨리면, 회사는 계약을 해지하거나 보험금 지급을 거절할 수 있어요.',
+          '다만 회사가 그 사실을 안 날부터 1개월, 계약일부터 3년이 지나면 해지할 수 없어요.',
+          '빠뜨린 내용과 사고 사이에 관련이 없으면 보험금은 지급돼요.',
+          '고객에게 청약서 질문을 하나씩 읽어 드리고 직접 답하게 하는 것이 가장 안전해요.'],
+      d: [['계약 전 알릴 의무 실무 해설', 'p.21'], ['간편보험 고지 항목 비교표', '2쪽']]
+    }
+  };
+  const BY_TAB = [
+    { a: ['문의하신 내용은 상품마다 기준이 조금씩 달라요.',
+          '먼저 고객의 가입 상품명과 가입일을 확인해 주세요.',
+          '간편보험은 보통 최근 3개월 진료, 2년 내 입원·수술, 5년 내 주요 질병 여부를 물어봐요.',
+          '정확한 기준은 아래 근거 자료의 해당 쪽을 함께 확인해 주세요.'],
+      d: [['상품별 인수 기준 요약집 (12월)', 'p.8'], ['간편보험 고지 항목 비교표', '2쪽']] },
+    { a: ['보상청구는 사고 날짜, 진단명, 치료 내용에 따라 필요한 서류가 달라져요.',
+          '대부분 보험금 청구서, 진단서나 진료비 영수증, 신분증 사본이 기본이에요.',
+          '서류는 모바일 청구로 사진을 올려도 접수돼요.',
+          '진행 상황은 바로가기의 보상청구 메뉴에서 볼 수 있어요.'],
+      d: [['보상청구 구비서류 안내', 'p.1'], ['모바일 청구 이용 가이드', 'p.4']] },
+    { a: ['전산 문제는 먼저 화면을 새로고침하고 다시 로그인해 보세요.',
+          '같은 문제가 반복되면 오류 화면을 캡처해 두시면 처리가 빨라요.',
+          '인터넷 창은 크롬이나 엣지 최신 버전을 쓰는 것이 좋아요.',
+          '그래도 안 되면 지점 전산 담당자에게 문의해 주세요.'],
+      d: [['전산 자주 묻는 질문 모음', '3번'], ['인트라넷 이용 환경 안내', 'p.1']] }
+  ];
+  const ICON_DOC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+  const ICON_CHEV = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const ICON_REFRESH = '<svg class="ri" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/></svg>';
+  const ICON_COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
+  const ICON_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+
+  const area = $('#answer'), sendBtn = $('#send-btn');
+  let busy = false, lastQ = '', lastTab = 0, variant = 0;
+
+  const getData = (q, tab) => DATA[q] || BY_TAB[tab];
+
+  const scrollToArea = () => {
+    const r = area.getBoundingClientRect();
+    if (r.top > window.innerHeight - 120 || r.top < 0) {
+      area.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
+
+  const showLoading = () => {
+    area.innerHTML =
+      '<div class="card-a card-load" role="status">' +
+        '<div class="load-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>답변을 찾는 중이에요</div>' +
+        '<div class="sk"></div><div class="sk"></div><div class="sk"></div>' +
+      '</div>';
+  };
+
+  const renderAnswer = (q, tab) => {
+    const d = getData(q, tab);
+    // 다시 묻기 때는 문장 순서를 살짝 바꿔 새 답변처럼 보이게 함
+    const sentences = variant % 2 ? [d.a[0], d.a[2], d.a[1], d.a[3]] : d.a;
+    area.innerHTML =
+      '<article class="card-a" aria-labelledby="a-q">' +
+        '<div class="a-head"><span class="badge"><span class="dot" aria-hidden="true"></span>AI 답변 · ' + TAB_NAMES[tab] + '</span></div>' +
+        '<h2 class="a-q" id="a-q">“' + esc(q) + '”</h2>' +
+        '<div class="a-body"><p>' + sentences.map(esc).join(' ') + '</p></div>' +
+        '<p class="a-note">AI 답변은 참고용이에요. 정확한 기준은 근거 자료에서 확인해 주세요.</p>' +
+        '<div class="evid">' +
+          '<button type="button" class="evid-btn" aria-expanded="false" aria-controls="evid-panel">근거 자료 <span class="cnt">' + d.d.length + '건</span>' + ICON_CHEV + '</button>' +
+          '<div class="evid-panel" id="evid-panel"><div><ul class="evid-list">' +
+            d.d.map(x => '<li><span class="ic">' + ICON_DOC + '</span><span>' + esc(x[0]) + '</span><span class="pg">' + esc(x[1]) + '</span></li>').join('') +
+          '</ul></div></div>' +
+        '</div>' +
+        '<div class="a-actions">' +
+          '<button type="button" class="pill ghost retry">' + ICON_REFRESH + '<span>다시 묻기</span></button>' +
+          '<button type="button" class="pill ghost copy">' + ICON_COPY + '<span>복사</span></button>' +
+        '</div>' +
+      '</article>';
+    const panelEl = $('#evid-panel', area);
+    panelEl.inert = true;
+  };
+
+  const ask = (q, tab) => {
+    if (busy) return;
+    busy = true; lastQ = q; lastTab = tab; variant = 0;
+    sendBtn.disabled = true;
+    status.classList.remove('warn');
+    status.textContent = '';
+    showLoading();
+    scrollToArea();
+    setTimeout(() => {
+      renderAnswer(q, tab);
+      busy = false; sendBtn.disabled = false;
+    }, 1500);
+  };
+
+  const submit = () => {
+    if (listening) stopVoice(false);
+    const q = input.value.trim();
+    if (!q) {
+      status.classList.add('warn');
+      status.textContent = '질문을 먼저 적어 주세요. 아래 예시를 눌러도 돼요.';
+      input.focus();
+      return;
+    }
+    ask(q, current);
+  };
+  form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
+  });
+  input.addEventListener('input', () => { if (status.classList.contains('warn')) { status.classList.remove('warn'); status.textContent = ''; } });
+
+  /* 예시 칩 · 최근 질문: 눌러서 바로 묻기 */
+  $$('.chip').forEach(c => c.addEventListener('click', () => {
+    if (busy) return;
+    selectTab(Number(c.dataset.tab));
+    input.value = c.textContent.trim();
+    submit();
+  }));
+  $$('.rq').forEach(b => b.addEventListener('click', () => {
+    if (busy) return;
+    selectTab(Number(b.dataset.tab));
+    input.value = $('.t', b).textContent.trim();
+    $('.ask').scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'center' });
+    input.focus({ preventScroll: true });
+    status.classList.remove('warn');
+    status.textContent = '최근 질문을 불러왔어요. 보내기를 누르면 다시 물어봐요.';
+  }));
+
+  /* 답변 카드 안 동작 */
+  const copyText = (text) => {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((res, rej) => {
+      const t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy') ? res() : rej(); } catch (err) { rej(err); }
+      t.remove();
+    });
+  };
+
+  area.addEventListener('click', e => {
+    const evBtn = e.target.closest('.evid-btn');
+    if (evBtn) {
+      const open = evBtn.getAttribute('aria-expanded') !== 'true';
+      evBtn.setAttribute('aria-expanded', String(open));
+      const p = $('#evid-panel', area);
+      p.classList.toggle('open', open);
+      p.inert = !open;
+      return;
+    }
+    const retry = e.target.closest('.retry');
+    if (retry) {
+      if (busy) return;
+      busy = true; sendBtn.disabled = true;
+      const card = retry.closest('.card-a');
+      card.classList.add('refreshing');
+      card.setAttribute('aria-busy', 'true');
+      $('.ri', retry).classList.add('spin');
+      $('span', retry).textContent = '다시 찾는 중';
+      retry.disabled = true;
+      setTimeout(() => {
+        variant++;
+        renderAnswer(lastQ, lastTab);
+        busy = false; sendBtn.disabled = false;
+        const nr = $('.retry', area); if (nr) nr.focus({ preventScroll: true });
+      }, 1500);
+      return;
+    }
+    const copy = e.target.closest('.copy');
+    if (copy) {
+      const body = $('.a-body', area);
+      const text = '질문: ' + lastQ + '\n답변: ' + (body ? body.textContent : '');
+      copyText(text).then(() => {
+        copy.innerHTML = ICON_CHECK + '<span>복사했어요</span>';
+      }).catch(() => {
+        copy.innerHTML = ICON_COPY + '<span>복사하지 못했어요</span>';
+      }).finally(() => {
+        setTimeout(() => { if (copy.isConnected) copy.innerHTML = ICON_COPY + '<span>복사</span>'; }, 1800);
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

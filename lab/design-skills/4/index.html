@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="ko" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>프라임에셋 프리미엄: 설계사 인트라넷 AI 질문하기</title>
+<meta name="description" content="보험 상품, 보상청구, 전산 문제를 물으면 회사 자료를 근거로 답하는 설계사 전용 인트라넷 첫 화면입니다.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c10">
+<meta property="og:title" content="프라임에셋 프리미엄 설계사 인트라넷">
+<meta property="og:description" content="설계사가 보험·보상청구·전산 질문을 하고 근거 자료와 함께 답을 받는 화면">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2386cdfa'/%3E%3Cstop offset='1' stop-color='%23ee7a3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='%230b0c10'/%3E%3Cpath d='M9 22a8 8 0 1 1 14 0' fill='none' stroke='url(%23g)' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* ── Tokens ─────────────────────────────────────────── */
+@property --a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+:root{
+  --bg:#0b0c10; --card:#14151a; --card-2:#1c1d23; --field:#0f1014;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
+  --ink:#f2efe8; --ink-2:#d8d5de; --muted:#a09fa7; --faint:#8b8a93;
+  --accent:#ee7a3f; --accent-hi:#f48d57; --accent-ink:#1a0e07;
+  --pink:#ff8fb8; --violet:#a693ff; --sky:#86cdfa; --amber:#ffc266;
+  --r-card:22px; --r-panel:14px; --r-pill:999px;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-enter:cubic-bezier(.22,1,.36,1);
+  --ease-io:cubic-bezier(.65,0,.35,1); --spring:cubic-bezier(.34,1.42,.64,1);
+  --m-in:150ms; --m-out:120ms; --m-press:90ms; --m-slide:260ms;
+  --nav:72px; --gut:80px;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (max-width:1023px){ :root{ --gut:48px; } }
+@media (max-width:640px){ :root{ --nav:60px; --gut:24px; } }
+
+/* ── Base ───────────────────────────────────────────── */
+*{box-sizing:border-box}
+html,body{margin:0}
+html{background:var(--bg);color:var(--ink);scroll-padding-top:calc(var(--nav) + 16px);-webkit-text-size-adjust:100%;
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{font-size:17px;line-height:1.6;letter-spacing:-.011em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+a{color:inherit}
+svg{flex:none}
+.wrap{width:min(100% - 2 * var(--gut), 1280px);margin-inline:auto}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.skip-link{position:absolute;left:var(--gut);top:-80px;z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r-pill);font-weight:500;font-size:15px;text-decoration:none}
+.skip-link:focus{top:12px}
+
+/* ── Glow: only where the user presses or selects ───── */
+/* ring = 1px border of light; halo = blurred band masked to the outside only, so the card's inside stays clean */
+.glow{position:relative;--gr:var(--r-card)}
+.glow::before,.glow::after{content:"";position:absolute;pointer-events:none;opacity:0;
+  background:conic-gradient(from var(--a),var(--pink),var(--violet),var(--sky),var(--amber),var(--pink));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  transition:opacity 320ms var(--ease)}
+.glow::before{inset:-1px;padding:1px;border-radius:calc(var(--gr) + 1px);z-index:2}
+.glow::after{inset:-16px;padding:16px;border-radius:calc(var(--gr) + 16px);filter:blur(12px);z-index:0}
+.glow.is-lit::before{opacity:1}
+.glow.is-lit::after{opacity:.32}
+.glow.is-flow::before,.glow.is-flow::after{animation:flow 5.5s linear infinite}
+.glow.is-flow-once::before,.glow.is-flow-once::after{animation:flow 2.2s var(--ease-io) 1}
+@keyframes flow{to{--a:360deg}}
+
+/* ── Header ─────────────────────────────────────────── */
+.nav{position:fixed;inset:0 0 auto;height:var(--nav);background:var(--bg);border-bottom:1px solid var(--line);z-index:20}
+.nav>.wrap{height:100%;display:flex;align-items:center;gap:24px;position:relative}
+.logo{display:inline-flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font-size:18px;font-weight:600;letter-spacing:-.03em;white-space:nowrap}
+.logo svg{width:28px;height:28px}
+.menu{display:flex;align-items:center;gap:2px;margin:0 0 0 auto;padding:0;list-style:none}
+.menu a{position:relative;display:flex;align-items:center;min-height:44px;padding:0 12px;font-size:15px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap;transition:color var(--m-out)}
+.menu a::after{content:"";position:absolute;left:12px;right:12px;bottom:6px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform var(--m-out) var(--ease)}
+.menu a:hover{color:var(--ink);transition-duration:var(--m-in)}
+.menu a:hover::after{transform:scaleX(1);transform-origin:left;transition-duration:var(--m-in)}
+.menu a[aria-current="page"]{color:var(--ink)}
+.menu a[aria-current="page"]::after{transform:scaleX(1);height:2px}
+.nav-toggle{display:none;margin-left:auto;width:44px;height:44px;border-radius:var(--r-pill);border:1px solid var(--line-2);background:var(--card-2);align-items:center;justify-content:center}
+.nav-toggle .i-close{display:none}
+.nav.is-open .nav-toggle .i-open{display:none}
+.nav.is-open .nav-toggle .i-close{display:block}
+
+@media (max-width:959px){
+  .nav-toggle{display:inline-flex}
+  .menu{position:fixed;top:var(--nav);left:0;right:0;bottom:0;margin:0;padding:8px var(--gut) 32px;flex-direction:column;align-items:stretch;gap:0;
+    background:var(--bg);overflow-y:auto;visibility:hidden;opacity:0;transform:translateY(-6px);
+    transition:opacity 200ms var(--ease),transform 200ms var(--ease),visibility 0s linear 200ms}
+  .nav.is-open .menu{visibility:visible;opacity:1;transform:none;transition-delay:0s}
+  .menu a{min-height:56px;padding:0 4px;font-size:19px;color:var(--ink);border-bottom:1px solid var(--line)}
+  .menu a::after{display:none}
+  .menu a[aria-current="page"]{color:var(--sky)}
+}
+
+/* ── Hero: the ask area (evening-sky ground with grain) ─ */
+.hero{position:relative;isolation:isolate;min-height:100svh;padding:calc(var(--nav) + 40px) 0 48px;overflow:hidden;
+  background:
+    radial-gradient(58% 46% at 90% 96%, rgba(240,168,118,.50) 0%, rgba(232,140,98,.22) 38%, rgba(240,168,118,0) 72%),
+    radial-gradient(52% 42% at 64% 80%, rgba(150,148,192,.26) 0%, rgba(150,148,192,.08) 45%, transparent 72%),
+    radial-gradient(70% 60% at 8% 0%, rgba(46,62,150,.55) 0%, rgba(34,46,112,.25) 40%, transparent 70%),
+    linear-gradient(180deg,#080b1a 0%,#10163a 34%,#202650 60%,#2c2b4e 78%,#2a2238 90%,#0b0c10 100%),
+    #0e1230}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--grain);background-size:220px;opacity:.30;mix-blend-mode:overlay;pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;row-gap:28px;align-items:start}
+.intro{grid-column:1 / span 7}
+.ask{grid-column:1 / span 7}
+.pane{grid-column:8 / span 5;grid-row:1 / span 2;align-self:stretch}
+
+.notice{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:6px 14px 6px 10px;border-radius:var(--r-pill);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:14px;color:var(--ink-2)}
+.notice svg{width:16px;height:16px;color:var(--amber)}
+.h1{margin:0;font-size:clamp(36px, 2.6vw + 12px, 52px);line-height:1.12;font-weight:600;letter-spacing:-.04em}
+.h1 .ln{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+.h1 .ln>span{display:block}
+.lead{margin:16px 0 0;max-width:36em;font-size:18px;line-height:1.6;color:var(--ink-2)}
+
+/* composer */
+.composer{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px 24px 20px;box-shadow:0 40px 80px -40px rgba(0,0,0,.7)}
+.tabs{position:relative;display:inline-flex;padding:4px;border-radius:var(--r-pill);background:var(--field);border:1px solid var(--line)}
+.tab{position:relative;z-index:1;min-height:44px;padding:0 20px;border:0;background:none;border-radius:var(--r-pill);color:var(--muted);font-size:16px;font-weight:500;white-space:nowrap;transition:color 200ms var(--ease)}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink)}
+.tab-ind{position:absolute;top:4px;left:0;height:calc(100% - 8px);width:0;border-radius:var(--r-pill);background:#25262d;
+  transition:transform var(--m-slide) var(--ease-io),width var(--m-slide) var(--ease-io)}
+.tab-ind.no-anim{transition:none}
+.tab-ind,.voice{--gr:999px}
+.tab-ind::after{filter:blur(8px)}
+.field-row{margin-top:16px}
+.field-label{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.q{display:block;width:100%;min-height:96px;max-height:40vh;resize:none;border:0;background:transparent;padding:4px 0;font-size:19px;line-height:1.55;color:var(--ink);outline:none}
+.q::placeholder{color:var(--faint)}
+.field-error{margin:4px 0 0;font-size:15px;color:#ffb39a}
+.field-error[hidden]{display:none}
+.actions{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:16px;border-top:1px solid var(--line)}
+.hint{flex:1;margin:0;font-size:14px;color:var(--faint);text-align:right}
+.hint kbd{font:inherit;padding:1px 6px;border:1px solid var(--line-2);border-radius:6px}
+.listening{flex:1;display:none;align-items:center;gap:12px;min-width:0}
+.composer.is-listening .listening{display:flex}
+.composer.is-listening .hint{display:none}
+.listen-txt{font-size:15px;color:var(--ink-2);white-space:nowrap}
+.wave{display:flex;align-items:center;gap:3px;height:32px;flex:1;min-width:0;overflow:hidden}
+.wave span{flex:1;max-width:4px;min-width:2px;height:100%;border-radius:2px;background:linear-gradient(180deg,var(--pink),var(--sky));transform:scaleY(.18);transform-origin:center}
+.composer.is-listening .wave span{animation:wave 1s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -97ms)}
+.wave span:nth-child(3n){--peak:.55}
+.wave span:nth-child(3n+1){--peak:1}
+.wave span:nth-child(3n+2){--peak:.75}
+.wave span:nth-child(5n){--peak:.4}
+@keyframes wave{0%{transform:scaleY(.15)}50%{transform:scaleY(var(--peak,.8))}100%{transform:scaleY(.3)}}
+
+/* buttons: one pill family */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:var(--r-pill);border:1px solid transparent;font-size:16px;font-weight:500;line-height:1;text-decoration:none;white-space:nowrap;
+  transition:transform var(--m-out) var(--ease),background-color var(--m-out),border-color var(--m-out),color var(--m-out)}
+.btn svg{width:20px;height:20px}
+.btn--primary{background:var(--accent);color:var(--accent-ink)}
+.btn--quiet{background:var(--card-2);border-color:var(--line-2);color:var(--ink)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{transform:translateY(-1px);transition-duration:var(--m-in)}
+  .btn--primary:hover{background:var(--accent-hi)}
+  .btn--quiet:hover{background:#26272e;border-color:rgba(255,255,255,.26)}
+  .btn--primary:hover .m-arrow{transform:translateX(3px)}
+}
+.btn:active{transform:translateY(1px) scale(.985);transition-duration:var(--m-press)}
+.m-arrow{transition:transform var(--m-in) var(--ease)}
+.btn[aria-busy="true"]{opacity:.7;pointer-events:none}
+.voice.is-on{background:#2a1f2a;border-color:transparent}
+.voice .mic-dot{width:8px;height:8px;border-radius:50%;background:var(--pink);display:none}
+.voice.is-on .mic-dot{display:block}
+
+/* chips */
+.chips{margin-top:16px}
+.chips-label{font-size:14px;color:var(--ink-2);margin:0 0 8px;font-weight:500}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:var(--r-pill);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:var(--ink);font-size:15px;font-weight:500;
+  transition:transform var(--m-out) var(--ease),background-color var(--m-out),border-color var(--m-out)}
+@media (hover:hover) and (pointer:fine){.chip:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26);transform:translateY(-1px);transition-duration:var(--m-in)}}
+.chip:active{transform:translateY(1px) scale(.985);transition-duration:var(--m-press)}
+
+/* answer pane */
+.pane{display:flex;flex-direction:column;min-height:420px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:24px 28px 24px;box-shadow:0 40px 80px -40px rgba(0,0,0,.7)}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.pane-title{margin:0;font-size:16px;font-weight:600;letter-spacing:-.02em}
+.pane-meta{font-size:13px;color:var(--muted)}
+.pane-body{flex:1;display:flex;flex-direction:column;padding-top:20px}
+.pane-body.enter{animation:fadeup 460ms var(--ease-enter) both}
+
+.idle-lead{margin:0 0 20px;font-size:17px;color:var(--ink-2);max-width:30em}
+.src-kinds{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.src-kinds li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-panel);background:var(--field);border:1px solid var(--line);font-size:16px}
+.src-kinds .n{margin-left:auto;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ico-box{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.07);color:var(--ink)}
+.ico-box svg{width:20px;height:20px}
+.idle-foot{margin-top:auto;padding-top:20px;font-size:14px;color:var(--muted)}
+
+.loading{display:flex;flex-direction:column;gap:14px}
+.loading-row{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:500}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:var(--sky);animation:spin 1s linear infinite}
+.loading-sub{margin:0;font-size:15px;color:var(--muted)}
+.sk{height:14px;border-radius:7px;background:linear-gradient(90deg,#1c1d23 0%,#2a2b33 40%,#1c1d23 80%);background-size:300% 100%;animation:shimmer 1.3s linear infinite}
+.sk:nth-of-type(2){width:92%}.sk:nth-of-type(3){width:96%}.sk:nth-of-type(4){width:70%}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-50% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.ans-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:var(--r-pill);background:rgba(134,205,250,.12);color:var(--sky);font-size:13px;font-weight:500}
+.ans-time{font-size:13px;color:var(--muted)}
+.ans-q{margin:10px 0 12px;font-size:20px;line-height:1.4;font-weight:600;letter-spacing:-.025em}
+.ans-text{margin:0;font-size:17px;line-height:1.75;color:var(--ink)}
+.ans-note{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.src{margin-top:16px;border-top:1px solid var(--line)}
+.src-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0;border:0;background:none;color:var(--ink);font-size:16px;font-weight:500;text-align:left}
+.src-toggle .cnt{color:var(--muted);font-weight:400;font-size:14px}
+.src-toggle .chev{margin-left:auto;width:20px;height:20px;transition:transform 320ms var(--spring)}
+.src-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.src-wrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows 300ms var(--ease),visibility 0s linear 300ms;visibility:hidden}
+.src-wrap.open{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.src-inner{overflow:hidden;min-height:0}
+.src-list{list-style:none;margin:0;padding:0 0 12px;display:grid;gap:8px;transform:translateY(-10px) scale(.97);transform-origin:top center;opacity:0;transition:transform 520ms var(--spring),opacity 220ms var(--ease)}
+.src-wrap.open .src-list{transform:none;opacity:1}
+.src-list li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-panel);background:var(--field);border:1px solid var(--line)}
+.src-list .doc-name{display:block;font-size:15.5px;font-weight:500;line-height:1.4}
+.src-list .doc-meta{display:block;font-size:13px;color:var(--muted)}
+.ans-actions{display:flex;gap:8px;margin-top:auto;padding-top:16px;flex-wrap:wrap}
+.ico-refresh.is-spinning{animation:spin 700ms linear infinite}
+.copy-ico{position:relative;width:20px;height:20px}
+.copy-ico svg{position:absolute;inset:0;transition:opacity 150ms,transform 150ms var(--ease)}
+.copy-ico .i-check{opacity:0;transform:scale(.7);color:#9be0b4}
+.is-copied .copy-ico .i-copy{opacity:0;transform:scale(.7)}
+.is-copied .copy-ico .i-check{opacity:1;transform:none}
+
+/* ── Section 2: recent questions and shortcuts ─────── */
+.sec{position:relative;padding:120px 0 96px;min-height:calc(100svh - 160px)}
+.sec h2{margin:0;font-size:clamp(28px, 1.4vw + 16px, 40px);line-height:1.2;font-weight:600;letter-spacing:-.035em}
+.sec-lead{margin:12px 0 0;font-size:17px;color:var(--muted);max-width:36em}
+.sec-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;margin-top:48px;align-items:stretch}
+.recent{grid-column:1 / span 5}
+.shortcuts{grid-column:6 / span 7;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:24px}
+.recent h3{margin:0 0 8px;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.recent ol{list-style:none;margin:0;padding:0}
+.recent li+li{border-top:1px solid var(--line)}
+.recent-item{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 0;border:0;background:none;text-align:left;color:var(--ink)}
+.recent-item time{flex:none;width:64px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.recent-item .t{flex:1;font-size:17px;line-height:1.45}
+.recent-item svg{width:18px;height:18px;color:var(--muted);transition:transform var(--m-out) var(--ease),color var(--m-out)}
+@media (hover:hover) and (pointer:fine){.recent-item:hover svg{transform:translateX(3px);color:var(--ink);transition-duration:var(--m-in)}.recent-item:hover .t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
+.recent-foot{margin:16px 0 0;font-size:14px;color:var(--muted)}
+
+a.card{display:flex;flex-direction:column;gap:12px;min-height:200px;text-decoration:none;color:var(--ink);
+  transition:transform 120ms var(--ease),border-color 120ms,box-shadow 120ms}
+@media (hover:hover) and (pointer:fine){a.card:hover{transform:translateY(-2px);border-color:var(--line-2);box-shadow:0 18px 24px -16px rgba(0,0,0,.45);transition-duration:180ms}}
+a.card h3{margin:auto 0 0;font-size:19px;font-weight:600;letter-spacing:-.025em;display:flex;align-items:center;gap:8px}
+a.card h3 svg{width:18px;height:18px;transition:transform var(--m-out) var(--ease)}
+@media (hover:hover) and (pointer:fine){a.card:hover h3 svg{transform:translateX(3px);transition-duration:var(--m-in)}}
+a.card p{margin:0;font-size:16px;line-height:1.55;color:var(--muted)}
+.card--feature{position:relative;isolation:isolate;overflow:hidden;border-color:transparent;
+  background:
+    radial-gradient(70% 60% at 100% 0%, rgba(176,208,204,.42) 0%, rgba(120,170,166,.16) 45%, transparent 75%),
+    radial-gradient(80% 70% at 0% 100%, rgba(5,12,12,.95) 0%, rgba(8,20,19,.6) 45%, transparent 80%),
+    linear-gradient(150deg,#56684e 0%,#40573f 22%,#2d6461 52%,#17403e 76%,#07110f 100%)}
+.card--feature::after{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--grain);background-size:220px;opacity:.28;mix-blend-mode:overlay;pointer-events:none}
+.card--feature p{color:#d5e1dc}
+.card--feature .ico-box{background:rgba(255,255,255,.14)}
+
+/* ── Footer ─────────────────────────────────────────── */
+.foot{border-top:1px solid var(--line);padding:32px 0 40px}
+.me{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin:0 0 24px;padding:0;font-size:15px;color:var(--ink-2)}
+.me div{display:flex;gap:8px}
+.me dt{color:var(--muted)}
+.me dd{margin:0}
+.legal{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;color:var(--muted)}
+.privacy summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.3);transition:color var(--m-out),text-decoration-color var(--m-out)}
+.privacy summary::-webkit-details-marker{display:none}
+.privacy summary:hover{color:var(--ink);text-decoration-color:currentColor}
+.privacy p{margin:0 0 8px;font-size:14px;color:var(--ink-2);max-width:48em}
+.memo{margin:0;font-size:13px;color:var(--muted)}
+
+/* ── Hero entrance (once on load) ───────────────────── */
+.h1 .ln>span{animation:rise 700ms var(--ease-enter) both}
+.h1 .ln:nth-child(2)>span{animation-delay:80ms}
+.enter{animation:fadeup 520ms var(--ease-enter) both;animation-delay:calc(380ms + var(--d,0) * 60ms)}
+@keyframes rise{from{transform:translateY(105%)}to{transform:none}}
+@keyframes fadeup{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ── Responsive ─────────────────────────────────────── */
+@media (max-width:1023px){
+  .intro,.ask,.pane{grid-column:1 / -1;grid-row:auto}
+  .pane{min-height:320px}
+  .recent,.shortcuts{grid-column:1 / -1}
+}
+@media (max-width:640px){
+  body{font-size:17px}
+  .hero{padding:calc(var(--nav) + 24px) 0 32px}
+  .hero-grid{row-gap:20px}
+  .lead{font-size:17px}
+  .composer{padding:16px 16px 16px;border-radius:20px;--gr:20px}
+  .pane{--gr:20px}
+  .tabs{display:flex;width:100%}
+  .tab{flex:1;padding:0 6px;font-size:15.5px;min-height:48px}
+  .q{font-size:18px;min-height:112px}
+  .hint{display:none}
+  .actions{gap:8px}
+  .actions .spacer{flex:1}
+  .composer.is-listening .actions .spacer{display:none}
+  .btn{padding:0 18px}
+  .listen-txt{display:none}
+  .chip{flex:1 1 auto}
+  .pane{padding:20px;border-radius:20px}
+  .sec{padding:80px 0 64px}
+  .sec-grid{margin-top:32px;gap:12px}
+  .shortcuts{grid-template-columns:1fr;gap:12px}
+  a.card{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:16px;row-gap:4px;padding:20px}
+  a.card .ico-box{flex:none}
+  a.card h3{margin:0;flex:1}
+  a.card p{flex-basis:100%}
+  .ans-actions .btn{flex:1}
+}
+@media (min-width:641px){ .actions .spacer{display:none} }
+
+/* ── Reduced motion ─────────────────────────────────── */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:1ms !important;animation-iteration-count:1 !important;animation-delay:0s !important;scroll-behavior:auto !important}
+  .btn,.chip,a.card,.tab-ind,.src-list,.src-wrap,.menu,.recent-item svg,.m-arrow,.src-toggle .chev{transition-property:opacity,color,background-color,border-color !important}
+  .btn:active,.chip:active{transform:none;filter:brightness(.88)}
+  .composer.is-listening .wave span{animation:none;transform:scaleY(var(--peak,.6))}
+  .spin,.ico-refresh.is-spinning{animation:none}
+  .sk{animation:none}
+  .glow::after{display:none}
+}
+</style>
+</head>
+<body>
+<!-- tasteskill plan (no scripts run; brief forbids commands and external files)
+  1 kind: software (an internal AI question tool for insurance agents)
+  2 deal: dark page, Pretendard (brief), radius soft, pill buttons; palette from the brief: evening-sky ground with grain in the hero,
+    forest-to-sea gradient on the one featured card, persimmon as the one filled accent; glow only on focus/selection
+  hero: the ask area itself (split: question left, answer pane right) — the hero is the work, not a mood
+  section #more: recent questions + four shortcuts; footer: legal line + design memo
+  motion: hero entrance once; tab indicator slides; voice wave while listening; sources open with a slight spring; refresh icon spins
+-->
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="skip-link" href="#top">본문으로 건너뛰기</a>
+    <a class="logo" href="#top" aria-label="프라임에셋 프리미엄 홈">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86cdfa"/><stop offset=".55" stop-color="#ff8fb8"/><stop offset="1" stop-color="#ee7a3f"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="#17181d" stroke="rgba(255,255,255,.12)"/><path d="M9 22a7.5 7.5 0 1 1 14 0" fill="none" stroke="url(#lg)" stroke-width="3" stroke-linecap="round"/></svg>
+      <span>프라임에셋 프리미엄</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="메뉴 열기">
+      <svg class="i-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="i-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <ul class="menu" id="menu">
+      <li><a href="#top" aria-current="page">홈</a></li>
+      <li><a href="#go-coach">상담코치</a></li>
+      <li><a href="#ask" data-tab="claim">보상청구</a></li>
+      <li><a href="#ask" data-tab="it">전산질문</a></li>
+      <li><a href="#go-posts">작성글</a></li>
+      <li><a href="#go-wiki">보험위키</a></li>
+      <li><a href="#me">내 정보</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" data-enter aria-labelledby="hero-h">
+    <div class="wrap hero-grid">
+      <div class="intro">
+        <p class="notice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span><span id="today">12월 2일 수요일</span> · 보상청구 당일 접수 마감 오후 6시</span>
+        </p>
+        <h1 class="h1" id="hero-h"><span class="ln"><span>설계사를 위한</span></span><span class="ln"><span>AI 질문 창구</span></span></h1>
+        <p class="lead enter" style="--d:0">상품 약관과 보상청구 서류, 전산 오류를 물으면 회사 자료에서 근거를 찾아 쉬운 말로 답합니다.</p>
+      </div>
+
+      <div class="ask enter" id="ask" style="--d:1">
+        <form class="composer glow" id="ask-form" novalidate>
+          <div class="tabs" role="tablist" aria-label="질문 종류">
+            <span class="tab-ind glow no-anim" aria-hidden="true"></span>
+            <button class="tab" type="button" role="tab" id="tab-ins" data-key="ins" aria-selected="true" aria-controls="ask-panel">보험 질문</button>
+            <button class="tab" type="button" role="tab" id="tab-claim" data-key="claim" aria-selected="false" aria-controls="ask-panel" tabindex="-1">보상청구</button>
+            <button class="tab" type="button" role="tab" id="tab-it" data-key="it" aria-selected="false" aria-controls="ask-panel" tabindex="-1">전산질문</button>
+          </div>
+          <div class="field-row" role="tabpanel" id="ask-panel" aria-labelledby="tab-ins">
+            <label class="field-label" for="q">질문 내용</label>
+            <textarea class="q" id="q" name="q" rows="3" placeholder="무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?" aria-describedby="q-err"></textarea>
+            <p class="field-error" id="q-err" hidden></p>
+          </div>
+          <div class="actions">
+            <button class="btn btn--quiet voice glow" type="button" id="voice" aria-pressed="false" aria-label="음성으로 질문하기">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+              <span class="voice-lbl">말하기</span><span class="mic-dot" aria-hidden="true"></span>
+            </button>
+            <div class="listening" aria-hidden="true">
+              <div class="wave"><span style="--i:0"></span><span style="--i:1"></span><span style="--i:2"></span><span style="--i:3"></span><span style="--i:4"></span><span style="--i:5"></span><span style="--i:6"></span><span style="--i:7"></span><span style="--i:8"></span><span style="--i:9"></span><span style="--i:10"></span><span style="--i:11"></span><span style="--i:12"></span><span style="--i:13"></span><span style="--i:14"></span><span style="--i:15"></span><span style="--i:16"></span><span style="--i:17"></span><span style="--i:18"></span><span style="--i:19"></span><span style="--i:20"></span><span style="--i:21"></span><span style="--i:22"></span><span style="--i:23"></span></div>
+              <span class="listen-txt">듣는 중입니다. 말씀하세요</span>
+            </div>
+            <p class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd>로 바로 보내기</p>
+            <span class="spacer" aria-hidden="true"></span>
+            <button class="btn btn--primary" type="submit" id="send">
+              보내기
+              <svg class="m-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </form>
+
+        <div class="chips">
+          <p class="chips-label" id="chips-label">예시 질문</p>
+          <div class="chip-row" role="group" aria-labelledby="chips-label">
+            <button class="chip" type="button" data-tab="ins">실손 자기부담금 얼마예요?</button>
+            <button class="chip" type="button" data-tab="claim">암 진단비 청구 서류</button>
+            <button class="chip" type="button" data-tab="it">전산 비밀번호 초기화</button>
+            <button class="chip" type="button" data-tab="ins">고지의무 위반하면?</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="pane glow enter" id="pane" style="--d:2" aria-labelledby="pane-h">
+        <div class="pane-head">
+          <h2 class="pane-title" id="pane-h">답변과 근거</h2>
+          <span class="pane-meta">자료 업데이트 11월 30일</span>
+        </div>
+        <div class="pane-body" id="pane-body" aria-busy="false">
+          <p class="idle-lead">질문을 보내면 이 자리에 답과 근거 문서가 나옵니다. 아래 세 가지 자료에서 찾습니다.</p>
+          <ul class="src-kinds">
+            <li><span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>약관과 상품설명서<span class="n">412건</span></li>
+            <li><span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>보상 업무 안내서<span class="n">86건</span></li>
+            <li><span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>전산 매뉴얼<span class="n">57건</span></li>
+          </ul>
+          <p class="idle-foot">답변은 회사 자료를 요약한 것입니다. 고객 안내 전에는 계약별 약관을 확인하세요.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="sec" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <h2 id="more-h">최근 질문과 바로가기</h2>
+      <p class="sec-lead">지난 질문을 누르면 같은 질문을 다시 보냅니다. 자주 쓰는 메뉴는 오른쪽에 모았습니다.</p>
+      <div class="sec-grid">
+        <div class="card recent">
+          <h3>최근 질문</h3>
+          <ol>
+            <li><button class="recent-item" type="button" data-tab="ins" data-q="4세대 실손 비급여 한도 문의"><time datetime="2026-12-01">12월 1일</time><span class="t">4세대 실손 비급여 한도 문의</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+            <li><button class="recent-item" type="button" data-tab="claim" data-q="치아보험 청구할 때 엑스레이가 필요한가요"><time datetime="2026-11-28">11월 28일</time><span class="t">치아보험 청구할 때 엑스레이가 필요한가요</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+            <li><button class="recent-item" type="button" data-tab="it" data-q="청약 전자서명 화면이 넘어가지 않아요"><time datetime="2026-11-27">11월 27일</time><span class="t">청약 전자서명 화면이 넘어가지 않아요</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+          </ol>
+          <p class="recent-foot">최근 30일 질문은 작성글 메뉴에 모두 남아 있습니다.</p>
+        </div>
+
+        <div class="shortcuts">
+          <a class="card card--feature" id="go-coach" href="#go-coach">
+            <span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4z"/><path d="M17 9h3v8h-1v3l-3-3h-4"/></svg></span>
+            <h3>상담코치<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h3>
+            <p>고객 나이와 상황을 적으면 상담 순서와 설명 문장을 짜 줍니다.</p>
+          </a>
+          <a class="card" id="go-claim" href="#ask" data-tab="claim">
+            <span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h4"/></svg></span>
+            <h3>보상청구<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h3>
+            <p>청구 서류를 사진으로 올리고 접수 진행 상황을 봅니다.</p>
+          </a>
+          <a class="card" id="go-posts" href="#go-posts">
+            <span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>
+            <h3>작성글<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h3>
+            <p>내가 남긴 질문과 메모, 받은 답변을 날짜순으로 모아 봅니다.</p>
+          </a>
+          <a class="card" id="go-wiki" href="#go-wiki">
+            <span class="ico-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M9 8h6"/></svg></span>
+            <h3>보험위키<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></h3>
+            <p>면책기간, 감액기간 같은 약관 용어를 쉬운 말로 찾습니다.</p>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <dl class="me" id="me">
+      <div><dt>내 정보</dt><dd>서울 강남2지점 · 프리미엄 설계사</dd></div>
+      <div><dt>마지막 접속</dt><dd>오늘 오전 8:42</dd></div>
+    </dl>
+    <div class="legal">
+      <span>프라임에셋 프리미엄사업부</span><span aria-hidden="true">·</span>
+      <details class="privacy">
+        <summary>개인정보처리방침</summary>
+        <p>질문 내용은 답변 품질을 높이는 데에만 쓰고 90일 뒤 지웁니다. 고객 이름과 주민등록번호는 질문에 적지 마세요.</p>
+      </details>
+    </div>
+    <p class="memo">디자인 메모: 짙은 바탕 위에 저녁 하늘·숲빛 입자 그라데이션은 첫 화면과 대표 카드에만 두고, 흐르는 빛과 움직임은 사용자가 누르거나 고른 곳에만 남긴 절제된 업무 화면.</p>
+  </div>
+</footer>
+
+<p class="sr-only" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const live = $('#live');
+  const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
+
+  /* today */
+  const d = new Date();
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  $('#today').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
+
+  /* mobile menu */
+  const nav = $('#nav'), toggle = $('.nav-toggle');
+  const setMenu = (open) => {
+    nav.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+    document.body.style.overflow = open ? 'hidden' : '';
+  };
+  toggle.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+  $$('#menu a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); toggle.focus(); } });
+  matchMedia('(min-width: 960px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+
+  /* tabs with sliding indicator */
+  const tabs = $$('[role="tab"]');
+  const ind = $('.tab-ind');
+  const panel = $('#ask-panel');
+  const q = $('#q');
+  const names = { ins: '보험 질문', claim: '보상청구', it: '전산질문' };
+  const holders = {
+    ins: '무엇이든 물어보세요. 예) 3.10.5 간편보험 고지 기준이 뭔가요?',
+    claim: '무엇이든 물어보세요. 예) 입원비 청구에 필요한 서류는?',
+    it: '무엇이든 물어보세요. 예) 청약 전자서명 화면이 넘어가지 않아요'
+  };
+  let current = 'ins';
+  const place = (tab) => {
+    ind.style.width = tab.offsetWidth + 'px';
+    ind.style.transform = `translateX(${tab.offsetLeft}px)`;
+  };
+  const lightOnce = (el) => {
+    if (reduce.matches) { el.classList.add('is-lit'); return; }
+    el.classList.remove('is-flow-once'); void el.offsetWidth;
+    el.classList.add('is-lit', 'is-flow-once');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('is-flow-once'), 2300);
+  };
+  const selectTab = (key, focus) => {
+    const tab = tabs.find(t => t.dataset.key === key);
+    if (!tab) return;
+    tabs.forEach(t => { const on = t === tab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    panel.setAttribute('aria-labelledby', tab.id);
+    q.placeholder = holders[key];
+    ind.classList.remove('no-anim');
+    place(tab);
+    if (key !== current) lightOnce(ind);
+    current = key;
+    if (focus) tab.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t.dataset.key));
+    t.addEventListener('keydown', e => {
+      let n = null;
+      if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'Home') n = 0;
+      if (e.key === 'End') n = tabs.length - 1;
+      if (n !== null) { e.preventDefault(); selectTab(tabs[n].dataset.key, true); }
+    });
+  });
+  const settle = () => { ind.classList.add('no-anim'); place(tabs.find(t => t.dataset.key === current)); requestAnimationFrame(() => ind.classList.remove('no-anim')); };
+  ind.classList.add('is-lit');
+  settle();
+  if (document.fonts) document.fonts.ready.then(settle);
+  new ResizeObserver(settle).observe($('.tabs'));
+
+  /* nav / shortcut links that open a question type */
+  $$('a[data-tab]').forEach(a => a.addEventListener('click', () => { selectTab(a.dataset.tab); setTimeout(() => q.focus({ preventScroll: true }), 50); }));
+
+  /* composer glow while typing */
+  const form = $('#ask-form');
+  q.addEventListener('focus', () => { form.classList.add('is-lit'); if (!reduce.matches) form.classList.add('is-flow'); });
+  q.addEventListener('blur', () => form.classList.remove('is-lit', 'is-flow'));
+  q.addEventListener('input', () => { if (!$('#q-err').hidden) clearError(); });
+  const clearError = () => { $('#q-err').hidden = true; $('#q-err').textContent = ''; q.removeAttribute('aria-invalid'); };
+
+  /* voice input (simulated) */
+  const voice = $('#voice'), vLbl = $('.voice-lbl');
+  const heard = { ins: '3.10.5 간편보험 고지 기준이 뭔가요?', claim: '암 진단비 청구 서류', it: '전산 비밀번호 초기화' };
+  let listenT = null;
+  const stopListen = (filled) => {
+    clearTimeout(listenT); listenT = null;
+    form.classList.remove('is-listening');
+    voice.classList.remove('is-on', 'is-lit', 'is-flow');
+    voice.setAttribute('aria-pressed', 'false');
+    voice.setAttribute('aria-label', '음성으로 질문하기');
+    vLbl.textContent = '말하기';
+    if (filled) {
+      q.value = heard[current];
+      clearError();
+      q.focus();
+      say('말씀하신 내용을 입력창에 적었습니다. 보내기를 누르세요.');
+    } else say('음성 입력을 멈췄습니다.');
+  };
+  voice.addEventListener('click', () => {
+    if (listenT) return stopListen(false);
+    form.classList.add('is-listening');
+    voice.classList.add('is-on', 'is-lit');
+    if (!reduce.matches) voice.classList.add('is-flow');
+    voice.setAttribute('aria-pressed', 'true');
+    voice.setAttribute('aria-label', '듣는 중, 누르면 멈춥니다');
+    vLbl.textContent = '듣는 중';
+    say('듣고 있습니다. 질문을 말씀하세요.');
+    listenT = setTimeout(() => stopListen(true), 3400);
+  });
+
+  /* answers (no network: canned) */
+  const A = [
+    { k: ['3.10.5', '간편'], t: ['3.10.5 간편보험은 세 가지만 묻습니다. 3개월 안에 입원·수술·추가검사 소견을 받았는지, 10년 안에 입원이나 수술을 했는지, 5년 안에 암 등 6대 질병 진단을 받았는지입니다.', '셋 다 해당이 없으면 일반 심사 없이 가입할 수 있습니다.', '하나라도 해당되면 상품별 예외 질병표를 먼저 확인하세요. 보험료는 일반 상품보다 높습니다.'], s: [['간편심사보험 인수 기준표', 'PDF · 6쪽 · 2026년 11월판'], ['간편보험 상품설명서 공통 고지 항목', 'PDF · 4쪽']] },
+    { k: ['실손', '자기부담'], t: ['실손보험 자기부담금은 가입 시기에 따라 다릅니다.', '2021년 7월 이후 가입한 4세대는 급여 진료비의 20%, 비급여 진료비의 30%를 고객이 냅니다.', '통원 치료는 이 비율로 계산한 금액과 최소 공제금액 중 큰 쪽을 뺍니다.', '먼저 고객 증권에서 가입일을 확인하세요.'], s: [['실손의료보험 표준약관 제4조', 'PDF · 2026년 4월판'], ['보상 실무 안내서 3장 · 자기부담금 계산표', 'PDF · 12쪽']] },
+    { k: ['암 진단', '암진단', '진단비'], t: ['암 진단비는 보험금 청구서, 병명과 진단 코드가 적힌 진단서, 조직검사 결과지가 기본 서류입니다.', '청구 금액이 100만 원을 넘으면 신분증 사본과 통장 사본을 함께 냅니다.', '가족이 대신 청구하면 위임장과 가족관계증명서가 더 필요합니다.', '보상청구 메뉴에서 사진으로 올리면 접수 번호가 바로 나옵니다.'], s: [['보상청구 구비서류 안내 · 진단비 편', 'PDF · 3쪽'], ['암보험 약관 제12조 보험금 청구', 'PDF · 2026년 판']] },
+    { k: ['비밀번호'], t: ['전산 비밀번호는 로그인 화면의 비밀번호 찾기에서 휴대폰 본인인증을 하면 바로 다시 정할 수 있습니다.', '5번 틀려 잠겼다면 지점 총무에게 잠금 해제를 요청하세요.', '새 비밀번호는 영문, 숫자, 특수문자를 섞어 10자 이상으로 만듭니다.'], s: [['인트라넷 전산 매뉴얼 1.4 · 로그인과 계정', 'PDF · 5쪽'], ['보안 정책 안내 · 비밀번호 규칙', 'PDF · 2쪽']] },
+    { k: ['고지의무', '고지 의무'], t: ['고지의무를 어기면 회사는 안 날부터 1개월 안, 계약일부터 3년 안에 계약을 해지할 수 있습니다.', '다만 알리지 않은 사실과 사고 사이에 관계가 없으면 보험금은 지급됩니다.', '설계사가 고지를 막거나 대신 적으면 회사가 해지하지 못할 수 있으니, 청약서 질문은 고객이 직접 답하게 하세요.'], s: [['청약 안내서 2장 · 계약 전 알릴 의무', 'PDF · 8쪽'], ['보험업법 실무 해설 · 고지의무 편', 'PDF · 14쪽']] },
+    { k: ['치아'], t: ['치아보험 청구에는 보험금 청구서, 진료비 영수증, 진료비 세부내역서가 기본입니다.', '크라운이나 임플란트 같은 보철 치료는 치료 전후 엑스레이 사진이나 치과 소견서가 더 필요합니다.', '엑스레이는 병원에서 파일로 받아 그대로 올리면 됩니다. 치아 번호가 서류에 적혀 있는지 꼭 확인하세요.'], s: [['치아보험 약관 제9조 보험금 청구', 'PDF · 2026년 판'], ['보상청구 구비서류 안내 · 치아 편', 'PDF · 3쪽']] },
+    { k: ['전자서명', '서명'], t: ['전자서명이 넘어가지 않으면 먼저 인트라넷 앱을 최신 버전으로 업데이트하세요.', '고객 휴대폰에 팝업 차단이 켜져 있으면 서명 창이 열리지 않습니다.', '같은 청약을 두 기기에서 동시에 열어도 멈춥니다.', '그래도 안 되면 청약 번호를 적어 전산질문으로 남겨 주세요.'], s: [['전산 매뉴얼 3.2 · 전자청약과 서명', 'PDF · 7쪽'], ['자주 묻는 전산 오류 모음', 'PDF · 11월호']] }
+  ];
+  const D = {
+    ins: { t: ['질문과 가장 가까운 상품 자료 두 건을 찾았습니다.', '상품 이름과 고객의 가입 시기를 함께 적으면 더 정확하게 답할 수 있습니다.', '고객에게 안내하기 전에 아래 근거 자료의 원문을 꼭 확인하세요.'], s: [['상품 약관 모음 · 2026년 하반기', 'PDF · 목록'], ['판매 안내서 공통편', 'PDF · 22쪽']] },
+    claim: { t: ['보상청구는 보험금 청구서, 신분증 사본, 사고나 진료를 증명하는 서류가 기본입니다.', '청구 금액과 담보 종류에 따라 더 필요한 서류가 달라집니다.', '담보 이름을 함께 적어 다시 물으면 서류 목록을 정확하게 드립니다.'], s: [['보상청구 구비서류 안내 · 공통편', 'PDF · 4쪽'], ['보상 실무 안내서 1장 · 접수 절차', 'PDF · 9쪽']] },
+    it: { t: ['전산 문제는 화면 이름과 오류 문구를 함께 적으면 가장 빨리 해결됩니다.', '앱을 최신 버전으로 업데이트한 뒤 다시 로그인해 보세요.', '같은 문제가 계속되면 화면을 캡처해 전산질문으로 남겨 주세요.'], s: [['인트라넷 전산 매뉴얼 · 시작하기', 'PDF · 10쪽'], ['자주 묻는 전산 오류 모음', 'PDF · 11월호']] }
+  };
+  const find = (text, tab) => A.find(a => a.k.some(k => text.includes(k))) || D[tab];
+  const esc = (s) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clock = () => {
+    const n = new Date(); let h = n.getHours(); const m = String(n.getMinutes()).padStart(2, '0');
+    const ap = h < 12 ? '오전' : '오후'; h = h % 12 || 12; return `${ap} ${h}:${m}`;
+  };
+
+  const pane = $('#pane'), body = $('#pane-body'), send = $('#send');
+  let busy = false, last = null, seq = 0;
+  const ICON = {
+    doc: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+    refresh: '<svg class="ico-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+    copy: '<span class="copy-ico" aria-hidden="true"><svg class="i-copy" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg class="i-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'
+  };
+
+  const showLoading = () => {
+    body.setAttribute('aria-busy', 'true');
+    body.innerHTML = `<div class="loading"><div class="loading-row"><span class="spin" aria-hidden="true"></span>답변을 찾는 중</div><p class="loading-sub">약관, 안내서, 매뉴얼에서 관련 내용을 찾고 있어요.</p><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>`;
+    enter(body);
+    say('답변을 찾는 중입니다.');
+  };
+  const enter = (el) => { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); };
+
+  const render = (text, tab, again) => {
+    const a = find(text, tab);
+    const id = 'src-' + (++seq);
+    body.setAttribute('aria-busy', 'false');
+    body.innerHTML = `
+      <div class="ans-head"><span class="tag">${names[tab]}</span><span class="ans-time">${again ? '다시 확인한 답변' : '답변'} · ${clock()}</span></div>
+      <h3 class="ans-q">${esc(text)}</h3>
+      <p class="ans-text">${a.t.join(' ')}</p>
+      <p class="ans-note">회사 자료를 요약한 답변입니다. 계약별 약관이 우선합니다.</p>
+      <div class="src">
+        <button class="src-toggle" type="button" aria-expanded="false" aria-controls="${id}">${ICON.doc}근거 자료 <span class="cnt">${a.s.length}건</span>${ICON.chev}</button>
+        <div class="src-wrap" id="${id}"><div class="src-inner"><ul class="src-list">
+          ${a.s.map(s => `<li><span class="ico-box">${ICON.doc}</span><span><span class="doc-name">${s[0]}</span><span class="doc-meta">${s[1]}</span></span></li>`).join('')}
+        </ul></div></div>
+      </div>
+      <div class="ans-actions">
+        <button class="btn btn--quiet" type="button" data-act="again">${ICON.refresh}<span>다시 묻기</span></button>
+        <button class="btn btn--quiet" type="button" data-act="copy">${ICON.copy}<span class="lbl">답변 복사</span></button>
+      </div>`;
+    enter(body);
+    lightOnce(pane);
+    setTimeout(() => pane.classList.remove('is-lit'), 2400);
+    say('답변이 나왔습니다. ' + a.t[0]);
+    body._answer = a.t.join(' ');
+  };
+
+  const ask = (text, tab = current) => {
+    if (busy) return;
+    busy = true; last = { text, tab };
+    send.setAttribute('aria-busy', 'true');
+    showLoading();
+    if (matchMedia('(max-width: 1023px)').matches) pane.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+    setTimeout(() => { render(text, tab, false); busy = false; send.removeAttribute('aria-busy'); }, 1500);
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (listenT) stopListen(false);
+    const text = q.value.trim();
+    if (!text) {
+      const err = $('#q-err');
+      err.textContent = '질문 내용을 한 줄 이상 적어 주세요.';
+      err.hidden = false;
+      q.setAttribute('aria-invalid', 'true');
+      q.focus();
+      return;
+    }
+    clearError();
+    ask(text);
+  });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  /* chips and recent questions */
+  $$('.chip, .recent-item').forEach(b => b.addEventListener('click', () => {
+    const text = b.dataset.q || b.textContent.trim();
+    selectTab(b.dataset.tab);
+    q.value = text;
+    clearError();
+    if (b.classList.contains('recent-item')) $('#ask').scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+    ask(text, b.dataset.tab);
+  }));
+
+  /* answer actions: sources, ask again, copy */
+  body.addEventListener('click', (e) => {
+    const tg = e.target.closest('.src-toggle');
+    if (tg) {
+      const open = tg.getAttribute('aria-expanded') !== 'true';
+      tg.setAttribute('aria-expanded', String(open));
+      $('#' + tg.getAttribute('aria-controls')).classList.toggle('open', open);
+      return;
+    }
+    const act = e.target.closest('[data-act]');
+    if (!act || busy) return;
+    if (act.dataset.act === 'again' && last) {
+      busy = true;
+      act.setAttribute('aria-busy', 'true');
+      $('.ico-refresh', act).classList.add('is-spinning');
+      act.querySelector('span').textContent = '다시 찾는 중';
+      say('같은 질문으로 다시 찾는 중입니다.');
+      setTimeout(() => { render(last.text, last.tab, true); busy = false; }, 1500);
+    }
+    if (act.dataset.act === 'copy') {
+      const text = body._answer || '';
+      const done = () => {
+        act.classList.add('is-copied');
+        $('.lbl', act).textContent = '복사했습니다';
+        say('답변을 복사했습니다.');
+        clearTimeout(act._t);
+        act._t = setTimeout(() => { act.classList.remove('is-copied'); $('.lbl', act).textContent = '답변 복사'; }, 1800);
+      };
+      const fallback = () => {
+        const t = document.createElement('textarea');
+        t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        t.remove(); done();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    }
+  });
+})();
+</script>
+</body>
+</html>
