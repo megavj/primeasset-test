@@ -163,7 +163,7 @@
       const p = await sb.rpc('my_profile');
       if (version !== loadVersion) return;
       if (p.error) throw p.error;
-      if (!p.data?.[0]?.is_admin || p.data[0].status !== 'active') { gate('관리자만 볼 수 있습니다','현재 계정은 이 화면에 접근할 수 없습니다.'); return; }
+      if (!p.data?.[0]?.is_admin || p.data[0].status !== 'active') { gate('관리자만 볼 수 있습니다','현재 계정은 이 화면에 접근할 수 없습니다.',false,false,true); return; }
       const session = await sb.auth.getSession();
       const profile = await window.PA_SIGNUP.resolveProfile(sb,p.data[0],session.data?.session);
       if (version !== loadVersion) return;
@@ -182,13 +182,13 @@
     if (recheck) await remaining;
     else remaining.catch(e => { if (version === loadVersion) gate('관리 화면을 불러오지 못했습니다',errorText(e),true); });
   }
-  function gate(title, description, retry = false, signup = false) {
+  function gate(title, description, retry = false, signup = false, home = false) {
     if (askClient) { askClient.dispose(); askClient = null; }
     loadVersion++; ready = false; dirty = false; edited.clear(); S.profile = null;
     Object.assign(S,{grades:[],members:[],resources:[],trash:[],groups:[],branches:[],perms:new Set(),requests:[],requestError:null});
     document.getElementById('admin-feedback')?.replaceChildren();
     document.querySelectorAll('.admin-command,.adm-dialog,.adm-drawer').forEach(d => { if (d.open) d.close(); d.remove(); });
-    box.replaceChildren(el('section',{class:'adm-gate'},empty(title,description),el('div',{class:'adm-actions'},el('a',{class:'adm-button',href:signup ? '/members/#signup' : '/members/#login'},signup ? '가입 정보 입력' : '인트라넷 로그인'),retry ? button('다시 시도',boot,'primary') : null),window.PA_SIGNUP?.guide()));
+    box.replaceChildren(el('section',{class:'adm-gate'},empty(title,description),el('div',{class:'adm-actions'},el('a',{class:'adm-button',href:home ? '/members/#home' : signup ? '/members/#signup' : '/members/#login'},home ? '인트라넷으로' : signup ? '가입 정보 입력' : '인트라넷 로그인'),retry ? button('다시 시도',boot,'primary') : null),window.PA_SIGNUP?.guide()));
   }
   async function boot() {
     if (busy) return;
@@ -206,7 +206,7 @@
       const profile = await window.PA_SIGNUP.resolveProfile(sb,p.data?.[0],session.data.session);
       if (attempt !== loadVersion) return;
       if (!window.PA_SIGNUP.complete(profile)) { gate('가입 정보를 먼저 입력해 주세요','이름·휴대폰·소속 본부와 개인정보 동의를 입력한 뒤 이용해 주세요.',false,true); return; }
-      if (!profile?.is_admin || profile.status !== 'active') { gate('관리자만 볼 수 있습니다','현재 계정은 이 화면에 접근할 수 없습니다.'); return; }
+      if (!profile?.is_admin || profile.status !== 'active') { gate(profile?.status === 'pending' ? '가입 승인 대기 중' : '관리자만 볼 수 있습니다',profile?.status === 'pending' ? '가입 승인 후에도 관리자 권한이 있어야 이 화면을 볼 수 있습니다.' : '현재 계정은 이 화면에 접근할 수 없습니다.',false,false,true); return; }
       S.profile = profile;
       const hash = location.hash.slice(1).split('?')[0]; if (TABS[hash]) tab = hash; // #members?filter=… 처럼 화면 조건이 붙을 수 있음
       await load(false);

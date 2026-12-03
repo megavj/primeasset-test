@@ -34,10 +34,10 @@
     const rows = Array.isArray(stats.byCategory) ? stats.byCategory : [];
     return table(['분야', '질문 수'], rows.map(row => [row.category || '기타', count(row.count) + '회']), '질문하면 분야별 이용 기록이 쌓입니다.');
   }
-  function gate(root, title, description, retry) {
+  function gate(root, title, description, retry, destination = 'home') {
     root.removeAttribute('aria-busy');
     root.replaceChildren(card(title, note(description), el('div', { class: 'ask-account-actions' },
-      el('a', { class: 'g-btn g-btn--pri', href: '/members/#signup' }, '로그인·가입 정보 입력'), retry ? button('다시 확인', retry) : null)), signup.guide());
+      el('a', { class: 'g-btn g-btn--pri', href: '/members/#' + destination }, ({ home: '인트라넷으로', login: '로그인하기', signup: '가입 정보 입력' })[destination]), retry ? button('다시 확인', retry) : null)), signup.guide());
   }
   async function connect(root, admin, onChange) {
     const config = window.PA_AUTH || {};
@@ -69,7 +69,7 @@
     if (owner !== undefined && owner !== readOwner) invalidate();
     if (stale) { subscription.unsubscribe(); return null; }
     owner = readOwner;
-    if (!session) { subscription.unsubscribe(); gate(root, '로그인이 필요합니다', '설계사 인트라넷에 로그인하면 내 정보와 AI 질문 기록을 확인할 수 있습니다.'); return null; }
+    if (!session) { subscription.unsubscribe(); gate(root, '로그인이 필요합니다', '설계사 인트라넷에 로그인하면 내 정보와 AI 질문 기록을 확인할 수 있습니다.', null, 'login'); return null; }
     // 본부 목록은 회원 등급과 독립적이다. resolveProfile은 같은 목록 요청을 재사용한다.
     const profileRead = admin ? sb.rpc('my_profile') : signup.readProfile(sb, session);
     const [profileResponse] = await Promise.all([profileRead, signup.loadBranches(sb)]);
@@ -77,9 +77,9 @@
     if (profileResponse.error) throw new Error('회원 정보를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.');
     const profile = await signup.resolveProfile(sb, profileResponse.data && profileResponse.data[0], session);
     check();
-    if (!signup.complete(profile)) { subscription.unsubscribe(); gate(root, '가입 정보를 먼저 입력해 주세요', '이름·휴대폰·소속 본부와 개인정보 수집·이용 동의를 완료해야 가입 신청이 접수됩니다.'); return null; }
+    if (!signup.complete(profile)) { subscription.unsubscribe(); gate(root, '가입 정보를 먼저 입력해 주세요', '이름·휴대폰·소속 본부와 개인정보 수집·이용 동의를 완료해야 가입 신청이 접수됩니다.', null, 'signup'); return null; }
     if (admin && (profile.status !== 'active' || profile.is_admin !== true)) {
-      subscription.unsubscribe(); gate(root, '관리자만 볼 수 있습니다', 'AI 질문 전체 통계는 승인된 관리자 계정에서만 확인할 수 있습니다.'); return null;
+      subscription.unsubscribe(); gate(root, profile.status === 'pending' ? '가입 승인 대기 중' : '관리자만 볼 수 있습니다', 'AI 질문 전체 통계는 승인된 관리자 계정에서만 확인할 수 있습니다.'); return null;
     }
     document.body.classList.add('pa-logged');
     client = window.PA_ASK.create(sb, owner);

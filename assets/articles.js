@@ -38,7 +38,7 @@
         S.sb.auth.onAuthStateChange((ev, next) => {
           if (ev === 'INITIAL_SESSION') return;
           const uid = next && next.user ? next.user.id : null;
-          if (S.owner && uid !== S.owner) { S.epoch++; S.owner = null; S.profile = null; gate('로그인 정보가 바뀌었습니다', '다른 계정의 정보가 남지 않도록 화면을 비웠습니다.', el('button', { type: 'button', class: 'g-btn g-btn--pri', onclick: () => boot() }, '다시 열기')); }
+          if (S.owner && uid !== S.owner) { S.epoch++; S.owner = null; S.profile = null; S.prefOwner = undefined; S.quota = null; S.list = null; S.back = null; S.shown = null; lastY = 0; toastBox.textContent = ''; gate('로그인 정보가 바뀌었습니다', '다른 계정의 정보가 남지 않도록 화면을 비웠습니다.', el('button', { type: 'button', class: 'g-btn g-btn--pri', onclick: () => boot() }, '다시 열기')); }
         });
       }
       const { data: { session } } = await S.sb.auth.getSession();
@@ -58,13 +58,12 @@
       await route(epoch);
     } catch (e) { if (epoch === S.epoch) failed(e, '작성글모음을 불러오지 못했습니다'); }
   }
-  async function loadQuota() {
-    const q = await S.sb.rpc('art_my_quota'); if (q.error) throw q.error;
-    S.quota = (q.data || [])[0] || null; return S.quota;
-  }
-  async function route(epoch = S.epoch) {
+  async function route(epoch = ++S.epoch) {
     const id = routeId();
-    const q = await loadQuota(); if (epoch !== S.epoch) return;
+    const reply = await S.sb.rpc('art_my_quota');
+    if (epoch !== S.epoch) return;
+    if (reply.error) throw reply.error;
+    const q = S.quota = (reply.data || [])[0] || null;
     if (id) { if (S.view === 'list') S.back = { scroll: S.leftAt, shown: S.shown ? S.shown() : 0 }; return viewArticle(id, epoch); }
     if (!q || !q.allowed) return failed({ message: 'art_forbidden' });
     return listView(epoch);
@@ -74,7 +73,7 @@
   let lastY = 0;
   window.addEventListener('scroll', () => { if (S.view === 'list') lastY = window.scrollY; }, { passive: true });
   // 2026-11-24: #guide 는 [작성글 노하우] 서랍(articles-guide.js)이 맡는다 — 여기서는 화면을 다시 그리지 않는다(보던 목록·글 그대로).
-  window.addEventListener('hashchange', () => { if (location.hash === '#guide') return; S.leftAt = lastY; if (S.profile) route().catch(e => failed(e, '화면을 바꾸지 못했습니다')); });
+  window.addEventListener('hashchange', () => { if (location.hash === '#guide') return; S.leftAt = lastY; if (S.profile) { const epoch = ++S.epoch; route(epoch).catch(e => { if (epoch === S.epoch) failed(e, '화면을 바꾸지 못했습니다'); }); } });
 
   // 2026-11-17 UX: 문구를 짧게(하루 개수는 점 3개와 괄호로, '한국시간'은 뺌)
   const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 더 보관할 수 있어요 (하루 ${q.daily_limit}개)` : `오늘은 ${q.daily_limit}개를 모두 보관했어요. 자정이 지나면 다시 보관할 수 있어요.`;
@@ -87,11 +86,12 @@
 
   // ── 보관 ──
   async function claim(item, after) {
-    const q = S.quota;
+    const q = S.quota, epoch = S.epoch;
     if (q && q.remaining <= 0) { toast(quotaText(q), true); return; }
     if (!window.confirm(`이 글을 보관할까요?\n\n「${item.title}」\n\n보관하면 내 정보의 보관함으로 옮겨지고 다른 설계사 목록에서는 사라집니다.\n오늘 보관할 수 있는 수: ${q ? q.remaining : '?'}개 → ${q ? Math.max(0, q.remaining - 1) : '?'}개`)) return;
     try {
       const r = await S.sb.rpc('art_claim', { p_id: item.id });
+      if (epoch !== S.epoch) return;
       if (r.error) throw r.error;
       const x = (r.data || [])[0] || {};
       if (S.quota) { S.quota.remaining = x.remaining; S.quota.used = S.quota.daily_limit - x.remaining; }
@@ -100,6 +100,7 @@
       if (x.code === 'mine') { toast('이미 내 보관함에 있는 글입니다.'); after(true); return; }
       toast('방금 다른 설계사가 먼저 보관한 글입니다. 목록을 새로 고칩니다.', true); after('gone');
     } catch (e) {
+      if (epoch !== S.epoch) return;
       if (/art_forbidden|42501/.test(errCode(e))) return failed(e);
       toast('보관하지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.', true);
     }
@@ -116,6 +117,7 @@
   function loadPref() {
     if (S.prefOwner === S.owner) return;
     S.prefOwner = S.owner;
+    S.filter = { q: '', ins: '', ch: '', fresh: false };
     try { const v = JSON.parse(localStorage.getItem(prefKey()) || 'null'); if (v && typeof v === 'object') { S.filter.ins = typeof v.ins === 'string' ? v.ins : ''; S.filter.ch = typeof v.ch === 'string' ? v.ch : ''; } } catch (_) { /* 저장을 못 쓰는 브라우저에서는 기억하지 않음 */ }
   }
   function savePref() { try { localStorage.setItem(prefKey(), JSON.stringify({ ins: S.filter.ins, ch: S.filter.ch })); } catch (_) {} }

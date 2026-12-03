@@ -6,7 +6,7 @@
 // TASK31(gs1): 메인 '설계사 성장 시스템'(#tools) 적용(growth-sys.css·growth-sys.js·assets/img/growth/*.webp 새 자산). WebP 는 기존 STATIC 규칙(네트워크 우선)대로. 캐시 정책은 그대로.
 // TASK28(cw1): 메인 '왜'·편지·합류 적용(why.css·closing.css·closing.js 새 자산, home-layout.js 막대 동작). 캐시 정책은 그대로.
 // FIX-V2: 오프라인 화면의 개선된 보조 글자 대비를 기존 설치 사용자에게도 갱신. 캐시 정책은 유지.
-var VERSION = 'pa-static-v14-www';
+var VERSION = 'pa-static-v15-www'; // 2026-12-04 검수 37·62: 파일 버전 통일과 함께 옛 캐시 정리
 var OFFLINE_URL = '/offline.html';
 var STATIC = /\.(css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|ico|webmanifest)$/i;
 
@@ -42,13 +42,14 @@ self.addEventListener('fetch', function (event) {
   if (req.destination === 'document') return;                      // 그 밖의 문서(iframe 등) 통과(캐시 금지)
   if (!STATIC.test(url.pathname)) return;                           // 정적 자산 확장자만
   if (req.destination === '' && !/\.(webmanifest)$/i.test(url.pathname)) return; // 스크립트 fetch() 로 받는 자료(JSON 등)는 통과
-  event.respondWith(fetch(req).then(function (res) {
-    if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
-      var copy = res.clone();
-      caches.open(VERSION).then(function (cache) { cache.put(req, copy); });
-    }
-    return res;
-  }).catch(function () {
-    return caches.match(req).then(function (hit) { return hit || Response.error(); });
+  const result = fetch(req).then(function (res) {
+    const copy = res.ok && (res.type === 'basic' || res.type === 'default') ? res.clone() : null;
+    return { res, copy };
+  });
+  event.waitUntil(result.then(function ({ copy }) {
+    if (copy) return caches.open(VERSION).then(function (cache) { return cache.put(req, copy); });
+  }).catch(function () { /* 캐시가 차도 네트워크 응답은 그대로 전달한다. */ }));
+  event.respondWith(result.then(function ({ res }) { return res; }).catch(function () {
+    return caches.match(req, { cacheName: VERSION }).then(function (hit) { return hit || Response.error(); });
   }));
 });

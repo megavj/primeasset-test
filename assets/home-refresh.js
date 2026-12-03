@@ -27,9 +27,8 @@
     return s;
   };
 
-  let done = false;
-  function setup(shell) {
-    if (done) return; done = true;
+  function mount(shell) {
+    const cleanup = [];
     const form = shell.querySelector('.pa-ask-form');
     const q = shell.querySelector('#pa-q');
 
@@ -53,9 +52,10 @@
       const inner = h('div', { class: 'pa-latest-preview__in' });
       const preview = h('aside', { class: 'pa-latest-preview', 'aria-label': '글 미리보기', hidden: '' }, inner);
       wrap.append(preview);
-      let current = null;
+      let current = null, previewTimer;
       const select = (card, instant) => {
         if (!card || card === current || mobile.matches) return;
+        clearTimeout(previewTimer);
         current = card;
         list.querySelectorAll('.pa-latest-card').forEach(c => c.setAttribute('aria-current', String(c === card)));
         const fill = () => {
@@ -68,9 +68,11 @@
             h('a', { class: 'pa-latest-go', href: card.getAttribute('href') }, '글 열기 →'));
           inner.classList.remove('is-out');
         };
-        if (instant || reduce.matches) fill(); else { inner.classList.add('is-out'); setTimeout(fill, 160); }
+        if (instant || reduce.matches) fill(); else { inner.classList.add('is-out'); previewTimer = setTimeout(fill, 160); }
       };
       const decorate = () => {
+        clearTimeout(previewTimer);
+        inner.classList.remove('is-out');
         const cards = [...list.querySelectorAll('.pa-latest-card')];
         const withSummary = cards.some(c => c.dataset.summary);
         wrap.classList.toggle('has-preview', withSummary);
@@ -81,7 +83,7 @@
           c.parentElement.classList.add('is-arrived');
           if (i === 0 && !c.querySelector('.pa-latest-new')) c.querySelector('.pa-latest-title')?.append(h('span', { class: 'pa-latest-new', 'aria-hidden': 'true' }, 'NEW'));
           if (c.dataset.summary) {
-            c.after(h('div', { class: 'pa-latest-inline' }, h('div', {}, h('p', {}, c.dataset.summary), h('a', { href: c.getAttribute('href') }, '글 열기 →'))));
+            c.after(h('div', { class: 'pa-latest-inline', inert: '' }, h('div', {}, h('p', {}, c.dataset.summary), h('a', { href: c.getAttribute('href') }, '글 열기 →'))));
             c.setAttribute('aria-expanded', 'false');
           }
           c.addEventListener('mouseenter', () => select(c));
@@ -91,18 +93,26 @@
             if (!mobile.matches || !c.dataset.summary) return;
             e.preventDefault();
             const open = c.getAttribute('aria-expanded') === 'true';
-            list.querySelectorAll('.pa-latest-card[aria-expanded]').forEach(x => x.setAttribute('aria-expanded', 'false'));
-            c.setAttribute('aria-expanded', String(!open));
+            list.querySelectorAll('.pa-latest-card[aria-expanded]').forEach(x => {
+              const expanded = x === c && !open;
+              x.setAttribute('aria-expanded', String(expanded));
+              x.nextElementSibling.inert = !expanded;
+            });
           });
         });
-        if (withSummary) select(cards[0], true);
+        if (withSummary) select(cards.find(c => c.dataset.summary), true);
       };
-      new MutationObserver(decorate).observe(list, { childList: true });
+      const mo = new MutationObserver(decorate);
+      mo.observe(list, { childList: true });
+      const onMode = () => decorate();
+      mobile.addEventListener('change', onMode);
+      cleanup.push(() => { mo.disconnect(); mobile.removeEventListener('change', onMode); clearTimeout(previewTimer); });
       decorate();
     }
 
     // 들어올 때 움직임: 이번 접속 첫 홈 = 차례로, 그 뒤 = 조용히
-    if (reduce.matches) return;
+    const dispose = () => cleanup.forEach(fn => fn());
+    if (reduce.matches) return dispose;
     let seen = false;
     try { seen = sessionStorage.getItem('pa-home-seen') === '1'; sessionStorage.setItem('pa-home-seen', '1'); } catch (_) {}
     body.dataset.paMotion = seen ? 'quiet' : 'seq';
@@ -110,20 +120,14 @@
       ...shell.querySelectorAll('.pa-chat-examples button'), shell.querySelector('.pa-home-latest'), shell.querySelector('.pa-home-short')].filter(Boolean);
     order.forEach((n, i) => { n.classList.add('pa-rise'); n.style.setProperty('--pa-i', String(i)); });
     body.classList.add('pa-enter');
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    let frame, timer;
+    const reset = () => { body.classList.remove('pa-enter', 'pa-enter-go'); order.forEach(n => n.classList.remove('pa-rise')); };
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
       body.classList.add('pa-enter-go'); body.classList.remove('pa-enter');
-      setTimeout(() => { body.classList.remove('pa-enter-go'); order.forEach(n => n.classList.remove('pa-rise')); }, 1600);
-    }));
+      timer = setTimeout(reset, 1600);
+    }); });
+    cleanup.push(() => { cancelAnimationFrame(frame); clearTimeout(timer); reset(); });
+    return dispose;
   }
-
-  const find = () => {
-    const shell = document.querySelector('.pa-chat-shell');
-    if (shell && shell.querySelector('.pa-ask-form')) { setup(shell); return true; }
-    return false;
-  };
-  if (!find()) {
-    const mo = new MutationObserver(() => { if (find()) mo.disconnect(); });
-    mo.observe(document.body, { childList: true, subtree: true });
-    setTimeout(() => mo.disconnect(), 30000);
-  }
+  window.PA_HOME_REFRESH = Object.freeze({ mount });
 })();

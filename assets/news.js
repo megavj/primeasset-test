@@ -19,7 +19,7 @@
   function filterGroup(id, values, selected, change) {
     $(id).replaceChildren(...values.map(value => {
       const button = node('button', '', value); button.type = 'button'; button.setAttribute('aria-pressed', String(selected === value));
-      button.addEventListener('click', () => { change(value); filterGroup(id, values, value, change); }); return button;
+      button.addEventListener('click', () => { change(value); $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button))); }); return button;
     }));
   }
   function activateTab(name, focus) {
@@ -95,7 +95,7 @@
   }
   async function load() {
     if (loading) return;
-    const sequence = ++loadId; loading = true; failed = false; if ($('refresh-data')) $('refresh-data').disabled = true; $('retry-data').hidden = true; $('data-state').hidden = false; $('data-state').classList.remove('is-error'); setText('data-message', data ? '최신 자료를 다시 확인하는 중입니다.' : '뉴스와 업무 자료를 불러오는 중입니다.'); renderNews();
+    const sequence = ++loadId; loading = true; failed = false; if ($('refresh-data')) $('refresh-data').disabled = true; $('retry-data').hidden = true; $('data-state').hidden = false; $('data-state').classList.remove('is-error'); setText('data-message', data ? '최신 자료를 다시 확인하는 중입니다.' : '뉴스와 업무 자료를 불러오는 중입니다.'); renderNews(); renderInsurers(); renderExtras();
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch(API + '?format=json', { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal });
@@ -112,14 +112,14 @@
   function parseDate(raw, birth) {
     const value = text(raw).replace(/[^0-9]/g, ''); let year, month, day;
     if (value.length === 8) { year = +value.slice(0, 4); month = +value.slice(4, 6); day = +value.slice(6, 8); }
-    else if (value.length === 6) { const yy = +value.slice(0, 2); year = birth ? (yy <= new Date().getFullYear() % 100 ? 2000 : 1900) + yy : 2000 + yy; month = +value.slice(2, 4); day = +value.slice(4, 6); } else return null;
+    else if (birth && value.length === 6) { const yy = +value.slice(0, 2); year = (yy <= new Date().getFullYear() % 100 ? 2000 : 1900) + yy; month = +value.slice(2, 4); day = +value.slice(4, 6); } else return null;
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
     const date = new Date(year, month - 1, day); return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
   }
   $('age-form').addEventListener('submit', event => {
     event.preventDefault(); const birth = parseDate($('birth-date').value, true), ref = parseDate($('reference-date').value.trim() || todayYmd(), false);
     $('age-error').hidden = true; $('age-result').hidden = true; $('birth-date').removeAttribute('aria-invalid'); $('reference-date').removeAttribute('aria-invalid');
-    const invalid = !birth ? ['birth-date', '생년월일을 확인해 주세요. 예: 19800101 또는 800101'] : !ref ? ['reference-date', '기준일을 확인해 주세요. 예: ' + todayYmd()] : birth > ref ? ['birth-date', '생년월일은 기준일보다 이전이어야 합니다.'] : null;
+    const invalid = !birth ? ['birth-date', '생년월일을 확인해 주세요. 예: 19800101 또는 800101'] : !ref ? ['reference-date', '기준일은 연도를 포함한 8자리로 입력해 주세요. 예: ' + todayYmd()] : birth > ref ? ['birth-date', '생년월일은 기준일보다 이전이어야 합니다.'] : null;
     if (invalid) { setText('age-error', invalid[1]); $('age-error').hidden = false; $(invalid[0]).setAttribute('aria-invalid', 'true'); $(invalid[0]).focus(); return; }
     let age = ref.getFullYear() - birth.getFullYear(); const md = ref.getMonth() - birth.getMonth(), dd = ref.getDate() - birth.getDate(); if (md < 0 || (md === 0 && dd < 0)) age--;
     // 보험나이: 마지막 생일에서 6개월(달력 기준)이 지나면 만 나이 + 1
@@ -142,5 +142,5 @@
   $('news-search').addEventListener('input', renderNews); $('insurer-search').addEventListener('input', renderInsurers);
   $('view-toggle').addEventListener('click', () => { cardView = !cardView; $('view-toggle').setAttribute('aria-pressed', String(cardView)); setText('view-toggle', cardView ? '표형으로 보기' : '카드형으로 보기'); renderNews(); });
   mobile.addEventListener('change', renderNews); if ($('refresh-data')) $('refresh-data').addEventListener('click', load); $('retry-data').addEventListener('click', load);
-  $('reference-date').value = todayYmd();  renderInsurers(); recordVisit(); load();
+  $('reference-date').value = todayYmd();  recordVisit(); load();
 })();

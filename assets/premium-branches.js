@@ -59,6 +59,9 @@
         row.append(item);
         return row;
       }));
+      if (!branches.length) {
+        const empty = document.createElement('li'); empty.textContent = '공개된 본부가 없습니다.'; list.append(empty);
+      }
       count.textContent = String(branches.length);
       list.scrollTop = scrollTop;
       if (hadFocus && !panel.hidden) {

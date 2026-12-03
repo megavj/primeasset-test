@@ -17,16 +17,19 @@
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const BRANCH_KEY = 'pa_qp_branch_v1', FAV_KEY = 'pa_qp_portal_fav_v1';
   const TOKEN = /(\b0\d{1,3}-\d{3,4}-\d{4}(?:~\d+)?|\b1[5-9]\d{2}-\d{4}\b|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?:\/\/[^\s]+|www\.[^\s]+)/g;
-  let contactsCache = null, dlg = null, cacheUid = '', watching = false;
+  let contactsCache = null, dlg = null, activeUid = '', watching = false, authVersion = 0;
   // 2026-12-04 검수: 로그아웃하거나 다른 계정으로 바뀌면 열린 창을 닫고 받아 둔 연락망을 지운다
-  function forget() { contactsCache = null; cacheUid = ''; const d = dlg; dlg = null; if (d) d.remove(); }
+  function forget() { contactsCache = null; activeUid = ''; authVersion++; const d = dlg; dlg = null; if (d) { d.close(); d.remove(); } }
   async function watch(sb) {
+    const version = authVersion;
     let uid = '';
     try { const r = await sb.auth.getSession(); uid = (r.data && r.data.session && r.data.session.user && r.data.session.user.id) || ''; } catch (_) {}
-    if (cacheUid && uid !== cacheUid) forget();
+    if (version !== authVersion) return '';
+    if (activeUid && uid !== activeUid) forget();
+    activeUid = uid;
     if (!watching && sb.auth.onAuthStateChange) {
       watching = true;
-      sb.auth.onAuthStateChange((ev, s) => { const u = (s && s.user && s.user.id) || ''; if (!u || (cacheUid && u !== cacheUid)) forget(); });
+      sb.auth.onAuthStateChange((ev, s) => { const u = (s && s.user && s.user.id) || ''; if (ev !== 'INITIAL_SESSION' && (!u || u !== activeUid)) forget(); });
     }
     return uid;
   }
@@ -70,7 +73,7 @@
   }
 
   function shell(title, sub, hint) {
-    if (dlg) dlg.remove();
+    if (dlg) { dlg.close(); dlg.remove(); }
     const body = el('div', { class: 'pa-qp-body', tabindex: '-1' });
     const search = el('input', { class: 'pa-qp-search', type: 'search', placeholder: hint || '보험사 검색', 'aria-label': title + ' 검색', autocomplete: 'off' });
     const tabs = el('div', { class: 'pa-qp-tabs', role: 'tablist' }, ['전체', '손해', '생명'].map((t, i) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(i === 0), 'data-kind': t }, t === '전체' ? t : t + '보험')));
@@ -78,20 +81,33 @@
     const foot = el('div', { class: 'pa-qp-foot' });
     dlg = el('dialog', { class: 'pa-qp' + (hint ? '' : ' is-simple'), 'aria-label': title },
       el('header', { class: 'pa-qp-head' }, el('div', {}, el('h2', {}, title), sub ? el('p', {}, sub) : null),
-        el('button', { type: 'button', class: 'pa-qp-close', 'aria-label': '닫기', onclick: () => dlg.close() }, '✕')),
+        el('button', { type: 'button', class: 'pa-qp-close', 'aria-label': '닫기', onclick: () => me.close() }, '✕')),
       el('div', { class: 'pa-qp-bar' }, search, tabs, tools), body, foot);
     const me = dlg;
     dlg.addEventListener('close', () => { me.remove(); if (dlg === me) dlg = null; });
-    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('click', e => { if (e.target === me) me.close(); });
     document.body.append(dlg); dlg.showModal();
-    setTimeout(() => { if (!matchMedia('(max-width: 760px)').matches) search.focus(); }, 30);
-    let kind = '전체';
-    tabs.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      kind = b.dataset.kind; tabs.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', String(x === b))); dlg.dispatchEvent(new Event('redraw'));
+    setTimeout(() => { if (!matchMedia('(max-width: 760px)').matches) if (current()) search.focus(); }, 30);
+    const current = () => dlg === me && me.open && me.isConnected;
+    const buttons = [...tabs.querySelectorAll('button')];
+    buttons.forEach((b, i) => {
+      b.tabIndex = i ? -1 : 0;
+      b.setAttribute('aria-controls', 'pa-qp-tabpanel'); b.id = 'pa-qp-tab-' + i;
+      b.addEventListener('click', () => activate(i));
+      b.addEventListener('keydown', e => {
+        const next = { ArrowLeft: (i + 2) % 3, ArrowRight: (i + 1) % 3, Home: 0, End: 2 }[e.key];
+        if (next === undefined) return; e.preventDefault(); activate(next); buttons[next].focus();
+      });
     });
-    search.addEventListener('input', () => dlg.dispatchEvent(new Event('redraw')));
-    return { body, foot, tools, terms: () => search.value.trim().toLowerCase().split(/\s+/).filter(Boolean), kind: () => kind, on: f => dlg.addEventListener('redraw', f) };
+    body.id = 'pa-qp-tabpanel'; body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', buttons[0].id);
+    let kind = '전체';
+    function activate(i) {
+      kind = buttons[i].dataset.kind;
+      buttons.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+      body.setAttribute('aria-labelledby', buttons[i].id); me.dispatchEvent(new Event('redraw'));
+    }
+    search.addEventListener('input', () => me.dispatchEvent(new Event('redraw')));
+    return { body, foot, tools, current, terms: () => search.value.trim().toLowerCase().split(/\s+/).filter(Boolean), kind: () => kind, on: f => me.addEventListener('redraw', f) };
   }
 
   async function openContacts(sb, profile) {
@@ -99,16 +115,19 @@
     if (!uid) return;
     const ui = shell('손생보 연락망', '번호를 누르면 전화, 팩스·메일은 복사', '보험사·본부·이름 검색');
     const def = String((profile && profile.branch) || '').match(/\d{3}/);
-    let branch = read(BRANCH_KEY, def ? def[0] : '');
+    const branchKey = BRANCH_KEY + ':' + uid;
+    let branch = read(branchKey, def ? def[0] : '');
     const bInput = el('input', { class: 'pa-qp-branch', inputmode: 'numeric', maxlength: '3', placeholder: '내 본부', value: branch, 'aria-label': '내 본부 번호' });
-    bInput.addEventListener('input', () => { branch = bInput.value.replace(/\D/g, '').slice(0, 3); write(BRANCH_KEY, branch); draw(); });
+    bInput.addEventListener('input', () => { branch = bInput.value.replace(/\D/g, '').slice(0, 3); write(branchKey, branch); if (doc) draw(); });
     ui.tools.append(el('label', { class: 'pa-qp-branch-wrap' }, '내 본부', bInput));
     ui.body.append(el('p', { class: 'pa-qp-note' }, '연락망을 불러오는 중…'));
     let doc = contactsCache;
     if (!doc) {
-      const { data, error } = await sb.rpc('my_shared_doc', { p_key: 'contacts' });
+      let data, error;
+      try { ({ data, error } = await sb.rpc('my_shared_doc', { p_key: 'contacts' })); } catch (e) { error = e; }
+      if (!ui.current()) return;
       if (error || !data) { ui.body.replaceChildren(el('p', { class: 'pa-qp-note' }, '연락망을 불러오지 못했습니다. 다시 로그인한 뒤 열어 주세요.')); return; }
-      doc = contactsCache = data; cacheUid = uid;
+      doc = contactsCache = data;
     }
     function draw() {
       const terms = ui.terms(), k = ui.kind();
@@ -123,24 +142,30 @@
     ui.foot.append(el('span', {}, '기준일 ' + doc.asof),
       doc.has_file ? el('button', { type: 'button', class: 'pa-qp-dl', onclick: async e => {
         const btn = e.currentTarget; btn.disabled = true;
-        const { data, error } = await sb.rpc('my_shared_file', { p_key: 'contacts' });
+        let data, error;
+        try { ({ data, error } = await sb.rpc('my_shared_file', { p_key: 'contacts' })); } catch (e) { error = e; }
+        if (!ui.current()) return;
         btn.disabled = false;
         if (error || !data) return toast('내려받지 못했습니다.');
         const bin = Uint8Array.from(atob(data.b64), c => c.charCodeAt(0));
         const a = el('a', { href: URL.createObjectURL(new Blob([bin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: data.name });
-        document.body.append(a); a.click(); a.remove();
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       } }, '원본 엑셀 내려받기') : null);
   }
 
-  function openPortals() {
+  async function openPortals(sb) {
+    const uid = await watch(sb);
+    if (!uid) return;
+    const favKey = FAV_KEY + ':' + uid;
     const ui = shell('원수사 전산접속', '누르면 새 탭으로 열림 · ☆로 맨 위 고정');
-    let fav = read(FAV_KEY, []);
+    const saved = read(favKey, []);
+    let fav = Array.isArray(saved) ? saved : [];
     const all = window.PA_PORTALS || [];
     const btn = p => el('div', { class: 'pa-qp-portal' + (fav.includes(p.name) ? ' is-fav' : '') },
       el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', title: p.url },
         el('span', { class: 'pa-qp-pname' }, p.name), el('span', { class: 'pa-qp-pkind' }, p.kind)),
       el('button', { type: 'button', class: 'pa-qp-star', 'aria-label': p.name + (fav.includes(p.name) ? ' 고정 해제' : ' 맨 위 고정'), 'aria-pressed': String(fav.includes(p.name)),
-        onclick: () => { fav = fav.includes(p.name) ? fav.filter(n => n !== p.name) : [...fav, p.name]; write(FAV_KEY, fav); draw(); } }, fav.includes(p.name) ? '★' : '☆'));
+        onclick: () => { fav = fav.includes(p.name) ? fav.filter(n => n !== p.name) : [...fav, p.name]; write(favKey, fav); draw(); } }, fav.includes(p.name) ? '★' : '☆'));
     function draw() {
       const terms = ui.terms(), k = ui.kind();
       const list = all.filter(p => (k === '전체' || p.kind === k) && terms.every(t => p.name.toLowerCase().includes(t)));

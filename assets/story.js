@@ -9,10 +9,10 @@
     try {
       for (var i = 0; i < localStorage.length; i += 1) {
         var key = localStorage.key(i);
-        if (!/^sb-[a-z0-9]+-auth-token$/.test(key)) continue;
+        if (key !== 'sb-ztypllzgjivutzorhayz-auth-token') continue;
         var value;
         try { value = JSON.parse(localStorage.getItem(key) || 'null'); } catch (error) { continue; }
-        if (value && value.access_token && (!value.expires_at || value.expires_at * 1000 > Date.now() - 86400000)) return true;
+        if (value && value.access_token && Number.isFinite(value.expires_at) && value.expires_at * 1000 > Date.now()) return true;
       }
     } catch (error) { /* Private mode/storage denied: the public page remains usable. */ }
     return false;

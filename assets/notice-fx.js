@@ -67,7 +67,8 @@
     const sp = special(item);
     line.dataset.special = String(sp);
     clearTimeout(line._calm); line._calm = setTimeout(() => line.classList.add("is-calm"), CALM_MS);
-    run(line, cv, sp ? fx : null);
+    const stop = run(line, cv, sp ? fx : null);
+    return () => { clearTimeout(line._calm); stop(); line.classList.remove('is-hit', 'is-calm'); };
   }
 
   function run(line, cv, fx) {
@@ -135,20 +136,22 @@
     }
     // 평소(장식 없음)에는 폭죽 조각이 다 사라지면 그리기를 멈춘다
     function go() { if (!raf && shown && !document.hidden && (fx || parts.length)) raf = requestAnimationFrame(frame); }
-    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; io && io.disconnect(); removeEventListener("resize", size); document.removeEventListener("visibilitychange", go); }
+    function stop() { if (raf) cancelAnimationFrame(raf); cancelAnimationFrame(init); raf = 0; shown = false; io && io.disconnect(); removeEventListener("resize", size); document.removeEventListener("visibilitychange", go); line.removeEventListener("click", hit); }
     const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => { shown = es.some((e) => e.isIntersecting); go(); }) : null;
     io && io.observe(line);
     addEventListener("resize", size);
     document.addEventListener("visibilitychange", go);
-    line.addEventListener("click", (e) => {
+    function hit(e) {
       const r = cv.getBoundingClientRect();
       burst(e.clientX - r.left, e.clientY - r.top, 70);
       line.classList.remove("is-hit"); void line.offsetWidth; line.classList.add("is-hit");
       line.classList.remove("is-calm"); clearTimeout(line._calm); line._calm = setTimeout(() => line.classList.add("is-calm"), CALM_MS);
       go();
-    });
+    }
+    line.addEventListener("click", hit);
     // 줄이 화면에 붙은 뒤 크기를 잰다(처음 등장 때 양 끝에서 한 번 터짐)
-    requestAnimationFrame(() => { size(); cs = colors(); if (fx) { burst(18, H * .6, 30); burst(W - 18, H * .6, 30); } go(); });
+    const init = requestAnimationFrame(() => { size(); cs = colors(); if (fx) { burst(18, H * .6, 30); burst(W - 18, H * .6, 30); } go(); });
+    return stop;
   }
 
   window.PANoticeFx = { render, look };

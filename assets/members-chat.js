@@ -32,8 +32,15 @@
       const saved = read(pinKey, []);
       let pins = [...new Set((Array.isArray(saved) ? saved : []).filter(k => typeof k === 'string'))];
       // 같은 계정별 저장 위치를 그대로 사용합니다. 옛 page:product·사라진 메뉴 키도 임의로 지우지 않습니다.
-      const savedLabels = read(labelKey, {});
-      const labels = savedLabels && typeof savedLabels === 'object' && !Array.isArray(savedLabels) ? savedLabels : {};
+      let labels;
+      function loadLabels() {
+        const saved = read(labelKey, {});
+        const entries = saved && typeof saved === 'object' && !Array.isArray(saved) ? Object.entries(saved) : [];
+        const clean = entries.filter(([key, value]) => pins.includes(key) && typeof value?.title === 'string').map(([key, value]) => [key, { title: mask(value.title) }]);
+        labels = Object.assign(Object.create(null), Object.fromEntries(clean));
+        if (JSON.stringify(entries) !== JSON.stringify(clean)) write(labelKey, labels);
+      }
+      loadLabels();
       let alive = true, drawer = false, collapsed = read(collapseKey, false) === true, historyEpoch = 0, menuTrigger = null, menuItem = null;
       let menuAnchorTop = 0;
       let recent = [], posts = [];
@@ -47,8 +54,9 @@
       function togglePin(item) {
         const was = pins.includes(item.key);
         pins = was ? pins.filter(k => k !== item.key) : [...pins, item.key];
-        if (!was && item.type !== 'tool') labels[item.key] = { title: item.title };
-        const persisted = write(pinKey, pins); write(labelKey, labels);
+        if (was) delete labels[item.key];
+        else if (item.type !== 'tool') labels[item.key] = { title: mask(item.title) };
+        write(labelKey, labels); const persisted = write(pinKey, pins);
         const originKey = item.key;
         closeMenu(); drawPins(); drawTools();
         announce.textContent = item.title + (was ? ' 고정을 해제했습니다.' : ' 상단에 고정했습니다.') + (persisted ? '' : ' 저장 공간을 사용할 수 없어 이번 화면에서만 유지됩니다.');
@@ -100,7 +108,7 @@
       // 2026-11-12 이사님 승인: 빠른 확인 창 두 개(손생보 연락망 · 원수사 전산접속)
       const quickActions = [
         { label: '손생보 연락망', glyph: 'phone', open: () => window.PA_QUICK.openContacts(sb, profile) },
-        { label: '원수사 전산접속', glyph: 'portal', open: () => window.PA_QUICK.openPortals() }
+        { label: '원수사 전산접속', glyph: 'portal', open: () => window.PA_QUICK.openPortals(sb) }
       ];
       const quickBtn = ({ label, glyph, open }) => el('div', { class: 'pa-side-row' },
         el('button', { type: 'button', class: 'pa-side-link', onclick: () => {
@@ -173,7 +181,7 @@
       const onPageShow = event => { if (event.persisted) loadLatest(); };
       const searchEmpty = el('p', { class: 'pa-side-note pa-side-searchempty', role: 'status', hidden: '' }, '맞는 도구·자료·질문이 없습니다.');
       const postSection = section('news', '최근 등록 보험자료', postBody, el('a', { class: 'pa-side-all', href: '/qa/' }, '전체 보기'));
-      const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '전체 내역'));
+      const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '최근 질문 10개'));
       const newChat = el('button', { type: 'button', class: 'pa-side-new', onclick: () => {
         if (ask.resetChat()) { if (isMobile()) setDrawer(false); }
         else announce.textContent = '답변을 확인한 뒤 새 대화를 시작해 주세요.';
@@ -196,24 +204,39 @@
       const newsLabel = el('span', { class: 'pa-home-news-label' }, '새 소식');
       const newsText = el('span', { class: 'pa-home-news-text' }), newsDate = el('time', { class: 'pa-home-news-date' });
       const newsLine = el('p', { class: 'pa-home-news', role: 'note', hidden: '' }, newsLabel, newsText, newsDate);
-      (async () => {
+      let noticeRow, noticeTimer, noticeKey, noticeFxDispose, refreshDispose;
+      async function loadNotice() {
         try {
-          let res = await sb.from('site_notice').select('text,updated_at,until,auto_on,auto_kinds').eq('id', 1).maybeSingle();
-          if (res.error) res = await sb.from('site_notice').select('text,updated_at').eq('id', 1).maybeSingle();
-          const row = res.data || {};
-          const N = window.PANotice;
-          const item = N ? N.current(row) : (String(row.text || '').trim() ? { source: 'manual', label: '새 소식', text: String(row.text).trim(), date: row.updated_at } : null);
-          if (!alive || !item) return;
+          const res = await sb.from('site_notice').select('text,updated_at,until,auto_on,auto_kinds').eq('id', 1).maybeSingle();
+          if (!alive || res.error || !res.data) return;
+          noticeRow = res.data;
+          renderNotice();
+        } catch (_) { /* 설정을 확인하지 못했으면 새 소식을 띄우지 않는다 */ }
+      }
+      function renderNotice() {
+        clearTimeout(noticeTimer);
+        if (!alive || !noticeRow) return;
+        const now = Date.now(), day = 86400000, offset = 9 * 3600000;
+        const midnight = (Math.floor((now + offset) / day) + 1) * day - offset;
+        const until = Date.parse(noticeRow.until);
+        noticeTimer = setTimeout(renderNotice, Math.min(midnight, until > now ? until : Infinity) - now);
+        const N = window.PANotice;
+        const manual = String(noticeRow.text || '').trim();
+        const item = N ? N.current(noticeRow, new Date(now)) : manual && (!noticeRow.until || until > now) ? { source: 'manual', label: '새 소식', text: manual, date: noticeRow.updated_at } : null;
+        const key = JSON.stringify(item);
+        if (key === noticeKey) return;
+        noticeKey = key; noticeFxDispose?.(); noticeFxDispose = null;
+        if (!item) { newsLine.hidden = true; newsLine.replaceChildren(); return; }
           const d = new Date(item.date), hasDate = item.source === 'manual' && !isNaN(d);
           if (hasDate) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
           newsLine.hidden = false;   // 크기를 잴 수 있게 먼저 보이고 꾸민다
-          if (window.PANoticeFx) { try { window.PANoticeFx.render(newsLine, item, hasDate ? newsDate : null); return; } catch (_) { /* 꾸미기 실패 시 아래 기본 줄 */ } }
-          newsLine.replaceChildren(newsLabel, newsText, newsDate);
+          if (window.PANoticeFx) { try { noticeFxDispose = window.PANoticeFx.render(newsLine, item, hasDate ? newsDate : null); return; } catch (_) { /* 꾸미기 실패 시 아래 기본 줄 */ } }
+          newsLine.replaceChildren(newsLabel, newsText, ...(hasDate ? [newsDate] : []));
           newsLabel.textContent = item.label;
           newsText.textContent = item.text;
           newsLine.dataset.source = item.source;
-        } catch (_) { /* 새 소식은 선택 항목이라 실패해도 화면을 막지 않는다 */ }
-      })();
+      }
+      const onVisible = () => { if (!document.hidden) renderNotice(); };
       const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
       ask.node.prepend(newsLine);   // 질문 상자와 같은 폭·왼쪽 선에 맞춤
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
@@ -302,6 +325,9 @@
         drawTools();
         if (postsLoaded) drawPosts();
         if (historyLoaded) drawHistory();
+        syncSearchEmpty();
+      }
+      function syncSearchEmpty() {
         const terms = searchTerms();
         const any = !terms.length || !toolsSection.hidden || !postSection.hidden || !historySection.hidden;
         searchEmpty.hidden = any;
@@ -332,7 +358,7 @@
           const rows = Array.isArray(response.stats?.recent) ? response.stats.recent : [];
           recent = rows.filter(item => item && (!item.userId || item.userId === owner)).slice(0, 10);
           ask.setRecentHistory(recent);
-          drawHistory();
+          drawHistory(); syncSearchEmpty();
           drawPins();
         } catch (error) {
           if (!alive || generation !== historyEpoch) return;
@@ -347,7 +373,7 @@
           if (response.error) throw response.error;
           if (!alive) return;
           posts = (response.data || []).filter(x => x.slug && x.question).sort((a,b) => (Date.parse(b.meta?.datePublished || b.meta?.date) || 0) - (Date.parse(a.meta?.datePublished || a.meta?.date) || 0));
-          drawPosts();
+          drawPosts(); syncSearchEmpty();
           drawPins();
         } catch (_) {
           if (alive) postBody.replaceChildren(el('p', { class: 'pa-side-note' }, '보험자료를 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: loadPosts }, '다시 시도'));
@@ -383,7 +409,11 @@
         scroll.scrollTop = target.offsetTop - scroll.offsetTop; target.querySelector('h2').focus({ preventScroll: true });
       };
       const onStorage = e => {
-        if (e.key === pinKey) { const value = read(pinKey, []); if (Array.isArray(value)) { pins = [...new Set(value.filter(k => typeof k === 'string'))]; drawPins(); drawTools(); } }
+        if (e.key === pinKey || e.key === labelKey || e.key === null) {
+          const value = read(pinKey, []);
+          pins = [...new Set((Array.isArray(value) ? value : []).filter(k => typeof k === 'string'))];
+          loadLabels(); drawPins(); drawTools();
+        }
       };
       let observer;
       drawTools(); drawPins();
@@ -399,10 +429,14 @@
           sidebar.querySelector('.pa-side-scroll').addEventListener('scroll', onScroll);
           observer = new ResizeObserver(onResize); observer.observe(document.querySelector('.g-nav'));
           window.addEventListener('pageshow', onPageShow);
+          window.addEventListener('focus', onVisible); document.addEventListener('visibilitychange', onVisible);
+          refreshDispose = window.PA_HOME_REFRESH?.mount(node); loadNotice();
           onResize(); loadPosts(); refreshHistory(); loadLatest();
         },
         dispose() {
           alive = false; historyEpoch++; api.dispose(); observer?.disconnect();
+          clearTimeout(noticeTimer); noticeFxDispose?.(); refreshDispose?.();
+          window.removeEventListener('focus', onVisible); document.removeEventListener('visibilitychange', onVisible);
           document.removeEventListener('DOMContentLoaded', addMobileMenuActions);
           mobileMenuActions.forEach(button => button.remove());
           document.body.classList.remove('pa-chat-layout');

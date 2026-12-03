@@ -52,7 +52,7 @@
     var num = a.getAttribute('href').slice(4);
     var w0 = 0, timer = 0;
     a.classList.add('tc-tel'); if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
-    a.innerHTML = '<span class="tc-tel__a">' + a.innerHTML + '</span><span class="tc-tel__b" aria-hidden="true">' + num + ' <span class="tc-tel__ok">복사됨</span></span>';
+    a.innerHTML = '<span class="tc-tel__a">' + a.innerHTML + '</span><span class="tc-tel__b" aria-hidden="true">' + num + ' <span class="tc-tel__ok"></span></span>';
     function close() {
       a.classList.remove('is-open'); a.style.width = w0 + 'px';
       setTimeout(function () { if (!a.classList.contains('is-open')) a.style.width = ''; }, 450);
@@ -67,10 +67,17 @@
       a.style.width = Math.max(w0, need) + 'px';
       a.classList.add('is-open');
       var ok = a.querySelector('.tc-tel__ok');
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(function () { ok.textContent = '복사됨'; }, function () { ok.textContent = ''; });
-      else ok.textContent = '';
-      var live = document.getElementById('pa-nav-status');
-      if (live) { live.hidden = false; live.textContent = '전화번호 ' + num + (ok.textContent ? ' 복사됨' : ''); setTimeout(function () { live.textContent = ''; live.hidden = true; }, 3000); }
+      ok.textContent = '';
+      var announce = function (copied) {
+        ok.textContent = copied ? '복사됨' : '';
+        var live = document.getElementById('pa-nav-status');
+        if (live) {
+          live.hidden = false; live.textContent = '전화번호 ' + num + (copied ? ' 복사됨' : ' 복사하지 못했습니다.');
+          clearTimeout(live._telTimer); live._telTimer = setTimeout(function () { live.textContent = ''; live.hidden = true; }, 3000);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(function () { announce(true); }, function () { announce(false); });
+      else announce(false);
       clearTimeout(timer); timer = setTimeout(close, 6000);
     });
   });

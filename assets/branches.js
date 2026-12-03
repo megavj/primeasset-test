@@ -70,10 +70,7 @@
           { headers: { apikey: C.anonKey, Authorization: "Bearer " + C.anonKey }, credentials: "omit", signal: ctl ? ctl.signal : undefined });
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data) && data.length) {
-            const list = normalize(data);
-            if (list.length) publish(list);
-          }
+          if (Array.isArray(data)) publish(normalize(data));
         }
       } catch (e) { /* 기본 목록 유지 */ }
       finally { clearTimeout(timer); }

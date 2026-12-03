@@ -363,7 +363,7 @@
     ];
     // 중복 메뉴 행은 첫 항목 한 번만 표시하고, 기존 즐겨찾기 키는 보존합니다.
     const seen = new Set(), seenKeys = new Set();
-    const tools = catalog.filter(r => { const identity = r.name || r.key; if (seen.has(identity) || seenKeys.has(r.key)) return false; seen.add(identity); seenKeys.add(r.key); return true; });
+    const tools = catalog.map(r => pending && r.key === "site:0" ? { ...r, unlocked: false, url: null } : r).filter(r => { const identity = r.name || r.key; if (seen.has(identity) || seenKeys.has(r.key)) return false; seen.add(identity); seenKeys.add(r.key); return true; });
     const available = r => r.unlocked && r.url;
     const works = [...new Set(tools.map(r => r.work))]; // DB 묶음 순서(고정 바로가기 묶음이 없으면 맨 뒤)
     const tile = r => el("article", { class: "pa-work-card" + (!r.unlocked ? " is-locked" : ""), "data-resource-key": r.key },

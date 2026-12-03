@@ -67,7 +67,7 @@ function elbow(x1,y1,sx,y2,x2){
 var _aid=0,ANODES={};
 function aRender(n,parent){
   var id='a'+(_aid++),dir=n.dir,s='';ANODES[id]=n;
-  s+='<g class="nd k'+n.k+'" data-id="'+id+'" tabindex="0" role="link" aria-label="'+esc(n.t.replace(/\n/g,' '))+'">';
+  s+='<g class="nd k'+n.k+'" data-id="'+id+'"'+(n.parts?'':' tabindex="0" role="link" aria-label="'+esc(n.t.replace(/\n/g,' '))+'"')+'>';
   if(parent){
     var gap=parent.k==='t'?AT.GAP.txt:AT.GAP.pill;
     var sx=dir==='R'?parent.x1+gap*.55:parent.x0-gap*.55;
@@ -80,7 +80,7 @@ function aRender(n,parent){
     var ax=dir==='R'?n.x0+2:n.x1-2,anchor=dir==='R'?'start':'end';
     s+='<rect class="hit" x="'+n.x0+'" y="'+(n.cy-n.h/2)+'" width="'+n.w+'" height="'+n.h+'"/>';
     s+='<text class="tx" x="'+ax+'" y="'+(n.cy-(n.lines.length-1)*AT.ROW/2+n.fs*.36)+'" text-anchor="'+anchor+'" font-size="'+n.fs+'">';
-    if(n.parts){s+='<tspan x="'+ax+'">'+n.parts.map(function(pt){return pt[1]?'<tspan class="part" data-u="'+esc(pt[1])+'">'+esc(pt[0])+'</tspan>':esc(pt[0]);}).join('')+'</tspan>';}
+    if(n.parts){s+='<tspan x="'+ax+'">'+n.parts.map(function(pt){return pt[1]?'<a class="part" href="'+esc(pageUrl(pt[1]))+'" tabindex="0"><tspan>'+esc(pt[0])+'</tspan></a>':esc(pt[0]);}).join('')+'</tspan>';}
     else n.lines.forEach(function(l,i){s+='<tspan x="'+ax+'"'+(i?' dy="'+AT.ROW+'"':'')+'>'+esc(l)+'</tspan>';});
     s+='</text>';
   } else {
@@ -179,17 +179,17 @@ function wireAtlas(){
   svg.addEventListener('pointermove',function(e){if(!dragging)return;var r=svg.getBoundingClientRect(),dx=(e.clientX-sx)/r.width*vb[2],dy=(e.clientY-sy)/r.height*vb[3];if(!moved&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>4){moved=true;svg.setPointerCapture(e.pointerId);}vb[0]=clamp(vb[0]-dx,0,base[2]-vb[2]);vb[1]=clamp(vb[1]-dy,0,base[3]-vb[3]);sx=e.clientX;sy=e.clientY;apply();});
   svg.addEventListener('pointerup',function(){dragging=false;});
   svg.addEventListener('click',function(e){
-    if(moved){moved=false;return;}
+    if(moved){moved=false;e.preventDefault();return;}
     if(e.target.closest('.center')){openPal();return;}
-    var part=e.target.closest('.part');if(part){goPage(part.getAttribute('data-u'));return;}
+    if(e.target.closest('.part'))return; // SVG 링크의 클릭·Enter·새 탭 동작을 브라우저에 맡긴다.
     var nd=e.target.closest('.nd');if(!nd)return;var n=ANODES[nd.getAttribute('data-id')];if(n&&n.u)goPage(n.u);
   });
-  svg.addEventListener('keydown',function(e){if(e.key!=='Enter'&&e.key!==' ')return;var nd=e.target.closest('.nd');if(nd){e.preventDefault();var n=ANODES[nd.getAttribute('data-id')];if(n&&n.u)goPage(n.u);}else if(e.target.closest('.center')){e.preventDefault();openPal();}});
+  svg.addEventListener('keydown',function(e){if(e.key!=='Enter'&&e.key!==' '||e.target.closest('.part'))return;var nd=e.target.closest('.nd');if(nd){e.preventDefault();var n=ANODES[nd.getAttribute('data-id')];if(n&&n.u)goPage(n.u);}else if(e.target.closest('.center')){e.preventDefault();openPal();}});
 }
 
 /* ================= VIEWS ================= */
 function categoryCards(){return CATS.map(function(c){return '<a class="category-card glass" href="'+WIKI.base+'categories/'+c.id+'/"><span class="eyebrow">'+GROUP_KO[c.g]+'</span><h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'</p><span class="card-link">살펴보기 <span aria-hidden="true">↗</span></span></a>';}).join('');}
-function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">PRIME ASSET · INSURANCE WIKI</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p><button class="btn" data-pal>궁금한 내용 찾기 <span aria-hidden="true">↗</span></button></div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">KNOWLEDGE ATLAS</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" data-z="out" aria-label="축소">−</button><button class="ztool" data-z="reset">맞춤</button><button class="ztool" data-z="in" aria-label="확대">+</button></div></div><div class="atlas-frame">'+buildAtlas()+'</div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">EXPLORE THE BASICS</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">MEMBERS ONLY</span><h2>경험이 쌓이는 설계사 라운지</h2><p>실전 화법 · 상품 비교 · 시책 · 고객관리 원문</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
+function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">PRIME ASSET · INSURANCE WIKI</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p><button class="btn" data-pal>궁금한 내용 찾기 <span aria-hidden="true">↗</span></button></div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">KNOWLEDGE ATLAS</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" data-z="out" aria-label="축소">−</button><button class="ztool" data-z="reset">맞춤</button><button class="ztool" data-z="in" aria-label="확대">+</button></div></div><div class="atlas-frame">'+buildAtlas()+'</div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">EXPLORE THE BASICS</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">MEMBERS ONLY</span><h2>경험이 쌓이는 설계사 라운지</h2><p>승인된 설계사는 실전 화법 원문을 볼 수 있습니다.</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
 function viewSales(){
   var rail=STEPS.map(function(s){return '<a href="#sales" data-target="step-'+s.n+'" data-rail="'+s.n+'"><span class="d">'+s.n+'</span>'+s.short+'</a>';}).join('');
   var steps=STEPS.map(function(s){
@@ -265,7 +265,7 @@ function render(){
   else if(h==='glossary'){app.innerHTML=viewGlossary();wireGloss();navKey='glossary';}
   else if(false){
   } else {app.innerHTML=viewHome();wireHome();}
-  document.querySelectorAll('#nav a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-r')===navKey);});
+  document.querySelectorAll('#nav a').forEach(function(a){var on=a.dataset.r===navKey;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   updateAuthBtn();wireReveal();
   if(pendingTarget){var t=document.getElementById(pendingTarget);pendingTarget=null;if(t){setTimeout(function(){t.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'start'});},40);return;}}
   window.scrollTo(0,0);
@@ -308,7 +308,10 @@ function markStep(n){
 function wireGloss(){
   var q=document.getElementById('gq');if(!q)return;
   if(q.dataset.wikiBound)return;q.dataset.wikiBound='1';
-  q.addEventListener('input',function(){var v=q.value.trim();document.querySelectorAll('.gitem').forEach(function(it){it.hidden=v&&!match(it.getAttribute('data-s'),v);});});
+  var status=document.createElement('p');status.setAttribute('role','status');status.className='pal-empty';
+  q.parentNode.after(status);
+  function filter(){var v=q.value.trim(), count=0;document.querySelectorAll('.gitem').forEach(function(it){it.hidden=!!v&&!match(it.getAttribute('data-s'),v);if(!it.hidden)count++;});status.textContent=count?'용어 '+count+'개':'맞는 용어가 없습니다.';}
+  q.addEventListener('input',filter);filter();
 }
 
 /* ================= SEARCH ================= */
@@ -342,22 +345,23 @@ function closePal(){closeDialog(palScrim);}
 function pick(i){var x=results[i];if(!x)return;closePal();goPage(x.u);}
 palInput.addEventListener('input',runSearch);
 palInput.addEventListener('keydown',function(e){
+  if(e.isComposing||e.keyCode===229)return;
   var links=palRes.querySelectorAll('a');
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!links.length)return;sel=(sel+(e.key==='ArrowDown'?1:-1)+links.length)%links.length;links.forEach(function(a,i){a.classList.toggle('sel',i===sel);});links[sel].scrollIntoView({block:'nearest'});}
   else if(e.key==='Enter'){e.preventDefault();pick(sel);}
 });
 palRes.addEventListener('click',function(e){var a=e.target.closest('a[data-pi]');if(!a)return;e.preventDefault();pick(+a.getAttribute('data-pi'));});
-palScrim.addEventListener('click',function(e){if(e.target===palScrim)closePal();});
+palScrim.addEventListener('click',function(e){if(e.target===palScrim||e.target.closest('[data-pal-close]'))closePal();});
 document.getElementById('openPal').addEventListener('click',openPal);
 
 /* ================= AUTH (demo) ================= */
 var loginScrim=document.getElementById('loginScrim');
 /* 홈페이지 로그인 공유(2026-11-03 위키를 www.primeasset.info/wiki/ 로 이전): 같은 주소의 로그인 정보를 읽어 버튼만 바꿈. 권한 판정은 회원 페이지(RLS)가 함. */
 function signedIn(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!/^sb-[a-z0-9]+-auth-token$/.test(k))continue;var v=JSON.parse(localStorage.getItem(k)||'null');if(v&&v.access_token&&(v.refresh_token||(v.expires_at||0)*1000>Date.now()))return true;}}catch(_){}return false;}
-var MEMBER_WIKI='https://www.primeasset.info/members/wiki/';
+var MEMBER_WIKI='/members/wiki/';
 function updateAuthBtn(){var b=document.getElementById('authBtn');var on=signedIn();b.innerHTML=on?'<span class="member-dot"></span>설계사 인트라넷':'설계사 로그인';b.classList.toggle('ghost',on);
   /* 2026-12-03 이사님: 로그인 상태에서 아래쪽 '설계사 로그인' 버튼이 남던 문제 → 로그인 중엔 회원 화면으로 가는 버튼으로 바꾼다(누르면 MEMBER_WIKI). */
-  document.querySelectorAll('[data-login]').forEach(function(x){if(x.dataset.loginText==null)x.dataset.loginText=x.textContent;x.textContent=on?'설계사 인트라넷에서 보기':x.dataset.loginText;});}
+  document.querySelectorAll('[data-login]').forEach(function(x){if(x.dataset.loginText==null)x.dataset.loginText=x.textContent;x.textContent=on?'실전 화법 원문 보기':x.dataset.loginText;});}
 function setMember(){member=false;toast('전용 자료는 승인된 설계사 로그인 후 열립니다.');}
 document.getElementById('authBtn').addEventListener('click',function(){if(signedIn())location.href='https://www.primeasset.info/members/#home';else openDialog(loginScrim);});
 document.getElementById('demoLogin').addEventListener('click',function(){location.href=MEMBER_WIKI;});

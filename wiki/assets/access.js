@@ -4,16 +4,43 @@
   if (!location.pathname.startsWith('/wiki/')) return;
 
   const assets = document.currentScript.dataset;
-  const root = document.documentElement;
+  const gate = document.createElement('section');
+  gate.className = 'wrap';
+  gate.style.cssText = 'position:fixed;inset:0;z-index:100;max-width:none;padding:32px 20px';
+  const message = document.createElement('p'); message.setAttribute('role', 'status');
+  const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn'; retry.textContent = '다시 시도';
+  gate.append(message, retry); document.body.prepend(gate);
   let client;
   let revision = 0;
   let leaving = false;
   let wikiData;
   let wikiApp;
 
+  function showGate(text, canRetry) {
+    for (const node of document.body.children) {
+      if (node === gate || ['SCRIPT', 'TEMPLATE'].includes(node.tagName)) continue;
+      node.style.visibility = 'hidden'; node.inert = true;
+    }
+    message.textContent = text; retry.hidden = !canRetry; gate.hidden = false;
+  }
   function conceal() {
-    root.style.display = 'none';
+    showGate('회원 정보를 확인하고 있습니다…', false);
     return ++revision;
+  }
+  function reveal() {
+    gate.hidden = true;
+    for (const node of document.body.children) {
+      if (!node.inert) continue;
+      node.inert = false; node.style.removeProperty('visibility');
+    }
+  }
+  function unavailable() {
+    showGate('회원 정보나 자료를 확인하지 못했습니다. 연결을 확인해 주세요.', true);
+  }
+  function within(work) {
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 12000); });
+    return Promise.race([Promise.resolve().then(work), timeout]).finally(() => clearTimeout(timer));
   }
 
   function members(remember) {
@@ -43,39 +70,36 @@
   async function check(ticket) {
     if (leaving || ticket !== revision) return;
     try {
-      const { data, error } = await client.auth.getSession();
+      const { data, error } = await within(() => client.auth.getSession());
       if (ticket !== revision) return;
       if (error) throw error;
       const session = data.session;
       if (!session?.user || !session.access_token) return members(true);
       const policy = window.PA_SIGNUP;
-      const profile = await policy.readProfile(client, session);
+      const profile = await within(() => policy.readProfile(client, session));
       if (ticket !== revision) return;
       if (profile.error) throw profile.error;
-      const member = await policy.resolveProfile(client, profile.data?.[0], session);
+      const member = await within(() => policy.resolveProfile(client, profile.data?.[0], session));
       if (ticket !== revision) return;
       if (!policy.complete(member) || member.status !== 'active') return members(true);
 
       if (assets.app) {
-        wikiData ||= loadScript(assets.content);
+        wikiData ||= within(() => loadScript(assets.content)).catch(error => { wikiData = null; throw error; });
         await wikiData;
         if (ticket !== revision) return;
         if (!wikiApp) {
           const page = document.getElementById('wiki-page');
-          page.replaceWith(page.content);
-          // 앱이 기존 크기·앵커 위치를 읽을 수 있게 레이아웃만 먼저 준비한다.
-          root.style.visibility = 'hidden';
-          root.style.removeProperty('display');
-          wikiApp = loadScript(assets.app);
+          if (page) page.replaceWith(page.content);
+          showGate('보험위키를 불러오고 있습니다…', false);
+          wikiApp = within(() => loadScript(assets.app)).catch(error => { wikiApp = null; throw error; });
         }
         await wikiApp;
         if (ticket !== revision) return;
-        root.style.removeProperty('visibility');
       }
-      root.style.removeProperty('display');
+      reveal();
     } catch (_) {
       // 조회·자산 오류에서 양쪽 화면이 서로 재시도하는 일을 막는다.
-      if (ticket === revision) members(false);
+      if (ticket === revision) unavailable();
     }
   }
 
@@ -85,15 +109,17 @@
     setTimeout(() => check(ticket), 0);
   }
 
+  let assetsReady;
   async function start() {
     conceal();
     try {
-      await Promise.all([
+      assetsReady ||= Promise.all([
         loadScript('/assets/auth-config.js?v=2'),
         loadScript('/assets/pa-client.js?v=1'),
         loadScript('/assets/signup-policy.js?v=20261110-unslop4')
-      ]);
-      client = await window.paClient();
+      ]).catch(error => { assetsReady = null; throw error; });
+      await within(() => assetsReady);
+      client = await within(() => window.paClient());
       client.auth.onAuthStateChange(event => {
         if (event === 'SIGNED_OUT') members(true);
         else if (['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) recheck();
@@ -105,8 +131,9 @@
         else recheck();
       });
       await check(revision);
-    } catch (_) { members(false); }
+    } catch (_) { unavailable(); }
   }
 
+  retry.addEventListener('click', () => client ? recheck() : start());
   start();
 })();

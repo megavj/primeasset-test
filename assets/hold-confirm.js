@@ -8,8 +8,10 @@
   var timer = null, cur = null;
   function hint(b) {
     b.classList.remove('hc-nudge'); void b.offsetWidth; b.classList.add('hc-nudge');
+    var host = b.closest('dialog[open]') || document.body;
     var t = document.getElementById('hc-hint');
-    if (!t) { t = document.createElement('div'); t.id = 'hc-hint'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    if (!t) { t = document.createElement('div'); t.id = 'hc-hint'; t.setAttribute('role', 'status'); }
+    if (t.parentNode !== host) host.appendChild(t);
     t.textContent = '실수 방지: 버튼을 길게(0.6초) 누르면 실행됩니다.';
     var r = b.getBoundingClientRect();
     t.style.left = Math.max(8, Math.min(innerWidth - 268, r.left + r.width / 2 - 130)) + 'px';

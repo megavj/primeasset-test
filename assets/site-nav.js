@@ -4,11 +4,17 @@
   'use strict';
   const header = document.querySelector('[data-site-nav]');
   if (!header) return;
+  if (/^\/news(?:\/|$)/.test(location.pathname) && !document.querySelector('link[rel="manifest"]')) {
+    const manifest = document.createElement('link');
+    manifest.rel = 'manifest'; manifest.href = '/manifest.webmanifest'; document.head.append(manifest);
+    const pwa = document.createElement('script'); pwa.src = '/assets/pwa.js?v=1'; document.head.append(pwa);
+  }
   const config = window.PA_AUTH || {};
   const sessionKey = /^sb-[a-z0-9]+-auth-token$/;
   const path = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '') || '/';
   const isMembers = path === '/members';
-  const sdkMenu = path === '/members/claim' || path === '/members/me';
+  const qaMenu = path === '/qa';
+  const sdkMenu = qaMenu || path === '/members/claim' || path === '/members/me';
   const kakao = '<svg class="g-kakao-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#F5D75F" d="M12 3C6.48 3 2 6.47 2 10.75c0 2.75 1.85 5.17 4.65 6.54l-1.02 3.76c-.09.33.29.59.57.4l4.48-2.98c.43.04.87.06 1.32.06 5.52 0 10-3.48 10-7.78S17.52 3 12 3Z"/></svg>';
   const link = (key, href, label, extra = '') => '<a data-nav-key="' + key + '" href="' + href + '" ' + extra + '>' + label + '</a>';
   header.innerHTML = '<div class="g-bar pa-nav-bar">' +
@@ -20,7 +26,7 @@
     link('admin', '/members/admin/', '관리자', 'hidden') +
     '<button data-nav-key="install" class="g-menu-install" type="button" hidden>앱 설치</button>' +
     link('join', 'https://open.kakao.com/o/sFMF26y', kakao + '<span>합류문의</span>', 'target="_blank" rel="noopener"') +
-    link('login', '/members/#login', '로그인') +
+    link('login', '/members/#login', '로그인') + link('account-state', '/members/', '회원 상태 확인', 'hidden') +
     '<button data-nav-key="logout" id="pa-nav-logout" type="button" hidden>로그아웃</button></nav></div>' +
     '<p id="pa-nav-status" role="status" aria-live="polite" hidden></p>';
   const menu = document.getElementById('pa-nav-menu');
@@ -31,7 +37,7 @@
   if (tabs) {
     tabs.innerHTML = '<div class="g-bar">' + link('home', '/', '홈') + link('intranet', '/members/#home', '인트라넷') + link('me', '/members/me/', '내 정보') + '</div>';
   }
-  let session = null, admin = false, incomplete = false, roleToken = '', roleTime = 0, roleEpoch = 0, authClient = null, sdkPromise = null;
+  let session = null, admin = false, memberState = "checking", roleToken = '', roleTime = 0, roleEpoch = 0, authClient = null, sdkPromise = null;
   function readSession() {
     try {
       const project = config.url && new URL(config.url).hostname.split('.')[0];
@@ -58,8 +64,18 @@
   }
   function render() {
     // 가입정보 입력 전(profile_done=false)에는 로그인 전처럼 보이되 로그인·로그아웃 버튼은 숨깁니다(이사 지시: 가입 화면에 로그아웃 없음).
-    const inside = !!session && !incomplete;
-    for (const key of ['intranet', 'me', 'logout']) menu.querySelector('[data-nav-key="' + key + '"]').hidden = !inside;
+    const inside = !!session && memberState === 'active';
+    for (const key of ['intranet', 'me']) menu.querySelector('[data-nav-key="' + key + '"]').hidden = !inside;
+    logout.hidden = !session || memberState === 'incomplete';
+    const action = menu.querySelector('[data-nav-key="account-state"]');
+    const states = {
+      checking: ['회원 확인 중', '/members/'], error: ['회원 정보 다시 확인', '/members/'],
+      incomplete: ['가입 정보 입력', '/members/#signup'], pending: ['승인 상태 확인', '/members/#home'],
+      suspended: ['이용 정지 안내', '/members/#home']
+    };
+    const state = states[memberState] || ['회원 상태 확인', '/members/'];
+    action.hidden = !session || inside;
+    action.textContent = state[0]; action.href = state[1];
     for (const key of ['join', 'login']) menu.querySelector('[data-nav-key="' + key + '"]').hidden = !!session;
     menu.querySelector('[data-nav-key="admin"]').hidden = !(inside && admin);
     header.dataset.auth = inside ? (admin ? 'admin' : 'member') : 'guest';
@@ -140,6 +156,7 @@
     if (roleToken === token && Date.now() - roleTime < 60000) return;
     roleToken = token; roleTime = Date.now();
     const epoch = ++roleEpoch;
+    admin = false; memberState = 'checking'; render();
     try {
       let data;
       if (window.PA_SB) {
@@ -154,17 +171,18 @@
         data = await response.json();
       }
       if (epoch !== roleEpoch || !session || session.access_token !== token) return;
-      admin = !!(data && data[0] && data[0].is_admin && data[0].status === 'active');
-      incomplete = !!(data && data[0] && data[0].profile_done === false);
+      const profile = data?.[0];
+      memberState = !profile ? 'error' : profile.status === 'suspended' ? 'suspended' : (profile.profile_done === false || profile.status === 'incomplete') ? 'incomplete' : profile.status;
+      admin = memberState === 'active' && !!profile.is_admin;
       render();
-      if (incomplete) promptProfile();
+      if (memberState === 'incomplete') promptProfile();
     } catch (_) {
-      if (epoch === roleEpoch) { admin = false; incomplete = false; roleToken = ''; render(); }
+      if (epoch === roleEpoch) { admin = false; memberState = 'error'; roleToken = ''; render(); }
     }
   }
   function setSession(next) {
     if ((session && session.user && session.user.id) !== (next && next.user && next.user.id) || !next) {
-      admin = false; incomplete = false; roleToken = ''; roleEpoch += 1;
+      admin = false; memberState = "checking"; roleToken = ''; roleEpoch += 1;
     }
     session = next;
     render();
@@ -199,6 +217,10 @@
   }
   let sdkRead = null;
   async function refresh() {
+    if (qaMenu && !window.PA_SB) {
+      if (!window.paClient) return;
+      try { await window.paClient(); } catch (_) { return; }
+    }
     bindAuth();
     if (!sdkMenu) {
       const s = readSession(); setSession(s); renewIfNeeded(s);
@@ -242,6 +264,7 @@
     refresh();
   }); // 가입정보 저장 직후 메뉴 갱신
   window.addEventListener('storage', event => { if (event.key === null || sessionKey.test(event.key || '')) refresh(); });
+  if (qaMenu) document.addEventListener('DOMContentLoaded', refresh, { once: true });
   window.addEventListener('pageshow', refresh);
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

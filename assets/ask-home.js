@@ -24,6 +24,7 @@
   const safeLink = value => {
     try { const u = new URL(value); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; }
   };
+  const terminalStatus = status => ({ completed: 'done', failed: 'error' })[status] || status;
   const uuid = () => typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : 'ask-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   window.PA_ASK_HOME = Object.freeze({
     create({ sb, approved, tools, choRx, owner, onAuthFailure, chat = false, onHistoryChange }) {
@@ -198,6 +199,10 @@
         if (response.error || !session || !session.user || (owner && session.user.id !== owner)) {
           const error = new Error('로그인 정보가 바뀌었습니다. 화면을 다시 열어 주세요.'); error.code = 'stale_session'; throw error;
         }
+      }
+      function answerFailure(response) {
+        const error = new Error(window.PA_ASK.maskResidentId(response.message || '답변을 완성하지 못했습니다. 다시 질문해 주세요.'));
+        error.code = 'answer_failed'; return error;
       }
       function controls() {
         submit.disabled = busy || !approved || remaining === 0 || access === 'denied';
@@ -464,14 +469,15 @@
             const result = await api.request('askStatus', { id: last.id });
             if (!alive) return;
             setQuota(result.quota);
-            if (result.status === 'done') { renderAnswer(result.result || result, result.deep, result.deepQuota); if (chat) q.value = ''; if (onHistoryChange) onHistoryChange(); return; }
-            if (result.status === 'error') { const failure = new Error(window.PA_ASK.maskResidentId(result.message || '답변을 완성하지 못했습니다. 다시 질문해 주세요.')); failure.code = 'answer_failed'; throw failure; }
+            if (terminalStatus(result.status) === 'done') { renderAnswer(result.result || result, result.deep, result.deepQuota); if (chat) q.value = ''; if (onHistoryChange) onHistoryChange(); return; }
+            if (terminalStatus(result.status) === 'error') throw answerFailure(result);
             if (result.status === 'ready') {
               stage('ready', result);
               const written = await api.request('askAnswer', { id: last.id });
               if (!alive) return;
               setQuota(written.quota);
-              if (written.status === 'done' || written.answer) { renderAnswer(written.result || written, written.deep, written.deepQuota); if (chat) q.value = ''; if (onHistoryChange) onHistoryChange(); return; }
+              if (terminalStatus(written.status) === 'error') throw answerFailure(written);
+              if (terminalStatus(written.status) === 'done' || written.answer) { renderAnswer(written.result || written, written.deep, written.deepQuota); if (chat) q.value = ''; if (onHistoryChange) onHistoryChange(); return; }
               stage('writing', written); await pause(Math.max(0, 2000 - (Date.now() - pollStart))); continue;
             }
             stage(result.status, result); await pause(Math.max(0, 2000 - (Date.now() - pollStart)));

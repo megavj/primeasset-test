@@ -129,7 +129,7 @@
   function buildModel(rows) {
     const meta = new Map(BASE.map(([no, date, parent]) => [no, { date, parent }]));
     let list = [];
-    if (Array.isArray(rows) && rows.length) { // DB 목록 = 보이는 본부(메인 목록과 같은 개수)
+    if (Array.isArray(rows)) { // DB 목록 = 보이는 본부(메인 목록과 같은 개수). 2026-12-04 검수 38: 정상 빈 목록도 그대로 반영(기본 19곳은 통신 실패 때만)
       const seen = new Set();
       rows.forEach(r => { const no = cleanNo(r && r.no); if (no && !seen.has(no)) { seen.add(no); list.push({ no, url: safeUrl(r.url) || (window.PA_BRANCHES ? '' : safeUrl(FALLBACK_URLS[no])) }); } });
       if (!seen.has(ROOT)) list.unshift({ no: ROOT, url: safeUrl(FALLBACK_URLS[ROOT]) });

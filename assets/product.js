@@ -1,5 +1,4 @@
-/* Product UI uses the existing public question-queue JSONP interface.
-   GAS deployment, API actions/arguments and polling intervals are unchanged. */
+/* 상품 분석기: 기존 질문 대기열 POST 인터페이스를 사용합니다. */
 (function () {
   'use strict';
   const APP_URL = 'https://script.google.com/macros/s/AKfycbxjEXyJ7QvZvnncESLVU86_Qantb8Z_uAef9aK9Alsz17YjbK3iyJuVio0HQlwQaW4L/exec?v2=1';
@@ -18,7 +17,9 @@
   const LOGIN_LINK = ' <a href="/members/#login">로그인하기</a>';
   function gate(html) {
     gated = true;
+    stopTimers(active); active = null;
     byId('px-gate').hidden = false; byId('px-gate-msg').innerHTML = html; byId('main').hidden = true;
+    byId('px-gate-msg').querySelectorAll('a[href="/members/#login"], a[href="/members/#signup"]').forEach(a => a.addEventListener('click', window.PA_SIGNUP.rememberReturn));
   }
   async function accessToken() {
     if (!SB) SB = await window.paClient();
@@ -130,7 +131,7 @@
       document.querySelector('.px-connection').dataset.state = 'unknown';
       byId('processor-state').textContent = '연결 확인 불가';
       byId('connection-notice').hidden = false;
-      byId('connection-notice').textContent = '분석기에 연결하지 못했습니다. 연결을 다시 확인하거나 상단의 기존 분석기를 열어 주세요.';
+      byId('connection-notice').textContent = '분석기에 연결하지 못했습니다. 연결을 확인한 뒤 아래 ‘다시 확인’ 버튼을 눌러 주세요.';
     } finally { metaBusy = false; byId('connection-retry').disabled = false; }
   }
   function composedQuestion() {
@@ -166,10 +167,16 @@
   }
   function beginWaiting(job) {
     job.paused = false;
+    job.failures = 0;
+    job.checkUntil = Date.now() + 5 * 60 * 1000;
     byId('progress').hidden = false; byId('stop-waiting').hidden = false; byId('stop-waiting').disabled = false;
     byId('resume-waiting').hidden = true; setBusy(true);
     job.clockTimer = setInterval(() => { if (active === job) byId('progress-time').textContent = timeText(job.started); },1000);
-    job.pollTimer = setInterval(() => poll(job),2500);
+    job.pollTimer = setInterval(() => {
+      if (active !== job || job.paused || job.ended) return;
+      if (Date.now() >= job.checkUntil) pauseWaiting('자동 확인 시간이 지났습니다. ‘답변 다시 확인’을 눌러 이어서 확인해 주세요.');
+      else poll(job);
+    },2500);
     poll(job);
   }
   function pauseWaiting(message) {
@@ -259,6 +266,7 @@
     try {
       const r=await api('status',{id:job.id});
       if(active!==job||job.paused||job.ended) return;
+      job.failures = 0;
       if(r.processor) processor(r.processor);
       if(!r.ok) { pauseWaiting('접수된 질문의 상태를 확인하지 못했습니다. 답변 다시 확인을 눌러 재확인해 주세요.'); return; }
       if(r.status==='완료') {
@@ -277,7 +285,10 @@
       else { byId('progress-title').textContent='답변 상태를 확인하고 있습니다'; byId('progress-message').textContent='처리 상태가 확인되면 이곳에 표시합니다.'; }
       if(r.giveUp) pauseWaiting(r.notice||'처리가 지연되어 자동 확인을 멈췄습니다. 잠시 후 답변을 다시 확인해 주세요.');
     } catch (_) {
-      if(active===job&&!job.paused&&!job.ended) byId('progress-message').textContent='연결이 불안정합니다. 같은 접수 건의 답변을 다시 확인하고 있습니다.';
+      if(active===job&&!job.paused&&!job.ended) {
+        if (++job.failures >= 3) pauseWaiting('연결이 계속 끊겨 자동 확인을 멈췄습니다. 연결이 돌아오면 ‘답변 다시 확인’을 눌러 주세요.');
+        else byId('progress-message').textContent='연결이 불안정합니다. 같은 접수 건의 답변을 다시 확인하고 있습니다.';
+      }
     } finally { job.inFlight=false; }
   }
   function rememberStatus(job,status) { const item=history.find(x=>x.id===job.id); if(!item||item.status!==status) remember(job,status); }
@@ -392,18 +403,30 @@
   window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll,ask:askPreset});
   let heartbeat=0;
   (async function boot(){
-    let token='';
-    try { token = await accessToken(); } catch (e) { return gate('화면을 불러오지 못했습니다. 잠시 후 <a href="">새로고침</a>해 주세요.'); }
-    if (!token) return gate('상품 통합 분석기는 188 인트라넷에 로그인한 설계사만 쓸 수 있어요.' + LOGIN_LINK);
-    let prof=null;
-    try { const r = await SB.rpc('my_profile'); if (r.error) throw r.error; prof = r.data && r.data[0]; } catch (e) { return gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
-    if (!prof || prof.status !== 'active') return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
-    try { const ss = (await SB.auth.getSession()).data.session; const uid = ss && ss.user && ss.user.id; if (uid) HISTORY_KEY = HISTORY_BASE + ':' + uid; } catch (_) {}
+    const policy = window.PA_SIGNUP;
+    let session, prof;
+    try {
+      SB = await policy.within(() => window.paClient());
+      const current = await policy.within(() => SB.auth.getSession());
+      if (current.error) throw current.error;
+      session = current.data?.session;
+      if (session?.user && session.access_token) {
+        const r = await policy.within(() => policy.readProfile(SB, session));
+        if (r.error) throw r.error;
+        prof = await policy.within(() => policy.resolveProfile(SB, r.data?.[0], session));
+        const latest = await policy.within(() => SB.auth.getSession());
+        if (latest.error || latest.data?.session?.user?.id !== session.user.id) throw new Error('session changed');
+      }
+    } catch (_) { return gate('회원 정보를 확인하지 못했어요. <a href="">새로고침</a>해 주세요.'); }
+    if (!session?.user || !session.access_token) return gate('상품 통합 분석기는 로그인한 설계사만 쓸 수 있어요.' + LOGIN_LINK);
+    if (!policy.complete(prof)) return gate('가입 정보를 먼저 입력해 주세요. <a href="/members/#signup">가입 정보 입력</a>');
+    if (prof.status !== 'active') return gate('가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">회원 상태 확인</a>');
+    HISTORY_KEY = HISTORY_BASE + ':' + session.user.id;
     try { sessionStorage.removeItem(HISTORY_BASE); } catch (_) {}
     let bootUid = HISTORY_KEY;
     if (SB.auth.onAuthStateChange) SB.auth.onAuthStateChange((ev, s) => {
       const k = s && s.user && s.user.id ? HISTORY_BASE + ':' + s.user.id : '';
-      if (k === bootUid) return;
+      if (ev === 'INITIAL_SESSION' || k === bootUid) return;
       history = []; answers.clear(); if (active) active.forget = true;
       try { renderHistory(); } catch (_) {}
       gate(k ? '다른 계정으로 로그인되었어요. <a href="">새로고침</a>해 주세요.' : '로그아웃되었어요.' + LOGIN_LINK);

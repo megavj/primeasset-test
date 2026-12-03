@@ -94,5 +94,32 @@
     });
     section.append(steps); return section;
   }
-  window.PA_SIGNUP = { validName, validPhone, validBranch, complete, loadBranches, readProfile, forgetProfileRead, resolveProfile, fillBranches, guide };
+  function within(work, ms = 12000) {
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
+    return Promise.race([Promise.resolve().then(work), timeout]).finally(() => clearTimeout(timer));
+  }
+  function rememberReturn() {
+    const entry = JSON.stringify({ u: location.pathname + location.search + location.hash, t: Date.now() });
+    try { sessionStorage.setItem('pa_wiki_return', entry); } catch (_) {}
+    try { localStorage.setItem('pa_return', entry); } catch (_) {}
+  }
+  function cleanArticle(html) {
+    const tpl = document.createElement('template'); tpl.innerHTML = html || '';
+    const tags = new Set('a abbr b blockquote br caption cite code dd del div dl dt em h1 h2 h3 h4 h5 h6 hr i kbd li mark ol p pre q s small span strong sub sup table tbody td th thead tfoot tr u ul'.split(' '));
+    tpl.content.querySelectorAll('script,style,iframe,object,embed,form,template,svg,math').forEach(node => node.remove());
+    tpl.content.querySelectorAll('*').forEach(node => {
+      if (node.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !tags.has(node.localName)) { node.remove(); return; }
+      const name = node.localName;
+      for (const {name: key, value} of [...node.attributes]) {
+        if (name === 'a' && key === 'href') {
+          try { if (['https:', 'http:'].includes(new URL(value, location.href).protocol)) continue; } catch (_) {}
+        }
+        if ((name === 'td' || name === 'th') && ['colspan', 'rowspan'].includes(key) && /^[1-9][0-9]{0,2}$/.test(value)) continue;
+        node.removeAttribute(key);
+      }
+    });
+    return tpl.content;
+  }
+  window.PA_SIGNUP = { within, rememberReturn, cleanArticle, validName, validPhone, validBranch, complete, loadBranches, readProfile, forgetProfileRead, resolveProfile, fillBranches, guide };
 })();

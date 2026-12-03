@@ -393,8 +393,10 @@
     if(isPdf&&file.size>10*1024*1024){ reject('파일이 너무 큽니다(약 10MB 이하).'); return; }
     if(isImg&&file.size>40*1024*1024){ reject('사진이 너무 큽니다(약 40MB 이하).'); return; }
     if(isImg){ shrinkImage(file).then(function(img){ resolve({kind:'image',mime:img.mime,name:name,data:img.data}); }, function(){ reject('사진을 읽지 못했습니다. JPG·PNG 사진으로 다시 올려 주세요.'); }); return; }
+    var textLimit='텍스트 파일은 20만 자까지 읽을 수 있습니다. 파일을 나눠 올려 주세요.';
+    if(isTxt&&file.size>800003){ reject(textLimit); return; }
     var r=new FileReader();
-    if(isTxt){ r.onload=function(){ resolve({kind:'text',mime:type,name:name,data:String(r.result).slice(0,200000)}); }; r.onerror=function(){reject('읽기 실패');}; r.readAsText(file); }
+    if(isTxt){ r.onload=function(){ var text=String(r.result); if(text.length>200000){reject(textLimit);return;} resolve({kind:'text',mime:type,name:name,data:text}); }; r.onerror=function(){reject('읽기 실패');}; r.readAsText(file); }
     else if(isImg||isPdf){ r.onload=function(){ resolve({kind:isPdf?'pdf':'image',mime:isPdf?'application/pdf':(type||'image/png'),name:name,data:String(r.result).split(',')[1]}); }; r.onerror=function(){reject('읽기 실패');}; r.readAsDataURL(file); }
     else reject('PDF · 이미지 · TXT 만 가능합니다.'); }); }
 

@@ -233,8 +233,15 @@
       ctx.check();
       const stats = response.stats;
       if (!stats || typeof stats !== 'object') throw new Error('invalid_stats');
-      const quota = response.quota || {};
+      let quota = response.quota;
+      if (!quota) {
+        try { quota = (await ctx.client.request('askQuota', {})).quota; }
+        catch (error) { if (accessError(ctx, error)) return; }
+        ctx.check();
+      }
+      quota ||= {};
       const quotaKnown = quota.remaining != null && quota.remaining !== '' && Number.isFinite(Number(quota.remaining));
+      const canAsk = quota.allowed !== false && (quota.exempt === true || (quotaKnown && Number(quota.remaining) > 0));
       const recent = Array.isArray(stats.recent) ? stats.recent.slice(0, 10) : [];
       const results = stats.resultCounts || {};
       const feedback = stats.feedback || {};
@@ -253,11 +260,13 @@
       container.replaceChildren(
         el('section', { class: 'ask-profile-quota', 'aria-label': '오늘 질문 한도' },
           note(quota.allowed === false ? '현재 등급에서는 AI 질문을 이용할 수 없습니다. 이용 범위는 관리자가 등급에 따라 정합니다.'
+            : quota.exempt === true ? '관리자 계정 · 질문 횟수 제한 없음'
+            : quotaKnown && Number(quota.remaining) === 0 ? '오늘 질문을 모두 썼습니다 · 자정에 초기화'
             : quotaKnown ? '오늘 남은 질문 ' + count(quota.remaining) + (Number(quota.limit) > 0 ? '/' + count(quota.limit) : '') + '회 · 자정에 초기화'
             : '남은 질문 수를 확인하지 못했습니다.' + (Number(quota.limit) > 0 ? ' 하루 ' + count(quota.limit) + '회' : '') + ' · 자정에 초기화')),
         el('div', { class: 'ask-profile-section-heading' }, el('h3', {}, '최근 질문'),
           el('div', { class: 'ask-account-actions' }, button('기록 새로고침', () => loadStats(ctx, container)),
-            el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기'))),
+            canAsk ? el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기') : null)),
         ...historyRows, details);
     } catch (error) {
       if (accessError(ctx, error)) return;

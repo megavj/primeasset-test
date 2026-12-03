@@ -92,9 +92,11 @@
       const save = button("저장", async () => {
         if (!loaded || saving) return;
         const d = draft();
+        const keepUntil = row?.until && period.value === "date" && d.until && Date.parse(d.until) === Date.parse(endOf(N ? N.ymd(N.kst(new Date(row.until))) : String(row.until).slice(0, 10)));
+        if (keepUntil) d.until = row.until;
         if (d.text.length > 200) return report("새 소식은 200자 이내로 입력해 주세요.", content);
         if (d.until === undefined) return report("보이는 마지막 날을 골라 주세요.", untilDate);
-        if (d.until && new Date(d.until) < new Date()) return report("보이는 마지막 날이 이미 지났습니다. 오늘이나 그 뒤로 골라 주세요.", untilDate);
+        if (!keepUntil && d.until && new Date(d.until) < new Date()) return report("보이는 마지막 날이 이미 지났습니다. 오늘이나 그 뒤로 골라 주세요.", untilDate);
         saving = true; content.disabled = true; retry.disabled = true; render();
         try {
           const saved = await mutate(async () => {

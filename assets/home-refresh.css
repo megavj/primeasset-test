@@ -189,7 +189,7 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 .pa-home-news[data-theme=seol]{--nc1:#d4001a;--nc2:#ffcc00;--nc3:#ff6a00;--nc4:#ffe680;--nbg:#fff9ef;--nl1:#c8001a;--nl2:#e0a800}
 .pa-home-news[data-theme=chuseok]{--nc1:#ff9f1c;--nc2:#ffe066;--nc3:#7b2ff7;--nc4:#ff5e5b;--nbg:#fffaf0;--nl1:#e07a00;--nl2:#7b2ff7}
 .pa-home-news[data-theme=newyear]{--nc1:#ff006e;--nc2:#ffbe0b;--nc3:#3a86ff;--nc4:#8338ec;--nbg:#fbf8ff;--nl1:#ff006e;--nl2:#8338ec}
-.pa-home-news[data-theme=yearend]{--nc1:#c9a227;--nc2:#fff1b8;--nc3:#b8860b;--nc4:#e8e8e8;--nbg:#fffdf5;--nl1:#b8860b;--nl2:#e0b84a}
+.pa-home-news[data-theme=yearend]{--nc1:#c9a227;--nc2:#fff1b8;--nc3:#b8860b;--nc4:#e8e8e8;--nbg:#fffdf5;--nl1:#b8860b;--nl2:#e0b84a}.pa-home-news[data-theme=yearend] .pa-home-news-label{color:#211600}
 .pa-home-news[data-theme=kids]{--nc1:#ff4d6d;--nc2:#ffd60a;--nc3:#4cc9f0;--nc4:#80ed99;--nbg:#fffaf5;--nl1:#ff4d6d;--nl2:#4cc9f0}
 .pa-home-news[data-theme=flower]{--nc1:#ff8fab;--nc2:#ffc2d1;--nc3:#ff4d8d;--nc4:#ffe5ec;--nbg:#fff7f9;--nl1:#e5487a;--nl2:#ff8fab}
 .pa-home-news[data-theme=lotus]{--nc1:#ff9ecd;--nc2:#ffd166;--nc3:#f78c6b;--nc4:#ef476f;--nbg:#fff8f5;--nl1:#d9467a;--nl2:#f78c6b}
