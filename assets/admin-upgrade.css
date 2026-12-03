@@ -216,3 +216,24 @@ body.g-admin .adm-hit-week{display:grid;grid-template-columns:repeat(7,1fr);gap:
 body.g-admin .adm-hit-wd{display:grid;grid-template-rows:1fr auto auto;justify-items:center;height:100%;font-size:13px;color:var(--text-2)}
 body.g-admin .adm-hit-wd-bar{align-self:end;width:60%;max-width:36px;height:var(--bar);min-height:2px;border-radius:4px 4px 0 0;background:#5b84b1}
 body.g-admin .adm-hit-wd b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* p28 새 소식: 직접 쓴 소식 기간 + 자동 문구 켜기/끄기 + 2주 미리보기 */
+.adm-notice-state{margin:0;padding:10px 14px;border-radius:10px;background:#f6f9fc;border-left:3px solid #2f5d8a;font-weight:600;color:#1f2f44}
+.adm-notice-period{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.adm-notice-period .adm-field{flex:0 1 260px}
+.adm-notice-period input[type=date]{max-width:200px}
+.adm-notice-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.adm-notice-kind{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line,#e3e8ef);border-radius:10px;cursor:pointer;min-height:44px;box-sizing:border-box}
+.adm-notice-kind input{margin-top:3px;flex:none;width:18px;height:18px}
+.adm-notice-kind span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm-notice-kind small{color:#6b7a8c;font-size:13px;line-height:1.4}
+.adm-notice-kind:has(input:disabled){opacity:.55;cursor:default}
+.adm-notice-master{background:#f6f9fc}
+.adm-notice-week{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.adm-notice-day{display:grid;grid-template-columns:78px 112px 1fr;gap:8px;align-items:baseline;padding:7px 10px;border-radius:8px;font-size:14px;line-height:1.5}
+.adm-notice-day:nth-child(odd){background:#f8fafc}
+.adm-notice-day.is-manual .adm-badge{background:#2f5d8a;color:#fff}
+.adm-notice-day.is-none{color:#8a96a5}
+.adm-notice-when{color:#4a5a6d;font-variant-numeric:tabular-nums}
+.adm-notice-text{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px){.adm-notice-day{grid-template-columns:auto 1fr;}.adm-notice-text{grid-column:1/-1}}

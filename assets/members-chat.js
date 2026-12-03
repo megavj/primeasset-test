@@ -191,17 +191,24 @@
         if (isMobile()) setDrawer(true); else { collapsed = false; write(collapseKey, false); syncSidebar(); close.focus(); }
       } }, icon('tool'), el('span', { class: 'pa-side-open-label' }, '업무 도구'));
       const backdrop = el('button', { type: 'button', class: 'pa-side-backdrop', tabindex: '-1', hidden: '', 'aria-label': '사이드바 닫기', onclick: () => setDrawer(false) });
-      // 2026-12-03 이사님 지시: 관리자 '새 소식'을 홈 맨 위 한 줄로 다시 보여 줌. 내용이 비어 있거나 못 읽으면 줄 자체를 숨김
+      // 2026-12-03 이사님 지시: 관리자 '새 소식'을 홈 맨 위 한 줄로. 직접 쓴 소식(보이는 기간 안)이 먼저, 없으면 날짜에 맞춘 자동 문구(notice-auto.js).
+      // 둘 다 없거나(자동 문구 꺼짐) 못 읽으면 줄 자체를 숨긴다.
+      const newsLabel = el('span', { class: 'pa-home-news-label' }, '새 소식');
       const newsText = el('span', { class: 'pa-home-news-text' }), newsDate = el('time', { class: 'pa-home-news-date' });
-      const newsLine = el('p', { class: 'pa-home-news', role: 'note', hidden: '' }, el('span', { class: 'pa-home-news-label' }, '새 소식'), newsText, newsDate);
+      const newsLine = el('p', { class: 'pa-home-news', role: 'note', hidden: '' }, newsLabel, newsText, newsDate);
       (async () => {
         try {
-          const { data } = await sb.from('site_notice').select('text,updated_at').eq('id', 1).maybeSingle();
-          const t = String((data && data.text) || '').trim();
-          if (!alive || !t) return;
-          newsText.textContent = t;
-          const d = new Date(data.updated_at);
-          if (!isNaN(d)) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
+          let res = await sb.from('site_notice').select('text,updated_at,until,auto_on,auto_kinds').eq('id', 1).maybeSingle();
+          if (res.error) res = await sb.from('site_notice').select('text,updated_at').eq('id', 1).maybeSingle();
+          const row = res.data || {};
+          const N = window.PANotice;
+          const item = N ? N.current(row) : (String(row.text || '').trim() ? { source: 'manual', label: '새 소식', text: String(row.text).trim(), date: row.updated_at } : null);
+          if (!alive || !item) return;
+          newsLabel.textContent = item.label;
+          newsText.textContent = item.text;
+          newsLine.dataset.source = item.source;
+          const d = new Date(item.date);
+          if (item.source === 'manual' && !isNaN(d)) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
           newsLine.hidden = false;
         } catch (_) { /* 새 소식은 선택 항목이라 실패해도 화면을 막지 않는다 */ }
       })();

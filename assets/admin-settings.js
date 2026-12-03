@@ -41,89 +41,115 @@
       });
     }
 
+    // 2026-12-03 이사님 승인(p28): 직접 쓴 소식 + 보이는 기간(관리자가 고름, 고정 아님) + 날짜에 맞춘 자동 문구 켜기/끄기 + 2주 미리보기
     function notice() {
+      const N = window.PANotice;
       const content = input("새 소식 내용", "", { maxlength: "200", placeholder: "회원에게 전할 소식을 200자 이내로 입력하세요.", disabled: true });
+      const period = select("보이는 기간", [["0", "오늘까지"], ["3", "3일"], ["7", "1주일"], ["14", "2주일"], ["30", "한 달"], ["date", "날짜 지정"], ["forever", "직접 내릴 때까지"]], "7");
+      const untilDate = input("보이는 마지막 날", "", { type: "date", hidden: "" });
       const info = el("p", { class: "adm-note", role: "status" }, "현재 새 소식을 불러오는 중입니다.");
       const count = el("span", { class: "adm-note", "aria-live": "polite" }, "0 / 200자");
-      const preview = el("p", { class: "adm-notice-preview" }, "새 소식을 불러오면 미리보기가 표시됩니다.");
-      let loaded = false;
-      let original = "";
-      let saving = false;
-      const updatePreview = () => {
-        count.textContent = `${content.value.length} / 200자`;
-        if (loaded) preview.textContent = content.value.trim() || "(비어 있으면 회원 화면에 새 소식 줄이 나오지 않습니다)";
-        save.disabled = !loaded || saving || content.value.trim() === original;
-        clear.disabled = !loaded || saving || !original;
-        state.textContent = !loaded ? "" : original ? "지금 회원 인트라넷 홈 맨 위에 보이는 중" : "지금 회원 화면에 보이지 않음(내용 비어 있음)";
-      };
-      const save = button("새 소식 저장", async () => {
-        if (!loaded || saving) return;
+      const state = el("p", { class: "adm-notice-state" });
+      const autoOn = el("input", { type: "checkbox", "data-draft": "true", checked: true });
+      const kindBoxes = (N ? N.KINDS : []).map(([id, name, help]) => ({ id, box: el("input", { type: "checkbox", "data-draft": "true", checked: true }), name, help }));
+      const kindList = el("div", { class: "adm-notice-kinds" }, ...kindBoxes.map((k) => el("label", { class: "adm-notice-kind" }, k.box, el("span", {}, el("strong", {}, k.name), el("small", {}, k.help)))));
+      const week = el("ol", { class: "adm-notice-week" });
+      let loaded = false, saving = false, row = null, original = "";
+      const pad = (n) => String(n).padStart(2, "0");
+      const today = () => N ? N.ymd(N.kst(new Date())) : new Date().toISOString().slice(0, 10);
+      const addDays = (ymd, n) => { const [y, m, d] = ymd.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`; };
+      const endOf = (ymd) => new Date(ymd + "T23:59:59+09:00").toISOString();
+      const short = (ymd) => { const [, m, d] = ymd.split("-").map(Number); return `${m}/${d}`; };
+      function draft() {
         const text = content.value.trim();
-        if (text.length > 200) return report("새 소식은 200자 이내로 입력해 주세요.", content);
-        saving = true;
-        content.disabled = true;
-        retry.disabled = true;
-        updatePreview();
+        let until = null;
+        if (text && period.value === "date") until = untilDate.value ? endOf(untilDate.value) : undefined;
+        else if (text && period.value !== "forever") until = endOf(addDays(today(), Number(period.value)));
+        const kinds = {};
+        kindBoxes.forEach((k) => { if (!k.box.checked) kinds[k.id] = false; });
+        return { text, until, auto_on: autoOn.checked, auto_kinds: kinds };
+      }
+      function render() {
+        count.textContent = `${content.value.length} / 200자`;
+        untilDate.hidden = period.value !== "date";
+        period.disabled = untilDate.disabled = !loaded || saving || !content.value.trim();
+        kindBoxes.forEach((k) => { k.box.disabled = !loaded || saving || !autoOn.checked; });
+        autoOn.disabled = !loaded || saving;
+        save.disabled = !loaded || saving;
+        clear.disabled = !loaded || saving || !original;
+        if (!loaded || !N) { state.textContent = N ? "" : "자동 문구 파일을 불러오지 못했습니다. 새로고침해 주세요."; return; }
+        const d = draft();
+        const live = N.current(row || {});
+        state.textContent = !live ? "지금 회원 화면에 새 소식 줄이 보이지 않습니다." :
+          live.source === "manual" ? `지금 보이는 중: 직접 쓴 소식${row.until ? ` (${short(N.ymd(N.kst(new Date(row.until))))}까지, 그다음은 자동 문구)` : " (직접 내릴 때까지)"}` :
+          `지금 보이는 중: 자동 문구 · ${live.label}`;
+        const days = N.preview(d.until === undefined ? { ...d, until: null } : d, 14);
+        week.replaceChildren(...days.map((x) => el("li", { class: "adm-notice-day" + (x.item ? " is-" + x.item.source : " is-none") },
+          el("span", { class: "adm-notice-when" }, `${short(x.date)} (${x.dow})`),
+          el("span", { class: "adm-badge" }, x.item ? x.item.label : "안 보임"),
+          el("span", { class: "adm-notice-text" }, x.item ? x.item.text : "(자동 문구 꺼짐 — 새 소식 줄이 숨겨집니다)"))));
+      }
+      const save = button("저장", async () => {
+        if (!loaded || saving) return;
+        const d = draft();
+        if (d.text.length > 200) return report("새 소식은 200자 이내로 입력해 주세요.", content);
+        if (d.until === undefined) return report("보이는 마지막 날을 골라 주세요.", untilDate);
+        if (d.until && new Date(d.until) < new Date()) return report("보이는 마지막 날이 이미 지났습니다. 오늘이나 그 뒤로 골라 주세요.", untilDate);
+        saving = true; content.disabled = true; retry.disabled = true; render();
         try {
           const saved = await mutate(async () => {
             const result = await sb.auth.getUser();
             if (result.error) return { error: result.error };
             if (!result.data || !result.data.user) return { error: new Error("로그인이 만료되었습니다. 다시 로그인해 주세요.") };
-            const response = await sb.from("site_notice").update({ text, updated_at: new Date().toISOString(), updated_by: result.data.user.email || null }).eq("id", 1).select("id").maybeSingle();
+            const response = await sb.from("site_notice").update({ ...d, updated_at: new Date().toISOString(), updated_by: result.data.user.email || null }).eq("id", 1).select("id").maybeSingle();
             if (!response.error && !response.data) return { error: new Error("저장할 새 소식 항목을 찾지 못했습니다. 다시 불러온 뒤 확인해 주세요.") };
             return response;
-          }, "새 소식을 저장했습니다.", { reload: false });
-          if (saved) { original = text; await read(); }
+          }, "새 소식 설정을 저장했습니다.", { reload: false });
+          if (saved) await read();
         } finally {
-          saving = false;
-          content.disabled = !loaded;
-          retry.disabled = false;
-          updatePreview();
+          saving = false; content.disabled = !loaded; retry.disabled = false; render();
         }
       }, "primary", { disabled: true });
-      const state = el("span", { class: "adm-badge" });
-      const clear = button("새 소식 내리기", () => {
-        if (!confirmAction("회원 화면의 새 소식 줄을 내릴까요? 내용이 비워지고, 변경 기록에 남습니다.")) return;
-        content.value = ""; updatePreview(); save.click();
+      const clear = button("직접 쓴 소식 내리기", () => {
+        if (!confirmAction("직접 쓴 소식을 내릴까요? 자동 문구가 켜져 있으면 그날의 자동 문구가 대신 보입니다. 변경 기록에 남습니다.")) return;
+        content.value = ""; render(); save.click();
       }, "secondary", { disabled: true });
-      const retry = button("다시 불러오기", () => {
-        if (loaded && content.value.trim() !== original && !confirmAction("입력한 내용을 버리고 저장된 새 소식을 다시 불러올까요?")) return;
-        read();
-      });
+      const retry = button("다시 불러오기", () => { read(); });
       async function read() {
-        loaded = false;
-        content.disabled = true;
-        retry.disabled = true;
-        updatePreview();
+        loaded = false; content.disabled = true; retry.disabled = true; render();
         info.textContent = "현재 새 소식을 불러오는 중입니다.";
         try {
           const { data, error } = await sb.from("site_notice").select("*").eq("id", 1).maybeSingle();
           if (error) throw error;
-          if (!data) {
-            info.textContent = "저장할 새 소식 항목이 없습니다. 서버의 기존 새 소식 설정을 확인한 뒤 다시 불러와 주세요.";
-            preview.textContent = "새 소식을 사용할 수 없습니다.";
-            return;
-          }
-          original = (data.text || "").trim();
+          if (!data) { info.textContent = "저장할 새 소식 항목이 없습니다. 서버의 기존 새 소식 설정을 확인한 뒤 다시 불러와 주세요."; return; }
+          row = data; original = (data.text || "").trim();
           content.value = data.text || "";
-          remember(content);
+          if (!original) period.value = "7";
+          else if (!data.until) period.value = "forever";
+          else { period.value = "date"; untilDate.value = N ? N.ymd(N.kst(new Date(data.until))) : String(data.until).slice(0, 10); }
+          autoOn.checked = data.auto_on !== false;
+          kindBoxes.forEach((k) => { k.box.checked = !(data.auto_kinds && data.auto_kinds[k.id] === false); });
+          [content, period, untilDate, autoOn, ...kindBoxes.map((k) => k.box)].forEach((c) => remember(c));
           loaded = true;
           info.textContent = data.updated_at ? `마지막 수정 ${fmt(data.updated_at)}${data.updated_by ? " · " + data.updated_by : ""}` : "아직 수정 기록이 없습니다.";
-          updatePreview();
         } catch (error) {
           info.textContent = failedRead(error);
-          preview.textContent = "불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
         } finally {
-          content.disabled = !loaded || saving;
-          retry.disabled = saving;
-          updatePreview();
+          content.disabled = !loaded || saving; retry.disabled = saving; render();
         }
       }
-      content.addEventListener("input", updatePreview);
-      const view = el("div", { class: "adm-stack" },
-        field("새 소식 내용", content, "회원 인트라넷 홈 맨 위에 한 줄로 표시됩니다. 비워서 저장하거나 '새 소식 내리기'를 누르면 숨겨집니다. 저장하면 변경 기록에 남습니다."),
-        actions(save, clear, retry, count), el("p", {}, state), info,
-        panel(el("h3", {}, "회원 화면 미리보기"), el("span", { class: "adm-badge" }, "새 소식"), preview));
+      [content, period, untilDate, autoOn, ...kindBoxes.map((k) => k.box)].forEach((c) => { c.addEventListener("input", render); c.addEventListener("change", render); });
+      const view = el("div", { class: "adm-stack adm-notice" },
+        state,
+        panel(el("h3", {}, "직접 쓴 소식"),
+          field("새 소식 내용", content, "실적 반영·공지처럼 꼭 알릴 소식. 보이는 동안에는 자동 문구 대신 이 소식이 홈 맨 위에 나옵니다."),
+          el("div", { class: "adm-notice-period" }, field("보이는 기간", period, "기간이 끝나면 저절로 자동 문구로 바뀝니다. 소식마다 알맞게 고르세요."), untilDate),
+          actions(clear, count)),
+        panel(el("h3", {}, "자동 문구"),
+          el("label", { class: "adm-notice-kind adm-notice-master" }, autoOn, el("span", {}, el("strong", {}, "자동 문구 켜기"), el("small", {}, "직접 쓴 소식이 없을 때 날짜에 맞춰 응원·영업 도움 문구를 보여 줍니다(AI 비용 없음)."))),
+          kindList),
+        panel(el("h3", {}, "앞으로 2주 미리보기"), note("지금 입력한 내용 기준입니다(저장 전에도 바로 바뀝니다)."), week),
+        actions(save, retry), info);
       read();
       return view;
     }
