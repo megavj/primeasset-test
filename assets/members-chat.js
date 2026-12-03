@@ -74,8 +74,13 @@
       const isMobile = () => matchMedia('(max-width: 760px)').matches;
       const toolsBody = el('div', { class: 'pa-side-items' });
       const pinBody = el('div', { class: 'pa-side-items' });
-      const postBody = el('div', { class: 'pa-side-items' }, el('p', { class: 'pa-side-note' }, '보험자료를 불러오는 중…'));
-      const historyBody = el('div', { class: 'pa-side-items' }, el('p', { class: 'pa-side-note' }, '질문 내역을 불러오는 중…'));
+      // 2026-12-03 p22(이사님 승인): 불러오는 동안 글자 대신 목록 모양의 옅은 자리 표시. 읽어주기 프로그램에는 기존 문구를 그대로 전달.
+      const skeleton = (count, kind, label) => [
+        ...(label ? [el(kind === 'latest' ? 'li' : 'p', { class: 'pa-skel-label' }, label)] : []),
+        ...Array.from({ length: count }, (_, i) => el(kind === 'latest' ? 'li' : 'div', { class: 'pa-skel pa-skel--' + kind, 'aria-hidden': 'true', style: '--pa-skel-w:' + [78, 64, 70][i % 3] + '%' },
+          el('span', { class: 'pa-skel-bar' }), kind === 'latest' ? el('span', { class: 'pa-skel-bar pa-skel-bar--sub' }) : null))];
+      const postBody = el('div', { class: 'pa-side-items' }, ...skeleton(3, 'side', '보험자료를 불러오는 중…'));
+      const historyBody = el('div', { class: 'pa-side-items' }, ...skeleton(3, 'side', '질문 내역을 불러오는 중…'));
       function section(id, title, body, link) {
         return el('section', { class: 'pa-side-section', id, 'aria-labelledby': id + '-title' }, el('h2', { id: id + '-title', tabindex: '-1' }, title), body, link);
       }
@@ -140,18 +145,18 @@
       }
       async function loadLatest() {
         if (!latest) return;
-        latest.hidden = true;
-        latestList.replaceChildren();
+        latestList.replaceChildren(...skeleton(3, 'latest', '새 작성글을 불러오는 중…'));
+        latest.hidden = false;
         try {
           const reply = await sb.rpc('art_list');
-          if (!alive || reply.error || !Array.isArray(reply.data)) return;
+          if (!alive || reply.error || !Array.isArray(reply.data)) { if (alive) { latestList.replaceChildren(); latest.hidden = true; } return; }
           const rows = reply.data.filter(row => row && typeof row.title === 'string' && row.title.trim() &&
             typeof row.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.id));
           const time = row => Date.parse(row.created_at);
           rows.sort((a, b) => (time(b) || 0) - (time(a) || 0));
           latestList.replaceChildren(...rows.slice(0, 3).map(row => articleCard(row, time(row))));
           latest.hidden = !latestList.childElementCount;
-        } catch (_) { /* A failed optional list must never block the composer. */ }
+        } catch (_) { /* A failed optional list must never block the composer. */ if (alive) { latestList.replaceChildren(); latest.hidden = true; } }
       }
       const onPageShow = event => { if (event.persisted) loadLatest(); };
       const postSection = section('news', '최근 등록 보험자료', postBody, el('a', { class: 'pa-side-all', href: '/qa/' }, '전체 보기'));

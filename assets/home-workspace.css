@@ -319,3 +319,22 @@
   border-color: var(--accent);
   box-shadow: none;
 }
+
+/* 2026-12-03 p22(이사님 승인): 불러오는 동안 목록 모양의 옅은 자리 표시. 실제 목록과 같은 높이라 화면이 덜컥이지 않음. */
+.pa-chat-shell .pa-skel-label {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.pa-chat-shell .pa-skel { list-style: none; display: flex; flex-direction: column; justify-content: center; }
+.pa-chat-shell .pa-skel--side { gap: 0; min-height: 40px; padding: 0 12px 0 40px; }
+.pa-chat-shell .pa-skel--latest { gap: 10px; min-height: 67px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pa-chat-shell .pa-skel-bar {
+  display: block; width: var(--pa-skel-w, 70%); height: 12px; border-radius: 6px; background: var(--bg-2);
+}
+.pa-chat-shell .pa-skel--latest .pa-skel-bar { height: 16px; }
+.pa-chat-shell .pa-skel--latest .pa-skel-bar--sub { width: 22%; height: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pa-chat-shell .pa-skel-bar { animation: pa-skel-pulse 1.4s ease-in-out infinite; }
+  @keyframes pa-skel-pulse { 50% { opacity: .55; } }
+}
+/* 사이드바 바탕이 옅은 회색이라 같은 색이면 안 보임 → 사이드바에서만 한 단계 진하게 */
+.pa-chat-shell .pa-chat-sidebar .pa-skel-bar { background: color-mix(in srgb, var(--text-3) 16%, transparent); }
