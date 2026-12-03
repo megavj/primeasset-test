@@ -29,8 +29,9 @@
   // 이사님 지정 기본 순서(2026-12-03). 목록에 없는 도구는 '그 밖의 도구' 맨 아래로 자동.
   const GROUPS = [
     { title: '자주 쓰는 도구', names: ['AI영업비서', '상품통합분석기', '보험보상답변기', '전산답변기'] },
-    { title: '작성글·보험노트', names: ['작성글모음', '보험노트'] },
-    { title: '카페', names: ['다보이는 보험비교 카페', '보험정보공유카페', '프리미엄 상품저장소카페', '프리미엄 디비영업저장소 카페', '보험설계사끼리 카페'], fold: true },
+    // 2026-12-03 이사님: 보험노트·다보이는 보험비교는 목적이 같은 설계사 활동 공간 → 한 묶음. 카페는 숨기지 않음.
+    { title: '고객 확보·활동', names: ['작성글모음', '보험노트', '다보이는 보험비교 카페'] },
+    { title: '자료 카페', names: ['보험정보공유카페', '프리미엄 상품저장소카페', '프리미엄 디비영업저장소 카페', '보험설계사끼리 카페'], cafe: true },
     { title: '그 밖의 도구', names: ['최신보험뉴스'], rest: true }
   ];
 
@@ -130,7 +131,7 @@
         head.setAttribute('aria-expanded', String(foldOpen));
         try { localStorage.setItem('lab-side-cafe-open', foldOpen ? '1' : '0'); } catch (_) {}
       });
-      return h('section', { class: 'lab-group', 'aria-label': g.title }, head, h('div', { class: 'lab-group__body', id }, h('div', {}, ...g.items.map(t => rowNew(t, !!g.fold)))));
+      return h('section', { class: 'lab-group', 'aria-label': g.title }, head, h('div', { class: 'lab-group__body', id }, h('div', {}, ...g.items.map(t => rowNew(t, !!g.cafe)))));
     }));
   }
   search.addEventListener('input', draw);
