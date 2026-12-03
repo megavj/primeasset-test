@@ -264,7 +264,7 @@
     for (const [kind, group] of candidates(d)) {
       if (off[kind] === false) continue;
       const text = line(group, d);
-      if (text) return { kind, label: LABEL[kind], text };
+      if (text) return { kind, group, label: LABEL[kind], text };
     }
     return null;
   }
@@ -283,7 +283,7 @@
     now = now || new Date();
     if (manualActive(row, now)) return { source: "manual", label: "새 소식", text: String(row.text).trim(), date: row.updated_at };
     const a = pick(now, row || {});
-    return a ? { source: "auto", label: a.label, text: a.text, kind: a.kind } : null;
+    return a ? { source: "auto", label: a.label, text: a.text, kind: a.kind, group: a.group } : null;
   }
 
   function preview(row, days, from) {

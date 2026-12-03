@@ -204,12 +204,14 @@
           const N = window.PANotice;
           const item = N ? N.current(row) : (String(row.text || '').trim() ? { source: 'manual', label: '새 소식', text: String(row.text).trim(), date: row.updated_at } : null);
           if (!alive || !item) return;
+          const d = new Date(item.date), hasDate = item.source === 'manual' && !isNaN(d);
+          if (hasDate) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
+          newsLine.hidden = false;   // 크기를 잴 수 있게 먼저 보이고 꾸민다
+          if (window.PANoticeFx) { try { window.PANoticeFx.render(newsLine, item, hasDate ? newsDate : null); return; } catch (_) { /* 꾸미기 실패 시 아래 기본 줄 */ } }
+          newsLine.replaceChildren(newsLabel, newsText, newsDate);
           newsLabel.textContent = item.label;
           newsText.textContent = item.text;
           newsLine.dataset.source = item.source;
-          const d = new Date(item.date);
-          if (item.source === 'manual' && !isNaN(d)) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
-          newsLine.hidden = false;
         } catch (_) { /* 새 소식은 선택 항목이라 실패해도 화면을 막지 않는다 */ }
       })();
       const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
