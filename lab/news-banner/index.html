@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>시험 화면 · 새 소식 화려한 테두리</title>
+<link rel="stylesheet" href="lab.css?v=20261203a">
+</head>
+<body>
+<header class="lab-top">
+  <strong>시험 화면</strong> · 새 소식 줄 꾸미기(아주 화려한 버전) — 운영 화면과 무관, 예시 문구
+</header>
+<main class="lab-main">
+  <section class="lab-stage" aria-label="회원 홈 미리보기">
+    <p class="lab-hello">안녕하세요, 김설계님 👋</p>
+    <div class="nb" id="nb" data-theme="xmas" role="note">
+      <canvas class="nb-fx" aria-hidden="true"></canvas>
+      <div class="nb-inner">
+        <span class="nb-icon" aria-hidden="true">🎄</span>
+        <span class="nb-label">명절·기념일</span>
+        <span class="nb-text">메리 크리스마스에요! 🎄 고객에게도 안부를 보내요^^</span>
+      </div>
+    </div>
+    <div class="lab-ask">
+      <div class="lab-input">보험 업무, 무엇이든 물어보세요</div>
+      <button type="button" class="lab-send">질문하기</button>
+    </div>
+    <p class="lab-tip">새 소식 줄을 누르면 축하 폭죽이 터집니다 🎉</p>
+  </section>
+  <section class="lab-ctrl" aria-label="종류 바꾸기">
+    <h2>종류별로 보기</h2>
+    <div class="lab-btns" id="btns"></div>
+    <label class="lab-auto"><input type="checkbox" id="auto" checked> 4초마다 저절로 바꾸기</label>
+  </section>
+</main>
+<script src="/assets/notice-auto.js?v=20261203-p28"></script>
+<script src="lab.js?v=20261203a"></script>
+</body>
+</html>
