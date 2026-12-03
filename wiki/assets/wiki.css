@@ -506,3 +506,23 @@ html.js-rv #atlas-static{display:none}
 .tip-pop:not([hidden]){animation:tip-in .18s ease-out}
 @keyframes tip-in{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){.tip-pop:not([hidden]){animation:none}}
+
+/* 2026-12-03 이사님 지시: 보험위키 전체를 밝은 화면으로. 위 어두운 설정을 덮어쓴다(원복: 이 블록 삭제). 포인트 금색은 밝은 바탕에서 읽히게 진하게. */
+:root{
+  color-scheme:light;
+  --bg-0:#f6f7fa;--bg-1:#ffffff;--bg-2:#eef1f6;
+  --text:#1a2233;--text-2:#3a4558;--text-3:#4e596b;
+  --gold:#8a6a2c;--gold-hi:#6f5420;--on-gold:#ffffff;--gold-soft:rgba(138,106,44,.09);
+  --sky:#4a74b0;
+  --line:rgba(16,26,51,.1);--line-2:rgba(16,26,51,.18);
+  --glass:rgba(16,26,51,.035);--glass-line:rgba(16,26,51,.1);--glass-bar:rgba(255,255,255,.88);
+  --shadow-1:0 1px 2px rgba(16,26,51,.05),0 12px 30px -18px rgba(16,26,51,.22);
+  --shadow-2:0 2px 4px rgba(16,26,51,.05),0 30px 70px -30px rgba(16,26,51,.3);
+  --navy-soft:rgba(16,26,51,.05);
+}
+body{background:radial-gradient(70% 55% at 72% -8%,rgba(120,150,210,.16),transparent 72%),var(--bg-0)}
+.nav a:hover,.nav button:hover{background:rgba(16,26,51,.05)}
+.nav a.on{background:var(--gold-soft)}
+.locked .over{background:rgba(255,255,255,.95)}
+.step .bgnum,.step.on .bgnum{color:rgba(16,26,51,.05)}
+.scrim{background:rgba(16,26,51,.35)}
