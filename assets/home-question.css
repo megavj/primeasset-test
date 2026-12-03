@@ -316,3 +316,30 @@ body.intranet-light .pa-aiqa-home .pa-wait, .pa-aiqa-home > .pa-ask {
   .pa-chat-shell .pa-chat .pa-ask-form { padding: 8px; }
   .pa-chat .pa-chat-thread { padding: 4px 0 16px; }
 }
+
+/* 2026-12-03 p21(이사님 승인): 누를 때 3%만 눌리는 반응. 평소 모양은 그대로, 움직임 줄이기 설정이면 없음. */
+@media (prefers-reduced-motion: no-preference) {
+  body.intranet-light .pa-chat-shell :is(.g-btn, .pa-chat-examples button, .pa-side-link:not(.is-locked), .pa-side-new, .pa-home-short-item) {
+    transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease);
+  }
+  body.intranet-light .pa-chat-shell :is(.g-btn:not(:disabled), .pa-chat-examples button, .pa-side-link:not(.is-locked), .pa-side-new, .pa-home-short-item):active {
+    transform: scale(.97);
+  }
+}
+/* 남은 질문 0회: 색에만 기대지 않고 문구와 굵기로 함께 알림 */
+.pa-ask .pa-ask-quota.is-empty { color: var(--text-1); font-weight: 600; }
+/* 휴대폰: 추천 질문 3개를 같은 너비 한 줄로. 마지막 하나만 아래로 떨어지지 않게 */
+@media (max-width: 760px) {
+  .pa-chat-shell .pa-chat-examples {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pa-chat-shell .pa-chat-examples button {
+    padding: 8px 6px;
+    text-align: center;
+    word-break: keep-all;
+    font-size: 15px;
+    line-height: 20px;
+  }
+}

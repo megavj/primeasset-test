@@ -33,6 +33,7 @@
       const q = el('textarea', { class: 'pa-in pa-ask-input', id: 'pa-q', rows: '3', maxlength: '1200', placeholder: '예) 실손의료비 통원 청구에 필요한 서류는 무엇인가요?', 'aria-label': '업무 질문 또는 도구 찾기', 'aria-keyshortcuts': '/', autocomplete: 'off' });
       const quota = el('p', { class: 'pa-ask-quota', role: 'status' }, approved ? '오늘 남은 질문 확인 중…' : '승인 후 AI 질문을 이용할 수 있습니다.');
       const submit = el('button', { class: 'g-btn g-btn--pri', type: 'submit' }, '질문하기');
+      document.addEventListener('touchstart', () => {}, { passive: true });   // 2026-12-03 p21: iOS Safari에서 누름(:active) 반응이 보이게
       const out = el('p', { class: 'pa-ask-message', id: 'pa-ask-message', role: 'alert' });
       q.setAttribute('aria-describedby', out.id);
       const suggestions = el('div', { class: 'pa-ask-suggestions', hidden: '', 'aria-label': '입력과 맞는 업무 도구' });
@@ -224,7 +225,7 @@
         }
         quotaKnown = true;
         remaining = Math.max(0, Math.floor(parsed));
-        quota.textContent = limit ? `오늘 남은 질문 ${remaining}/${limit}회` : `오늘 남은 질문 ${remaining}회`;   // 2026-11-17 UX: '한국시간 자정 초기화'는 늘 붙어 있을 필요가 없어 뺌(내 정보에는 남김)
+        quota.textContent = limit ? (remaining > 0 ? `오늘 ${limit}회 중 ${remaining}회 남음` : `오늘 질문을 모두 썼습니다 · ${limit}회 중 0회 남음`) : `오늘 ${remaining}회 남음`; quota.classList.toggle('is-empty', remaining <= 0);   // 2026-12-03 p21: 뜻이 바로 읽히게   // 2026-11-17 UX: '한국시간 자정 초기화'는 늘 붙어 있을 필요가 없어 뺌(내 정보에는 남김)
         if (remaining === 0) out.textContent = `오늘 질문 한도${limit ? `(${limit}회)` : ''}를 모두 쓰셨습니다. 업무 도구와 저장된 답변은 계속 이용할 수 있습니다.`;
         else if (out.textContent.startsWith('오늘 질문 한도')) out.textContent = '';
         controls();
@@ -482,7 +483,7 @@
           if (e.code === 'ask_forbidden') { out.textContent = ''; lock(); return; }
           out.textContent = e.message;
           if (e.quota) setQuota(e.quota);
-          if (e.code === 'daily_limit') { remaining = 0; quota.textContent = limit ? `오늘 남은 질문 0/${limit}회` : '오늘 남은 질문 0회'; }
+          if (e.code === 'daily_limit') { remaining = 0; quota.textContent = limit ? `오늘 질문을 모두 썼습니다 · ${limit}회 중 0회 남음` : '오늘 질문을 모두 썼습니다'; quota.classList.add('is-empty'); }
           retryKind = ['answer_failed', 'not_found', 'invalid_question'].includes(e.code) ? 'new' : 'resume';
           retry.textContent = retryKind === 'new' ? '새 질문으로 접수' : last.id ? '기존 결과 확인' : '접수·결과 다시 확인';
           retryNote.textContent = retryKind === 'new' ? '새 질문으로 접수하며 하루 질문 횟수를 사용합니다.' : last.id ? '새 질문 횟수 차감 없음. 기존 질문의 진행 상태와 결과를 확인합니다.' : '같은 접수 번호로 확인합니다. 이미 접수된 질문은 횟수를 다시 차감하지 않습니다.';
