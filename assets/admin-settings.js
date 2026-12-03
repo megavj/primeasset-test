@@ -51,13 +51,15 @@
       let saving = false;
       const updatePreview = () => {
         count.textContent = `${content.value.length} / 200자`;
-        if (loaded) preview.textContent = content.value.trim() || "회원에게 전할 새 소식을 입력해 주세요.";
-        save.disabled = !loaded || saving || !content.value.trim() || content.value.trim() === original;
+        if (loaded) preview.textContent = content.value.trim() || "(비어 있으면 회원 화면에 새 소식 줄이 나오지 않습니다)";
+        save.disabled = !loaded || saving || content.value.trim() === original;
+        clear.disabled = !loaded || saving || !original;
+        state.textContent = !loaded ? "" : original ? "지금 회원 인트라넷 홈 맨 위에 보이는 중" : "지금 회원 화면에 보이지 않음(내용 비어 있음)";
       };
       const save = button("새 소식 저장", async () => {
         if (!loaded || saving) return;
         const text = content.value.trim();
-        if (!text || text.length > 200) return report("새 소식은 1자 이상 200자 이내로 입력해 주세요.", content);
+        if (text.length > 200) return report("새 소식은 200자 이내로 입력해 주세요.", content);
         saving = true;
         content.disabled = true;
         retry.disabled = true;
@@ -79,6 +81,11 @@
           updatePreview();
         }
       }, "primary", { disabled: true });
+      const state = el("span", { class: "adm-badge" });
+      const clear = button("새 소식 내리기", () => {
+        if (!confirmAction("회원 화면의 새 소식 줄을 내릴까요? 내용이 비워지고, 변경 기록에 남습니다.")) return;
+        content.value = ""; updatePreview(); save.click();
+      }, "secondary", { disabled: true });
       const retry = button("다시 불러오기", () => {
         if (loaded && content.value.trim() !== original && !confirmAction("입력한 내용을 버리고 저장된 새 소식을 다시 불러올까요?")) return;
         read();
@@ -114,8 +121,8 @@
       }
       content.addEventListener("input", updatePreview);
       const view = el("div", { class: "adm-stack" },
-        field("새 소식 내용", content, "인트라넷 상단에 표시됩니다. 저장하면 변경 기록에 남습니다."),
-        actions(save, retry, count), info,
+        field("새 소식 내용", content, "회원 인트라넷 홈 맨 위에 한 줄로 표시됩니다. 비워서 저장하거나 '새 소식 내리기'를 누르면 숨겨집니다. 저장하면 변경 기록에 남습니다."),
+        actions(save, clear, retry, count), el("p", {}, state), info,
         panel(el("h3", {}, "회원 화면 미리보기"), el("span", { class: "adm-badge" }, "새 소식"), preview));
       read();
       return view;
@@ -229,9 +236,13 @@
       const search = input("변경 기록 검색", "", { type: "search", placeholder: "처리자·대상·변경 내용 검색", "data-draft": "false" });
       const target = select("변경 기록 대상", [["", "모든 대상"], ["members", "회원"], ["grades", "등급"], ["grade_permissions", "메뉴 권한"], ["menu", "메뉴 관리"], ["resources", "메뉴(세부)"], ["menu_groups", "메뉴 묶음"], ["branches", "본부"], ["site_notice", "새 소식"], ["articles", "작성글모음"], ["article_claims", "작성글 보관 기록"]], "");
       target.setAttribute("data-draft", "false");
-      let records = [];
+      // 2026-12-03 이사님 승인: 기간 고르기·더 오래된 기록·사람 이름·쉬운 한 줄 설명·삭제/자동 처리 구분·대상별 보기·CSV
+      const period = select("변경 기록 기간", [["7", "최근 7일"], ["30", "최근 30일"], ["90", "최근 90일"], ["all", "전체"]], "30");
+      period.setAttribute("data-draft", "false");
+      const PAGE_SIZE = 300;
+      let records = [], hasMore = false, onlyTarget = null;
       const tableNames = { members: "회원", grades: "등급", grade_permissions: "메뉴 권한", menu: "메뉴 관리", resources: "메뉴(세부)", menu_groups: "메뉴 묶음", branches: "본부", site_notice: "새 소식", articles: "작성글모음", article_claims: "작성글 보관 기록" };
-      const actionNames = { insert: "추가", update: "변경", delete: "삭제", reject: "가입 거절", export: "내려받기",
+      const actionNames = { insert: "추가", update: "변경", delete: "삭제", reject: "가입 거절", export: "내려받기", mark_uploaded: "올림 표시", unclaim: "보관 취소", sidebar_reorder: "사이드바 순서 변경",
         // TASK-MENU: 메뉴 관리 한 줄 기록
         menu_add: "메뉴 추가", menu_edit: "메뉴 수정", menu_hide: "메뉴 숨김", menu_show: "메뉴 다시 보이기", menu_move: "메뉴 순서 바꿈", menu_delete: "메뉴 삭제(지운 메뉴함)",
         menu_restore: "메뉴 되살림", menu_purge: "지운 메뉴 30일 자동 정리", menu_migrate: "메뉴 목록 정리", group_rename: "묶음 이름 바꿈", group_move: "묶음 순서 바꿈" };
@@ -243,39 +254,82 @@
           .filter((key) => !["updated_at", "approved_at", "approved_by"].includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
           .map((key) => `${fieldNames[key] || key}: ${printable(before[key])} → ${printable(after[key])}`).concat(detail.note ? [`사유: ${detail.note}`] : []).join("\n") || "상세 변경 내용이 없습니다.";
       };
+      const danger = new Set(["delete", "reject", "menu_delete", "menu_purge"]);
+      const isAuto = (r) => !r.actor_email || /^auto:|^system|service_role|^timcook/i.test(r.actor_email);
+      const memberBy = (key, value) => value ? S.members.find((m) => m[key] && String(m[key]) === String(value)) : null;
+      const actorName = (r) => { const e = r.actor_email || "";
+        if (!e) return "시스템(자동)"; if (/^auto:/i.test(e)) return "자동 처리 · " + e.slice(5).trim(); if (/^timcook/i.test(e)) return "팀쿡(이사님 지시 작업)"; if (isAuto(r)) return "시스템(자동)";
+        const m = memberBy("email", r.actor_email); return m && m.name ? m.name : r.actor_email; };
+      const targetLabel = (r) => {
+        const d = r.detail || {}, b = d.before || {}, a = d.after || {};
+        const who = a.name || b.name || (r.target_table === "members" && memberBy("id", r.target_id)?.name) || a.title || b.title || a.email || b.email || r.target_id || "";
+        return `${tableNames[r.target_table] || r.target_table || "—"}${who ? " · " + who : ""}`;
+      };
+      const show = (key, v) => key === "grade_id" && v ? gname(v) : printable(v);
+      const summaryLine = (r) => {
+        const d = r.detail || {}, b = d.before || {}, a = d.after || {};
+        const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => !["updated_at", "approved_at", "approved_by", "updated_by", "created_at"].includes(k) && JSON.stringify(b[k]) !== JSON.stringify(a[k]));
+        if (r.action !== "update" || !keys.length) return d.note ? `사유: ${d.note}` : "";
+        const k = keys[0], name = k === "grade_id" ? "등급" : (fieldNames[k] || k);
+        return `${name}: ${show(k, b[k])} → ${show(k, a[k])}` + (keys.length > 1 ? ` 외 ${keys.length - 1}가지` : "");
+      };
+      const exportCsv = (list) => {
+        const q = (v) => { let t = String(v ?? ""); if (/^[\s\u0000-\u001f]*[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+        const text = "\ufeff" + [["시각", "처리자", "대상", "작업", "변경 내용"], ...list.map((r) => [fmt(r.at), actorName(r), targetLabel(r), actionNames[r.action] || r.action || "", changes(r)])].map((row) => row.map(q).join(",")).join("\r\n");
+        const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+        const link = el("a", { href: url, download: `변경기록_${new Date().toISOString().slice(0, 10)}.csv`, hidden: true });
+        document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
       const draw = () => {
         const query = search.value.trim().toLocaleLowerCase("ko-KR");
-        const shown = records.filter((record) => (!target.value || record.target_table === target.value) && (!query || [record.actor_email, tableNames[record.target_table] || record.target_table, record.target_id, changes(record)].join(" ").toLocaleLowerCase("ko-KR").includes(query)));
-        count.textContent = `최근 ${records.length}건 중 ${shown.length}건 표시 · 최대 300건`;
-        body.replaceChildren(shown.length ? table(["시각", "처리자", "대상", "작업", "변경 내용"], shown.map((record) => {
-          const detail = record.detail || {}, before = detail.before || {}, after = detail.after || {};
-          return el("tr", {}, cell(fmt(record.at)), cell(record.actor_email || "시스템"), cell(`${tableNames[record.target_table] || record.target_table || "—"} · ${after.email || after.name || before.email || before.name || record.target_id || ""}`),
-            cell(actionNames[record.action] || record.action || "—"), cell(el("details", {}, el("summary", {}, "변경 내용"), el("p", { class: "adm-audit-detail" }, changes(record)))));
-        }), "최근 변경 기록") : empty(records.length ? "조건에 맞는 기록이 없습니다" : "아직 변경 기록이 없습니다", records.length ? "검색어나 대상을 바꿔 주세요." : "관리자가 설정을 변경하면 기록이 표시됩니다."));
+        const shown = records.filter((record) => (!onlyTarget || (record.target_table === onlyTarget.table && String(record.target_id) === String(onlyTarget.id))) && (!target.value || record.target_table === target.value) && (!query || [record.actor_email, actorName(record), targetLabel(record), tableNames[record.target_table] || record.target_table, record.target_id, changes(record)].join(" ").toLocaleLowerCase("ko-KR").includes(query)));
+        const pname = { "7": "최근 7일", "30": "최근 30일", "90": "최근 90일", all: "전체 기간" }[period.value];
+        count.textContent = `${pname} ${records.length}건${hasMore ? " 이상" : ""} 중 ${shown.length}건 표시` + (onlyTarget ? ` · ${onlyTarget.label}만 보는 중` : "");
+        const more = hasMore ? button("더 오래된 기록 300건 더 보기", () => read(true)) : null;
+        const csvBtn = shown.length ? button("보이는 기록 CSV로 받기", () => exportCsv(shown)) : null;
+        const tools = (more || csvBtn || onlyTarget) ? el("div", { class: "adm-toolbar" }, onlyTarget ? button("모든 대상 다시 보기", () => { onlyTarget = null; draw(); }) : null, more, csvBtn) : null;
+        const list = shown.length ? table(["시각", "처리자", "대상", "작업", "변경 내용"], shown.map((record) => {
+          const kind = danger.has(record.action) ? "adm-audit--danger" : isAuto(record) ? "adm-audit--auto" : "";
+          const label = targetLabel(record), sum = summaryLine(record);
+          const targetCell = record.target_id ? button(label, () => { onlyTarget = { table: record.target_table, id: record.target_id, label }; draw(); }, "secondary", { class: "adm-button adm-button--secondary adm-audit-target", title: "이 대상의 기록만 보기" }) : label;
+          return el("tr", { class: kind }, cell(fmt(record.at)), cell(actorName(record)), cell(targetCell),
+            cell(el("span", { class: "adm-audit-action" }, actionNames[record.action] || record.action || "—")),
+            cell(sum ? el("p", { class: "adm-audit-sum" }, sum) : null, el("details", {}, el("summary", {}, "자세히"), el("p", { class: "adm-audit-detail" }, changes(record)))));
+        }), "변경 기록") : empty(records.length ? "조건에 맞는 기록이 없습니다" : "이 기간에 변경 기록이 없습니다", records.length ? "검색어나 대상·기간을 바꿔 주세요." : "기간을 늘려 보세요.");
+        body.replaceChildren(...[list, tools].filter(Boolean));
       };
-      const reload = button("기록 새로고침", read);
-      async function read() {
+      const reload = button("기록 새로고침", () => read());
+      async function read(append) {
         reload.disabled = true;
         search.disabled = true;
         target.disabled = true;
+        period.disabled = true;
         count.textContent = "변경 기록을 불러오는 중입니다.";
         try {
-          const { data, error } = await sb.from("audit_log").select("*").order("id", { ascending: false }).limit(300);
+          let query = sb.from("audit_log").select("*").order("id", { ascending: false }).limit(PAGE_SIZE + 1);
+          if (period.value !== "all") query = query.gte("at", new Date(Date.now() - (+period.value) * 86400000).toISOString());
+          if (append && records.length) query = query.lt("id", records[records.length - 1].id);
+          const { data, error } = await query;
           if (error) throw error;
-          records = data || [];
+          const page = data || [];
+          hasMore = page.length > PAGE_SIZE;
+          records = (append ? records : []).concat(page.slice(0, PAGE_SIZE));
           draw();
         } catch (error) {
           count.textContent = "변경 기록을 불러오지 못했습니다.";
-          body.replaceChildren(empty("기록을 확인할 수 없습니다", failedRead(error)), button("다시 시도", read));
+          body.replaceChildren(empty("기록을 확인할 수 없습니다", failedRead(error)), button("다시 시도", () => read()));
         } finally {
           reload.disabled = false;
           search.disabled = false;
           target.disabled = false;
+          period.disabled = false;
         }
       }
       search.addEventListener("input", draw);
       target.addEventListener("change", draw);
-      const view = el("div", { class: "adm-stack" }, el("div", { class: "adm-toolbar" }, field("기록 검색", search), field("변경 대상", target), reload), count, body);
+      period.addEventListener("change", () => read());
+      const view = el("div", { class: "adm-stack" }, el("div", { class: "adm-toolbar" }, field("기간", period), field("기록 검색", search), field("변경 대상", target), reload), count,
+        el("p", { class: "adm-note" }, "빨간 줄은 삭제·거절, 회색 줄은 자동 처리입니다. 대상 이름을 누르면 그 대상의 기록만 봅니다."), body);
       read();
       return view;
     }

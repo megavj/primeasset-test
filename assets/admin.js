@@ -392,21 +392,38 @@
       return el('div',{class:'adm-stack'},el('p',{class:'adm-callout'},'이제 회원 화면에는 요청 버튼이 없고, 이용 범위는 등급으로만 정합니다. 남은 옛 요청은 확인한 뒤 완료 표시로 정리하세요. 완료 표시는 권한을 바꾸지 않습니다.'),field('승인 요청 검색',q),el('div',{class:'adm-bulk'},note,done),body,el('p',{class:'adm-note'},'서버에서 반환한 열린 요청을 최대 300건 표시합니다. 처리한 뒤 새로고침하면 다음 요청을 확인할 수 있습니다.'));
     },
     hits() {
+      // 2026-12-03 이사님 승인: 페이지별 방문·지난 기간 대비·문의 비율·요일별 평균 추가(기존 날짜별 그래프·표 유지)
       const body=el('div'),days=filter(select('방문 집계 기간',[[7,'최근 7일'],[30,'최근 30일'],[90,'최근 90일']],30));let sequence=0;
+      const barStyle=(node,pct)=>{node.style.setProperty('--bar',pct+'%');return node;};
+      const PAGE={'/':'메인','/members/':'설계사 인트라넷','/story/':'성장 스토리','/privacy/':'개인정보처리방침'};
+      const delta=(cur,prev)=>{if(!prev)return el('span',{class:'adm-hit-delta'},cur?'새로 집계':'—');const d=Math.round((cur-prev)/prev*100);return el('span',{class:'adm-hit-delta '+(d>0?'is-up':d<0?'is-down':'')},(d>0?'▲ ':d<0?'▼ ':'')+Math.abs(d)+'%');};
       const draw=async()=>{
         const seq=++sequence,period=+days.value;body.replaceChildren(el('div',{class:'adm-loading',role:'status'},'방문 합계를 불러오는 중…'));
         try{
-          const r=await sb.rpc('site_hit_summary',{p_days:period});if(r.error)throw r.error;if(seq!==sequence)return;
+          const [r,pg]=await Promise.all([sb.rpc('site_hit_summary',{p_days:period}),sb.rpc('site_hit_pages',{p_days:period})]);if(r.error)throw r.error;if(seq!==sequence)return;
           if(!Array.isArray(r.data))throw new Error('invalid response');
           const rows=r.data; if(!rows.length){body.replaceChildren(empty('집계 자료가 없습니다','기록이 쌓이면 이곳에서 확인할 수 있습니다.'));return;}
           const views=rows.reduce((a,x)=>a+(+x.views||0),0),joins=rows.reduce((a,x)=>a+(+x.join_clicks||0),0);
+          const pages=!pg.error&&Array.isArray(pg.data)?pg.data:null;
+          const sum=(kind,key,page)=>(pages||[]).filter(x=>x.kind===kind&&(!page||x.page===page)).reduce((a,x)=>a+(+x[key]||0),0);
           const chart=(key,label,total)=>{
             const max=Math.max(1,...rows.map(x=>+x[key]||0));
-            return el('div',{class:'adm-hit-chart',role:'img','aria-label':`최근 ${period}일 날짜별 ${label}. 합계 ${num(total)}회. 아래 날짜별 표에서 모든 값을 확인할 수 있습니다.`},...rows.map(r=>el('span',{class:'adm-hit-bar',style:`--bar:${Math.max(0,+r[key]||0)/max*100}%`,title:`${r.day} · ${label} ${num(r[key])}`})));
+            return el('div',{class:'adm-hit-chart',role:'img','aria-label':`최근 ${period}일 날짜별 ${label}. 합계 ${num(total)}회. 아래 날짜별 표에서 모든 값을 확인할 수 있습니다.`},...rows.map(r=>barStyle(el('span',{class:'adm-hit-bar',title:`${r.day} · ${label} ${num(r[key])}`}),Math.max(0,+r[key]||0)/max*100)));
           };
-          body.replaceChildren(el('div',{class:'adm-stack'},
-            el('div',{class:'adm-hit-summary'},el('div',{class:'adm-panel'},el('span',{},'방문 합계'),el('strong',{},num(views))),el('div',{class:'adm-panel'},el('span',{},'합류 문의 클릭'),el('strong',{},num(joins)))),
+          const card=(label,value,extra)=>el('div',{class:'adm-panel'},el('span',{},label),el('strong',{},value),extra||null);
+          const homeV=sum('view','cur','/'),homeJ=sum('join_click','cur','/');
+          const summary=el('div',{class:'adm-hit-summary'},
+            card('방문 합계',num(views),pages?el('small',{},'지난 '+period+'일 대비 ',delta(sum('view','cur'),sum('view','prev'))):null),
+            card('합류 문의 클릭',num(joins),pages?el('small',{},'지난 '+period+'일 대비 ',delta(sum('join_click','cur'),sum('join_click','prev'))):null),
+            pages&&homeV?card('메인 방문 중 문의 클릭',(Math.round(homeJ/homeV*1000)/10)+'%',el('small',{},`메인 방문 ${num(homeV)}회 중 ${num(homeJ)}회`)):null);
+          const names=pages?[...new Set(pages.map(x=>x.page))].sort((a,b)=>sum('view','cur',b)-sum('view','cur',a)):[];
+          const pageTable=pages?el('section',{class:'adm-panel'},el('h3',{},`페이지별 방문 · 최근 ${period}일`),table(['페이지','방문','지난 기간','변화','합류 문의 클릭'],names.map(n=>{const c=sum('view','cur',n),pv=sum('view','prev',n);return el('tr',{},el('td',{},PAGE[n]||n),el('td',{},num(c)),el('td',{},num(pv)),el('td',{},delta(c,pv)),el('td',{},num(sum('join_click','cur',n))));}),'페이지별 방문'),el('p',{class:'adm-note'},'지난 기간 = 바로 앞의 같은 길이 기간입니다. 집계는 2026-11-02부터 쌓였습니다.')):null;
+          const wd=['일','월','화','수','목','금','토'],acc=wd.map(()=>[0,0]);rows.forEach(x=>{const k=new Date(x.day+'T12:00:00Z').getUTCDay();acc[k][0]+=+x.views||0;acc[k][1]++;});
+          const avg=acc.map(([v,n])=>n?Math.round(v/n):0),amax=Math.max(1,...avg);
+          const week=el('section',{class:'adm-panel'},el('h3',{},'요일별 하루 평균 방문'),el('div',{class:'adm-hit-week',role:'img','aria-label':'요일별 하루 평균 방문 '+wd.map((d,i)=>d+' '+avg[i]+'회').join(', ')},...wd.map((d,i)=>el('div',{class:'adm-hit-wd'},barStyle(el('span',{class:'adm-hit-wd-bar'}),avg[i]/amax*100),el('b',{},num(avg[i])),el('span',{},d)))));
+          body.replaceChildren(el('div',{class:'adm-stack'},summary,pageTable,
             ...[['views','방문',views],['join_clicks','합류 문의 클릭',joins]].map(([key,label,total])=>el('section',{class:'adm-panel'},el('h3',{},`날짜별 ${label} · 최근 ${period}일`),chart(key,label,total),el('div',{class:'adm-chart-range'},el('span',{},rows[0].day),el('span',{},rows.at(-1).day)))),
+            week,
             el('details',{class:'adm-panel adm-edit'},el('summary',{},'날짜별 방문·문의 클릭 표'),table(['날짜','방문','합류 문의 클릭'],rows.map(r=>el('tr',{},el('td',{},r.day),el('td',{},num(r.views)),el('td',{},num(r.join_clicks)))),'날짜별 방문 합계'))));
         }catch(e){if(seq!==sequence)return;body.replaceChildren(empty('방문 합계를 불러오지 못했습니다','연결 상태 또는 방문 집계 기능의 서버 설정을 확인해 주세요.'),button('다시 불러오기',draw));}
       };days.addEventListener('change',draw);draw();

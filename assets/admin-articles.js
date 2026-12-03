@@ -126,7 +126,8 @@
       function drawStats() {
         const s = st.stats || {};
         statsBox.replaceChildren(
-          stat('남은 글', num(s.open), '회원 목록에 보이는 글 · 자동 삭제 없음', 'open'),
+          (() => { const open = (st.rows || []).filter(a => a.status === 'open'), hold = open.filter(a => a.meta?.publication_blocked).length;   // 2026-12-03: 회원 화면 숫자와 맞춤 — 관리자만 보는 '고침 필요' 글은 따로 센다
+            return stat('남은 글', num(st.rows ? open.length - hold : s.open), hold ? `설계사에게 보이는 글 · 고침 필요 ${num(hold)}개는 관리자만 봄` : '설계사에게 보이는 글 · 자동 삭제 없음', 'open'); })(),
           stat('보관된 글', num(s.claimed), `전체 보관 기록 ${num(s.claims_total)}건`, 'claimed'),
           stat('오늘 생성', num(s.today_created), `오늘 보관 ${num(s.today_claimed)}개 · 한국시간 기준`, 'log'));
       }
@@ -147,7 +148,8 @@
           const k = norm(q.value);
           const list = (st.rows || []).filter(a => a.status === status && (!k || norm([a.title, a.meta?.insurance, a.meta?.format, a.meta?.situation].join(' ')).includes(k)));
           const all = el('input', { type: 'checkbox', 'aria-label': '보이는 글 모두 선택', checked: list.length > 0 && list.every(a => selected.has(a.id)), onchange: e => { list.forEach(a => e.target.checked ? selected.add(a.id) : selected.delete(a.id)); paint(); } });
-          box.replaceChildren(el('p', { class: 'adm-note', role: 'status' }, `${statusName} ${num(list.length)}개`),
+          const holdN = status === 'open' ? list.filter(a => a.meta?.publication_blocked).length : 0;
+          box.replaceChildren(el('p', { class: 'adm-note', role: 'status' }, holdN ? `${statusName} ${num(list.length)}개 · 설계사에게 보이는 글 ${num(list.length - holdN)}개 · 고침 필요(관리자만 봄) ${num(holdN)}개` : `${statusName} ${num(list.length)}개`),
             list.length ? ctx.table([el('label', { class: 'adm-check' }, all, el('span', { class: 'sr' }, '모두 선택')), '글', status === 'open' ? '만든 날' : status === 'draft' ? '요청 회원 · 만든 시각' : '보관한 회원 · 시각', '보기'], list.map(a => {
               const claim = (st.log || []).find(x => x.article_id === a.id), who = claim ? `${claim.member_name || '이름 없음'} · ${claim.grade_name || ''}` : (memberOf(a.claimed_by)?.name || '—');
               const left = Math.ceil((Date.parse(a.created_at) + (st.stats?.keep_days || 60) * 86400000 - Date.now()) / 86400000);

@@ -191,7 +191,22 @@
         if (isMobile()) setDrawer(true); else { collapsed = false; write(collapseKey, false); syncSidebar(); close.focus(); }
       } }, icon('tool'), el('span', { class: 'pa-side-open-label' }, '업무 도구'));
       const backdrop = el('button', { type: 'button', class: 'pa-side-backdrop', tabindex: '-1', hidden: '', 'aria-label': '사이드바 닫기', onclick: () => setDrawer(false) });
+      // 2026-12-03 이사님 지시: 관리자 '새 소식'을 홈 맨 위 한 줄로 다시 보여 줌. 내용이 비어 있거나 못 읽으면 줄 자체를 숨김
+      const newsText = el('span', { class: 'pa-home-news-text' }), newsDate = el('time', { class: 'pa-home-news-date' });
+      const newsLine = el('p', { class: 'pa-home-news', role: 'note', hidden: '' }, el('span', { class: 'pa-home-news-label' }, '새 소식'), newsText, newsDate);
+      (async () => {
+        try {
+          const { data } = await sb.from('site_notice').select('text,updated_at').eq('id', 1).maybeSingle();
+          const t = String((data && data.text) || '').trim();
+          if (!alive || !t) return;
+          newsText.textContent = t;
+          const d = new Date(data.updated_at);
+          if (!isNaN(d)) { newsDate.dateTime = d.toISOString(); newsDate.textContent = d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
+          newsLine.hidden = false;
+        } catch (_) { /* 새 소식은 선택 항목이라 실패해도 화면을 막지 않는다 */ }
+      })();
       const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
+      ask.node.prepend(newsLine);   // 질문 상자와 같은 폭·왼쪽 선에 맞춤
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
       const hi = ask.node.querySelector('.pa-chat-welcome h2');
       if (hi) hi.replaceChildren(el('img', { class: 'pa-welcome-mark', src: '/assets/logo.svg', width: '30', height: '33', alt: '' }),

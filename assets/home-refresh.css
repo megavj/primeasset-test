@@ -152,3 +152,10 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
   body.member-home .pa-chat-shell :is(.pa-home-short-item, .pa-latest-go):active { transform: scale(.97); }
   body.member-home .pa-chat-shell .pa-home-short-item { transition: border-color .15s var(--ease), background-color .15s var(--ease), transform .12s var(--ease); }
 }
+/* 2026-12-03 새 소식 한 줄(관리자 > 새 소식). 비어 있으면 hidden */
+.pa-ask>.pa-home-news{flex:none;display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:100%;max-width:800px;margin:0 auto 16px;padding:10px 14px;border:1px solid #dbe4ef;border-left:3px solid #2f5d8a;border-radius:10px;background:#f6f9fc;color:#1f2f44;font-size:15px;line-height:1.55}
+.pa-ask>.pa-home-news[hidden]{display:none}
+.pa-home-news-label{flex:none;font-weight:700;color:#2f5d8a;font-size:14px}
+.pa-home-news-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pa-home-news-date{flex:none;color:#6b7a8c;font-size:13px}
+@media (max-width:760px){.pa-ask>.pa-home-news{flex-wrap:wrap;gap:2px 8px;margin:0 0 14px;padding:8px 12px;font-size:14px}.pa-home-news-text{flex-basis:100%;order:3}}

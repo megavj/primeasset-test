@@ -201,3 +201,18 @@ body.g-admin.intranet-light .adm-button--stat-empty .adm-stat-inner strong{color
 /* Readable helper text: #4b5563 is 7.56:1 against white, at least 13px. */
 body.g-admin.intranet-light .adm-nav-label,body.g-admin.intranet-light .adm-mx-changed,body.g-admin.intranet-light .adm-mx-gradehead small,body.g-admin.intranet-light .adm-matrix-heading small{font-size:13px}
 body.g-admin.intranet-light .adm-mn-pv-card.is-off{opacity:1}
+/* 2026-12-03 변경 기록·방문 합계 개선 */
+body.g-admin .adm-table tr.adm-audit--danger td{background:#fdf1f0}
+body.g-admin .adm-table tr.adm-audit--danger .adm-audit-action{color:#b42318;font-weight:600}
+body.g-admin .adm-table tr.adm-audit--auto td{color:#667085;background:#f3f4f6}
+body.g-admin .adm-audit-sum{margin:0 0 4px;color:var(--text);font-size:14px;line-height:1.5;max-width:420px;overflow-wrap:anywhere}
+body.g-admin .adm-button.adm-audit-target{min-height:32px;padding:2px 10px;font-size:14px;text-align:left;white-space:normal}
+body.g-admin .adm-hit-summary{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+body.g-admin .adm-hit-summary small{font-size:13px;color:var(--text-2)}
+body.g-admin .adm-hit-delta{font-weight:600;color:var(--text-2)}
+body.g-admin .adm-hit-delta.is-up{color:#1d7a46}
+body.g-admin .adm-hit-delta.is-down{color:#b42318}
+body.g-admin .adm-hit-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:150px}
+body.g-admin .adm-hit-wd{display:grid;grid-template-rows:1fr auto auto;justify-items:center;height:100%;font-size:13px;color:var(--text-2)}
+body.g-admin .adm-hit-wd-bar{align-self:end;width:60%;max-width:36px;height:var(--bar);min-height:2px;border-radius:4px 4px 0 0;background:#5b84b1}
+body.g-admin .adm-hit-wd b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
