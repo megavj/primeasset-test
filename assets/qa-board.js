@@ -9,7 +9,7 @@
   const FIELDS = ['전체', '약관', '판례', '분쟁사례', '보상', '사업방법서', '요약서', '상품·비교'];
   const PER = 20;
   let rows = [];
-  let canDelete = false;
+  let canDelete = false, ready = false;
   let sbRef = null, tokenRef = '', meId = '';
   const hero = document.querySelector('main > .qa-hero');
   const showHero = on => { if (hero) hero.style.display = on ? '' : 'none'; };
@@ -19,22 +19,21 @@
   const fmt = d => (d || '').slice(0, 10).replace(/-/g, '.');
   const field = r => (r.meta && r.meta.field) || '';
   const date = r => (r.meta && r.meta.date) || (r.updated_at || '').slice(0, 10);
-  const url = params => { const u = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => { if (v && v !== '전체' && !(k === 'page' && v === 1)) u.set(k, v); }); const s = u.toString(); return '/qa/' + (s ? '?' + s : ''); };
+  const url = params => { const u = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => { if (v && !(k === 'field' && v === '전체') && !(k === 'page' && v === 1)) u.set(k, v); }); const s = u.toString(); return '/qa/' + (s ? '?' + s : ''); };
 
   function gate(text, href, label) {
     const box = el('div', 'qa-gate');
     box.append(el('p', '', text));
-    if (href) box.append(link(href, label, 'g-btn g-btn--gold'));
+    if (href) {
+      const action = link(href, label, 'g-btn g-btn--gold');
+      if (href === '/members/#login' || href === '/members/#signup') action.addEventListener('click', window.PA_SIGNUP.rememberReturn);
+      box.append(action);
+    }
     app.replaceChildren(box);
     if (form) form.hidden = true;
   }
 
-  function clean(htmlText) {
-    const tpl = document.createElement('template'); tpl.innerHTML = htmlText || '';
-    tpl.content.querySelectorAll('script,style,iframe,object,embed,link,meta,form,input,img').forEach(n => n.remove());
-    tpl.content.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => n.removeAttribute(a.name)));
-    return tpl.content;
-  }
+  const clean = html => window.PA_SIGNUP.cleanArticle(html);
   const plain = r => { const d = document.createElement('div'); d.append(clean(r.body_html)); return d.textContent; };
 
   function renderList(params) {
@@ -49,7 +48,7 @@
 
     const nav = el('nav'); nav.setAttribute('aria-label', '보험자료 분야');
     const ul = el('ul', 'qa-filters');
-    FIELDS.forEach(name => { const li = el('li'); const a = link(url({ field: name }), name); if (name === f) a.setAttribute('aria-current', 'page'); li.append(a); ul.append(li); });
+    FIELDS.forEach(name => { const li = el('li'); const a = link(url({ field: name, q: params.q }), name); if (name === f) a.setAttribute('aria-current', 'page'); li.append(a); ul.append(li); });
     nav.append(ul); frag.append(nav);
 
     const top = el('div', 'qa-board-top');
@@ -68,7 +67,7 @@
       list.slice((page - 1) * PER, page * PER).forEach((r, i) => {
         const tr = el('tr');
         tr.append(el('td', 'qa-col-field', field(r)));
-        const td = el('td', 'qa-col-title'); td.append(link(url({ p: r.slug }), r.question, 'qa-board-link'));
+        const td = el('td', 'qa-col-title'); td.append(link(url({ field: f, q: params.q, page, p: r.slug }), r.question, 'qa-board-link'));
         const sub = el('span', 'qa-board-sub', [field(r), fmt(date(r))].filter(Boolean).join(' · ')); td.append(sub);
         tr.append(td);
         const tdd = el('td', 'qa-col-date'); const t = el('time', '', fmt(date(r))); t.dateTime = date(r); tdd.append(t); tr.append(tdd);
@@ -89,13 +88,16 @@
     document.title = (q ? '검색: ' + params.q + ' · ' : f !== '전체' ? f + ' · ' : '') + '보험자료 | 프라임에셋 프리미엄';
   }
 
-  function renderPost(slug) {
+  function renderPost(params) {
+    const { p: slug, field: category, q, page } = params;
+    const listParams = { field: category, q, page };
+    const back = url(listParams);
     showHero(false);
     const idx = rows.findIndex(r => r.slug === slug);
-    if (idx < 0) { app.replaceChildren(el('p', 'qa-empty', '글을 찾을 수 없습니다.'), link('/qa/', '← 목록으로', 'qa-back')); return; }
+    if (idx < 0) { app.replaceChildren(el('p', 'qa-empty', '글을 찾을 수 없습니다.'), link(back, '← 목록으로', 'qa-back')); return; }
     const r = rows[idx], m = r.meta || {};
     const art = el('article', 'qa-article'); art.id = 'qa-article';
-    art.append(link('/qa/', '← 보험자료 목록', 'qa-back'));
+    art.append(link(back, '← 보험자료 목록', 'qa-back'));
     const hd = el('header', 'qa-hero');
     hd.append(el('p', 'qa-eyebrow', '보험자료'));
     hd.append(el('h1', '', r.question));
@@ -113,19 +115,20 @@
     }
     const nav = el('nav', 'qa-post-nav'); nav.setAttribute('aria-label', '이전 글과 다음 글');
     const older = rows[idx + 1], newer = rows[idx - 1];
-    if (older) { const a = link(url({ p: older.slug }), ''); a.append(el('span', '', '← 이전 글'), document.createTextNode(older.question)); nav.append(a); }
-    if (newer) { const a = link(url({ p: newer.slug }), '', 'qa-next'); a.append(el('span', '', '다음 글 →'), document.createTextNode(newer.question)); nav.append(a); }
+    if (older) { const a = link(url({ ...listParams, p: older.slug }), ''); a.append(el('span', '', '← 이전 글'), document.createTextNode(older.question)); nav.append(a); }
+    if (newer) { const a = link(url({ ...listParams, p: newer.slug }), '', 'qa-next'); a.append(el('span', '', '다음 글 →'), document.createTextNode(newer.question)); nav.append(a); }
     art.append(nav);
-    const all = el('div', 'qa-all-link'); all.append(link('/qa/', '목록 보기', 'g-btn g-btn--ghost')); art.append(all);
+    const all = el('div', 'qa-all-link'); all.append(link(back, '목록 보기', 'g-btn g-btn--ghost')); art.append(all);
     app.replaceChildren(art);
     document.title = r.question + ' | 보험자료';
     window.scrollTo(0, 0);
   }
 
   function route() {
+    if (!ready) return;
     const p = Object.fromEntries(new URLSearchParams(location.search));
     if (input) input.value = p.q || '';
-    if (p.p) renderPost(p.p); else renderList(p);
+    if (p.p) renderPost(p); else renderList(p);
   }
 
   async function removePost(r, btn) {
@@ -142,24 +145,30 @@
   async function start() {
     let sb;
     try { sb = await window.paClient(); } catch (_) { gate('로그인 기능을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); return; }
-    const { data } = await sb.auth.getSession();
+    const { data, error } = await sb.auth.getSession();
+    if (error) throw error;
     const session = data && data.session;
     if (!session) { gate('보험자료는 로그인한 회원만 볼 수 있습니다.', '/members/#login', '로그인'); return; }
-    const me = await sb.rpc('my_profile').setHeader('Authorization', 'Bearer ' + session.access_token);
-    const profile = me.data && me.data[0];
-    if (me.error || !profile) { gate('회원 정보를 확인하지 못했습니다. 다시 로그인해 주세요.', '/members/#login', '다시 로그인'); return; }
+    const policy = window.PA_SIGNUP;
+    const me = await policy.readProfile(sb, session);
+    if (me.error) throw me.error;
+    const profile = await policy.resolveProfile(sb, me.data?.[0], session);
+    if (!policy.complete(profile)) { gate('가입 정보를 먼저 입력해 주세요.', '/members/#signup', '가입 정보 입력'); return; }
     if (profile.status !== 'active') { gate('보험자료는 가입 승인 후 볼 수 있습니다.', '/members/#home', '승인 상태 확인'); return; }
     sbRef = sb; tokenRef = session.access_token; meId = (session.user && session.user.id) || '';
     const cd = await sb.rpc('qa_can_delete').setHeader('Authorization', 'Bearer ' + session.access_token);
     canDelete = !cd.error && cd.data === true;
     const res = await sb.from('qa_member_posts').select('slug,question,body_html,meta,updated_at').setHeader('Authorization', 'Bearer ' + session.access_token);
     if (res.error) { gate('자료를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); return; }
-    rows = (res.data || []).filter(r => r.meta && r.meta.date).sort((a, b) => (date(b) + (b.meta.slot === 'pm' ? '2' : '1')).localeCompare(date(a) + (a.meta.slot === 'pm' ? '2' : '1')));
+    const current = await sb.auth.getSession();
+    if (current.error || current.data?.session?.user?.id !== meId || !meId) throw new Error('session changed');
+    rows = (res.data || []).filter(r => date(r)).sort((a, b) => (date(b) + (b.meta?.slot === 'pm' ? '2' : '1')).localeCompare(date(a) + (a.meta?.slot === 'pm' ? '2' : '1')));
     if (form) {
       form.hidden = false;
-      form.addEventListener('submit', e => { e.preventDefault(); history.pushState(null, '', url({ q: input.value.trim() })); route(); });
+      form.addEventListener('submit', e => { e.preventDefault(); history.pushState(null, '', url({ field: new URLSearchParams(location.search).get('field'), q: input.value.trim() })); route(); });
     }
     app.addEventListener('click', e => {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const a = e.target.closest('a'); if (!a || a.target || !a.href.startsWith(location.origin + '/qa/')) return;
       e.preventDefault(); history.pushState(null, '', a.href); route();
     });
@@ -168,11 +177,12 @@
     sb.auth.onAuthStateChange((ev, s) => {
       const uid = s && s.user && s.user.id;
       if (uid && uid === meId) { tokenRef = s.access_token || tokenRef; return; }
-      rows = []; canDelete = false; tokenRef = ''; meId = '';
+      ready = false; rows = []; canDelete = false; tokenRef = ''; meId = '';
       if (!s) gate('로그아웃되었습니다.', '/members/#login', '다시 로그인');
       else gate('다른 계정으로 로그인되었습니다. 새로 불러와 주세요.', location.pathname + location.search, '새로 불러오기');
     });
-    route();
+    ready = true; route();
   }
+  gate('회원 정보를 확인하고 있습니다…');
   start().catch(() => gate('회원 정보를 확인하지 못했습니다. 잠시 후 다시 열어 주세요.', location.pathname + location.search, '다시 시도'));
 })();
