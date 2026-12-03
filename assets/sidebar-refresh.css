@@ -1,0 +1,43 @@
+/* 2026-12-03 업무 사이드바 정리(이사님 승인: 시험 화면 /lab/intranet-sidebar/ 반영).
+   묶음·순서는 관리자 '메뉴 관리'(DB)가 정하고, 이 파일은 모양만 바꿉니다. 원복 = 이 파일 연결 줄 삭제. */
+.pa-chat-shell .pa-side-top { gap: 4px; padding: 8px 8px 4px; }
+.pa-chat-shell .pa-side-new { min-height: 40px; border-color: var(--line); border-radius: 10px; background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(23, 40, 61, .05); }
+.pa-chat-shell .pa-side-new:hover { border-color: rgba(36, 99, 73, .4); background: #fff; color: var(--accent); }
+.pa-chat-shell .pa-side-close { min-width: 40px; min-height: 40px; border-radius: 10px; color: var(--text-3); }
+.pa-chat-shell .pa-side-quicktop .pa-side-link { min-height: 40px; padding-top: 6px; padding-bottom: 6px; font-size: 15px; }
+
+/* 구역 제목: 작은 회색 머리표 */
+.pa-chat-shell .pa-side-section { padding-top: 16px; }
+.pa-chat-shell .pa-side-section h2 { padding: 0 12px 6px; color: var(--text-3); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; }
+.pa-chat-shell .pa-side-search { height: 40px; min-height: 40px; width: 100%; margin: 0 0 6px; border-color: var(--line); border-radius: 10px; font-size: 15px; background: #fff; }
+
+/* 목록 줄: 마우스 올리면 왼쪽 초록 선 */
+.pa-chat-shell .pa-side-row { position: relative; border-radius: 10px; }
+.pa-chat-shell .pa-side-row .pa-side-link { border-radius: 10px; min-height: 40px; padding: 6px 4px 6px 12px; font-size: 15px; line-height: 22px; }
+.pa-chat-shell .pa-side-row::before { content: ""; position: absolute; left: 2px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); transform: scaleY(0); transition: transform .2s var(--ease); }
+.pa-chat-shell .pa-side-row:is(:hover, :focus-within)::before { transform: scaleY(1); }
+.pa-chat-shell .pa-side-row:is(:hover, :focus-within) { background: rgba(255,255,255,.75); }
+.pa-chat-shell .pa-side-row:is(:hover, :focus-within) .pa-side-link > svg:first-child { color: var(--accent); }
+.pa-chat-shell .pa-side-link svg { width: 18px; height: 18px; }
+.pa-chat-shell .pa-side-more { min-width: 36px; min-height: 36px; border-radius: 8px; }
+
+/* 이름 + 작은 설명 한 줄 */
+.pa-chat-shell .pa-side-label2 { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
+.pa-chat-shell .pa-side-label2 b { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.pa-chat-shell .pa-side-label2 small { overflow: hidden; text-overflow: ellipsis; color: var(--text-3); font-size: 12px; line-height: 16px; }
+/* 다른 사이트 ↗ · 고정 표시 */
+.pa-chat-shell .pa-side-link .pa-side-out, .pa-chat-shell .pa-side-link .pa-side-pinmark { flex: none; width: 14px; height: 14px; margin-left: auto; color: var(--text-3); opacity: .7; }
+.pa-chat-shell .pa-side-link .pa-side-pinmark { color: #a88444; opacity: 1; }
+.pa-chat-shell .pa-side-link .pa-side-out + .pa-side-pinmark { margin-left: 4px; }
+
+/* 메뉴 관리 묶음 */
+.pa-chat-shell .pa-side-group + .pa-side-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pa-chat-shell .pa-side-group-head { margin: 0; padding: 6px 12px 4px; color: var(--text-2); font: 600 12px/16px var(--font); letter-spacing: .03em; }
+
+/* 얇고 옅은 스크롤바 */
+.pa-chat-shell .pa-side-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.pa-chat-shell .pa-side-scroll:hover { scrollbar-color: rgba(23, 40, 61, .22) transparent; }
+.pa-chat-shell .pa-side-scroll::-webkit-scrollbar { width: 6px; }
+.pa-chat-shell .pa-side-scroll::-webkit-scrollbar-thumb { border-radius: 6px; background: transparent; }
+.pa-chat-shell .pa-side-scroll:hover::-webkit-scrollbar-thumb { background: rgba(23, 40, 61, .22); }
+@media (prefers-reduced-motion: reduce) { .pa-chat-shell .pa-side-row::before { transition: none; } }

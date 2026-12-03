@@ -15,9 +15,14 @@
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     Object.entries({ viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' }).forEach(([k,v]) => svg.setAttribute(k,v));
     const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', ({ tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z' })[type] || 'M4 4h16v16H4z');
+    path.setAttribute('d', ({ tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z', spark: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', chart: 'M3 20h18M6 20v-6M11 20V8M16 20v-9M20 20V5', bubble: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5', note: 'M6 3h12v18H6zM9 3v18M12 8h3M12 12h3', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.3a3 3 0 0 1 0 5.4M17 15.4c2 .5 3.2 2 3.5 4.6', news: 'M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2M7 9h6M7 12.5h6M7 16h4', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', out: 'M9 5h10v10M19 5L6 18', pin: 'M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z' })[type] || 'M4 4h16v16H4z');
     svg.append(path); return svg;
   };
+  // 2026-12-03 사이드바 정리: 같은 종류는 같은 아이콘(이름 속 낱말로 고름), 괄호 설명은 작은 글씨로
+  const kindIcon = t => { const n = t.name || '';
+    return /카페/.test(n) ? 'people' : /답변기/.test(n) ? 'bubble' : /뉴스/.test(n) ? 'news' : /검색/.test(n) ? 'search' : /분석/.test(n) ? 'chart'
+      : /위키/.test(n) ? 'guide' : /노트/.test(n) ? 'note' : /작성글/.test(n) ? 'article' : /AI|비서/.test(n) ? 'spark' : null; };
+  const splitName = n => { const m = String(n).match(/^(.+?)\s*\(([^()]+)\)$/); return m ? [m[1], m[2]] : [String(n), '']; };
   const read = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fallback : v; } catch (_) { return fallback; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   window.PA_MEMBERS_CHAT = Object.freeze({
@@ -45,7 +50,7 @@
         if (!was && item.type !== 'tool') labels[item.key] = { title: item.title };
         const persisted = write(pinKey, pins); write(labelKey, labels);
         const originKey = item.key;
-        closeMenu(); drawPins();
+        closeMenu(); drawPins(); drawTools();
         announce.textContent = item.title + (was ? ' 고정을 해제했습니다.' : ' 상단에 고정했습니다.') + (persisted ? '' : ' 저장 공간을 사용할 수 없어 이번 화면에서만 유지됩니다.');
         const candidates = [...sidebar.querySelectorAll('[data-more-key]')];
         const target = candidates.find(n => n.dataset.moreKey === originKey && !n.closest('[hidden]'));
@@ -218,15 +223,21 @@
         if (key.startsWith('ask:')) return asQuestion(recent.find(r => 'ask:' + r.id === key) || { id: key.slice(4), question: labels[key]?.title || '고정한 AI 질문' });
         return null;
       }
-      function row(item) {
+      function row(item, opts = {}) {
         const title = mask(item.title || '제목 없음').split(/\r?\n/)[0];
-        const name = el('span', { class: 'pa-side-label' }, title);
-        const glyph = icon(item.tool?.internal ? toolIcons[pathOf(item.tool.url)] || 'tool' : item.type);
+        let name = el('span', { class: 'pa-side-label' }, title);
+        const glyph = icon((item.tool && kindIcon(item.tool)) || (item.tool?.internal ? toolIcons[pathOf(item.tool.url)] || 'tool' : item.tool && item.tool.url && !item.tool.internal ? 'globe' : item.type));
         let primary;
         if (item.type === 'tool') {
           const tool = item.tool;
+          let [main, sub] = splitName(title);
+          if (opts.cafe) main = main.replace(/\s*카페$/, '') || main; // '카페' 묶음 안에서는 끝의 '카페' 생략
+          name = el('span', { class: 'pa-side-label pa-side-label2' }, el('b', {}, main), sub ? el('small', {}, sub) : null);
+          const outMark = tool.url && !tool.internal ? icon('out') : null; if (outMark) outMark.setAttribute('class', 'pa-side-out');
+          const pinMark = opts.list && pins.includes(item.key) ? icon('pin') : null; if (pinMark) pinMark.setAttribute('class', 'pa-side-pinmark');
+          const extra = [outMark, pinMark, (outMark ? el('span', { class: 'sr' }, '(다른 사이트, 새 창)') : null), (pinMark ? el('span', { class: 'sr' }, '(위에 고정됨)') : null)];
           primary = tool.unlocked && tool.url
-            ? el('a', { class: 'pa-side-link', href: tool.url, title: tool.description || title, ...(tool.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, glyph, name)
+            ? el('a', { class: 'pa-side-link', href: tool.url, title: tool.description || title, ...(tool.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, glyph, name, ...extra)
             : el('span', { class: 'pa-side-link is-locked', 'aria-disabled': 'true', title: tool.unlocked ? '주소 준비 중입니다' : '현재 등급에서는 잠김' }, glyph, name, icon('lock'), el('span', { class: 'sr' }, tool.unlocked ? '주소 준비 중' : '잠김'));
         } else if (item.type === 'qa') primary = el('a', { class: 'pa-side-link', href: '/qa/?p=' + encodeURIComponent(item.slug), title }, glyph, name);
         else primary = el('button', { type: 'button', class: 'pa-side-link', title, onclick: () => {
@@ -246,7 +257,15 @@
       function drawTools() {
         const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(choRx);
         const found = tools.filter(t => terms.every(rx => rx.test(t.name.toLowerCase()) || rx.test(t.name.toLowerCase().replace(/\s/g, ''))));
-        toolsBody.replaceChildren(...(found.length ? found.map(t => row(asTool(t))) : [el('p', { class: 'pa-side-note', role: 'status' }, '맞는 도구가 없습니다.')]));
+        if (!found.length) { toolsBody.replaceChildren(el('p', { class: 'pa-side-note', role: 'status' }, '맞는 도구가 없습니다.')); return; }
+        if (terms.length) { toolsBody.replaceChildren(...found.map(t => row(asTool(t), { list: true }))); return; }
+        // 2026-12-03: 검색어가 없으면 관리자 '메뉴 관리'의 묶음·순서대로 나눠 보여 줍니다(숨기거나 접지 않음).
+        const works = [...new Set(found.map(t => t.work || '그 밖의 도구'))];
+        toolsBody.replaceChildren(...works.map(w => {
+          const items = found.filter(t => (t.work || '그 밖의 도구') === w);
+          return el('section', { class: 'pa-side-group', 'aria-label': w }, el('h3', { class: 'pa-side-group-head' }, w),
+            ...items.map(t => row(asTool(t), { list: true, cafe: /카페/.test(w) })));
+        }));
       }
       function authError(error) {
         if (!['unauthorized', 'forbidden', 'login_required', 'invalid_token', 'expired', 'not_active', 'stale_session'].includes(error.code)) return false;
@@ -311,7 +330,7 @@
         scroll.scrollTop = target.offsetTop - scroll.offsetTop; target.querySelector('h2').focus({ preventScroll: true });
       };
       const onStorage = e => {
-        if (e.key === pinKey) { const value = read(pinKey, []); if (Array.isArray(value)) { pins = [...new Set(value.filter(k => typeof k === 'string'))]; drawPins(); } }
+        if (e.key === pinKey) { const value = read(pinKey, []); if (Array.isArray(value)) { pins = [...new Set(value.filter(k => typeof k === 'string'))]; drawPins(); drawTools(); } }
       };
       let observer;
       drawTools(); drawPins();

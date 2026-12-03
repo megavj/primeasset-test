@@ -335,8 +335,8 @@
   //   화면 코드에 메뉴 이름 사전·주소 바꾸기 규칙을 두지 않는다(추가하면 바로 보이고, 지우면 바로 사라짐).
   //   보험위키·보험노트 두 바로가기만 모든 회원에게 늘 보이는 고정 링크(메뉴 권한 표 밖)로 둔다.
   const SITE_LINKS = [
-    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "자료·지식" },
-    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "상품·상담" }
+    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "그 밖의 도구" },
+    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "고객 확보·활동" }
   ];
   const sameSite = url => { try { return new URL(url, location.origin).origin === location.origin; } catch { return false; } };
   let renderEpoch = 0;
@@ -352,7 +352,11 @@
     const pending = p.status === "pending";
     const catalog = [
       ...data.map(r => {
-        const url = r.unlocked && r.url ? r.url : null;
+        // 2026-12-03: 고정 바로가기(보험노트 등)가 메뉴 관리에 등록돼 있으면 메뉴 관리의 묶음·순서를 따르되,
+        //   기존처럼 모든 회원에게 열리고 기존 고정(핀) 키를 유지합니다.
+        const site = SITE_LINKS.find(x => x.name === r.name);
+        const url = r.unlocked && r.url ? r.url : site ? site.url : null;
+        if (site) return { ...r, key: site.key, unlocked: true, work: r.category || site.work, description: r.description || site.description, url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
         return { ...r, key: "menu:" + r.id, work: r.category || "자료·지식", description: r.description || "", url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
       }),
       ...SITE_LINKS.filter(r => !data.some(m => m.name === r.name || m.url === r.url)).map(r => ({ ...r, unlocked: true, newTab: true, internal: r.url.startsWith("/") }))
