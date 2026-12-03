@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   const APP_URL = 'https://script.google.com/macros/s/AKfycbxjEXyJ7QvZvnncESLVU86_Qantb8Z_uAef9aK9Alsz17YjbK3iyJuVio0HQlwQaW4L/exec?v2=1';
-  const HISTORY_KEY = 'pa-product-questions-v1';
+  const HISTORY_BASE = 'pa-product-questions-v1';
+  let HISTORY_KEY = HISTORY_BASE; // 2026-12-04 검수: 계정마다 따로 저장(같은 탭에서 계정을 바꿔도 이전 사람 질문이 안 보이게)
   const byId = id => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
   const arr = v => Array.isArray(v) ? v : [];
@@ -36,34 +37,20 @@
     }
     return data;
   }
-  function apiRaw(action, params) {
-    return new Promise((resolve, reject) => {
-      const callback = 'paProduct_' + Date.now() + '_' + (++sequence);
-      const url = new URL(APP_URL);
-      url.search = '';
-      url.searchParams.set('api', 'pq');
-      url.searchParams.set('action', action);
-      Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, str(v)));
-      url.searchParams.set('callback', callback);
-      const script = document.createElement('script');
-      let finished = false;
-      const timeout = setTimeout(() => finish(null, new Error('연결 시간이 초과되었습니다.')), ['submit','status','page'].includes(action) ? 120000 : 30000);
-      function finish(data, error) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeout);
-        script.remove();
-        // Ignore a response that arrives after timeout without touching a newer request.
-        window[callback] = () => {};
-        setTimeout(() => { delete window[callback]; }, 180000);
-        if (error) reject(error); else resolve(data || {});
-      }
-      window[callback] = data => finish(data);
-      script.onerror = () => finish(null, new Error('분석기에 연결하지 못했습니다.'));
-      script.referrerPolicy = 'no-referrer';
-      script.src = url.href;
-      document.head.appendChild(script);
-    });
+  // 2026-12-04 검수: 로그인 정보·질문을 주소(URL)에 싣지 않고 본문(POST)으로 보낸다.
+  async function apiRaw(action, params) {
+    const body = { api: 'pq', action };
+    Object.entries(params || {}).forEach(([k, v]) => { body[k] = str(v); });
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ['submit','status','page'].includes(action) ? 120000 : 30000);
+    try {
+      const res = await fetch(APP_URL.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const t = await res.text();
+      try { return JSON.parse(t) || {}; } catch (_) { throw new Error('분석기에 연결하지 못했습니다.'); }
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('연결 시간이 초과되었습니다.');
+      throw (e && e.message === '분석기에 연결하지 못했습니다.') ? e : new Error('분석기에 연결하지 못했습니다.');
+    } finally { clearTimeout(timer); }
   }
   function announce(text) {
     const node = byId('toast');
@@ -411,6 +398,16 @@
     let prof=null;
     try { const r = await SB.rpc('my_profile'); if (r.error) throw r.error; prof = r.data && r.data[0]; } catch (e) { return gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     if (!prof || prof.status !== 'active') return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
+    try { const ss = (await SB.auth.getSession()).data.session; const uid = ss && ss.user && ss.user.id; if (uid) HISTORY_KEY = HISTORY_BASE + ':' + uid; } catch (_) {}
+    try { sessionStorage.removeItem(HISTORY_BASE); } catch (_) {}
+    let bootUid = HISTORY_KEY;
+    if (SB.auth.onAuthStateChange) SB.auth.onAuthStateChange((ev, s) => {
+      const k = s && s.user && s.user.id ? HISTORY_BASE + ':' + s.user.id : '';
+      if (k === bootUid) return;
+      history = []; answers.clear(); if (active) active.forget = true;
+      try { renderHistory(); } catch (_) {}
+      gate(k ? '다른 계정으로 로그인되었어요. <a href="">새로고침</a>해 주세요.' : '로그아웃되었어요.' + LOGIN_LINK);
+    });
     byId('px-gate').hidden = true; byId('main').hidden = false;
     loadHistory();fillExamples(fallbackExamples);loadMeta();loadFaqChips();
     heartbeat=setInterval(()=>{ if (!gated) loadMeta(); },30000);

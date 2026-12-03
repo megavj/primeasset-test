@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- 가입 승인/거절 확인 페이지. 메일 버튼 → 이 페이지 → [확인]을 눌러야 처리(메일 보안검사의 자동 열람으로 처리되는 것 방지). 비밀값 없음. -->
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FIa1yZXO6zhuHQnFcQsThIbJErclpebfT2FBcZx1aqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-adxnDs8YeQOIrmynErVTH7xzB20qOZ60fPbklAtMG/A='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>가입 승인 확인 · 프라임에셋 프리미엄</title>
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
@@ -189,28 +189,32 @@ body.intranet-decision .card :is(.note,.sub):empty { margin: 0; }
       else fail(r.message || r.text || "처리할 수 없는 요청입니다. 링크가 만료됐을 수 있습니다.");
     } catch { fail("확인 중 오류가 났습니다."); }
   })();
+  // 2026-12-04 검수 수정: 서버가 승인·거절을 분명히 알려 준 경우에만 완료로 표시. 애매한 응답·응답을 못 읽은 경우는 상태를 다시 조회해 실제 결과를 보여 준다.
+  async function recheckSingle() {
+    try {
+      const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...v, format: "json" })));
+      go.hidden = true;
+      if (r2.result === "already") showSingleAlready(r2.final);
+      else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "가입 " + ACT[v.a]; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
+      else fail(r2.message || "처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요.");
+    } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
+  }
   go.addEventListener("click", async () => {
     go.disabled = true; go.textContent = "처리 중…";
+    let res, r;
     try {
-      const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...v, confirm: "1", format: "json" }) });
-      const r = await readResult(res);
+      res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...v, confirm: "1", format: "json" }) });
+      r = await readResult(res);
+    } catch { return recheckSingle(); }
+    if (r.result === "already") { go.hidden = true; return showSingleAlready(r.final); }
+    if (res.ok && (r.result === "approved" || r.result === "rejected")) {
       go.hidden = true;
-      if (r.result === "already") showSingleAlready(r.final);
-      else if (res.ok && (r.result === "approved" || r.result === "rejected" || r.ok || (!r.result && !r.error))) {
-        const done = r.result === "rejected" || v.a === "reject" ? "거절했습니다." : "승인했습니다.";
-        q.textContent = done; q.className = "ok"; b.textContent = r.message || (r.text && r.text.length < 120 ? r.text : "");
-        n.textContent = "이 창은 닫으셔도 됩니다.";
-      } else fail(r.message || r.text || "처리하지 못했습니다.");
-    } catch {
-      // 처리 응답을 읽지 못한 경우(브라우저 보안 제한 등): 상태를 다시 조회해 실제 처리 여부를 확인
-      try {
-        const r2 = await readResult(await fetch(API + "?" + new URLSearchParams({ ...v, format: "json" })));
-        go.hidden = true;
-        if (r2.result === "already") showSingleAlready(r2.final);
-        else if (r2.result === "pending") { go.hidden = false; go.disabled = false; go.textContent = "가입 " + ACT[v.a]; n.textContent = "처리되지 않았습니다. 다시 눌러 주세요."; }
-        else fail(r2.message || "처리 결과를 확인하지 못했습니다.");
-      } catch { fail("처리 결과를 확인하지 못했습니다. 관리자 화면에서 상태를 확인해 주세요."); }
+      q.textContent = r.result === "rejected" ? "거절했습니다." : "승인했습니다."; q.className = "ok"; b.textContent = r.message || "";
+      n.textContent = "이 창은 닫으셔도 됩니다.";
+      return;
     }
+    if (r.error || r.result === "error" || r.ok === false) { go.hidden = true; return fail(r.message || r.text || "처리하지 못했습니다."); }
+    return recheckSingle();
   });
 })();
 </script>

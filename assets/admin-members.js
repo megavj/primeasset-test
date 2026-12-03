@@ -232,13 +232,13 @@
           }, 'primary'), button('취소', () => close())));
       }
       function bulkSuspend(chosen) {
-        const skip = chosen.filter(m => isMe(m) || m.is_admin || m.status === 'suspended');
+        const skip = chosen.filter(m => isMe(m) || m.is_admin || m.status !== 'active'); // 2026-12-04 검수: 사용 중인 회원만 정지(승인 대기·미입력은 정지하지 않음)
         const targets = chosen.filter(m => !skip.includes(m));
         const reason = input('정지 사유', '', { maxlength: '200', placeholder: '예: 퇴사', class: 'adm-input' }); reason.removeAttribute('data-draft');
-        if (!targets.length) return toast('이용 정지할 수 있는 회원이 없습니다. 관리자·내 계정·이미 정지된 회원은 빠집니다.', true);
+        if (!targets.length) return toast('이용 정지할 수 있는 회원이 없습니다. 사용 중인 회원만 정지할 수 있고, 관리자·내 계정은 빠집니다.', true);
         const { close } = dialog(`${num(targets.length)}명을 이용 정지할까요?`,
           el('p', {}, nameList(targets)),
-          skip.length ? el('p', { class: 'adm-note' }, `빠지는 회원 ${num(skip.length)}명: ${nameList(skip)} — 관리자·내 계정은 여기서 정지하지 않고, 이미 정지된 회원은 그대로 둡니다.`) : null,
+          skip.length ? el('p', { class: 'adm-note' }, `빠지는 회원 ${num(skip.length)}명: ${nameList(skip)} — 관리자·내 계정, 승인 전 회원, 이미 정지된 회원은 그대로 둡니다.`) : null,
           el('label', { class: 'adm-field' }, el('span', {}, '정지 사유(선택)'), reason),
           el('p', { class: 'adm-note' }, '정지하면 로그인해도 인트라넷을 쓸 수 없습니다. 회원 자료는 지워지지 않으며 [정지 풀기]로 언제든 되돌릴 수 있습니다.'),
           el('div', { class: 'adm-actions adm-dialog-actions' }, button(`${num(targets.length)}명 정지하기`, async () => {
@@ -251,8 +251,8 @@
         if (!targets.length) return toast('선택한 회원 중 정지된 회원이 없습니다.', true);
         const { close } = dialog(`${num(targets.length)}명의 정지를 풀까요?`, el('p', {}, nameList(targets)),
           skip ? el('p', { class: 'adm-note' }, `정지 상태가 아닌 ${num(skip)}명은 그대로 둡니다.`) : null,
-          el('p', { class: 'adm-note' }, '정지를 풀면 바로 사용 중으로 바뀌고 원래 등급의 메뉴를 다시 볼 수 있습니다.'),
-          el('div', { class: 'adm-actions adm-dialog-actions' }, button(`${num(targets.length)}명 정지 풀기`, async () => { close(); await runBulk(targets, m => checkedUpdate(m.id, { status: 'active' }), '정지를 풀었습니다'); }, 'primary'), button('취소', () => close())));
+          el('p', { class: 'adm-note' }, '정지를 풀면 사용 중으로 바뀌고 원래 등급의 메뉴를 다시 볼 수 있습니다. 한 번도 승인되지 않았던 회원은 승인 대기로 돌아갑니다.'),
+          el('div', { class: 'adm-actions adm-dialog-actions' }, button(`${num(targets.length)}명 정지 풀기`, async () => { close(); await runBulk(targets, m => checkedUpdate(m.id, { status: m.approved_at ? 'active' : 'pending' }), '정지를 풀었습니다'); }, 'primary'), button('취소', () => close())));
       }
 
       // 회원 상세 옆 창(휴대폰은 전체 화면)

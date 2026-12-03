@@ -17,7 +17,19 @@
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const BRANCH_KEY = 'pa_qp_branch_v1', FAV_KEY = 'pa_qp_portal_fav_v1';
   const TOKEN = /(\b0\d{1,3}-\d{3,4}-\d{4}(?:~\d+)?|\b1[5-9]\d{2}-\d{4}\b|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?:\/\/[^\s]+|www\.[^\s]+)/g;
-  let contactsCache = null, dlg = null;
+  let contactsCache = null, dlg = null, cacheUid = '', watching = false;
+  // 2026-12-04 검수: 로그아웃하거나 다른 계정으로 바뀌면 열린 창을 닫고 받아 둔 연락망을 지운다
+  function forget() { contactsCache = null; cacheUid = ''; const d = dlg; dlg = null; if (d) d.remove(); }
+  async function watch(sb) {
+    let uid = '';
+    try { const r = await sb.auth.getSession(); uid = (r.data && r.data.session && r.data.session.user && r.data.session.user.id) || ''; } catch (_) {}
+    if (cacheUid && uid !== cacheUid) forget();
+    if (!watching && sb.auth.onAuthStateChange) {
+      watching = true;
+      sb.auth.onAuthStateChange((ev, s) => { const u = (s && s.user && s.user.id) || ''; if (!u || (cacheUid && u !== cacheUid)) forget(); });
+    }
+    return uid;
+  }
 
   function toast(msg) {
     const t = el('div', { class: 'pa-qp-toast', role: 'status' }, msg);
@@ -68,7 +80,8 @@
       el('header', { class: 'pa-qp-head' }, el('div', {}, el('h2', {}, title), sub ? el('p', {}, sub) : null),
         el('button', { type: 'button', class: 'pa-qp-close', 'aria-label': '닫기', onclick: () => dlg.close() }, '✕')),
       el('div', { class: 'pa-qp-bar' }, search, tabs, tools), body, foot);
-    dlg.addEventListener('close', () => { dlg.remove(); dlg = null; });
+    const me = dlg;
+    dlg.addEventListener('close', () => { me.remove(); if (dlg === me) dlg = null; });
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
     document.body.append(dlg); dlg.showModal();
     setTimeout(() => { if (!matchMedia('(max-width: 760px)').matches) search.focus(); }, 30);
@@ -82,6 +95,8 @@
   }
 
   async function openContacts(sb, profile) {
+    const uid = await watch(sb);
+    if (!uid) return;
     const ui = shell('손생보 연락망', '번호를 누르면 전화, 팩스·메일은 복사', '보험사·본부·이름 검색');
     const def = String((profile && profile.branch) || '').match(/\d{3}/);
     let branch = read(BRANCH_KEY, def ? def[0] : '');
@@ -93,7 +108,7 @@
     if (!doc) {
       const { data, error } = await sb.rpc('my_shared_doc', { p_key: 'contacts' });
       if (error || !data) { ui.body.replaceChildren(el('p', { class: 'pa-qp-note' }, '연락망을 불러오지 못했습니다. 다시 로그인한 뒤 열어 주세요.')); return; }
-      doc = contactsCache = data;
+      doc = contactsCache = data; cacheUid = uid;
     }
     function draw() {
       const terms = ui.terms(), k = ui.kind();
