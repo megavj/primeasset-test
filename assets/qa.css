@@ -132,3 +132,5 @@ body.g-qa:not(.intranet-light) .qa-board tbody tr:hover{background:rgba(16,26,51
 body.g-qa:not(.intranet-light) .qa-audience{color:#c62828}
 body.g-qa:not(.intranet-light) .qa-member-note{color:#7a5a12;border-color:rgba(138,106,44,.4)}
 body.g-qa:not(.intranet-light) .qa-del-btn{color:#b3261e;border-color:rgba(179,38,30,.5)}
+/* 12-03 보완: 흐림 미지원 브라우저의 메뉴 바탕도 밝게 */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.g-qa:not(.intranet-light) .g-bar{background:rgba(255,255,255,.97)}}
