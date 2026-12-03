@@ -130,6 +130,8 @@
         const link = el('a', { class: 'pa-latest-card', href: '/members/articles/#a=' + row.id },
           el('span', { class: 'pa-latest-copy' }, el('span', { class: 'pa-latest-title' }, row.title.trim()),
             koreanDay ? el('time', { class: 'pa-latest-date', datetime: koreanDay }, displayDay.format(timestamp)) : null));
+        // 2026-12-03 p23: 홈 미리보기용 요약(art_list가 이미 주는 summary만, 글자로만 표시)
+        if (typeof row.summary === 'string' && row.summary.trim()) link.dataset.summary = row.summary.trim().slice(0, 400);
         // Only the existing article bucket; do not fetch arbitrary image URLs from metadata.
         if (typeof row.thumb === 'string' && row.thumb.startsWith(articleStore) && !/[\\\s"'<>]/.test(row.thumb)) {
           try {
