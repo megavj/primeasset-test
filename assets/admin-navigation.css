@@ -34,3 +34,5 @@
 /* POLISH: shared administrator-only text token, including the separate AI cost page. */
 body.ask-admin-page.intranet-light{--text-3:#4b5563}
 body.ask-admin-page .ask-admin-users tbody td::before{color:#4b5563}
+/* p26: AI 질문·비용 화면은 PC에서도 '☰ 전체 메뉴' 한 줄로 접어 둠 */
+@media(min-width:1001px){.admin-navigation--folded>summary{display:block!important}.admin-navigation--folded[open]>summary{border-bottom:1px solid #e2e8ef}.admin-navigation--folded>summary .admin-navigation-hint{color:#304c6d;font-weight:600}.admin-navigation--folded>summary .admin-navigation-hint::after{content:' ▾'}.admin-navigation--folded[open]>summary .admin-navigation-hint::after{content:' ▴'}}

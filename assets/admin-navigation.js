@@ -13,7 +13,7 @@
   const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const href = key => key === 'ask' ? '/members/admin/ask/' : '/members/admin/#' + key;
   const visible = key => key !== 'requests' || currentKey === key || currentCounts.requests === '—' || Number(currentCounts.requests) > 0;
-  media.addEventListener('change', event => document.querySelectorAll('.admin-navigation').forEach(wrap => { wrap.open = event.matches; }));
+  media.addEventListener('change', event => document.querySelectorAll('.admin-navigation').forEach(wrap => { wrap.open = event.matches && !wrap.classList.contains('admin-navigation--folded'); }));
   function countBadge(key) {
     const value = currentCounts[key];
     if (value !== '—' && !(Number(value) > 0)) return null;
@@ -56,7 +56,10 @@
     const search = make('button', null, 'admin-command-trigger'); search.type = 'button'; search.dataset.adminCommand = '';
     search.append(make('span', '메뉴 빠르게 찾기'), make('kbd', '⌘ / Ctrl K'));
     search.setAttribute('aria-haspopup', 'dialog');
-    nav.append(search); wrap.append(nav); wrap.open = media.matches;
+    nav.append(search); wrap.append(nav);
+    /* p26: AI 질문·비용 화면은 PC에서도 메뉴판을 한 줄로 접어 둠 */
+    if (current === 'ask') wrap.classList.add('admin-navigation--folded');
+    wrap.open = media.matches && current !== 'ask';
     wrap.addEventListener('keydown', event => { if (event.key === 'Escape' && !media.matches) { wrap.open = false; summary.focus(); } });
     return wrap;
   }

@@ -1,3 +1,4 @@
+/* p26(2026-12-03): 질문 기록을 요약 바로 아래로, PC 한 줄 표·상태 색·목록 위 찾기·상태 버튼·답변 첫 줄·평가 표시, 추이·비용 기준은 접어 둠. */
 /* TASK37: 관리자 전용, 같은 서버 스냅샷으로 집계·목록·저장 답변·CSV를 확인합니다. */
 (function () {
   'use strict';
@@ -10,8 +11,9 @@
 
   const periods = { today: '오늘', week: '최근 7일', month: '이번 달', '30': '최근 30일', custom: '직접 기간', all: '전체' };
   const results = { pending: '처리 중', completed: '답변 완료', no_evidence: '자료 없음', failed: '처리 실패', unknown: '판정 미확인' };
+  const feedbacks = { up: '도움 됨', down: '아쉬움' };
   const lengths = { short: '짧게', normal: '보통', long: '자세히' };
-  const defaults = () => ({ period: 'month', includeTests: false, userId: '', category: '', result: '', search: '', startDate: '', endDate: '' });
+  const defaults = () => ({ period: 'month', includeTests: false, userId: '', category: '', result: '', feedback: '', search: '', startDate: '', endDate: '' });
   const numeric = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
   const money = (value, currency = 'KRW') => numeric(value) ? Number(value).toLocaleString('ko-KR', { style: 'currency', currency, minimumFractionDigits: currency === 'USD' ? 4 : 0, maximumFractionDigits: currency === 'USD' ? 6 : 2 }) : '기록 없음';
   const token = value => numeric(value) ? count(value) : '기록 없음';
@@ -43,7 +45,7 @@
   function appliedText(compact = false) {
     const f = filters, option = controls.userId && controls.userId.selectedOptions[0];
     const period = f.startDate && f.endDate && (!compact || f.period === 'custom') ? f.startDate + ' ~ ' + f.endDate : periods[f.period];
-    return [period, !compact && '한국시간 접수일', f.userId ? (option && option.textContent || '선택 설계사') : '전체 설계사', mask(f.category) || (!compact && '전체 분야'), results[f.result] || (!compact && '전체 결과'), f.search ? '검색: ' + mask(f.search) : '', f.includeTests ? '테스트 포함' : '테스트 제외'].filter(Boolean).join(' · ');
+    return [period, !compact && '한국시간 접수일', f.userId ? (option && option.textContent || '선택 설계사') : '전체 설계사', mask(f.category) || (!compact && '전체 분야'), results[f.result] || (!compact && '전체 결과'), feedbacks[f.feedback] ? '평가: ' + feedbacks[f.feedback] : '', f.search ? '검색: ' + mask(f.search) : '', f.includeTests ? '테스트 포함' : '테스트 제외'].filter(Boolean).join(' · ');
   }
   let filterSummary;
   function field(label, control) { return el('label', { class: 'ask-account-field', for: control.id }, label, control); }
@@ -62,9 +64,10 @@
     controls.userId = select('ask-admin-user', [['', '전체 설계사']]);
     controls.category = select('ask-admin-category', [['', '전체 분야']]);
     controls.result = select('ask-admin-result', [['', '전체 결과'], ...Object.entries(results)]);
+    controls.feedback = select('ask-admin-feedback', [['', '전체 평가'], ['up', '도움 됨'], ['down', '아쉬움']]);
     controls.startDate = el('input', { class: 'ask-account-input', id: 'ask-admin-start', type: 'date' });
     controls.endDate = el('input', { class: 'ask-account-input', id: 'ask-admin-end', type: 'date' });
-    controls.search = el('input', { class: 'ask-account-input', id: 'ask-admin-search', type: 'search', placeholder: '질문 내용 검색', maxlength: '120' });
+    controls.search = el('input', { class: 'ask-account-input', id: 'ask-admin-search', type: 'search', placeholder: '질문 내용·설계사 이름', maxlength: '120' });
     controls.includeTests = el('input', { id: 'ask-admin-tests', type: 'checkbox' });
     controls.dateRange = el('div', { class: 'ask-admin-date-range', hidden: true }, field('시작일', controls.startDate), field('종료일', controls.endDate));
     controls.period.addEventListener('change', () => { controls.dateRange.hidden = controls.period.value !== 'custom'; });
@@ -78,8 +81,8 @@
       }
       Object.keys(defaults()).forEach(key => { filters[key] = key === 'includeTests' ? controls[key].checked : controls[key].value.trim(); });
       load();
-    } }, el('div', { class: 'ask-admin-filter-grid' }, field('기간', controls.period), field('설계사', controls.userId), field('분야', controls.category), field('결과', controls.result)),
-      controls.dateRange, field('질문 검색어', controls.search),
+    } }, el('div', { class: 'ask-admin-filter-grid' }, field('기간', controls.period), field('설계사', controls.userId), field('분야', controls.category), field('결과', controls.result), field('평가', controls.feedback)),
+      controls.dateRange, field('질문·설계사 검색어', controls.search),
       el('div', { class: 'ask-admin-filter-actions' }, el('label', { class: 'ask-account-consent', for: controls.includeTests.id }, controls.includeTests, '테스트 질문 포함'), apply, reset), status);
     filterSummary = el('span', { class: 'ask-admin-filter-applied', role: 'status' });
     syncControls();
@@ -94,6 +97,10 @@
     if (filters.category && !categories.some(c => (typeof c === 'string' ? c : c.category) === filters.category)) controls.category.append(el('option', { value: filters.category }, mask(filters.category)));
     syncControls();
   }
+  function fold(title, ...children) {
+    return el('details', { class: 'ask-account-card ask-admin-fold' }, el('summary', {}, el('h2', {}, title), el('span', { class: 'ask-admin-fold-hint', 'aria-hidden': 'true' })), ...children);
+  }
+  function openFold(id) { const node = document.getElementById(id); if (!node) return; if (node.tagName === 'DETAILS') node.open = true; node.scrollIntoView({ block: 'start' }); }
   function metric(label, value, helper, fn) {
     return el('div', {}, el('dt', {}, label), el('dd', {}, el('button', { type: 'button', class: 'ask-admin-metric-link', onclick: fn }, value), el('span', { class: 'ask-account-meta' }, helper)));
   }
@@ -102,11 +109,12 @@
     return card('선택 기간 이용 요약',
       filters.includeTests ? el('p', { class: 'ask-admin-test-banner' }, '테스트 질문을 포함한 화면입니다. 숫자·차트·표·목록·CSV 모두 같은 조건입니다.') : null,
       el('dl', { class: 'ask-account-metrics ask-admin-key-metrics' },
-        metric('질문 수', count(stats.total) + '건', '처리 중·실패 포함, 고유 질문', scrollToQuestions),
+        metric('질문 수', count(stats.total) + '건', '처리 중·실패 포함, 고유 질문', () => (filters.result || filters.feedback) ? setFilter({ result: '', feedback: '' }, true) : scrollToQuestions()),
         metric('질문한 설계사', count(stats.userCount) + '명', '이 기간에 질문한 설계사', () => document.getElementById('users').scrollIntoView({ block: 'start' })),
-        metric('예상 비용', costLabel({ cost: c }), (numeric(c.usd) ? money(c.usd, 'USD') + ' · ' : '') + (excluded ? '확인된 합계 · 제외 ' + count(excluded) + '건' : '질문에 연결된 호출 기준'), () => document.getElementById('pricing').scrollIntoView({ block: 'start' })),
-        metric('자료 없음', count(stats.noEvidence) + '건', '처리 실패와 별도 집계', () => setFilter({ result: 'no_evidence' }, true)),
-        metric('처리 실패', count(stats.failed) + '건', '오류로 종료한 질문', () => setFilter({ result: 'failed' }, true))),
+        metric('예상 비용', costLabel({ cost: c }), (numeric(c.usd) ? money(c.usd, 'USD') + ' · ' : '') + (excluded ? '확인된 합계 · 제외 ' + count(excluded) + '건' : '질문에 연결된 호출 기준'), () => openFold('pricing')),
+        metric('자료 없음', count(stats.noEvidence) + '건', '처리 실패와 별도 집계', () => setFilter({ result: 'no_evidence', feedback: '' }, true)),
+        metric('처리 실패', count(stats.failed) + '건', '오류로 종료한 질문', () => setFilter({ result: 'failed', feedback: '' }, true)),
+        metric('아쉬움 평가', count((stats.feedback || {}).down) + '건', '설계사가 아쉬움을 누른 답변', () => setFilter({ feedback: 'down', result: '' }, true))),
       note('처리 중 ' + count(stats.pending) + '건 · 답변 완료 ' + count(stats.completed) + '건 · 판정 미확인 ' + count(stats.unknown) + '건. 답변 완료는 정답을 보장하지 않습니다.'),
       note('확인 시각 ' + date(snapshot.createdAt) + ' KST · 이 기준 시점의 기록으로 집계합니다.'),
       el('div', { class: 'ask-account-actions' }, button('새로고침', load), el('a', { class: 'g-btn g-btn--ghost', href: '/members/admin/' }, '현재 가입·요청 처리할 일')));
@@ -151,7 +159,7 @@
     const categoryBars = el('ul', { class: 'ask-admin-category-bars' }, categories.map(row => el('li', {}, el('span', {}, mask(row.category || '기타')), el('strong', {}, count(row.count) + '건'), el('meter', { min: 0, max: maxCategory, value: Number(row.count) || 0, 'aria-label': mask(row.category) + ' ' + count(row.count) + '건' }))));
     const dayBlock = (label, isCost) => el('section', {}, el('h3', {}, label), dayChart(days, isCost), isCost ? note('원화 기준 · 누락된 비용은 0원으로 연결하지 않습니다. 테두리 점은 일부만 확인된 합계입니다.') : note('한국시간 접수일 기준 · 조회가 완료된 날짜의 빈 날만 0건입니다.'),
       el('details', { class: 'ask-admin-table-toggle' }, el('summary', {}, '표로 보기'), table(isCost ? ['날짜', '예상 비용', '비용 상태·제외'] : ['날짜', '질문 수'], days.map(row => isCost ? [row.day, costLabel({ cost: row.cost || {} }), (row.cost && numeric(row.cost.usd) ? money(row.cost.usd, 'USD') + ' · ' : '') + '제외 ' + count(row.cost && row.cost.excludedQuestions) + '건'] : [row.day, count(row.count) + '건']))));
-    return card('질문과 비용 추이', el('div', { class: 'ask-account-split' }, dayBlock('일별 질문 수', false), dayBlock('일별 예상 비용', true)),
+    return fold('질문과 비용 추이', el('div', { class: 'ask-account-split' }, dayBlock('일별 질문 수', false), dayBlock('일별 예상 비용', true)),
       el('section', {}, el('h3', {}, '분야별 질문'), categories.length ? categoryBars : note('조건에 맞는 질문 없음'), el('details', { class: 'ask-admin-table-toggle' }, el('summary', {}, '표로 보기'), table(['분야', '질문 수'], categories.map(row => [mask(row.category || '기타'), count(row.count) + '건'])))),
       note(numeric(stats.avgResponseMs) && Number(stats.responseSampleCount) > 0 ? '완료 중 응답 시간이 기록된 ' + count(stats.responseSampleCount) + '건 평균 ' + duration(stats.avgResponseMs) + ' · 서버 처리 기록 기준' : '평균 응답 시간: 집계 없음'));
   }
@@ -179,18 +187,38 @@
       body.replaceChildren(note('표에 표시 ' + count(users.length) + '명 · 한 페이지 20명'), rendered, pager(userPage, pages, next => { userPage = next; render(); }, '설계사 표 페이지'));
     };
     search.addEventListener('input', () => { localUserSearch = search.value.trim(); userPage = 1; render(); }); sorting.addEventListener('change', () => { userSort = sorting.value; userPage = 1; render(); }); render();
-    const section = card('설계사별 이용', note('아래 이름 찾기·정렬은 이 표에만 적용합니다. 전체 조건을 바꾸려면 상단 설계사 필터 또는 질문 보기를 이용해 주세요.'),
+    const section = card('설계사별 이용', note('이름 찾기·정렬은 이 표에서만 적용됩니다. 그 설계사의 질문만 보려면 줄 끝의 ‘질문 보기’를 누르세요.'),
       directoryStatus !== 'current' ? note('일부 회원의 현재 이름·소속을 확인하지 못했습니다. 확인된 저장 이름과 사용자 구분값만 표시합니다.') : note('확인된 회원 이름·소속입니다. 이용량은 성과나 능력 순위가 아닙니다.'),
       el('div', { class: 'ask-admin-table-controls' }, field('표에서 이름 찾기', search), field('표 정렬', sorting)), body);
     section.id = 'users'; return section;
   }
+  function resultKey(item) { return results[item.result] ? item.result : ({ done: 'completed', completed: 'completed', error: 'failed', failed: 'failed' }[item.status]) || 'pending'; }
   function questionList(questions) {
     if (!questions.length) return note('조건에 맞는 질문 없음');
-    return el('ol', { class: 'ask-admin-question-list' }, questions.map(item => el('li', { class: 'ask-admin-question', 'data-question-id': item.id },
-      el('div', { class: 'ask-admin-question-heading' }, el('strong', {}, userLabel(item)), el('span', { class: 'ask-admin-result' }, resultLabel(item)), item.isTest ? el('span', { class: 'ask-admin-test-badge' }, '테스트') : null),
-      el('time', { class: 'ask-account-meta', datetime: item.createdAt }, date(item.createdAt) + ' KST · ' + mask(item.category || '기타')),
-      el('p', { class: 'ask-admin-question-summary' }, mask(item.question || '질문 내용 없음')),
-      el('div', { class: 'ask-admin-question-bottom' }, costNode(item, false), button('질문 상세', event => openDetail(item.id, event.currentTarget))))));
+    const head = el('div', { class: 'ask-admin-q-head', 'aria-hidden': 'true' }, ['시각', '설계사', '분야', '질문 · 답변 첫 줄', '결과 · 평가', '예상 비용'].map(text => el('span', {}, text)));
+    return el('div', { class: 'ask-admin-q-table' }, head, el('ol', { class: 'ask-admin-question-list' }, questions.map(item => {
+      const key = resultKey(item), category = mask(item.category || '기타');
+      return el('li', { class: 'ask-admin-question ask-admin-question--' + key, 'data-question-id': item.id },
+        el('button', { type: 'button', class: 'ask-admin-question-row', title: '눌러서 질문 상세 보기', onclick: event => openDetail(item.id, event.currentTarget) },
+          el('span', { class: 'ask-admin-q-time' }, el('time', { datetime: item.createdAt }, date(item.createdAt)), el('span', { class: 'ask-admin-q-cat-inline' }, ' · ' + category)),
+          el('span', { class: 'ask-admin-q-user' }, el('strong', {}, userName(item)), item.branch ? el('span', { class: 'ask-account-meta' }, mask(item.branch)) : null),
+          el('span', { class: 'ask-admin-q-cat' }, category),
+          el('span', { class: 'ask-admin-q-text' }, el('span', { class: 'ask-admin-question-summary' }, mask(item.question || '질문 내용 없음')), item.answerPreview ? el('span', { class: 'ask-admin-q-answer' }, '답변 · ' + mask(item.answerPreview)) : null),
+          el('span', { class: 'ask-admin-q-state' }, el('span', { class: 'ask-admin-result ask-admin-result--' + key }, resultLabel(item)), feedbacks[item.feedback] ? el('span', { class: 'ask-admin-fb ask-admin-fb--' + item.feedback }, feedbacks[item.feedback]) : null, item.isTest ? el('span', { class: 'ask-admin-test-badge' }, '테스트') : null),
+          el('span', { class: 'ask-admin-q-cost' }, costLabel(item))));
+    })));
+  }
+  function questionTools() {
+    const search = el('input', { class: 'ask-account-input', type: 'search', id: 'ask-admin-q-search', placeholder: '질문 내용·설계사 이름', maxlength: '120', value: filters.search || '', 'aria-label': '질문·설계사 찾기' });
+    const form = el('form', { class: 'ask-admin-q-tools', role: 'search', onsubmit: event => { event.preventDefault(); setFilter({ search: search.value.trim() }, true); } },
+      search, el('button', { class: 'g-btn g-btn--pri', type: 'submit' }, '찾기'), filters.search ? button('찾기 지우기', () => setFilter({ search: '' }, true)) : null);
+    const chip = (label, on, values) => el('button', { type: 'button', class: 'ask-admin-chip' + (on ? ' is-on' : ''), 'aria-pressed': String(on), onclick: () => setFilter(values, true) }, label);
+    const chips = el('div', { class: 'ask-admin-q-chips', role: 'group', 'aria-label': '질문 상태로 거르기' },
+      chip('전체', !filters.result && !filters.feedback, { result: '', feedback: '' }),
+      chip('자료 없음', filters.result === 'no_evidence' && !filters.feedback, { result: 'no_evidence', feedback: '' }),
+      chip('처리 실패', filters.result === 'failed' && !filters.feedback, { result: 'failed', feedback: '' }),
+      chip('아쉬움 평가', filters.feedback === 'down' && !filters.result, { result: '', feedback: 'down' }));
+    return el('div', { class: 'ask-admin-q-toolbar' }, form, chips);
   }
   function accessError(error) {
     if (['forbidden', 'unauthorized', 'expired', 'invalid_token', 'not_active', 'login_required', 'stale_session'].includes(error.code)) {
@@ -207,20 +235,20 @@
     try {
       const response = await ctx.client.request('askAdminQuestions', { snapshotId: currentSnapshot, page }); ctx.check();
       if (ticket !== sequence || snapshot.id !== currentSnapshot) return;
-      questionStatus.textContent = '전체 ' + count(response.total) + '건 · 20건씩 · 요약·차트와 같은 조회 기준';
+      questionStatus.textContent = '전체 ' + count(response.total) + '건 · 20건씩 · 줄을 누르면 질문 상세가 열립니다';
       questionContent.replaceChildren(questionList(response.questions || []), pager(response.page || page, response.pageCount || 1, next => { loadQuestions(next); scrollToQuestions(); }, '질문 기록 페이지'));
     } catch (error) { if (ticket !== sequence || accessError(error)) return; questionStatus.textContent = '질문 기록 불러오기 실패'; questionContent.replaceChildren(note(errorMessage(error)), button(error.code === 'snapshot_expired' ? '전체 새로고침' : '목록 다시 불러오기', error.code === 'snapshot_expired' ? load : () => loadQuestions(page))); }
     finally { if (ticket === sequence) questionContent.removeAttribute('aria-busy'); }
   }
   function questionsCard() {
     questionStatus = el('p', { class: 'ask-account-status', role: 'status', 'aria-live': 'polite' }); questionContent = el('div', {});
-    questionSection = card('질문 기록', note('질문은 두 줄로 요약해 표시합니다. 상세를 열면 저장된 질문·답변·근거를 확인할 수 있습니다.'), questionStatus, questionContent);
+    questionSection = card('질문 기록', questionTools(), questionStatus, questionContent);
     questionSection.id = 'questions'; questionSection.tabIndex = -1; return questionSection;
   }
   function pricingCard() {
     const modelRows = Object.entries(pricing.models || {}).map(([model, rate]) => [model, money(rate.inputUsdPerMillion, 'USD'), money(rate.outputUsdPerMillion, 'USD'), money(rate.cachedInputUsdPerMillion, 'USD')]);
     const sources = (pricing.sources || []).map(source => { const url = safeLink(source.url); return url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, (source.provider || '모델') + ' 공식 단가 · 새 창') : null; }).filter(Boolean);
-    const section = card('비용 계산 기준', note('기록된 토큰 × 확인된 단가의 예상 비용입니다. 실제 청구액과 다를 수 있습니다. 접수일에 해당하는 질문의 연결 호출 비용을 합산하며 결제일 기준이 아닙니다.'),
+    const section = fold('비용 계산 기준', note('기록된 토큰 × 확인된 단가의 예상 비용입니다. 실제 청구액과 다를 수 있습니다. 접수일에 해당하는 질문의 연결 호출 비용을 합산하며 결제일 기준이 아닙니다.'),
       note('기록 없음·단가 미확인은 금액을 추정하지 않습니다. 일부만 산정되면 확인된 합계와 제외 건수를 함께 표시합니다. API 호출이 없다고 확인된 질문만 0원입니다.'),
       note('단가 확인일 ' + (pricing.checkedAt || '기록 없음') + ' · 설정 환율: ' + (numeric(pricing.exchangeRateKrwPerUsd) ? '1 USD = ' + count(pricing.exchangeRateKrwPerUsd) + '원' : '기록 없음')),
       el('details', { class: 'ask-admin-table-toggle' }, el('summary', {}, '모델별 단가 보기'), table(['모델', '입력 / 100만', '출력 / 100만', '캐시 입력 / 100만'], modelRows), el('div', { class: 'ask-account-actions' }, sources)));
@@ -298,7 +326,7 @@
       if (!response.stats || !response.snapshot || !response.snapshot.id) throw new Error('통계 조회 형식을 확인하지 못했습니다. 다시 불러와 주세요.');
       stats = response.stats; snapshot = response.snapshot; pricing = response.pricing || {}; Object.assign(filters, response.filters || {});
       updateOptions(stats.filterOptions || response.filterOptions || { users: stats.byUser || [], categories: stats.byCategory || [] });
-      content.replaceChildren(summaryCard(), chartsCard(), userTableCard(response.directoryStatus), questionsCard(), exportCard(), pricingCard());
+      content.replaceChildren(summaryCard(), questionsCard(), userTableCard(response.directoryStatus), chartsCard(), exportCard(), pricingCard());
       filterSummary.textContent = appliedText(true); status.textContent = appliedText(); await loadQuestions();
     } catch (error) { if (ticket !== sequence || accessError(error)) return; filterSummary.textContent = status.textContent = '통계 불러오기 실패'; content.replaceChildren(card('통계를 불러오지 못했습니다', note(errorMessage(error)), button('다시 불러오기', load))); }
     finally { if (ticket === sequence) { content.removeAttribute('aria-busy'); Array.from(filterForm.elements).forEach(control => { control.disabled = false; }); } }
@@ -309,7 +337,7 @@
       ctx = await U.connect(root, true, () => { sequence++; closeDialog(); }); if (!ctx) return;
       root.removeAttribute('aria-busy'); root.classList.add('ask-account-stack'); content = el('div', { class: 'ask-account-stack' });
       root.replaceChildren(buildFilters(), content, makeDialog()); await load();
-      if (['#questions', '#users', '#pricing'].includes(location.hash)) document.querySelector(location.hash)?.scrollIntoView({ block: 'start' });
+      if (['#questions', '#users', '#pricing'].includes(location.hash)) openFold(location.hash.slice(1));
     } catch (error) { U.gate(root, '관리 권한을 확인하지 못했습니다', error.message || '연결을 확인하고 다시 열어 주세요.', boot); }
   }
   boot();
