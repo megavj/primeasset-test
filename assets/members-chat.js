@@ -15,7 +15,7 @@
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     Object.entries({ viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' }).forEach(([k,v]) => svg.setAttribute(k,v));
     const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', ({ tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z', spark: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', chart: 'M3 20h18M6 20v-6M11 20V8M16 20v-9M20 20V5', bubble: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5', note: 'M6 3h12v18H6zM9 3v18M12 8h3M12 12h3', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.3a3 3 0 0 1 0 5.4M17 15.4c2 .5 3.2 2 3.5 4.6', news: 'M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2M7 9h6M7 12.5h6M7 16h4', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', out: 'M9 5h10v10M19 5L6 18', pin: 'M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z' })[type] || 'M4 4h16v16H4z');
+    path.setAttribute('d', ({ tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z', spark: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', chart: 'M3 20h18M6 20v-6M11 20V8M16 20v-9M20 20V5', bubble: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5', note: 'M6 3h12v18H6zM9 3v18M12 8h3M12 12h3', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.3a3 3 0 0 1 0 5.4M17 15.4c2 .5 3.2 2 3.5 4.6', news: 'M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2M7 9h6M7 12.5h6M7 16h4', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', out: 'M9 5h10v10M19 5L6 18', pin: 'M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z', panel: 'M4 5h16v14H4zM9.5 5v14M15.5 10l-2 2 2 2' })[type] || 'M4 4h16v16H4z');
     svg.append(path); return svg;
   };
   // 2026-12-03 사이드바 정리: 같은 종류는 같은 아이콘(이름 속 낱말로 고름), 괄호 설명은 작은 글씨로
@@ -90,9 +90,13 @@
         return el('section', { class: 'pa-side-section', id, 'aria-labelledby': id + '-title' }, el('h2', { id: id + '-title', tabindex: '-1' }, title), body, link);
       }
       const pinSection = section('pa-pinned', '고정됨', pinBody); pinSection.hidden = true;
-      const query = el('input', { class: 'pa-side-search pa-in', type: 'search', placeholder: '도구 찾기 · 초성 가능', 'aria-label': '업무 도구 찾기', 'aria-controls': 'pa-side-tools', autocomplete: 'off', oninput: () => drawTools() });
+      // 2026-12-03 p25 이사님 지시: 검색 범위를 업무 도구 + 최근 등록 보험자료 + 최근 AI 질문으로 넓힘
+      const query = el('input', { class: 'pa-side-search pa-in', type: 'search', placeholder: '도구·자료·질문 찾기', 'aria-label': '업무 도구, 보험자료, 최근 AI 질문 찾기', 'aria-controls': 'pa-side-tools news pa-chat-history', autocomplete: 'off', oninput: () => drawSearch() });
       toolsBody.id = 'pa-side-tools';
-      const toolsSection = section('directory', '업무 도구', el('div', {}, query, toolsBody));
+      const toolsSection = section('directory', '업무 도구', toolsBody);
+      const close = el('button', { type: 'button', class: 'pa-side-close pa-chat-icon', 'aria-label': '사이드바 접기', title: '사이드바 접기', onclick: () => {
+        if (isMobile()) setDrawer(false); else { collapsed = true; write(collapseKey, true); syncSidebar(); opener.focus(); }
+      } }, icon('panel'), icon('close'));
       // 2026-11-12 이사님 승인: 빠른 확인 창 두 개(손생보 연락망 · 원수사 전산접속)
       const quickActions = [
         { label: '손생보 연락망', glyph: 'phone', open: () => window.PA_QUICK.openContacts(sb, profile) },
@@ -114,7 +118,8 @@
       // 2026-11-12 이사님 지시: 빠른 확인 두 개를 '새 대화' 위로(맨 위 고정)
       const quickSection = el('div', { class: 'pa-side-items pa-side-quick pa-side-quicktop', id: 'pa-quick' },
         // 2026-11-24 이사님 지시: 손생보 연락망 위에 '인트라넷 가이드' 강조 버튼(안내 페이지 새 탭)
-        el('div', { class: 'pa-side-row' }, el('a', { class: 'pa-side-link pa-side-guide', href: '/guide/intranet/', target: '_blank', rel: 'noopener' }, icon('guide'), el('span', { class: 'pa-side-label' }, '인트라넷 가이드'))),
+        // 2026-12-03 p25: 사이드바 접기(PC)·닫기(휴대폰) 버튼을 이 줄 오른쪽 끝으로 옮김
+        el('div', { class: 'pa-side-row pa-side-guiderow' }, el('a', { class: 'pa-side-link pa-side-guide', href: '/guide/intranet/', target: '_blank', rel: 'noopener' }, icon('guide'), el('span', { class: 'pa-side-label' }, '인트라넷 가이드')), close),
         ...quickActions.map(quickBtn));
       // 작성글 입구는 관리자가 연 메뉴에서만 제공한다.
       const pathOf = url => { try { return new URL(url, location.origin).pathname; } catch (_) { return ''; } };
@@ -166,19 +171,17 @@
         } catch (_) { /* A failed optional list must never block the composer. */ if (alive) { latestList.replaceChildren(); latest.hidden = true; } }
       }
       const onPageShow = event => { if (event.persisted) loadLatest(); };
+      const searchEmpty = el('p', { class: 'pa-side-note pa-side-searchempty', role: 'status', hidden: '' }, '맞는 도구·자료·질문이 없습니다.');
       const postSection = section('news', '최근 등록 보험자료', postBody, el('a', { class: 'pa-side-all', href: '/qa/' }, '전체 보기'));
       const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '전체 내역'));
       const newChat = el('button', { type: 'button', class: 'pa-side-new', onclick: () => {
         if (ask.resetChat()) { if (isMobile()) setDrawer(false); }
         else announce.textContent = '답변을 확인한 뒤 새 대화를 시작해 주세요.';
       } }, icon('plus'), '새 대화');
-      const close = el('button', { type: 'button', class: 'pa-side-close pa-chat-icon', 'aria-label': '사이드바 접기', onclick: () => {
-        if (isMobile()) setDrawer(false); else { collapsed = true; write(collapseKey, true); syncSidebar(); opener.focus(); }
-      } }, icon('collapse'));
       const sidebar = el('aside', { class: 'pa-chat-sidebar', id: 'pa-chat-sidebar', 'aria-label': '업무 바로가기' },
         quickSection,
-        el('div', { class: 'pa-side-top' }, newChat, close),
-        el('div', { class: 'pa-side-scroll' }, pinSection, toolsSection, postSection, historySection,
+        el('div', { class: 'pa-side-top' }, newChat, query),
+        el('div', { class: 'pa-side-scroll' }, searchEmpty, pinSection, toolsSection, postSection, historySection,
           banner ? el('div', { class: 'pa-side-access' }, banner) : null),
         el('div', { class: 'pa-side-account' },
           el('div', { class: 'pa-side-me' }, el('a', { href: '/members/me/', title: '내 정보' }, [profile.name, profile.branch].filter(Boolean).join(' · ') || '내 정보'),
@@ -207,7 +210,7 @@
         const header = document.querySelector('.g-nav'); if (header) header.inert = mobile && drawer;
         backdrop.hidden = !(mobile && drawer); opener.setAttribute('aria-expanded', String(shown));
         opener.setAttribute('aria-label', mobile ? '업무 사이드바 열기' : '사이드바 펼치기');
-        close.setAttribute('aria-label', mobile ? '사이드바 닫기' : '사이드바 접기');
+        close.setAttribute('aria-label', mobile ? '사이드바 닫기' : '사이드바 접기'); close.title = mobile ? '메뉴 닫기' : '사이드바 접기';
       }
       function setDrawer(value) {
         drawer = value; closeMenu(); syncSidebar();
@@ -233,9 +236,9 @@
           let [main, sub] = splitName(title);
           if (opts.cafe) main = main.replace(/\s*카페$/, '') || main; // '카페' 묶음 안에서는 끝의 '카페' 생략
           name = el('span', { class: 'pa-side-label pa-side-label2' }, el('b', {}, main), sub ? el('small', {}, sub) : null);
-          const outMark = tool.url && !tool.internal ? icon('out') : null; if (outMark) outMark.setAttribute('class', 'pa-side-out');
+          const outMark = null; // 2026-12-03 p25 이사님 지시: ↗ 표시·'외부' 글씨 없음
           const pinMark = opts.list && pins.includes(item.key) ? icon('pin') : null; if (pinMark) pinMark.setAttribute('class', 'pa-side-pinmark');
-          const extra = [outMark, pinMark, (outMark ? el('span', { class: 'sr' }, '(다른 사이트, 새 창)') : null), (pinMark ? el('span', { class: 'sr' }, '(위에 고정됨)') : null)];
+          const extra = [outMark, pinMark, (tool.url && tool.newTab ? el('span', { class: 'sr' }, '(새 창)') : null), (pinMark ? el('span', { class: 'sr' }, '(위에 고정됨)') : null)];
           primary = tool.unlocked && tool.url
             ? el('a', { class: 'pa-side-link', href: tool.url, title: tool.description || title, ...(tool.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, glyph, name, ...extra)
             : el('span', { class: 'pa-side-link is-locked', 'aria-disabled': 'true', title: tool.unlocked ? '주소 준비 중입니다' : '현재 등급에서는 잠김' }, glyph, name, icon('lock'), el('span', { class: 'sr' }, tool.unlocked ? '주소 준비 중' : '잠김'));
@@ -254,9 +257,35 @@
         const items = pins.map(resolvePin).filter(Boolean);
         pinSection.hidden = !items.length; pinBody.replaceChildren(...items.map(row));
       }
+      const searchTerms = () => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(choRx);
+      const hits = (text, terms) => { const t = String(text || '').toLowerCase(); return terms.every(rx => rx.test(t) || rx.test(t.replace(/\s/g, ''))); };
+      let postsLoaded = false, historyLoaded = false;
+      function drawPosts() {
+        postsLoaded = true;
+        const terms = searchTerms();
+        const list = terms.length ? posts.filter(x => hits(x.question, terms)).slice(0, 10) : posts.slice(0, 5);
+        postSection.hidden = terms.length > 0 && !list.length;
+        postBody.replaceChildren(...(list.length ? list.map(x => row(asPost(x))) : [el('p', { class: 'pa-side-note' }, '등록된 보험자료가 없습니다.')]));
+      }
+      function drawHistory() {
+        historyLoaded = true;
+        const terms = searchTerms();
+        const list = terms.length ? recent.filter(x => hits(mask(x.question || ''), terms)) : recent;
+        historySection.hidden = terms.length > 0 && !list.length;
+        historyBody.replaceChildren(...(list.length ? list.map(x => row(asQuestion(x))) : [el('p', { class: 'pa-side-note' }, '아직 질문 내역이 없습니다.')]));
+      }
+      function drawSearch() {
+        drawTools();
+        if (postsLoaded) drawPosts();
+        if (historyLoaded) drawHistory();
+        const terms = searchTerms();
+        const any = !terms.length || !toolsSection.hidden || !postSection.hidden || !historySection.hidden;
+        searchEmpty.hidden = any;
+      }
       function drawTools() {
-        const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(choRx);
-        const found = tools.filter(t => terms.every(rx => rx.test(t.name.toLowerCase()) || rx.test(t.name.toLowerCase().replace(/\s/g, ''))));
+        const terms = searchTerms();
+        const found = tools.filter(t => hits(t.name, terms));
+        toolsSection.hidden = terms.length > 0 && !found.length;
         if (!found.length) { toolsBody.replaceChildren(el('p', { class: 'pa-side-note', role: 'status' }, '맞는 도구가 없습니다.')); return; }
         if (terms.length) { toolsBody.replaceChildren(...found.map(t => row(asTool(t), { list: true }))); return; }
         // 2026-12-03: 검색어가 없으면 관리자 '메뉴 관리'의 묶음·순서대로 나눠 보여 줍니다(숨기거나 접지 않음).
@@ -279,7 +308,7 @@
           const rows = Array.isArray(response.stats?.recent) ? response.stats.recent : [];
           recent = rows.filter(item => item && (!item.userId || item.userId === owner)).slice(0, 10);
           ask.setRecentHistory(recent);
-          historyBody.replaceChildren(...(recent.length ? recent.map(x => row(asQuestion(x))) : [el('p', { class: 'pa-side-note' }, '아직 질문 내역이 없습니다.')]));
+          drawHistory();
           drawPins();
         } catch (error) {
           if (!alive || generation !== historyEpoch) return;
@@ -294,7 +323,7 @@
           if (response.error) throw response.error;
           if (!alive) return;
           posts = (response.data || []).filter(x => x.slug && x.question).sort((a,b) => (Date.parse(b.meta?.datePublished || b.meta?.date) || 0) - (Date.parse(a.meta?.datePublished || a.meta?.date) || 0));
-          postBody.replaceChildren(...(posts.length ? posts.slice(0, 5).map(x => row(asPost(x))) : [el('p', { class: 'pa-side-note' }, '등록된 보험자료가 없습니다.')]));
+          drawPosts();
           drawPins();
         } catch (_) {
           if (alive) postBody.replaceChildren(el('p', { class: 'pa-side-note' }, '보험자료를 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: loadPosts }, '다시 시도'));
