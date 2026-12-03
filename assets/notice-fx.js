@@ -2,7 +2,9 @@
    종류·상황(명절·계절·마감·웃음 등)마다 색·아이콘·떨어지는 장식이 다르다. 시험 화면 lab/news-banner 와 같은 효과.
    - 움직임 줄이기 설정을 켠 사람에게는 색·아이콘만(움직임 없음)
    - 줄이 화면 밖에 있거나 탭이 숨겨지면 장식 그리기를 멈추고, 홈을 떠나면(줄이 사라지면) 완전히 멈춘다
-   - 글자 위에서는 장식이 거의 투명해 문구를 가리지 않는다 */
+   - 글자 위에서는 장식이 거의 투명해 문구를 가리지 않는다
+   2026-12-03 이사님 선택 1: 떨어지는 장식은 특별한 날(명절·기념일·연말연초·마감일)에만. 모든 날 처음 8초만 화려하게,
+   그 뒤에는 테두리 빛만 천천히 돈다(회전은 화면 합성만 쓰는 방식이라 거의 힘이 들지 않음). 누르면 폭죽은 언제나. */
 (function () {
   "use strict";
 
@@ -28,6 +30,13 @@
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
+  const CALM_MS = 8000;
+  function special(item) {
+    if (!item || item.source === "manual") return false;
+    if (item.kind === "holiday") return item.group !== "holiday_rest";
+    return item.kind === "deadline" || item.group === "yearend" || item.group === "newyear";
+  }
+
   function look(item) {
     if (!item) return MANUAL;
     if (item.source === "manual") return MANUAL;
@@ -51,8 +60,14 @@
     const inner = document.createElement("span"); inner.className = "pa-home-news-in";
     inner.append(ic, lb, tx);
     if (date) inner.append(date);
-    line.replaceChildren(cv, inner);
-    if (!reduce()) run(line, cv, fx);
+    const ring = document.createElement("span"); ring.className = "pa-home-news-ring"; ring.setAttribute("aria-hidden", "true");
+    line.classList.remove("is-calm");
+    line.replaceChildren(ring, cv, inner);
+    if (reduce()) return;
+    const sp = special(item);
+    line.dataset.special = String(sp);
+    clearTimeout(line._calm); line._calm = setTimeout(() => line.classList.add("is-calm"), CALM_MS);
+    run(line, cv, sp ? fx : null);
   }
 
   function run(line, cv, fx) {
@@ -98,7 +113,8 @@
       tick++;
       ctx.clearRect(0, 0, W, H);
       const rate = { snow: 2, gold: 4, leaves: 4, emoji: 4, confetti: 2, bubbles: 3, sparkle: 2, stars: 2, sparks: 1, balloons: 6, petals: 4, lanterns: 7, sun: 4, rain: 1 }[fx];
-      if (fx === "fireworks") { if (tick % 30 === 0) firework(); }
+      if (!fx) { /* 평소: 떨어지는 장식 없음(누를 때 폭죽만) */ }
+      else if (fx === "fireworks") { if (tick % 30 === 0) firework(); }
       else if (rate && tick % rate === 0 && parts.length < 160) spawn();
       parts = parts.filter((p) => p.life > 0 && p.y < H + 30 && p.y > -40 && p.x > -30 && p.x < W + 30);
       for (const p of parts) {
@@ -117,7 +133,8 @@
       ctx.globalAlpha = 1;
       go();
     }
-    function go() { if (!raf && shown && !document.hidden) raf = requestAnimationFrame(frame); }
+    // 평소(장식 없음)에는 폭죽 조각이 다 사라지면 그리기를 멈춘다
+    function go() { if (!raf && shown && !document.hidden && (fx || parts.length)) raf = requestAnimationFrame(frame); }
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; io && io.disconnect(); removeEventListener("resize", size); document.removeEventListener("visibilitychange", go); }
     const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => { shown = es.some((e) => e.isIntersecting); go(); }) : null;
     io && io.observe(line);
@@ -127,10 +144,11 @@
       const r = cv.getBoundingClientRect();
       burst(e.clientX - r.left, e.clientY - r.top, 70);
       line.classList.remove("is-hit"); void line.offsetWidth; line.classList.add("is-hit");
+      line.classList.remove("is-calm"); clearTimeout(line._calm); line._calm = setTimeout(() => line.classList.add("is-calm"), CALM_MS);
       go();
     });
     // 줄이 화면에 붙은 뒤 크기를 잰다(처음 등장 때 양 끝에서 한 번 터짐)
-    requestAnimationFrame(() => { size(); cs = colors(); burst(18, H * .6, 30); burst(W - 18, H * .6, 30); go(); });
+    requestAnimationFrame(() => { size(); cs = colors(); if (fx) { burst(18, H * .6, 30); burst(W - 18, H * .6, 30); } go(); });
   }
 
   window.PANoticeFx = { render, look };

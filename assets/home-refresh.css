@@ -154,10 +154,12 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 }
 /* 2026-12-03 새 소식 한 줄(관리자 > 새 소식). 비어 있으면 hidden */
 /* 새 소식 줄 — 2026-12-03 이사님 "상황마다 다양하게 바로 적용": 종류마다 색·아이콘·장식(assets/notice-fx.js) */
-@property --pa-nang{syntax:"<angle>";initial-value:0deg;inherits:false}
-@property --pa-nglow{syntax:"<number>";initial-value:.55;inherits:false}
-.pa-ask>.pa-home-news{--nc1:#ff004c;--nc2:#ffd400;--nc3:#00e07a;--nc4:#00b3ff;--nbg:#fff;--nl1:#2f5d8a;--nl2:#4f7fb0;flex:none;position:relative;isolation:isolate;box-sizing:border-box;width:100%;max-width:800px;margin:0 auto 18px;padding:3px;border-radius:16px;cursor:pointer;color:#1b1f27;font-size:15px;line-height:1.55;background:conic-gradient(from var(--pa-nang),var(--nc1),var(--nc2),var(--nc3),var(--nc4),var(--nc1));animation:pa-nspin 2.6s linear infinite,pa-npop .7s cubic-bezier(.2,1.6,.4,1) both}
-.pa-ask>.pa-home-news::before{content:"";position:absolute;inset:-4px;border-radius:20px;z-index:-1;background:conic-gradient(from var(--pa-nang),var(--nc1),var(--nc2),var(--nc3),var(--nc4),var(--nc1));filter:blur(16px);opacity:var(--pa-nglow);animation:pa-nspin 2.6s linear infinite,pa-nbreathe 1.8s ease-in-out infinite;pointer-events:none}
+.pa-ask>.pa-home-news{--nc1:#ff004c;--nc2:#ffd400;--nc3:#00e07a;--nc4:#00b3ff;--nbg:#fff;--nl1:#2f5d8a;--nl2:#4f7fb0;flex:none;position:relative;isolation:isolate;box-sizing:border-box;width:100%;max-width:800px;margin:0 auto 18px;padding:3px;border-radius:16px;cursor:pointer;color:#1b1f27;font-size:15px;line-height:1.55;background:var(--nc1);animation:pa-npop .7s cubic-bezier(.2,1.6,.4,1) both}
+/* 바깥 빛: 색 고정 + 밝기만 숨쉬기(처음 8초) */
+.pa-ask>.pa-home-news::before{content:"";position:absolute;inset:-4px;border-radius:20px;z-index:-1;background:conic-gradient(var(--nc1),var(--nc2),var(--nc3),var(--nc4),var(--nc1));filter:blur(16px);opacity:.5;animation:pa-nbreathe 1.8s ease-in-out infinite;pointer-events:none}
+/* 테두리 빛: 큰 원판을 돌린다(화면 합성만 쓰는 회전이라 가볍다). 처음 8초 빠르게, 그다음 천천히 */
+.pa-home-news-ring{position:absolute;inset:0;border-radius:16px;overflow:hidden;z-index:0;pointer-events:none}
+.pa-home-news-ring::before{content:"";position:absolute;left:50%;top:50%;width:120%;aspect-ratio:1;background:conic-gradient(var(--nc1),var(--nc2),var(--nc3),var(--nc4),var(--nc1));transform:translate(-50%,-50%) rotate(0);will-change:transform;animation:pa-nrot 2.6s linear infinite}
 .pa-ask>.pa-home-news[hidden]{display:none}
 .pa-home-news-fx{position:absolute;left:-30px;top:-34px;width:calc(100% + 60px);height:calc(100% + 44px);pointer-events:none;z-index:3}
 .pa-home-news-in{position:relative;z-index:1;overflow:hidden;display:flex;align-items:center;gap:12px;min-height:54px;padding:11px 16px;border-radius:13px;background:var(--nbg)}
@@ -168,9 +170,13 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 .pa-home-news-text .ch{display:inline-block;white-space:pre;animation:pa-nletter .5s cubic-bezier(.2,1.8,.4,1) both}
 .pa-home-news-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .pa-home-news-date{position:relative;z-index:4;flex:none;color:#6b7a8c;font-size:13px}
-.pa-ask>.pa-home-news.is-hit{animation:pa-nspin .8s linear infinite,pa-nshake .45s ease-in-out}
-@keyframes pa-nspin{to{--pa-nang:360deg}}
-@keyframes pa-nbreathe{50%{--pa-nglow:1}}
+.pa-ask>.pa-home-news.is-hit{animation:pa-nshake .45s ease-in-out}
+/* 8초 뒤: 테두리 빛만 천천히. 나머지 움직임은 멈춘다 */
+.pa-ask>.pa-home-news.is-calm::before{animation:none;opacity:.4}
+.pa-home-news.is-calm .pa-home-news-ring::before{animation-duration:16s}
+.pa-home-news.is-calm .pa-home-news-in::after,.pa-home-news.is-calm .pa-home-news-icon,.pa-home-news.is-calm .pa-home-news-label{animation:none}
+@keyframes pa-nrot{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes pa-nbreathe{50%{opacity:.95}}
 @keyframes pa-nshine{60%,100%{transform:translateX(120%)}}
 @keyframes pa-nwiggle{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-14deg) scale(1.15)}50%{transform:translateY(-4px) scale(1.2)}75%{transform:rotate(14deg) scale(1.15)}}
 @keyframes pa-nflow{to{background-position:200% 0}}
@@ -179,7 +185,7 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 @keyframes pa-npop{0%{transform:scale(.94)}60%{transform:scale(1.025)}100%{transform:scale(1)}}
 @keyframes pa-nshake{20%,60%{transform:translateX(-4px) rotate(-.5deg)}40%,80%{transform:translateX(4px) rotate(.5deg)}}
 .pa-home-news[data-theme=notice]{--nc1:#2f5d8a;--nc2:#00b3ff;--nc3:#ffd400;--nc4:#7b61ff;--nbg:#f6f9ff;--nl1:#2f5d8a;--nl2:#4f8dd6}
-.pa-home-news[data-theme=xmas]{--nc1:#e0002a;--nc2:#ffd700;--nc3:#00a651;--nc4:#fff;--nbg:#fff8f6;--nl1:#d6001c;--nl2:#00a651}
+.pa-home-news[data-theme=xmas]{--nc1:#e0002a;--nc2:#ffd700;--nc3:#00a651;--nc4:#ff6b6b;--nbg:#fff8f6;--nl1:#d6001c;--nl2:#00a651}
 .pa-home-news[data-theme=seol]{--nc1:#d4001a;--nc2:#ffcc00;--nc3:#ff6a00;--nc4:#ffe680;--nbg:#fff9ef;--nl1:#c8001a;--nl2:#e0a800}
 .pa-home-news[data-theme=chuseok]{--nc1:#ff9f1c;--nc2:#ffe066;--nc3:#7b2ff7;--nc4:#ff5e5b;--nbg:#fffaf0;--nl1:#e07a00;--nl2:#7b2ff7}
 .pa-home-news[data-theme=newyear]{--nc1:#ff006e;--nc2:#ffbe0b;--nc3:#3a86ff;--nc4:#8338ec;--nbg:#fbf8ff;--nl1:#ff006e;--nl2:#8338ec}
@@ -199,4 +205,4 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 .pa-home-news[data-theme=motto]{--nc1:#3d5afe;--nc2:#d500f9;--nc3:#00e5ff;--nc4:#651fff;--nbg:#f7f7ff;--nl1:#3d5afe;--nl2:#d500f9}
 .pa-home-news[data-theme=humor]{--nc1:#ffea00;--nc2:#ff4081;--nc3:#ff9100;--nc4:#76ff03;--nbg:#fffdf0;--nl1:#ff4081;--nl2:#ff9100}
 @media (max-width:760px){.pa-ask>.pa-home-news{margin:0 0 16px;font-size:14.5px}.pa-home-news-in{flex-wrap:wrap;gap:4px 8px;padding:10px 12px}.pa-home-news-icon{font-size:24px}.pa-home-news-text{flex-basis:100%;order:3}.pa-home-news-fx{left:-6px;width:calc(100% + 12px)}.pa-ask>.pa-home-news::before{inset:-2px}}
-@media (prefers-reduced-motion:reduce){.pa-ask>.pa-home-news,.pa-ask>.pa-home-news::before,.pa-home-news-in::after,.pa-home-news-icon,.pa-home-news-label,.pa-home-news-text .ch{animation:none!important}.pa-home-news-fx{display:none}}
+@media (prefers-reduced-motion:reduce){.pa-ask>.pa-home-news,.pa-ask>.pa-home-news::before,.pa-home-news-ring::before,.pa-home-news-in::after,.pa-home-news-icon,.pa-home-news-label,.pa-home-news-text .ch{animation:none!important}.pa-home-news-fx{display:none}}
