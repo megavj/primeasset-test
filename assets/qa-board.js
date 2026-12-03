@@ -10,7 +10,7 @@
   const PER = 20;
   let rows = [];
   let canDelete = false;
-  let sbRef = null, tokenRef = '';
+  let sbRef = null, tokenRef = '', meId = '';
   const hero = document.querySelector('main > .qa-hero');
   const showHero = on => { if (hero) hero.style.display = on ? '' : 'none'; };
 
@@ -131,7 +131,10 @@
   async function removePost(r, btn) {
     if (!confirm('이 자료글을 삭제할까요?\n\n' + r.question + '\n\n삭제하면 다시 올라오지 않습니다.')) return;
     btn.disabled = true; btn.textContent = '삭제 중';
-    const res = await sbRef.rpc('qa_delete_post', { p_slug: r.slug }).setHeader('Authorization', 'Bearer ' + tokenRef);
+    // 2026-12-04 검수: 오래 열어 둔 창도 지금 로그인 정보로 삭제(자동 갱신된 정보 사용)
+    let tok = tokenRef;
+    try { const cur = await sbRef.auth.getSession(); const ss = cur.data && cur.data.session; if (ss && ss.user && ss.user.id === meId) tok = tokenRef = ss.access_token; } catch (_) {}
+    const res = await sbRef.rpc('qa_delete_post', { p_slug: r.slug }).setHeader('Authorization', 'Bearer ' + tok);
     if (res.error) { btn.disabled = false; btn.textContent = '삭제'; alert('삭제하지 못했습니다. 관리자 계정으로 다시 로그인해 주세요.'); return; }
     rows = rows.filter(x => x.slug !== r.slug); route();
   }
@@ -146,7 +149,7 @@
     const profile = me.data && me.data[0];
     if (me.error || !profile) { gate('회원 정보를 확인하지 못했습니다. 다시 로그인해 주세요.', '/members/#login', '다시 로그인'); return; }
     if (profile.status !== 'active') { gate('보험자료는 가입 승인 후 볼 수 있습니다.', '/members/#home', '승인 상태 확인'); return; }
-    sbRef = sb; tokenRef = session.access_token;
+    sbRef = sb; tokenRef = session.access_token; meId = (session.user && session.user.id) || '';
     const cd = await sb.rpc('qa_can_delete').setHeader('Authorization', 'Bearer ' + session.access_token);
     canDelete = !cd.error && cd.data === true;
     const res = await sb.from('qa_member_posts').select('slug,question,body_html,meta,updated_at').setHeader('Authorization', 'Bearer ' + session.access_token);
@@ -161,8 +164,15 @@
       e.preventDefault(); history.pushState(null, '', a.href); route();
     });
     window.addEventListener('popstate', route);
-    sb.auth.onAuthStateChange((ev, s) => { if (!s) gate('로그아웃되었습니다.', '/members/#login', '다시 로그인'); });
+    // 2026-12-04 검수: 로그아웃·다른 계정으로 바뀌면 이전 회원의 자료·삭제 권한을 바로 지운다
+    sb.auth.onAuthStateChange((ev, s) => {
+      const uid = s && s.user && s.user.id;
+      if (uid && uid === meId) { tokenRef = s.access_token || tokenRef; return; }
+      rows = []; canDelete = false; tokenRef = ''; meId = '';
+      if (!s) gate('로그아웃되었습니다.', '/members/#login', '다시 로그인');
+      else gate('다른 계정으로 로그인되었습니다. 새로 불러와 주세요.', location.pathname + location.search, '새로 불러오기');
+    });
     route();
   }
-  start();
+  start().catch(() => gate('회원 정보를 확인하지 못했습니다. 잠시 후 다시 열어 주세요.', location.pathname + location.search, '다시 시도'));
 })();
