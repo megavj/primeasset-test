@@ -82,11 +82,10 @@
 .qa-search input{flex:1;min-width:0;height:40px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:14px}
 .qa-search input::placeholder{color:var(--text-3)}
 .qa-search input:focus{outline:none;border-color:var(--gold)}
-.qa-search input:focus-visible,.qa-search button:focus-visible{outline:2px solid var(--gold);outline-offset:2px} /* 12-04 디자인 점검: 초점 표시 */
 .qa-search button{height:40px;padding:0 16px;border:1px solid var(--gold);border-radius:999px;background:var(--gold-soft);color:var(--gold-hi);font:inherit;font-size:14px;cursor:pointer}
 .qa-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .qa-search+.qa-hero{padding-top:24px}
-@media(max-width:600px){.qa-search{max-width:none;margin-top:20px}.qa-search input,.qa-search button{height:44px}.qa-search+.qa-hero{padding-top:20px}}
+@media(max-width:600px){.qa-search{max-width:none;margin-top:20px}.qa-search+.qa-hero{padding-top:20px}}
 /* 2026-11-07 회원 전용 게시글형 목록 */
 .qa-gate{margin:24px 0 0;padding:48px 24px;border:1px solid var(--line);border-radius:16px;text-align:center;color:var(--text-2);font-size:16px;line-height:1.8}
 .qa-gate p{margin:0 0 20px}.qa-gate p:last-child{margin:0}

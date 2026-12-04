@@ -56,7 +56,7 @@
     frag.append(top);
 
     if (!list.length) {
-      frag.append(el('p', 'qa-empty', q ? '검색 결과가 없습니다. 다른 낱말로 찾아 보세요.' : f === '전체' ? '아직 등록된 보험자료가 없습니다.' : '아직 이 분야의 글이 없습니다.'));
+      frag.append(el('p', 'qa-empty', q ? '검색 결과가 없습니다. 다른 낱말로 찾아 보세요.' : '아직 이 분야의 글이 없습니다.'));
     } else {
       const table = el('table', 'qa-board');
       const cap = el('caption', 'qa-sr', '보험자료 게시글 목록'); table.append(cap);
