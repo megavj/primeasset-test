@@ -1,7 +1,6 @@
 /* 보험자료 게시판 — 로그인 승인 회원 전용 (2026-11-07).
    글 내용은 공개 파일에 없고, Supabase qa_member_posts(RLS: 승인 회원만)에서 읽어 옵니다.
-   주소: /qa/ (목록) · /qa/?field=분야 · /qa/?q=검색어 · /qa/?p=글주소 · /qa/?page=2
-   2026-12-04 점검 15: 목록·검색·쪽 나누기는 서버(qa_list), 본문은 고른 글 1건만(qa_get_post). 검색 규칙·정렬은 이전과 같음. */
+   주소: /qa/ (목록) · /qa/?field=분야 · /qa/?q=검색어 · /qa/?p=글주소 · /qa/?page=2 */
 (function () {
   const app = document.getElementById('qa-app');
   if (!app) return;
@@ -9,7 +8,7 @@
   const input = document.getElementById('qa-q');
   const FIELDS = ['전체', '약관', '판례', '분쟁사례', '보상', '사업방법서', '요약서', '상품·비교'];
   const PER = 20;
-  let seq = 0;
+  let rows = [];
   let canDelete = false, ready = false;
   let sbRef = null, tokenRef = '', meId = '';
   const hero = document.querySelector('main > .qa-hero');
@@ -18,11 +17,8 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const link = (href, text, cls) => { const a = el('a', cls, text); a.href = href; return a; };
   const fmt = d => (d || '').slice(0, 10).replace(/-/g, '.');
-  const field = r => r.field || (r.meta && r.meta.field) || '';
-  const date = r => r.date || (r.meta && r.meta.date) || (r.updated_at || '').slice(0, 10);
-  const rpc = (fn, args) => sbRef.rpc(fn, args).setHeader('Authorization', 'Bearer ' + tokenRef);
-  const failed = () => { const box = el('div', 'qa-gate'); box.append(el('p', '', '자료를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.')); const b = el('button', 'g-btn g-btn--gold', '다시 시도'); b.type = 'button'; b.addEventListener('click', route); box.append(b); app.replaceChildren(box); };
-  const busy = () => { app.setAttribute('aria-busy', 'true'); if (!app.querySelector('.qa-board, .qa-article, .qa-empty')) app.replaceChildren(el('p', 'qa-empty', '자료를 불러오고 있습니다…')); };
+  const field = r => (r.meta && r.meta.field) || '';
+  const date = r => (r.meta && r.meta.date) || (r.updated_at || '').slice(0, 10);
   const url = params => { const u = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => { if (v && !(k === 'field' && v === '전체') && !(k === 'page' && v === 1)) u.set(k, v); }); const s = u.toString(); return '/qa/' + (s ? '?' + s : ''); };
 
   function gate(text, href, label) {
@@ -38,17 +34,16 @@
   }
 
   const clean = html => window.PA_SIGNUP.cleanArticle(html);
+  const plain = r => { const d = document.createElement('div'); d.append(clean(r.body_html)); return d.textContent; };
 
-  async function renderList(params) {
+  function renderList(params) {
     showHero(true);
     const f = FIELDS.includes(params.field) ? params.field : '전체';
     const q = (params.q || '').trim().toLowerCase();
-    const my = ++seq; busy();
-    const res = await rpc('qa_list', { p_field: f, p_q: q, p_page: parseInt(params.page, 10) || 1, p_per: PER });
-    if (my !== seq || !ready) return;
-    app.removeAttribute('aria-busy');
-    if (res.error || !res.data) { failed(); return; }
-    const list = res.data.rows || [], total = res.data.total || 0, pages = res.data.pages || 1, page = res.data.page || 1;
+    let list = rows.filter(r => f === '전체' || field(r) === f || (f === '상품·비교' && field(r) === '상품·비교'));
+    if (q) list = list.filter(r => (r.question + ' ' + ((r.meta && (r.meta.tags || []).join(' ')) || '') + ' ' + plain(r)).toLowerCase().includes(q));
+    const pages = Math.max(1, Math.ceil(list.length / PER));
+    const page = Math.min(pages, Math.max(1, parseInt(params.page, 10) || 1));
     const frag = document.createDocumentFragment();
 
     const nav = el('nav'); nav.setAttribute('aria-label', '보험자료 분야');
@@ -57,7 +52,7 @@
     nav.append(ul); frag.append(nav);
 
     const top = el('div', 'qa-board-top');
-    top.append(el('p', '', q ? `‘${params.q}’ 검색 결과 ${total}건` : `전체 ${total}건`));
+    top.append(el('p', '', q ? `‘${params.q}’ 검색 결과 ${list.length}건` : `전체 ${list.length}건`));
     frag.append(top);
 
     if (!list.length) {
@@ -69,7 +64,7 @@
       [['분야', 'qa-col-field'], ['제목', 'qa-col-title'], ['등록일', 'qa-col-date']].concat(canDelete ? [['관리', 'qa-col-del']] : []).forEach(([t, c]) => { const th = el('th', c, t); th.scope = 'col'; hr.append(th); });
       thead.append(hr); table.append(thead);
       const tb = el('tbody');
-      list.forEach(r => {
+      list.slice((page - 1) * PER, page * PER).forEach((r, i) => {
         const tr = el('tr');
         tr.append(el('td', 'qa-col-field', field(r)));
         const td = el('td', 'qa-col-title'); td.append(link(url({ field: f, q: params.q, page, p: r.slug }), r.question, 'qa-board-link'));
@@ -93,18 +88,14 @@
     document.title = (q ? '검색: ' + params.q + ' · ' : f !== '전체' ? f + ' · ' : '') + '보험자료 | 프라임에셋 프리미엄';
   }
 
-  async function renderPost(params) {
+  function renderPost(params) {
     const { p: slug, field: category, q, page } = params;
     const listParams = { field: category, q, page };
     const back = url(listParams);
     showHero(false);
-    const my = ++seq; busy();
-    const res = await rpc('qa_get_post', { p_slug: slug });
-    if (my !== seq || !ready) return;
-    app.removeAttribute('aria-busy');
-    if (res.error) { failed(); return; }
-    if (!res.data) { app.replaceChildren(el('p', 'qa-empty', '글을 찾을 수 없습니다.'), link(back, '← 목록으로', 'qa-back')); return; }
-    const r = res.data, m = r.meta || {};
+    const idx = rows.findIndex(r => r.slug === slug);
+    if (idx < 0) { app.replaceChildren(el('p', 'qa-empty', '글을 찾을 수 없습니다.'), link(back, '← 목록으로', 'qa-back')); return; }
+    const r = rows[idx], m = r.meta || {};
     const art = el('article', 'qa-article'); art.id = 'qa-article';
     art.append(link(back, '← 보험자료 목록', 'qa-back'));
     const hd = el('header', 'qa-hero');
@@ -123,7 +114,7 @@
       art.append(s);
     }
     const nav = el('nav', 'qa-post-nav'); nav.setAttribute('aria-label', '이전 글과 다음 글');
-    const older = r.older, newer = r.newer;
+    const older = rows[idx + 1], newer = rows[idx - 1];
     if (older) { const a = link(url({ ...listParams, p: older.slug }), ''); a.append(el('span', '', '← 이전 글'), document.createTextNode(older.question)); nav.append(a); }
     if (newer) { const a = link(url({ ...listParams, p: newer.slug }), '', 'qa-next'); a.append(el('span', '', '다음 글 →'), document.createTextNode(newer.question)); nav.append(a); }
     art.append(nav);
@@ -148,7 +139,7 @@
     try { const cur = await sbRef.auth.getSession(); const ss = cur.data && cur.data.session; if (ss && ss.user && ss.user.id === meId) tok = tokenRef = ss.access_token; } catch (_) {}
     const res = await sbRef.rpc('qa_delete_post', { p_slug: r.slug }).setHeader('Authorization', 'Bearer ' + tok);
     if (res.error) { btn.disabled = false; btn.textContent = '삭제'; alert('삭제하지 못했습니다. 관리자 계정으로 다시 로그인해 주세요.'); return; }
-    route();
+    rows = rows.filter(x => x.slug !== r.slug); route();
   }
 
   async function start() {
@@ -167,8 +158,11 @@
     sbRef = sb; tokenRef = session.access_token; meId = (session.user && session.user.id) || '';
     const cd = await sb.rpc('qa_can_delete').setHeader('Authorization', 'Bearer ' + session.access_token);
     canDelete = !cd.error && cd.data === true;
+    const res = await sb.from('qa_member_posts').select('slug,question,body_html,meta,updated_at').setHeader('Authorization', 'Bearer ' + session.access_token);
+    if (res.error) { gate('자료를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); return; }
     const current = await sb.auth.getSession();
     if (current.error || current.data?.session?.user?.id !== meId || !meId) throw new Error('session changed');
+    rows = (res.data || []).filter(r => date(r)).sort((a, b) => (date(b) + (b.meta?.slot === 'pm' ? '2' : '1')).localeCompare(date(a) + (a.meta?.slot === 'pm' ? '2' : '1')));
     if (form) {
       form.hidden = false;
       form.addEventListener('submit', e => { e.preventDefault(); history.pushState(null, '', url({ field: new URLSearchParams(location.search).get('field'), q: input.value.trim() })); route(); });
@@ -183,7 +177,7 @@
     sb.auth.onAuthStateChange((ev, s) => {
       const uid = s && s.user && s.user.id;
       if (uid && uid === meId) { tokenRef = s.access_token || tokenRef; return; }
-      ready = false; seq++; canDelete = false; tokenRef = ''; meId = '';
+      ready = false; rows = []; canDelete = false; tokenRef = ''; meId = '';
       if (!s) gate('로그아웃되었습니다.', '/members/#login', '다시 로그인');
       else gate('다른 계정으로 로그인되었습니다. 새로 불러와 주세요.', location.pathname + location.search, '새로 불러오기');
     });
