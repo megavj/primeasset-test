@@ -202,7 +202,7 @@ export function drawPage(c,page,img,state,selection=null) {
   const notes=state.objects.filter(o=>o.type==='note');
   for(const o of marks) renderMark(c,o);
   for(const n of notes) {
-    const target=marks.find(o=>o.id===n.anchorId);
+    const target=marks.find(o=>o.id===n.anchorId) || n.anchorArea;
     if(target && n.link) {
       // Join the closest two edges so the guide crosses as little of the PDF as possible.
       function closest(a,length,b,span) {
@@ -213,7 +213,7 @@ export function drawPage(c,page,img,state,selection=null) {
       }
       const [x1,x2]=closest(target.x,target.w,n.x,n.w);
       const [y1,y2]=closest(target.y,target.h,n.y,n.h);
-      stroke(c,COLORS[n.color].ink,2.5,[[x1,y1],[x2,y2]]);
+      stroke(c,COLORS[n.color].ink,4,[[x1,y1],[x2,y2]]);
     }
     if (!renderNote(c,n,notes.indexOf(n))) valid=false;
   }

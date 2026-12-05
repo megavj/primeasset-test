@@ -1,5 +1,5 @@
-import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=7125242cfb';
-import { verifyNumbers } from './pdf.mjs?v=faa4ac4821';
+import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=3aecb558bd';
+import { verifyNumbers } from './pdf.mjs?v=4737ea1db7';
 
 const TYPES = {
   highlight:'형광펜', circle:'동그라미', underline:'밑줄', bracket:'괄호', note:'포스트잇 메모', line:'연결선'
@@ -73,18 +73,27 @@ export function editPage(page, documentText='', previous=null) {
   const {margin,source,wide}=pageLayout(page);
   const history=[];
   let active=null, color='yellow', nextId=Math.max(0,...state.objects.map(o=>o.id))+1, drag=null, src=null;
-  let valid=true;
+  let valid=true, placement=null;
   function remember() {
     history.push(copy(state));if(history.length>80) history.shift();
     undo.disabled=false;
   }
   function redraw(selection=true) {
-    if(src) valid=drawPage(ui.ctx,page,src,state,selection?active:null);
+    if(!src) return;
+    valid=drawPage(ui.ctx,page,src,state,selection?active:null);
+    if(selection && placement) {
+      const {x,y,w,h}=placement, ctx=ui.ctx;
+      ctx.save();ctx.strokeStyle='#215a87';ctx.lineWidth=4;ctx.setLineDash([12,6]);
+      if(w || h) ctx.strokeRect(x,y,w,h);
+      else {ctx.beginPath();ctx.arc(x,y,15,0,2*Math.PI);ctx.stroke();}
+      ctx.restore();
+    }
   }
   const info=el('p','pe-art-tip','표시를 끌어 옮기고 오른쪽 아래 손잡이로 크기를 조절하세요.');
   const zoom=button('미리보기 확대',()=>{
     const enlarged=ui.canvasFrame.classList.toggle('pe-enlarged');
     zoom.textContent=enlarged?'미리보기 축소':'미리보기 확대';zoom.setAttribute('aria-pressed',String(enlarged));
+    info.textContent=enlarged?'원문을 눌러 위치를 고르거나 빈 곳을 끌어 화면을 이동하세요.':'표시를 끌어 옮기고 오른쪽 아래 손잡이로 크기를 조절하세요.';
     if(enlarged){
       const o=current()||source, view=ui.canvas.getBoundingClientRect();
       ui.canvasFrame.scrollLeft=(o.x+o.w/2)*view.width/WIDTH-ui.canvasFrame.clientWidth/2;
@@ -114,7 +123,7 @@ export function editPage(page, documentText='', previous=null) {
       shown+=6;more.hidden=shown>=suggestions.length;
     }
     suggest.append(more);showMore();
-  } else suggest.append(el('p','pe-hint','이 쪽에서 찾은 후보가 없습니다. 아래 도구로 직접 표시할 수 있습니다.'));
+  } else suggest.append(el('p','pe-hint','표시 후보가 없어요. ① 원문에서 표시할 곳을 누르거나 범위를 끌어 고르세요. ② 형광펜이나 메모를 추가하세요.'));
   const tools=section(ui.controls,'표시 도구');
   const palette=el('div','pe-colors');palette.setAttribute('aria-label','표시 색상');
   for(const [key,co] of Object.entries(COLORS)) {
@@ -131,7 +140,7 @@ export function editPage(page, documentText='', previous=null) {
 
   const props=section(ui.controls,'선택한 표시');
   const selection=el('select');props.append(field('편집할 표시',selection));
-  selection.addEventListener('change',()=>{active=Number(selection.value)||null;sync();});
+  selection.addEventListener('change',()=>{placement=null;active=Number(selection.value)||null;sync();});
   const noteText=el('textarea');noteText.rows=2;noteText.placeholder='짧은 담보명이나 조건을 입력하세요';
   const noteRow=field('메모 문구',noteText);props.append(noteRow);
   noteText.addEventListener('focus',remember);
@@ -150,7 +159,7 @@ export function editPage(page, documentText='', previous=null) {
   }
   const actions=el('div','pe-actions');
   const remove=button('선택 표시 삭제',erase), undo=button('되돌리기',revert);
-  actions.append(remove,undo);props.append(actions);
+  actions.append(remove,undo);ui.save.before(actions);
   const numbers=el('p','pe-verified');numbers.setAttribute('role','status');ui.controls.append(numbers);
   function numericStatus() {
     numberMessage([state.title,...state.objects.filter(o=>o.type==='note').map(o=>o.text)].join('\n'),documentText,numbers);
@@ -176,7 +185,7 @@ export function editPage(page, documentText='', previous=null) {
     }
     selection.value=active===null?'':String(active);
     noteRow.hidden=o?.type!=='note';noteText.value=o?.text||'';
-    linkRow.hidden=o?.type!=='note'||!state.objects.some(m=>m.id===o.anchorId);
+    linkRow.hidden=o?.type!=='note'||!(o.anchorArea || state.objects.some(m=>m.id===o.anchorId));
     linkToggle.checked=!!o?.link;remove.disabled=!o;undo.disabled=!history.length;
     for(const b of nudge.children) b.disabled=!o;
     for(const b of palette.children) b.setAttribute('aria-pressed',String((o?.color || color)===b.dataset.color));
@@ -192,22 +201,33 @@ export function editPage(page, documentText='', previous=null) {
     const positions=[desired,margin.y,...existing.map(o=>o.y+o.h+22),...existing.map(o=>o.y-h-22)];
     const ys=positions.map(y=>clamp(y,margin.y,margin.y+margin.h-h)).sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired));
     const y=ys.find(v=>existing.every(o=>v>=o.y+o.h+5||v+h+5<=o.y))??ys[0];
-    return constrain({id:nextId++,type:'note',color,text,x,y,w,h,anchorId:anchor?.id??null,link:!!anchor});
+    const note=constrain({id:nextId++,type:'note',color,text,x,y,w,h,anchorId:anchor?.id??null,link:true});
+    if(!note.anchorId) {
+      // For a standalone note, point a short distance into the adjacent source edge.
+      note.anchorArea=anchor || {
+        x:wide?clamp(x+w/2,source.x,source.x+source.w):source.x+source.w-Math.min(24,source.w/2),
+        y:wide?source.y+source.h-Math.min(24,source.h/2):clamp(y+h/2,source.y,source.y+source.h),
+        w:0,h:0
+      };
+    }
+    return note;
   }
   function add(type) {
-    remember();const selected=current();let o;
+    remember();const selected=current(), area=placement;placement=null;let o;
     if(type==='note') {
-      o=marginNote(selected&&selected.type!=='note'?selected:null);
+      o=marginNote(area || (selected&&selected.type!=='note'?selected:null));
     } else {
       const w=type==='bracket'?28:type==='circle'?177:195,h=type==='circle'||type==='bracket'?93:type==='line'?67:46;
-      o=mark(type,source.x+source.w*.5-w/2,source.y+source.h*.48,w,h);
+      if(area && (area.w || area.h)) o=mark(type,area.x,area.y,area.w,area.h);
+      else if(area) o=mark(type,area.x-w/2,area.y-h/2,w,h);
+      else o=mark(type,source.x+source.w*.5-w/2,source.y+source.h*.48,w,h);
     }
     state.objects.push(o);active=o.id;sync();
     if(type==='note') noteText.focus();
     else ui.canvas.focus({preventScroll:true});
   }
   function accept(s) {
-    remember();
+    remember();placement=null;
     const o=mark('highlight',source.x+s.x*source.w,source.y+s.y*source.h,s.w*source.w,s.h*source.h);
     const n=marginNote(o,s.text);state.objects.push(o,n);active=n.id;sync();
     ui.message.textContent='형광펜과 원문 메모를 추가했습니다.';
@@ -220,7 +240,7 @@ export function editPage(page, documentText='', previous=null) {
   }
   function revert() {
     if(!history.length) return;
-    const before=history.pop();state.title=before.title;state.objects=before.objects;sync();
+    const before=history.pop();state.title=before.title;state.objects=before.objects;placement=null;sync();
   }
   function changeSizeOrPosition(dx,dy,resize) {
     const o=current();if(!o) return;remember();
@@ -232,16 +252,19 @@ export function editPage(page, documentText='', previous=null) {
     return {x:(e.clientX-r.left)*WIDTH/r.width,y:(e.clientY-r.top)*HEIGHT/r.height,px:WIDTH/r.width};
   }
   ui.canvas.addEventListener('pointerdown',e=>{
-    if(drag || !src) return;const p=coords(e), old=current();
+    if(drag || !src || e.button!==0) return;const p=coords(e), old=current();
     const handle=!!old&&Math.abs(p.x-old.x-old.w)<Math.min(63,p.px*16)&&Math.abs(p.y-old.y-old.h)<Math.min(63,p.px*16);
     const pad=Math.min(24,p.px*4);
     const o=handle?old:[...state.objects].reverse().find(o=>p.x>=o.x-pad&&p.x<=o.x+o.w+pad&&p.y>=o.y-pad&&p.y<=o.y+o.h+pad);
-    active=o?.id??null;sync();
+    placement=null;active=o?.id??null;sync();
     if(!o) {
+      const inSource=p.x>=source.x && p.x<=source.x+source.w && p.y>=source.y && p.y<=source.y+source.h;
+      if(inSource) placement={x:p.x,y:p.y,w:0,h:0};
       if(ui.canvasFrame.classList.contains('pe-enlarged')) {
         drag={id:e.pointerId,pan:true,px:e.clientX,py:e.clientY,l:ui.canvasFrame.scrollLeft,t:ui.canvasFrame.scrollTop};
-        ui.canvas.setPointerCapture(e.pointerId);
-      }
+      } else if(inSource) drag={id:e.pointerId,place:true,p,clientX:e.clientX,clientY:e.clientY};
+      if(drag) ui.canvas.setPointerCapture(e.pointerId);
+      redraw();
       return;
     }
     drag={id:e.pointerId,p,start:{...o},resize:handle,changed:false};
@@ -250,7 +273,18 @@ export function editPage(page, documentText='', previous=null) {
   ui.canvas.addEventListener('pointermove',e=>{
     if(drag?.id!==e.pointerId) return;
     if(drag.pan){
+      if(placement && Math.hypot(e.clientX-drag.px,e.clientY-drag.py)>4){placement=null;redraw();}
       ui.canvasFrame.scrollLeft=drag.l+drag.px-e.clientX;ui.canvasFrame.scrollTop=drag.t+drag.py-e.clientY;return;
+    }
+    if(drag.place) {
+      // Deselecting a note can resize the dialog mid-gesture. Measure physical pointer travel.
+      const dx=e.clientX-drag.clientX, dy=e.clientY-drag.clientY;
+      const x=clamp(drag.p.x+dx*drag.p.px,source.x,source.x+source.w);
+      const y=clamp(drag.p.y+dy*drag.p.px,source.y,source.y+source.h);
+      if(Math.hypot(dx,dy)>4) {
+        placement={x:Math.min(x,drag.p.x),y:Math.min(y,drag.p.y),w:Math.abs(x-drag.p.x),h:Math.abs(y-drag.p.y)};
+      } else placement={x:drag.p.x,y:drag.p.y,w:0,h:0};
+      redraw();return;
     }
     if(!current())return;
     const p=coords(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y,o=current();

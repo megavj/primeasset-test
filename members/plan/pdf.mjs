@@ -258,7 +258,7 @@ export function releasePdf(result) {
   }
 }
 
-export async function convertPdf(file, {onProgress, onPassword, signal} = {}) {
+export async function convertPdf(file, {onReady, onProgress, onPassword, signal} = {}) {
   const data = await file.arrayBuffer();
   signal?.throwIfAborted();
   const task = getDocument({
@@ -281,6 +281,8 @@ export async function convertPdf(file, {onProgress, onPassword, signal} = {}) {
   };
   try {
     const doc = await Promise.race([task.promise,aborted]);
+    if (onReady) await Promise.race([onReady(doc.numPages),aborted]);
+    signal?.throwIfAborted();
     const fingerprints = new Map();
     onProgress?.(0,doc.numPages);
     for (let n=1; n<=doc.numPages; n++) {

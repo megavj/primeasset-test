@@ -1,0 +1,28 @@
+.mail-actions {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  border-inline-start:1px solid var(--rule);
+  padding-inline-start:16px;
+}
+.mail-actions .review {white-space:nowrap}
+#mail-reason,#mail-status {color:var(--muted);font-size:14px}
+#mail-status {margin:7px 0 0;text-align:end;overflow-wrap:anywhere}
+#mail-status[data-state="error"] {color:#833b2f}
+#mail-status[data-state="sent"] {color:#355940}
+#mail-dialog p {margin:10px 0 0;overflow-wrap:anywhere}
+#mail-privacy {color:var(--muted);font-size:14px}
+@media (max-width:850px) {
+  .save-actions {flex-wrap:wrap}
+}
+@media (max-width:650px) {
+  .mail-actions {
+    flex:1 0 100%;
+    justify-content:space-between;
+    padding:5px 0 0;
+    border-inline-start:0;
+    border-top:1px solid var(--rule);
+  }
+  .save-actions .mail-actions .pl-btn {flex:0 0 calc(50% - 3px)}
+  #mail-reason,#mail-status {flex-basis:100%;font-size:13px;text-align:start}
+}

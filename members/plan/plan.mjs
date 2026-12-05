@@ -1,4 +1,6 @@
 import {storeZip, jpgName} from './zip.mjs?v=89b96392b1';
+import {createPlanMail} from './mail.mjs?v=6b48b56bec';
+import {estimateTime, recordTiming} from './timing.mjs?v=5a180e4035';
 
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls) => {
@@ -14,6 +16,16 @@ const pages = () => doc ? (cover ? [cover,...doc.pages] : doc.pages) : [];
 const selected = () => pages().filter(p => choices.has(p.number));
 const output = p => designs.get(p.number) || p;
 const isDecorated = p => designs.has(p.number);
+function imageFiles(list) {
+  return list.map((p,i) => {
+    const {title, blob} = output(p);
+    return {name:jpgName({number:p.number,title},i+1), blob};
+  });
+}
+const mail = createPlanMail({getSelection() {
+  const chosen = selected();
+  return {images:imageFiles(chosen), pdf:original, reviewed:!chosen.some(isDecorated) || $('review').checked};
+}});
 const button = (label, action) => {
   const b = make('button',label,'card-edit');
   b.type = 'button'; b.dataset.action = action;
@@ -30,6 +42,7 @@ function releaseDesign(design) {
 }
 function discardDocument() {
   saving?.abort(); saving = null;
+  mail.reset();
   for (const design of designs.values()) releaseDesign(design);
   designs.clear(); choices.clear();
   pdf?.releasePdf(doc);
@@ -53,6 +66,7 @@ function gate(message, href, label) {
 }
 function lock() {
   conversion?.abort(); conversion = null;
+  mail.setSession(null,null);
   for (const dlg of document.querySelectorAll('dialog[open]')) dlg.close();
   discardDocument(); feedback();
   gate('로그인 정보가 바뀌어 이 설계서를 닫았어요.',location.pathname,'다시 열기');
@@ -72,6 +86,7 @@ async function boot() {
     guard.check(generation);
     if (!policy.complete(profile)) return gate('가입 정보를 확인해 주세요.','/members/#signup','가입 정보 입력');
     if (profile.status !== 'active') return gate('가입 승인 후 도구를 사용할 수 있어요.','/members/#home','회원 상태 확인');
+    mail.setSession(sb,session);
     active = true; $('gate').hidden = true; $('app').hidden = false;
   } catch {
     gate('회원 정보를 확인하지 못했어요.',location.pathname,'다시 시도');
@@ -102,42 +117,95 @@ function showWorkspace() {
   $('library').hidden = !doc || Boolean(conversion);
   $('file-actions').hidden = $('file-meta').hidden = $('library').hidden || !active;
   $('save-bar').hidden = $('library').hidden;
+  if (active) {
+    $('page-title').textContent = $('library').hidden ? '설계안 이미지 만들기' : '전달할 이미지 선택';
+    $('page-intro').textContent = $('library').hidden
+      ? '설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.'
+      : '전달할 쪽을 체크하세요. 설명이 필요한 곳에는 표시와 메모를 더할 수 있어요.';
+  }
+}
+$('auto-mail').onchange = () => {
+  $('auto-details').hidden = !$('auto-mail').checked;
+  if (!$('auto-mail').checked) $('auto-pdf').checked = false;
+};
+function clearConversionOptions() {
+  $('start-conversion').onclick = null;
+  $('start-conversion').hidden = $('conversion-options').hidden = $('auto-details').hidden = true;
+  $('auto-mail').checked = $('auto-pdf').checked = false;
+  $('conversion-meta').textContent = $('auto-recipient').textContent = $('estimate').textContent = '';
+}
+function prepareConversion(file, total) {
+  const {maskedEmail, reason} = mail.eligibility();
+  $('progress-text').textContent = '이미지 변환 준비';
+  $('progress').hidden = true;
+  const size = file.size < 104858 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB';
+  $('conversion-meta').textContent = file.name + ' · ' + total + '쪽 · ' + size;
+  $('estimate').textContent = estimateTime(total,file.size);
+  $('auto-mail-label').hidden = Boolean(reason);
+  $('auto-reason').hidden = !reason;
+  $('auto-reason').textContent = reason;
+  $('auto-recipient').textContent = reason ? '' : '끝나면 가입하신 메일(' + maskedEmail + ')로도 받기';
+  $('conversion-options').hidden = $('start-conversion').hidden = false;
+  $('start-conversion').focus();
+  return new Promise(resolve => {
+    $('start-conversion').onclick = () => {
+      const auto = !reason && $('auto-mail').checked;
+      resolve({auto, includePdf:auto && $('auto-pdf').checked});
+      clearConversionOptions();
+      $('progress').hidden = false;
+      $('cancel').focus({preventScroll:true});
+    };
+  });
 }
 async function loadFile(file) {
-  if (!active || !file || conversion || saving) return;
+  if (!active || !file || conversion || saving || mail.busy) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일을 선택해 주세요.');
   const controller = new AbortController();
   conversion = controller; feedback(); showWorkspace();
+  clearConversionOptions(); $('progress').hidden = false;
   $('progress-text').textContent = 'PDF를 열고 있어요.'; $('progress').removeAttribute('value');
+  let delivery, startedAt;
   try {
-    pdf ||= await import('./pdf.mjs?v=faa4ac4821');
+    pdf ||= await import('./pdf.mjs?v=4737ea1db7');
     controller.signal.throwIfAborted();
     const result = await pdf.convertPdf(file, {
       signal:controller.signal,
       onPassword:incorrect => askPassword(incorrect,controller),
+      onReady:async total => {
+        controller.signal.throwIfAborted();
+        delivery = await prepareConversion(file,total);
+        startedAt = performance.now();
+      },
       onProgress:(done,total) => {
         $('progress-text').textContent = '쪽별 이미지 변환 중 · ' + done + ' / ' + total + '쪽';
         $('progress').max = total; $('progress').value = done;
       }
     });
     if (controller.signal.aborted || !active) { pdf.releasePdf(result); return; }
+    recordTiming(result.pages.length, performance.now() - startedAt);
     discardDocument(); doc = result; original = file;
     doc.pages.filter(p=>p.recommended).forEach(p=>choices.add(p.number));
-    $('page-title').textContent = '전달할 이미지 선택';
-    $('page-intro').textContent = '체크한 쪽만 저장됩니다. 이미지를 눌러 크게 보거나 설명할 곳에 표시를 더하세요.';
     $('file-name').textContent = file.name;
     $('page-count').textContent = doc.pages.length + '쪽';
     drawLibrary();
+    if (delivery.auto) {
+      const recommended = doc.pages.filter(p=>p.recommended && !p.excluded);
+      void mail.autoSend({images:imageFiles(recommended), pdf:delivery.includePdf ? file : null});
+    }
   } catch (error) {
     if (active) feedback(controller.signal.aborted ? '변환을 취소했어요.' : 'PDF를 열지 못했어요. 파일과 암호를 확인해 주세요.');
   } finally {
     if (conversion === controller) conversion = null;
+    clearConversionOptions();
     if ($('pass-dialog').open) answerPassword(null);
     showWorkspace();
     if (doc && active) $('library-title').focus({preventScroll:true});
   }
 }
-$('pick').onclick = $('replace').onclick = () => { $('file').value = ''; $('file').click(); };
+$('pick').onclick = $('replace').onclick = () => {
+  if (mail.busy) return feedback('메일 전송이 끝나면 다른 파일을 열 수 있어요.');
+  $('file').value = ''; $('file').click();
+};
 $('file').onchange = () => loadFile($('file').files[0]);
 $('cancel').onclick = () => conversion?.abort();
 // In protected drag mode only the type is visible. On drop Safari can supply
@@ -154,6 +222,15 @@ for (const event of ['dragover','drop']) document.addEventListener(event, e => {
   }
 });
 $('drop').ondragleave = () => $('drop').classList.remove('drag');
+
+$('layout-toggle').onclick = () => {
+  const single = $('cards').classList.toggle('one-column');
+  $('layout-toggle').textContent = single ? '두 열로 보기' : '한 열로 보기';
+};
+new ResizeObserver(() => {
+  const height = $('save-bar').getBoundingClientRect().height;
+  document.body.style.setProperty('--save-bar-height',height + 'px');
+}).observe($('save-bar'));
 
 function makeCard(p) {
   const design = designs.get(p.number);
@@ -199,6 +276,7 @@ function updateSelection() {
   $('zip').textContent = working ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
   $('review').disabled = working;
   $('library').inert = working; $('file-actions').inert = working;
+  mail.update();
   const available = pages().filter(p=>!p.excluded);
   $('all').setAttribute('aria-pressed',String(chosen.length > 0 && chosen.length === available.length));
   $('recommended').setAttribute('aria-pressed',String(chosen.length > 0 && available.every(p=>Boolean(p.recommended) === choices.has(p.number))));
@@ -229,7 +307,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=6aea613bbb');
+    editor ||= await import('./editor.mjs?v=e8d9327a61');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number) {
@@ -255,7 +333,7 @@ async function edit(p) {
 }
 $('cover').onclick = () => edit(cover);
 $('cards').onclick = e => {
-  const action = e.target.closest('[data-action]')?.dataset.action;
+  const action = e.target.closest('[data-action]')?.dataset.action || (e.target.closest('.card-info') && 'view');
   if (!action || !active || saving) return;
   const n = Number(e.target.closest('article').dataset.page);
   const p = pages().find(item=>item.number === n);
@@ -323,7 +401,7 @@ $('zip').onclick = async () => {
   const controller = new AbortController();
   saving = controller; feedback(); updateSelection();
   try {
-    const blob = await storeZip(chosen.map((p,i)=>({name:jpgName({number:p.number,title:output(p).title},i+1),blob:output(p).blob})),controller.signal);
+    const blob = await storeZip(imageFiles(chosen),controller.signal);
     if (active && !controller.signal.aborted) download(blob,'설계안_선택이미지.zip');
   } catch (error) {
     if (active) feedback(error.message || '이미지를 저장하지 못했어요.');

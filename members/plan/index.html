@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: https://ztypllzgjivutzorhayz.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: https://ztypllzgjivutzorhayz.supabase.co https://script.google.com/macros/s/AKfycbw5OEQznDQZZDmdFWFa7lqlnn2zHd8Fs9_iTbGKSJkoVE-vC4as3jvS-ltoqa_9SraJeQ/exec https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -15,8 +15,9 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./plan.css?v=376c388118">
-<link rel="stylesheet" href="./editor.css?v=57fb36ba58">
+<link rel="stylesheet" href="./plan.css?v=11f58f1430">
+<link rel="stylesheet" href="./editor.css?v=358beddb3c">
+<link rel="stylesheet" href="./mail.css?v=65caaead51">
 </head>
 <body class="g-members intranet-light plan">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -26,7 +27,7 @@
   <header class="plan-heading"><div>
     <p id="file-meta" class="file-meta" hidden><span class="file-tag">PDF</span><strong id="file-name"></strong><span id="page-count"></span></p>
     <h1 id="page-title">설계안 이미지 만들기</h1><p id="page-intro">설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.</p></div>
-    <div id="file-actions" class="action-group" hidden><button id="original" type="button" class="pl-btn">원본 PDF 받기</button><button id="replace" type="button" class="pl-btn quiet">다른 파일 열기</button></div>
+    <div id="file-actions" class="action-group" hidden><button id="original" type="button" class="pl-btn">원본 PDF 받기</button><button id="replace" type="button" class="pl-btn">다른 파일 열기</button></div>
   </header>
   <section id="gate" class="gate" role="status">로그인 상태를 확인하고 있어요.</section>
   <noscript>설계서를 열려면 브라우저의 자바스크립트를 켜 주세요.</noscript>
@@ -37,25 +38,49 @@
       <button id="pick" class="pl-btn primary" type="button">PDF 선택</button></div>
     </section>
     <input id="file" type="file" accept="application/pdf,.pdf" hidden aria-label="설계서 PDF 선택">
-    <p id="privacy" class="privacy-line">설계서 파일과 작업 내용은 이 기기 안에서만 처리됩니다.</p>
+    <p id="privacy" class="privacy-line">이미지 변환은 이 기기에서 진행됩니다. 메일 받기를 선택하면 첨부할 파일이 가입 메일로 전송됩니다.</p>
     <section id="converting" class="progress-box" aria-label="이미지 변환" hidden>
-      <strong id="progress-text" role="status">PDF를 열고 있어요.</strong><progress id="progress"></progress>
-      <button id="cancel" type="button" class="pl-btn">변환 취소</button>
+      <h2 id="progress-text" role="status">PDF를 열고 있어요.</h2><progress id="progress" aria-labelledby="progress-text"></progress>
+      <div id="conversion-options" hidden>
+        <p id="conversion-meta"></p><p id="estimate"></p>
+        <div class="delivery-options">
+          <label id="auto-mail-label"><input type="checkbox" id="auto-mail"> <span id="auto-recipient"></span></label>
+          <div id="auto-details" hidden>
+            <p>추천 이미지를 보냅니다. 고객 정보가 담길 수 있으니 받은 뒤 정리해 주세요.</p>
+            <label><input type="checkbox" id="auto-pdf"> 원본 PDF 함께</label>
+          </div>
+          <p id="auto-reason" hidden></p>
+        </div>
+      </div>
+      <p id="close-warning">이 창을 닫으면 이미지 변환이 멈춥니다.</p>
+      <div class="action-group"><button id="start-conversion" type="button" class="pl-btn primary" hidden>변환 시작</button><button id="cancel" type="button" class="pl-btn">변환 취소</button></div>
     </section>
     <p id="feedback" role="status" hidden></p>
     <section id="library" hidden aria-labelledby="library-title">
       <div class="library-heading"><div><h2 id="library-title" tabindex="-1">쪽별 이미지</h2><p id="summary"></p></div>
         <button type="button" id="cover" class="pl-btn cover-btn">요약 표지 만들기</button>
       </div>
-      <div class="choice-tools" role="group" aria-label="쪽 선택"><button type="button" id="all">전체 선택</button><button type="button" id="recommended">추천만 선택</button><button type="button" id="none">모두 해제</button></div>
+      <div class="library-tools"><div class="choice-tools" role="group" aria-label="쪽 선택"><button type="button" id="all">전체 선택</button><button type="button" id="recommended">추천만 선택</button><button type="button" id="none">모두 해제</button></div>
+        <div class="view-tools"><span>이미지를 눌러서 크게 보기</span><button type="button" class="pl-btn" id="layout-toggle" aria-controls="cards">한 열로 보기</button></div>
+      </div>
       <div id="cards" class="plan-grid"></div>
     </section>
-    <section class="save-bar" id="save-bar" hidden aria-label="선택한 이미지 저장"><div class="save-inner">
+    <section class="save-bar" id="save-bar" hidden aria-label="선택한 이미지 저장과 메일 받기"><div class="save-inner">
       <label id="review-box" class="review" hidden><input id="review" type="checkbox">설계서 원문과 숫자를 확인했어요</label>
-      <div class="save-actions"><strong id="count" aria-live="polite"></strong><button type="button" id="preview" class="pl-btn">선택한 이미지 보기</button><button type="button" id="zip" class="pl-btn primary">선택한 이미지 다운로드</button></div>
+      <div class="save-actions"><strong id="count" aria-live="polite"></strong><button type="button" id="preview" class="pl-btn">선택한 이미지 보기</button><button type="button" id="zip" class="pl-btn primary">선택한 이미지 다운로드</button>
+        <div id="mail-actions" class="mail-actions" hidden><label class="review"><input id="mail-pdf" type="checkbox">원본 PDF 함께</label><button id="mail-open" class="pl-btn" type="button" aria-haspopup="dialog">내 메일로 받기</button></div>
+        <span id="mail-reason" hidden></span>
+      </div>
+      <p id="mail-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div></section>
   </section>
 </main>
+<dialog id="mail-dialog" class="pl-dialog small" aria-labelledby="mail-title" aria-describedby="mail-summary mail-privacy">
+  <h2 id="mail-title">내 메일로 받기</h2>
+  <p id="mail-summary"></p>
+  <p id="mail-privacy">고객 정보가 담길 수 있으니 받은 뒤 정리해 주세요.</p>
+  <div class="action-group"><button id="mail-cancel" type="button" class="pl-btn" autofocus>취소</button><button id="mail-confirm" type="button" class="pl-btn primary">보내기</button></div>
+</dialog>
 <footer class="g-foot">프라임에셋 프리미엄사업부 · <a href="/privacy/">개인정보처리방침</a></footer>
 <dialog id="viewer" class="pl-dialog viewer" aria-labelledby="view-title">
   <div class="dialog-head"><h2 id="view-title"></h2><button type="button" class="pl-btn" id="view-close">닫기</button></div>
@@ -76,6 +101,6 @@
 <script defer src="/assets/vendor/supabase-2.118.0.js"></script>
 <script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
 <script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
-<script type="module" src="./plan.mjs?v=1a0146d304"></script>
+<script type="module" src="./plan.mjs?v=e02c834ee0"></script>
 </body>
 </html>
