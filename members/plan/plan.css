@@ -12,6 +12,7 @@ body.plan {
 .gate,.progress-box,#feedback {border:1px solid var(--rule);border-radius:10px;padding:18px 20px;background:var(--paper)}
 body.plan .pl-btn,.choice-tools button,.card-edit {border:1px solid #b9bbba;background:var(--paper);color:var(--plan-ink);padding:8px 15px;line-height:1.35;font-size:14px;cursor:pointer}
 body.plan .primary {background:var(--plan-ink);color:white;border-color:var(--plan-ink)}
+#guide-link:not([hidden]) {display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:12px;border-color:var(--plan-ink);border-radius:8px;font-weight:650;text-decoration:none}
 .pl-btn:hover:not(:disabled),.choice-tools button:hover:not(:disabled),.card-edit:hover:not(:disabled) {filter:brightness(.95)}
 .upload-box {position:relative;display:flex;align-items:center;justify-content:center;gap:56px;padding:54px 36px;border:1px dashed #9c9d8e;border-radius:14px;background:repeating-linear-gradient(transparent 0 35px,#e7dfc977 35px 36px),#faf2dd}
 .upload-box.drag {outline:3px solid var(--plan-ink);outline-offset:3px}

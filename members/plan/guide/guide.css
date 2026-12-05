@@ -1,0 +1,136 @@
+body.plan-guide {
+  --ink: #303b59;
+  --muted: #5e625f;
+  --rule: #d7d5cb;
+  --paper: #fffdf8;
+  --text: var(--ink);
+  --text-3: var(--muted);
+  --accent: var(--ink);
+  --bg-0: #faf8f2;
+  color: var(--ink);
+  background: var(--bg-0);
+}
+
+.guide-wrap {
+  width: min(1160px, calc(100% - 32px));
+  margin-inline: auto;
+  padding: 16px 0 48px;
+}
+.guide-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-crumb a { padding-block: 6px; color: inherit; text-decoration: none; }
+.guide-crumb a:hover { text-decoration: underline; }
+.guide-gate { padding: 18px 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+
+.guide-intro {
+  display: grid;
+  grid-template-areas: "title" "abilities" "links";
+  gap: 18px;
+  padding: 22px 18px;
+  border: 1px solid #d8cfb9;
+  border-top: 3px solid var(--ink);
+  border-radius: 4px 4px 12px 12px;
+  background: #f6efde;
+}
+.guide-title { grid-area: title; }
+.guide-title p { margin: 0 0 8px; color: #695b46; font-size: 13px; font-weight: 550; }
+.guide-title h1 { font-size: clamp(30px, 4vw, 50px); font-weight: 740; letter-spacing: -.055em; }
+.guide-abilities { grid-area: abilities; margin: 0; padding-left: 19px; font-size: 16px; line-height: 1.55; }
+.guide-abilities li + li { margin-top: 5px; }
+.guide-abilities li::marker, .guide-rules li::marker { color: #8a764e; }
+.guide-links { grid-area: links; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.guide-links a { display: inline-flex; min-height: 44px; align-items: center; font-size: 14px; }
+.guide-links .guide-start {
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 7px;
+  color: white;
+  background: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.guide-start::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.guide-start:hover { background: #1f2940; }
+
+.guide-process { margin-top: 36px; }
+.guide-wrap h2 { font-size: clamp(23px, 2.5vw, 31px); font-weight: 710; letter-spacing: -.045em; }
+.guide-steps {
+  display: grid;
+  gap: 26px 22px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-steps li { min-width: 0; padding-top: 15px; border-top: 1px solid var(--rule); }
+.guide-steps h3 { display: flex; align-items: baseline; gap: 9px; font-size: 20px; line-height: 1.45; letter-spacing: -.04em; }
+.guide-steps h3 span {
+  flex: none;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+.guide-steps p, .guide-faq p { margin: 10px 0 14px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.guide-steps b, .guide-faq b { color: var(--ink); }
+.guide-steps img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.guide-help { display: grid; align-items: start; gap: 30px; margin-top: 38px; }
+.guide-rules { padding: 20px; border: 1px solid #d3c6a6; border-radius: 10px; background: #f6efde; }
+.guide-rules ul { margin: 14px 0 0; padding-left: 18px; font-size: 16px; line-height: 1.65; }
+.guide-rules li + li { margin-top: 8px; }
+.guide-faq { scroll-margin-top: calc(var(--nav-h) + 30px); }
+.guide-faq h2 { padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.guide-faq details { border-bottom: 1px solid var(--rule); }
+.guide-faq summary { padding-block: 12px; cursor: pointer; font-size: 16px; font-weight: 620; }
+.guide-faq p { margin: 0 0 16px; }
+
+@media (min-width: 680px) {
+  .guide-wrap { width: min(1160px, calc(100% - 64px)); padding-top: 26px; }
+  .guide-intro { padding: 28px; }
+  .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .guide-intro {
+    grid-template-areas: "title abilities" "links abilities";
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 16px 36px;
+    padding: 32px 38px;
+  }
+  .guide-abilities { padding: 4px 0 4px 45px; border-left: 1px solid #cabea1; }
+  .guide-abilities li + li { margin-top: 8px; }
+  .guide-help { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; }
+  .guide-rules { padding: 26px; }
+}
+@media (min-width: 1080px) {
+  .guide-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

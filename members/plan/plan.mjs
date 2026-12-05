@@ -3,6 +3,7 @@ import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {estimateTime, recordTiming} from './timing.mjs?v=5a180e4035';
 
 const $ = id => document.getElementById(id);
+const startTitle = $('page-title').textContent;
 const make = (tag, text, cls) => {
   const el = document.createElement(tag);
   if (text !== undefined) el.textContent = text;
@@ -55,7 +56,8 @@ function discardDocument() {
 function gate(message, href, label) {
   active = false; $('app').hidden = true; $('gate').hidden = false;
   $('file-actions').hidden = $('file-meta').hidden = true;
-  $('page-title').textContent = '설계안 이미지 만들기';
+  $('guide-link').hidden = true;
+  $('page-title').textContent = startTitle;
   $('page-intro').textContent = '설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.';
   $('gate').textContent = message + ' ';
   if (href) {
@@ -88,6 +90,7 @@ async function boot() {
     if (profile.status !== 'active') return gate('가입 승인 후 도구를 사용할 수 있어요.','/members/#home','회원 상태 확인');
     mail.setSession(sb,session);
     active = true; $('gate').hidden = true; $('app').hidden = false;
+    $('guide-link').hidden = false;
   } catch {
     gate('회원 정보를 확인하지 못했어요.',location.pathname,'다시 시도');
   }
@@ -113,12 +116,13 @@ $('pass-dialog').addEventListener('close', () => {
 function showWorkspace() {
   $('converting').hidden = !conversion;
   $('drop').hidden = Boolean(doc || conversion);
+  $('guide-link').hidden = $('drop').hidden || !active;
   $('privacy').hidden = Boolean(doc || conversion);
   $('library').hidden = !doc || Boolean(conversion);
   $('file-actions').hidden = $('file-meta').hidden = $('library').hidden || !active;
   $('save-bar').hidden = $('library').hidden;
   if (active) {
-    $('page-title').textContent = $('library').hidden ? '설계안 이미지 만들기' : '전달할 이미지 선택';
+    $('page-title').textContent = $('library').hidden ? startTitle : '전달할 이미지 선택';
     $('page-intro').textContent = $('library').hidden
       ? '설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.'
       : '전달할 쪽을 체크하세요. 설명이 필요한 곳에는 표시와 메모를 더할 수 있어요.';
