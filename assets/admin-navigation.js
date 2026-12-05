@@ -38,7 +38,7 @@
     const wrap = make('details', null, 'admin-navigation');
     const active = groups.flatMap(g => g[1]).find(item => item[0] === current);
     const summary = make('summary');
-    summary.append(make('span', '☰', 'admin-navigation-toggle'), make('span', active ? active[1] : '요약'), make('span', '전체 메뉴', 'admin-navigation-hint')); wrap.append(summary);
+    summary.append(make('span', '☰', 'admin-navigation-toggle'), make('span', current === 'ask' ? '관리자 메뉴' : active ? active[1] : '요약'), make('span', current === 'ask' ? '펼치기' : '전체 메뉴', 'admin-navigation-hint')); wrap.append(summary);
     const nav = make('nav'); nav.setAttribute('aria-label', '관리자 전체 메뉴');
     groups.forEach(([title, items]) => {
       const section = make('div', null, 'admin-navigation-group');

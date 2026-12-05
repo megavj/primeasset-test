@@ -241,8 +241,8 @@
       ask.node.prepend(newsLine);   // 질문 상자와 같은 폭·왼쪽 선에 맞춤
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
       const hi = ask.node.querySelector('.pa-chat-welcome h2');
-      if (hi) hi.replaceChildren(el('img', { class: 'pa-welcome-mark', src: '/assets/logo.svg', width: '30', height: '33', alt: '' }),
-        el('span', {}, profile.name ? profile.name + '님 무엇을 도와드릴까요?' : hi.textContent));
+      // 12-05 디자인 다듬기: 머리글 로고와 반복되던 인사말 옆 금색 로고 제거
+      if (hi) hi.replaceChildren(el('span', {}, profile.name ? profile.name + '님 무엇을 도와드릴까요?' : hi.textContent));
       if (latest) ask.node.append(latest, shortcuts);
       const node = el('section', { class: 'pa-chat-shell', id: 'home', 'aria-label': '설계사 인트라넷' }, backdrop, sidebar, center, announce);
       sidebar.append(moreMenu);
