@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: https://ztypllzgjivutzorhayz.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#faf8f2">
+<title>설계안 이미지 만들기 · 설계사 인트라넷</title>
+<link rel="icon" href="/assets/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="/assets/glass.css?v=1d89f77906">
+<link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
+<link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
+<link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
+<link rel="stylesheet" href="./plan.css?v=376c388118">
+<link rel="stylesheet" href="./editor.css?v=57fb36ba58">
+</head>
+<body class="g-members intranet-light plan">
+<a class="g-skip" href="#main">본문으로 건너뛰기</a>
+<header class="g-nav pa-site-nav" data-site-nav><div class="g-bar"><a class="g-logo" href="/"><img src="/assets/logo.svg" alt="" width="30" height="33">프라임에셋 프리미엄</a></div></header>
+<main id="main" class="plan-wrap" tabindex="-1">
+  <nav class="crumb" aria-label="현재 위치"><a href="/members/#home">설계사 인트라넷</a><span aria-hidden="true">/</span>설계안 이미지</nav>
+  <header class="plan-heading"><div>
+    <p id="file-meta" class="file-meta" hidden><span class="file-tag">PDF</span><strong id="file-name"></strong><span id="page-count"></span></p>
+    <h1 id="page-title">설계안 이미지 만들기</h1><p id="page-intro">설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.</p></div>
+    <div id="file-actions" class="action-group" hidden><button id="original" type="button" class="pl-btn">원본 PDF 받기</button><button id="replace" type="button" class="pl-btn quiet">다른 파일 열기</button></div>
+  </header>
+  <section id="gate" class="gate" role="status">로그인 상태를 확인하고 있어요.</section>
+  <noscript>설계서를 열려면 브라우저의 자바스크립트를 켜 주세요.</noscript>
+  <section id="app" hidden aria-label="설계안 이미지 작업">
+    <section id="drop" class="upload-box" aria-labelledby="upload-title">
+      <div class="notebook" aria-hidden="true"><i></i><b></b><span></span></div>
+      <div class="upload-copy"><h2 id="upload-title">원본 설계서 열기</h2><p>PDF 파일을 여기에 끌어다 놓거나 기기에서 선택하세요.</p>
+      <button id="pick" class="pl-btn primary" type="button">PDF 선택</button></div>
+    </section>
+    <input id="file" type="file" accept="application/pdf,.pdf" hidden aria-label="설계서 PDF 선택">
+    <p id="privacy" class="privacy-line">설계서 파일과 작업 내용은 이 기기 안에서만 처리됩니다.</p>
+    <section id="converting" class="progress-box" aria-label="이미지 변환" hidden>
+      <strong id="progress-text" role="status">PDF를 열고 있어요.</strong><progress id="progress"></progress>
+      <button id="cancel" type="button" class="pl-btn">변환 취소</button>
+    </section>
+    <p id="feedback" role="status" hidden></p>
+    <section id="library" hidden aria-labelledby="library-title">
+      <div class="library-heading"><div><h2 id="library-title" tabindex="-1">쪽별 이미지</h2><p id="summary"></p></div>
+        <button type="button" id="cover" class="pl-btn cover-btn">요약 표지 만들기</button>
+      </div>
+      <div class="choice-tools" role="group" aria-label="쪽 선택"><button type="button" id="all">전체 선택</button><button type="button" id="recommended">추천만 선택</button><button type="button" id="none">모두 해제</button></div>
+      <div id="cards" class="plan-grid"></div>
+    </section>
+    <section class="save-bar" id="save-bar" hidden aria-label="선택한 이미지 저장"><div class="save-inner">
+      <label id="review-box" class="review" hidden><input id="review" type="checkbox">설계서 원문과 숫자를 확인했어요</label>
+      <div class="save-actions"><strong id="count" aria-live="polite"></strong><button type="button" id="preview" class="pl-btn">선택한 이미지 보기</button><button type="button" id="zip" class="pl-btn primary">선택한 이미지 다운로드</button></div>
+    </div></section>
+  </section>
+</main>
+<footer class="g-foot">프라임에셋 프리미엄사업부 · <a href="/privacy/">개인정보처리방침</a></footer>
+<dialog id="viewer" class="pl-dialog viewer" aria-labelledby="view-title">
+  <div class="dialog-head"><h2 id="view-title"></h2><button type="button" class="pl-btn" id="view-close">닫기</button></div>
+  <div class="image-well"><img id="view-image" alt=""></div>
+  <div class="viewer-foot"><label id="single-review-box" class="review" hidden><input id="single-review" type="checkbox">설계서 원문과 숫자를 확인했어요</label>
+    <div class="viewer-actions"><button id="prev" class="pl-btn" type="button">이전</button><span id="view-pos" role="status"></span><button id="next" class="pl-btn" type="button">다음</button><button id="zoom" class="pl-btn" type="button" aria-pressed="false">원본 크기</button><button id="one" class="pl-btn primary" type="button">한 장 저장</button></div>
+  </div>
+</dialog>
+<dialog id="pass-dialog" class="pl-dialog small" aria-labelledby="pass-title"><form id="pass-form">
+  <h2 id="pass-title">PDF 암호 입력</h2><p id="pass-help">암호로 보호된 설계서입니다.</p>
+  <label for="password">PDF 암호</label><input id="password" type="password" autocomplete="off" required aria-describedby="pass-help">
+  <div class="action-group"><button id="pass-cancel" class="pl-btn" type="button">취소</button><button class="pl-btn primary" type="submit">열기</button></div>
+</form></dialog>
+<script defer src="/assets/signup-policy.js?v=53427fdcdc"></script>
+<script defer src="/assets/auth-config.js?v=5be18a0c10"></script>
+<script defer src="/assets/site-nav.js?v=b7addc0f0d"></script>
+<script defer src="/assets/pwa.js?v=41bd6570d7"></script>
+<script defer src="/assets/vendor/supabase-2.118.0.js"></script>
+<script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
+<script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
+<script type="module" src="./plan.mjs?v=1a0146d304"></script>
+</body>
+</html>

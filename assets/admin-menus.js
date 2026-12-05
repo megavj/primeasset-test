@@ -7,7 +7,7 @@
   const KEEP_DAYS = 30;
   // 주소 고르기에 보여 줄 사이트 안 화면(직접 적어도 됨)
   const SITE_PAGES = [['/members/articles/', '작성글모음'], ['/product/', '상품통합분석기'], ['/members/claim/', '보험보상답변기'], ['/members/it/', '전산답변기'],
-    ['/members/coach/', 'AI영업비서'], ['/news/', '최신보험뉴스'], ['/wiki/', '보험위키'], ['/qa/', '보험자료'], ['/performance/', '실적보드'], ['/members/me/', '내 정보']];
+    ['/members/coach/', 'AI영업비서'], ['/members/plan/', '설계안 이미지'], ['/news/', '최신보험뉴스'], ['/wiki/', '보험위키'], ['/qa/', '보험자료'], ['/performance/', '실적보드'], ['/members/me/', '내 정보']];
   const NAME_MAX = 40, DESC_MAX = 80, GROUP_MAX = 20, MEMO_MAX = 500;
   let uid = 0;
 
