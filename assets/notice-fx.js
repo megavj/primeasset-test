@@ -30,7 +30,7 @@
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  const CALM_MS = 8000;
+  const CALM_MS = 4000; // 2026-12-07 이사님 "새소식 효과 조금 줄이자": 화려한 시간 8초→4초
   function special(item) {
     if (!item || item.source === "manual") return false;
     if (item.kind === "holiday") return item.group !== "holiday_rest";

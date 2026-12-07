@@ -214,3 +214,9 @@ body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-controls { margi
 
 /* 2026-12-07 디자인 규칙: 최신 글 NEW 딱지 숨김(맨 위 글이 최신임은 순서로 보임) */
 body.member-home .pa-latest-new{display:none}
+
+/* 2026-12-07 이사님 "새소식 효과 조금 줄이자": 색·아이콘·특별한 날 장식은 유지, 바깥 빛 번짐을 약하게,
+   차분해진 뒤에는 테두리 회전·빛 번짐을 멈추고 은은한 테두리만 남김 */
+.pa-ask>.pa-home-news::before{filter:blur(10px);opacity:.22}
+.pa-ask>.pa-home-news.is-calm::before{opacity:0}
+.pa-home-news.is-calm .pa-home-news-ring::before{animation:none;opacity:.55}
