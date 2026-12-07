@@ -211,3 +211,6 @@ body.member-home .pa-chat-shell .pa-home-short-item:hover { border-color: rgba(3
 body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-form { padding: 14px 16px 12px; }
 body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-form #pa-q { min-height: 30px; }
 body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-controls { margin-top: 2px; }
+
+/* 2026-12-07 디자인 규칙: 최신 글 NEW 딱지 숨김(맨 위 글이 최신임은 순서로 보임) */
+body.member-home .pa-latest-new{display:none}

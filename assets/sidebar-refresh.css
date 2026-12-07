@@ -61,3 +61,6 @@
 @media (prefers-reduced-motion: reduce) { .pa-chat-shell .pa-side-row::before { transition: none; } }
 /* 접기 버튼이 '가이드' 링크와 다른 버튼임을 보이도록 왼쪽에 아주 옅은 세로선 */
 .pa-chat-shell .pa-side-guiderow .pa-side-close::before { content: ""; position: absolute; left: -2px; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
+
+/* 2026-12-07 디자인 규칙: 13px 미만 글씨 금지 */
+.pa-chat-shell .pa-side-label2 small{font-size:13px;line-height:17px}

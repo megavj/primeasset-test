@@ -387,3 +387,12 @@ body.art-page .art-guide-btn:hover{border-color:var(--accent);background:var(--a
 .art-upload-row .art-upload-open[hidden]{display:none}
 .art-upload-row .art-upload-open[hidden]+.art-upload-undo{margin-left:auto}
 @media (max-width:560px){.art-locker-wrap .art-locker-tabs{width:100%}.art-locker-tab{flex:1}}
+
+/* 2026-12-07 디자인 규칙: 목록의 분류 알약을 '구글형 · 저축보험' 한 줄 글자로(정보는 그대로, 장식만 제거) */
+.art-card .art-tags{gap:0;font-size:14px}
+.art-card .art-tags li,.art-card .art-tags li.is-ch{background:none;border:0;border-radius:0;padding:0;font-weight:500;color:var(--text-2)}
+.art-card .art-tags li:not(:first-child)::before{content:"·";margin:0 7px;color:var(--text-3)}
+.art-card .art-tags li.is-ch{color:var(--accent);font-weight:600}
+.art-card .art-tags li.is-new,.art-card .art-tags li.is-product{color:#b3261e;font-weight:600}
+.art-card .art-tags li.is-draft{color:#174b78;font-weight:600}
+@media (max-width:760px){.art-card .art-tags li,.art-card .art-tags li.is-ch{padding:0}}

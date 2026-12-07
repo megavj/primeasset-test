@@ -160,3 +160,9 @@
   .coach-app:has(#mCoach.act) .box #input{flex-basis:9em;padding:8px;line-height:1.5}
   .coach-app:has(#mCoach.act) .box #send{min-width:64px;height:auto}
 }
+
+/* 2026-12-07 디자인 규칙: 제목 위 장식 줄 대신 조용한 돌아가기 링크, 'AI 답변 준비됨'은 문제 있을 때만 표시 */
+.coach-eyebrow,.coach-eyebrow a{color:var(--text-2)}
+.coach-eyebrow a{text-decoration:none}
+.coach-eyebrow a:hover{text-decoration:underline}
+#coach-status.is-ready{display:none}

@@ -130,3 +130,8 @@
 .it-answer,.it-manuals li,.it-sources,.it-orig{overflow-wrap:anywhere}
 .it-chip:disabled,.it-select:disabled{opacity:.55;cursor:wait}
 @media(max-width:640px){.it-filters{grid-template-columns:1fr}.it-select{font-size:16px}}
+
+/* 2026-12-07 디자인 규칙: 제목 위 장식 줄 대신 조용한 돌아가기 링크, 정상 상태 알약은 숨기고 문제 있을 때만 표시 */
+.it-eyebrow,.it-eyebrow a{color:var(--text-2);letter-spacing:0}
+.it-status li:not(.is-warn):not(.is-bad){display:none}
+.it-status:not(:has(li.is-warn,li.is-bad)){display:none}

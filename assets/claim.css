@@ -101,3 +101,8 @@
   .cl-admin dl{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* 2026-12-07 디자인 규칙: 제목 위 장식 줄 대신 조용한 돌아가기 링크, 정상 상태 알약은 숨기고 문제 있을 때만 표시 */
+.cl-eyebrow,.cl-eyebrow a{color:var(--text-2);letter-spacing:0}
+.cl-status li:not(.is-warn):not(.is-bad){display:none}
+.cl-status:not(:has(li.is-warn,li.is-bad)){display:none}
