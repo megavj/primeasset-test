@@ -1,19 +1,25 @@
 import {storeZip, jpgName} from './zip.mjs?v=89b96392b1';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
-import {estimateTime, recordTiming} from './timing.mjs?v=5a180e4035';
+import {recordTiming} from './timing.mjs?v=5a180e4035';
+import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText,
+  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=2ee78055f6';
 
 const $ = id => document.getElementById(id);
-const startTitle = $('page-title').textContent;
+const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
 const make = (tag, text, cls) => {
   const el = document.createElement(tag);
   if (text !== undefined) el.textContent = text;
   if (cls) el.className = cls;
   return el;
 };
-let pdf, editor, doc, original, cover, conversion, saving;
+let pdf, editor, doc, original, cover, saving, jobs;
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
-// autoView: show only the automatic summary (cover + key pages) until the planner opens every page.
+// run: 지금 열고 있는 설계서(이 기기의 쪽 이미지 변환 + Mac의 AI 작업). 끝나면 null.
+let run = null;
+// autoView: 완성된 요약(표지 + 핵심 쪽)만 보여 준다. '모든 쪽 보며 고치기'로 전체 쪽을 연다.
 let autoView = false, autoNote = '';
+// ai: 결과 화면에 보여 줄 AI 판단({job, result, built}). 규칙 방식이나 직접 고르기면 null.
+let ai = null, mailWatch = 0;
 const choices = new Set(), designs = new Map();
 const pages = () => doc ? (cover ? [cover,...doc.pages] : doc.pages) : [];
 const selected = () => pages().filter(p => choices.has(p.number));
@@ -34,6 +40,13 @@ const button = (label, action) => {
   b.type = 'button'; b.dataset.action = action;
   return b;
 };
+const sleep = (ms, signal) => new Promise(resolve => {
+  const timer = setTimeout(done, ms);
+  function done() { clearTimeout(timer); signal?.removeEventListener('abort',done); if (run) run.wake = null; resolve(); }
+  signal?.addEventListener('abort',done,{once:true});
+  if (run) run.wake = done;
+});
+const sizeText = bytes => bytes < 104858 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
 
 function feedback(text = '') {
   $('feedback').hidden = !text;
@@ -43,16 +56,22 @@ function releaseDesign(design) {
   URL.revokeObjectURL(design.url);
   URL.revokeObjectURL(design.thumbUrl);
 }
+function setDesign(n, result) {
+  const old = designs.get(n);
+  designs.set(n,{...result,url:URL.createObjectURL(result.blob),thumbUrl:URL.createObjectURL(result.thumbBlob)});
+  if (old) releaseDesign(old);
+}
 function discardDocument() {
   saving?.abort(); saving = null;
   mail.reset();
   for (const design of designs.values()) releaseDesign(design);
   designs.clear(); choices.clear();
   pdf?.releasePdf(doc);
-  doc = original = cover = null;
-  autoView = false; autoNote = '';
+  doc = original = cover = ai = null;
+  autoView = false; autoNote = ''; mailWatch++;
   viewList = []; $('view-image').removeAttribute('src'); $('view-image').alt = '';
-  for (const id of ['cards','file-name','page-count','summary','view-title','count']) $(id).replaceChildren();
+  for (const id of ['cards','file-name','page-count','summary','view-title','count','brief-facts','brief-items','brief-cautions','brief-issues']) $(id).replaceChildren();
+  $('ai-note').hidden = $('brief').hidden = $('todo').hidden = true; $('ai-note').textContent = '';
   $('review').checked = $('single-review').checked = false;
   $('file').value = '';
 }
@@ -61,7 +80,7 @@ function gate(message, href, label) {
   $('file-actions').hidden = $('file-meta').hidden = true;
   $('guide-link').hidden = true;
   $('page-title').textContent = startTitle;
-  $('page-intro').textContent = 'PDF를 올리면 요약 표지와 핵심 쪽 이미지를 자동으로 만들어 드려요.';
+  $('page-intro').textContent = startIntro;
   $('gate').textContent = message + ' ';
   if (href) {
     const a = make('a',label); a.href = href;
@@ -70,10 +89,11 @@ function gate(message, href, label) {
   }
 }
 function lock() {
-  conversion?.abort(); conversion = null;
+  // 로그인 정보가 바뀌면 열어 둔 설계서와 진행 확인을 모두 닫는다(Mac의 작업은 그대로 진행된다).
+  run?.controller.abort(); run = null; jobs = null;
   mail.setSession(null,null);
   for (const dlg of document.querySelectorAll('dialog[open]')) dlg.close();
-  discardDocument(); feedback();
+  discardDocument(); feedback(); $('recent-list').replaceChildren(); $('recent').hidden = true;
   gate('로그인 정보가 바뀌어 이 설계서를 닫았어요.',location.pathname,'다시 열기');
 }
 async function boot() {
@@ -92,8 +112,13 @@ async function boot() {
     if (!policy.complete(profile)) return gate('가입 정보를 확인해 주세요.','/members/#signup','가입 정보 입력');
     if (profile.status !== 'active') return gate('가입 승인 후 도구를 사용할 수 있어요.','/members/#home','회원 상태 확인');
     mail.setSession(sb,session);
+    jobs = createJobs(sb,session);
     active = true; $('gate').hidden = true; $('app').hidden = false;
     $('guide-link').hidden = false;
+    showWorkspace();
+    const wanted = new URLSearchParams(location.search).get('job');
+    if (wanted && /^[0-9a-f-]{36}$/.test(wanted)) void openJobById(wanted);
+    void loadRecent();
   } catch {
     gate('회원 정보를 확인하지 못했어요.',location.pathname,'다시 시도');
   }
@@ -111,115 +136,311 @@ function answerPassword(value) {
   reply?.(value);
 }
 $('pass-form').onsubmit = e => { e.preventDefault(); answerPassword($('password').value); };
-$('pass-cancel').onclick = () => { conversion?.abort(); answerPassword(null); };
+$('pass-cancel').onclick = () => { run?.controller.abort(); answerPassword(null); };
 $('pass-dialog').addEventListener('close', () => {
-  if (!$('pass-dialog').open && passwordReply) { conversion?.abort(); answerPassword(null); }
+  if (!$('pass-dialog').open && passwordReply) { run?.controller.abort(); answerPassword(null); }
 });
 
+function syncPanels() {
+  // 확인할 것이 없으면 '확인 필요' 상자는 통째로 숨긴다(보험사를 고른 뒤 빈 상자가 남지 않게).
+  $('brief').hidden = $('library').hidden || !ai || !autoView;
+  $('todo').hidden = $('brief').hidden || ($('insurer-pick').hidden && !$('brief-issues').children.length);
+  $('ai-note').hidden = $('library').hidden || !$('ai-note').textContent;
+}
 function showWorkspace() {
-  $('converting').hidden = !conversion;
-  $('drop').hidden = Boolean(doc || conversion);
-  $('guide-link').hidden = $('drop').hidden || !active;
-  $('privacy').hidden = Boolean(doc || conversion);
-  $('library').hidden = !doc || Boolean(conversion);
+  const idle = !doc && !run;
+  $('waiting').hidden = !run;
+  $('drop').hidden = $('privacy').hidden = !idle;
+  $('recent').hidden = !idle || !$('recent-list').children.length;
+  $('guide-link').hidden = !idle || !active;
+  $('library').hidden = !doc || Boolean(run);
   $('file-actions').hidden = $('file-meta').hidden = $('library').hidden || !active;
   $('save-bar').hidden = $('library').hidden;
+  syncPanels();
   if (active) {
     $('page-title').textContent = $('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택';
-    $('page-intro').textContent = $('library').hidden
-      ? 'PDF를 올리면 요약 표지와 핵심 쪽 이미지를 자동으로 만들어 드려요.'
-      : autoView ? '자동으로 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.'
+    $('page-intro').textContent = $('library').hidden ? startIntro
+      : autoView ? (ai ? 'AI가 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.' : '자동으로 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.')
       : '전달할 쪽을 체크하세요. 설명이 필요한 곳에는 표시와 메모를 더할 수 있어요.';
   }
 }
-$('auto-mail').onchange = () => {
-  $('auto-details').hidden = !$('auto-mail').checked;
-  if (!$('auto-mail').checked) $('auto-pdf').checked = false;
-};
-function clearConversionOptions() {
-  $('start-conversion').onclick = null;
-  $('start-conversion').hidden = $('conversion-options').hidden = $('auto-details').hidden = true;
-  $('auto-mail').checked = $('auto-pdf').checked = false;
-  $('conversion-meta').textContent = $('auto-recipient').textContent = $('estimate').textContent = '';
+
+// ───────────────────────── 대기 화면 ─────────────────────────
+const FACTS = [['insurer','보험사'],['product','상품'],['premium','보험료'],['pay','납입'],['maturity','만기']];
+function factList(target, facts, {waiting = false} = {}) {
+  // 값이 확인되면 그 칸만 바꾼다(다시 그리며 깜빡이지 않게).
+  for (const [key,label] of FACTS) {
+    let row = target.querySelector('[data-key="'+key+'"]');
+    if (!row) {
+      row = make('div',undefined,'fact'); row.dataset.key = key;
+      row.append(make('dt',label),make('dd'));
+      target.append(row);
+    }
+    const value = facts[key] || '', cell = row.lastChild;
+    const text = value || (waiting && !(key === 'insurer' && facts.hint) ? '' : '확인 필요');
+    if (cell.textContent !== text || row.dataset.state === undefined) {
+      cell.textContent = text;
+      row.dataset.state = value ? 'filled' : text ? 'check' : 'wait';
+    }
+  }
 }
-function prepareConversion(file, total) {
+function resetWaiting(current) {
+  const {file, mode} = current;
+  $('wait-name').textContent = file.name;
+  $('wait-meta').textContent = sizeText(file.size);
+  $('wait-image').hidden = true; $('wait-image').removeAttribute('src'); $('wait-blank').hidden = false;
+  $('local-progress').textContent = '';
+  $('stage-text').textContent = 'PDF를 열고 있어요.';
+  $('eta').textContent = ''; $('progress').removeAttribute('value');
+  $('ai-live').hidden = mode !== 'ai'; $('steps').hidden = mode !== 'ai';
+  $('steps').replaceChildren(...STEPS.map(name => make('li',name)));
+  $('facts').replaceChildren(); factList($('facts'),{}, {waiting:true});
+  $('feed').replaceChildren(); $('roles').replaceChildren(); $('items').replaceChildren();
+  $('roles-box').hidden = $('items-box').hidden = true; $('feed-wait').hidden = false;
+  $('wait-note').hidden = true; $('wait-note').textContent = '';
+  $('go-local').hidden = $('later').hidden = true;
+  $('cancel').textContent = '취소';
   const {maskedEmail, reason} = mail.eligibility();
-  $('progress-text').textContent = '이미지 변환 준비';
-  $('progress').hidden = true;
-  const size = file.size < 104858 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB';
-  $('conversion-meta').textContent = file.name + ' · ' + total + '쪽 · ' + size;
-  $('estimate').textContent = estimateTime(total,file.size);
-  $('auto-mail-label').hidden = Boolean(reason);
-  $('auto-reason').hidden = !reason;
-  $('auto-reason').textContent = reason;
-  $('auto-recipient').textContent = reason ? '' : '끝나면 가입하신 메일(' + maskedEmail + ')로도 받기';
-  $('conversion-options').hidden = $('start-conversion').hidden = false;
-  $('start-conversion').focus();
-  return new Promise(resolve => {
-    $('start-conversion').onclick = () => {
-      const auto = !reason && $('auto-mail').checked;
-      resolve({auto, includePdf:auto && $('auto-pdf').checked});
-      clearConversionOptions();
-      $('progress').hidden = false;
-      $('cancel').focus({preventScroll:true});
-    };
+  $('mail-me').checked = false; $('mail-me').disabled = Boolean(reason);
+  $('mail-me-text').textContent = reason ? '끝나면 내 메일로 받기' : '끝나면 가입 메일(' + maskedEmail + ')로 받기';
+  $('mail-me-reason').hidden = !reason; $('mail-me-reason').textContent = reason;
+  setStep(current,'uploading');
+}
+function setStep(current, status) {
+  if (current !== run) return;
+  const at = stepOf(status);
+  [...$('steps').children].forEach((li,i) => {
+    li.dataset.state = i < at ? 'done' : i === at ? 'now' : 'todo';
+    if (i === at) li.setAttribute('aria-current','step'); else li.removeAttribute('aria-current');
   });
 }
-async function loadFile(file) {
-  if (!active || !file || conversion || saving || mail.busy) return;
+function waitNote(text = '') {
+  $('wait-note').hidden = !text;
+  if ($('wait-note').textContent !== text) $('wait-note').textContent = text;
+}
+function stage(text) {
+  if ($('stage-text').textContent !== text) $('stage-text').textContent = text;
+}
+function showPreview(current, page) {
+  if (current !== run) return;
+  $('wait-image').src = page.url;
+  $('wait-image').alt = '올린 설계서 첫 쪽';
+  $('wait-image').hidden = false; $('wait-blank').hidden = true;
+}
+// 한 줄씩 차분히: 밀린 줄이 많을수록 조금 빨리 보여 준다.
+function revealFeed(current) {
+  current.feedSeen ||= new Set();
+  const waitingLines = feedOf(current.job).filter(line => !current.feedSeen.has(line.kind + line.text));
+  if (!waitingLines.length) return;
+  const writing = (current.job?.story || []).some(item => item.k === 'story' || item.k === 'role');
+  const backlog = waitingLines.length, gap = backlog > 10 ? 900 : !writing ? 6500 : backlog > 5 ? 2000 : 3600;
+  const now = performance.now();
+  if (current.feedSeen.size && now - (current.revealedAt || 0) < gap) return;
+  current.revealedAt = now;
+  const line = waitingLines[0], li = make('li',line.text,'feed-line');
+  current.feedSeen.add(line.kind + line.text);
+  li.dataset.kind = line.kind;
+  $('feed').append(li);
+  $('feed-wait').hidden = true;
+}
+function renderWaiting(current) {
+  if (current !== run) return;
+  const job = current.job;
+  if (current.mode !== 'ai' || current.ai.settled) return;
+  if (!job) return;
+  setStep(current, job.status);
+  if (ACTIVE.includes(job.status)) {
+    stage(job.status === 'queued' ? 'Mac이 곧 읽기 시작해요.' : job.stage_text || '설계서를 읽고 있어요.');
+    $('go-local').hidden = $('later').hidden = false;
+    $('cancel').textContent = '요약 취소';
+  }
+  factList($('facts'), factsOf(job.quick), {waiting:true});
+  const roles = rolesOf(job), items = itemsOf(job);
+  for (const role of roles.slice($('roles').children.length)) {
+    const li = make('li'); li.append(make('b',role.p + '쪽'),make('span',role.r || '기타'));
+    if (role.t) li.title = role.t;
+    $('roles').append(li);
+  }
+  $('roles-box').hidden = !roles.length;
+  for (const item of items.slice($('items').children.length)) $('items').append(make('li',item.t));
+  $('items-box').hidden = !items.length;
+  if (job.mail_me !== undefined && document.activeElement !== $('mail-me') && !current.mailSaving) $('mail-me').checked = Boolean(job.mail_me);
+}
+function tick() {
+  const current = run;
+  if (!current || current.mode !== 'ai' || current.ai.settled) return;
+  revealFeed(current);
+  const job = current.job, now = performance.now();
+  if (job && job.status !== 'queued' && ACTIVE.includes(job.status)) {
+    current.aiStartedAt ||= now;
+    const elapsed = (now - current.aiStartedAt) / 1000, eta = Number(job.quick?.eta_sec) || 150;
+    $('eta').textContent = etaText(elapsed,eta);
+    $('progress').value = Math.min(.96, elapsed / eta);
+    waitNote();
+  } else if (job?.status === 'queued') {
+    const waited = (now - (current.queuedAt || now)) / 1000;
+    $('eta').textContent = '보통 2~3분 걸려요';
+    waitNote(waited > 25 ? 'Mac 처리기가 아직 시작하지 않았어요. 조금 더 기다리거나 ‘AI 없이 바로 만들기’를 눌러 주세요.' : '');
+  }
+}
+setInterval(tick,450);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) run?.wake?.(); });
+
+$('mail-me').onchange = async () => {
+  const current = run, on = $('mail-me').checked;
+  if (!current?.jobId) return;       // 아직 올리는 중이면 작업을 만들 때 함께 저장된다
+  current.mailSaving = true;
+  try { await jobs.setMail(current.jobId,on); }
+  catch (error) { if (current === run) { $('mail-me').checked = !on; waitNote(error.message); } }
+  finally { current.mailSaving = false; }
+};
+$('cancel').onclick = () => {
+  const current = run;
+  if (!current) return;
+  if (current.jobId) void jobs?.cancel(current.jobId).then(loadRecent);   // 이미 끝난 작업이면 아무 일도 일어나지 않는다
+  current.canceled = true;
+  current.controller.abort();
+};
+$('later').onclick = () => { if (run) { run.canceled = 'later'; run.controller.abort(); } };
+$('go-local').onclick = () => {
+  const current = run;
+  if (!current || current.ai.settled) return;
+  if (current.jobId) void jobs?.cancel(current.jobId).then(loadRecent);
+  current.ai.resolve({kind:'skipped', message:'AI 없이 이 기기에서 만든 요약입니다.'});
+};
+
+// ───────────────────────── 열기: 이 기기의 변환 + Mac의 AI ─────────────────────────
+function deferred() {
+  const d = {settled:false};
+  d.promise = new Promise(resolve => { d.resolve = value => { if (!d.settled) { d.settled = true; resolve(value); } }; });
+  return d;
+}
+async function watchJob(current) {
+  const signal = current.controller.signal;
+  let failures = 0;
+  while (!signal.aborted && !current.ai.settled) {
+    let job;
+    try { job = await jobs.read(current.jobId); failures = 0; }
+    catch { if (++failures >= 3) waitNote('연결이 불안정해요. 다시 연결되면 이어서 보여 드려요.'); }
+    if (signal.aborted || current.ai.settled) return;
+    if (job) {
+      current.job = job;
+      renderWaiting(current);
+      if (job.status === 'done') return current.ai.resolve({kind:'done', job});
+      if (job.status === 'error') return current.ai.resolve({kind:'failed', code:job.quick?.error, message:job.error_text || 'AI 분석을 마치지 못했어요.'});
+      if (job.status === 'canceled') return current.ai.resolve({kind:'failed', code:'canceled', message:'취소한 요약이에요.'});
+    } else if (job === null) {
+      return current.ai.resolve({kind:'failed', code:'gone', message:'보관 기간이 지나 AI 결과를 찾지 못했어요.'});
+    }
+    await sleep(document.hidden ? 5000 : 2000, signal);
+  }
+}
+async function startAi(current) {
+  const {file, controller:{signal}} = current;
+  if (current.mode !== 'ai') return current.ai.resolve({kind:'local'});
+  if (current.jobId) return watchJob(current);          // 최근 요약에서 연 작업: 올리지 않고 결과·진행만 확인
+  if (!current.hasText) return current.ai.resolve({kind:'local'});   // 스캔본: 올리지 않는다(자동 요약 안내는 아래 규칙 방식이 한다)
+  if (file.size > MAX_BYTES) return current.ai.resolve({kind:'skipped', message:'30MB보다 큰 파일은 AI에 맡길 수 없어 이 기기에서 만들었어요.'});
+  if (current.pages > MAX_PAGES) return current.ai.resolve({kind:'skipped', message:'쪽수가 많은 문서(' + current.pages + '쪽)는 AI에 맡길 수 없어 이 기기에서 만들었어요.'});
+  try {
+    const id = jobs.newId();
+    stage('PDF를 올리고 있어요.');
+    await jobs.upload(file,id,fraction => {
+      if (current !== run || current.ai.settled) return;
+      $('progress').value = fraction * .08; stage('PDF를 올리고 있어요 · ' + Math.round(fraction * 100) + '%');
+    },signal);
+    await jobs.create({id, file, pages:current.pages, mailMe:$('mail-me').checked, password:current.password});
+    current.jobId = id; current.queuedAt = performance.now();
+    if (current.ai.settled) return void jobs.cancel(id);   // 올리는 사이 'AI 없이'를 누른 경우
+    setStep(current,'queued'); stage('Mac이 곧 읽기 시작해요.');
+    void loadRecent();
+    await watchJob(current);
+  } catch (error) {
+    if (signal.aborted) return;
+    // 우리가 만든 안내(code 있음)만 그대로 보여 주고, 그 밖의 오류는 쉬운 말로 바꾼다.
+    current.ai.resolve({kind:'failed', code:error.code, message:error.code && error.message || 'AI 요약을 맡기지 못했어요.'});
+  }
+}
+async function openFile(file, {mode = 'ai', job = null} = {}) {
+  if (!active || !file || run || saving || mail.busy) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일을 선택해 주세요.');
   const controller = new AbortController();
-  conversion = controller; feedback(); showWorkspace();
-  clearConversionOptions(); $('progress').hidden = false;
-  $('progress-text').textContent = 'PDF를 열고 있어요.'; $('progress').removeAttribute('value');
-  let delivery, startedAt;
+  const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), password:null, ai:deferred()};
+  feedback(); resetWaiting(current); showWorkspace();
+  if (job) renderWaiting(current);
+  $('stage-text').focus({preventScroll:true});
+  const startedAt = performance.now();
+  const stopped = () => new DOMException('멈췄습니다.','AbortError');
+  let result = null;
   try {
-    pdf ||= await import('./pdf.mjs?v=738694066b');
+    pdf ||= await import('./pdf.mjs?v=6040f09257');
     controller.signal.throwIfAborted();
-    const result = await pdf.convertPdf(file, {
+    result = await pdf.convertPdf(file, {
       signal:controller.signal,
-      onPassword:incorrect => askPassword(incorrect,controller),
-      onReady:async total => {
-        controller.signal.throwIfAborted();
-        delivery = await prepareConversion(file,total);
-        startedAt = performance.now();
+      onPassword:async incorrect => (current.password = await askPassword(incorrect,controller)),
+      onReady:(total,info) => {
+        current.pages = total; current.hasText = info?.hasText !== false;
+        $('wait-meta').textContent = total + '쪽 · ' + sizeText(file.size);
+        void startAi(current);
       },
+      onPage:page => { if (page.number === 1) showPreview(current,page); },
       onProgress:(done,total) => {
-        $('progress-text').textContent = '쪽별 이미지 변환 중 · ' + done + ' / ' + total + '쪽';
-        $('progress').max = total; $('progress').value = done;
+        if (current !== run) return;
+        if (current.mode === 'ai' && !current.ai.settled) $('local-progress').textContent = done < total ? '이 기기에서 쪽 이미지 준비 · ' + done + ' / ' + total + '쪽' : '쪽 이미지 준비 완료';
+        else { stage('쪽별 이미지를 만들고 있어요 · ' + done + ' / ' + total + '쪽'); $('progress').max = 1; $('progress').value = total ? done / total : 0; }
       }
     });
-    if (controller.signal.aborted || !active) { pdf.releasePdf(result); return; }
+    if (controller.signal.aborted || !active) throw stopped();
     recordTiming(result.pages.length, performance.now() - startedAt);
+    // 쪽 이미지는 준비됐고, AI 판단을 기다린다. 기다리는 동안 누른 취소·나중에 보기도 아래 catch에서 같은 안내로 끝낸다.
+    const outcome = await Promise.race([current.ai.promise, new Promise(resolve => controller.signal.addEventListener('abort',() => resolve(null),{once:true}))]);
+    if (!outcome || controller.signal.aborted || !active) throw stopped();
     discardDocument(); doc = result; original = file;
     doc.pages.filter(p=>p.recommended).forEach(p=>choices.add(p.number));
     $('file-name').textContent = file.name;
     $('page-count').textContent = doc.pages.length + '쪽';
-    $('progress').removeAttribute('value');
-    $('progress-text').textContent = '요약 표지와 핵심 쪽을 만들고 있어요.';
-    const made = await autoSummary(controller.signal);
-    if (controller.signal.aborted || !active || doc !== result) return;
-    drawLibrary();
-    if (delivery.auto) {
-      const send = made ? selected() : doc.pages.filter(p=>p.recommended && !p.excluded);
-      void mail.autoSend({images:imageFiles(send), pdf:delivery.includePdf ? file : null});
+    $('progress').removeAttribute('value'); $('eta').textContent = '';
+    stage('요약 표지와 핵심 쪽 이미지를 만들고 있어요.');
+    let made = false, note = '';
+    if (outcome.kind === 'done') {
+      made = await applyAi(outcome.job,controller.signal).catch(error => { if (controller.signal.aborted) throw error; return false; });
+      if (!made) note = 'AI 결과로 이미지를 만들지 못해 기존 자동 방식으로 만들었어요.';
+    } else if (outcome.kind === 'failed') {
+      note = outcome.message + (/[.요]$/.test(outcome.message) ? ' ' : '. ') + '기존 자동 방식으로 만들었어요.';
+    } else if (outcome.kind === 'skipped') note = outcome.message;
+    if (controller.signal.aborted || doc !== result) throw stopped();
+    if (!made) {
+      made = await autoSummary(controller.signal);
+      if (made && note) $('ai-note').textContent = note;
+      else if (!made && outcome.kind === 'failed' && outcome.code !== 'scan') autoNote = outcome.message + ' ' + autoNote;
     }
+    if (controller.signal.aborted || !active || doc !== result) throw stopped();
+    drawLibrary();
   } catch (error) {
-    if (active) feedback(controller.signal.aborted ? '변환을 취소했어요.' : 'PDF를 열지 못했어요. 파일과 암호를 확인해 주세요.');
+    // 멈추거나 실패하면 만들던 쪽 이미지를 버린다. 결과를 그리기 전에 멈췄다면(그리다 만 화면 대신) 시작 화면으로 돌아간다.
+    if (result && doc === result) discardDocument(); else if (result) pdf.releasePdf(result);
+    if (active) feedback(current.canceled === 'later' ? '창을 닫아도 Mac이 계속 처리해요. 끝나면 ‘최근 요약’에서 열 수 있어요.'
+      : controller.signal.aborted ? '취소했어요.' : 'PDF를 열지 못했어요. 파일과 암호를 확인해 주세요.');
   } finally {
-    if (conversion === controller) conversion = null;
-    clearConversionOptions();
+    if (run === current) run = null;
+    current.ai.resolve({kind:'canceled'});
     if ($('pass-dialog').open) answerPassword(null);
     showWorkspace();
-    if (doc && active) $('library-title').focus({preventScroll:true});
+    if (doc && active && !controller.signal.aborted) $('library-title').focus({preventScroll:true});
+    void loadRecent();
   }
 }
-$('pick').onclick = $('replace').onclick = () => {
+$('pick').onclick = $('replace').onclick = $('pick-local').onclick = e => {
   if (mail.busy) return feedback('메일 전송이 끝나면 다른 파일을 열 수 있어요.');
+  $('file').dataset.mode = e.currentTarget.id === 'pick-local' ? 'local' : 'ai';
   $('file').value = ''; $('file').click();
 };
-$('file').onchange = () => loadFile($('file').files[0]);
-$('cancel').onclick = () => conversion?.abort();
+$('file').onchange = () => {
+  // 고른 파일을 받으면 입력칸은 바로 비운다(취소한 뒤 같은 파일을 다시 골라도 열리도록).
+  const file = $('file').files[0], mode = $('file').dataset.mode === 'local' ? 'local' : 'ai';
+  $('file').value = '';
+  openFile(file,{mode});
+};
 // In protected drag mode only the type is visible. On drop Safari can supply
 // a file even when the types list is empty.
 for (const event of ['dragover','drop']) document.addEventListener(event, e => {
@@ -230,10 +451,54 @@ for (const event of ['dragover','drop']) document.addEventListener(event, e => {
     if (!doc && active) $('drop').classList.add('drag');
   } else {
     $('drop').classList.remove('drag');
-    if (!document.querySelector('dialog[open]') && !doc) loadFile(transfer.files[0]);
+    if (!document.querySelector('dialog[open]') && !doc) openFile(transfer.files[0]);
   }
 });
 $('drop').ondragleave = () => $('drop').classList.remove('drag');
+
+// ───────────────────────── 최근 요약(7일) ─────────────────────────
+const STATUS_TEXT = {queued:'대기 중', reading:'읽는 중', quick:'분석 중', analyzing:'분석 중', done:'완료', error:'완료하지 못함', canceled:'취소함'};
+function whenText(iso) {
+  const d = new Date(iso), today = new Date();
+  const time = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  return (d.toDateString() === today.toDateString() ? '오늘 ' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ') + time;
+}
+async function loadRecent() {
+  if (!jobs || !active) return;
+  let rows;
+  try { rows = await jobs.recent(); } catch { return; }
+  if (!jobs || !active) return;
+  $('recent-list').replaceChildren(...rows.filter(row => row.status !== 'canceled').map(row => {
+    const li = make('li',undefined,'recent-item'), open = make('button',undefined,'recent-open');
+    open.type = 'button'; open.dataset.id = row.id;
+    const title = make('span',undefined,'recent-title');
+    title.append(make('strong',row.quick?.product || row.file_name),make('span',row.quick?.product ? row.file_name : (row.pages ? row.pages + '쪽' : '')));
+    const state = make('span',STATUS_TEXT[row.status] || row.status,'recent-state'); state.dataset.state = ACTIVE.includes(row.status) ? 'active' : row.status;
+    open.append(title,make('span',whenText(row.created_at),'recent-when'),state);
+    open.setAttribute('aria-label',(row.quick?.product || row.file_name) + ' · ' + whenText(row.created_at) + ' · ' + (STATUS_TEXT[row.status] || '') + ' · 열기');
+    open.onclick = () => openJob(row);
+    li.append(open);
+    return li;
+  }));
+  showWorkspace();
+}
+async function openJob(row) {
+  if (!active || run || saving || mail.busy || !jobs) return;
+  feedback('보관된 PDF를 받고 있어요.');
+  try {
+    const file = await jobs.download(row);
+    if (!active || run) return;
+    feedback();
+    await openFile(file,{mode:'ai', job:row});
+  } catch (error) { if (active) feedback(error.message || '보관된 PDF를 받지 못했어요.'); }
+}
+async function openJobById(id) {
+  try {
+    const row = await jobs.read(id);
+    if (row) await openJob(row);
+    else feedback('메일의 요약을 찾지 못했어요. 올린 지 7일이 지났거나 다른 계정으로 올린 설계서예요.');
+  } catch { feedback('요약을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); }
+}
 
 $('layout-toggle').onclick = () => {
   const single = $('cards').classList.toggle('one-column');
@@ -244,6 +509,110 @@ new ResizeObserver(() => {
   document.body.style.setProperty('--save-bar-height',height + 'px');
 }).observe($('save-bar'));
 
+// ───────────────────────── AI 판단 → 요약 이미지·요약 글 ─────────────────────────
+async function applyAi(job, signal) {
+  const owner = doc, result = job.result;
+  if (!result?.output_pages?.length) return false;
+  editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+  const built = await buildSummary(doc,result,editor,{signal});
+  if (doc !== owner || !built.pages.length) return false;
+  for (const p of built.pages) {
+    setDesign(p.number,p.design);
+    const page = doc.pages[p.number - 1];
+    page.reason = p.reason ? 'AI가 고른 이유 · ' + p.reason : 'AI가 고른 핵심 쪽';
+    page.excluded = false;
+  }
+  if (built.cover) {
+    setDesign(0,built.cover);
+    cover = {number:0,title:'요약 표지',reason:'AI가 원문에서 확인한 값으로 만든 표지'};
+  }
+  choices.clear();
+  if (built.cover) choices.add(0);
+  for (const p of built.pages) choices.add(p.number);
+  ai = {job, result, built};
+  autoView = true;
+  return true;
+}
+function renderBrief() {
+  if (!ai) return;
+  const {result, built, job} = ai, coverInfo = result.cover || {}, premium = coverInfo.premium, check = result.check || {};
+  const insurer = designs.get(0)?.state?.insurer || coverInfo.insurer || '';
+  $('brief-sub').textContent = 'Claude Opus가 ' + result.pages + '쪽을 읽고 고른 값을 원문과 대조했어요.';
+  $('brief-facts').replaceChildren();
+  factList($('brief-facts'),{insurer, product:coverInfo.product || '', premium:premium ? [premium.label,premium.display].join(' ') : '',
+    pay:[coverInfo.pay_cycle,coverInfo.pay_period].filter(Boolean).join(' · '), maturity:coverInfo.maturity || '', hint:coverInfo.insurer_hint});
+  const extra = [...(coverInfo.premium_extra || []).map(x => x.label + ' ' + x.display), premium?.note, coverInfo.term_note,
+    result.refund ? [result.refund.when,'해약환급금',result.refund.display].filter(Boolean).join(' ') + (result.refund.unit_note ? ' · ' + result.refund.unit_note : '') : ''].filter(Boolean);
+  for (const text of extra) { const row = make('div',undefined,'fact wide'); row.append(make('dt','참고'),make('dd',text)); $('brief-facts').append(row); }
+  // 보험사: 원문에서 확인되지 않으면 설계사가 고른다(추측해서 넣지 않는다).
+  $('insurer-pick').hidden = Boolean(insurer);
+  if (!insurer && !$('insurer-select').options.length) {
+    $('insurer-select').append(new Option('보험사 고르기',''),...INSURERS.map(name => new Option(name,name)),new Option('직접 입력','*'));
+  }
+  const hint = coverInfo.insurer_hint;
+  $('insurer-hint').hidden = !hint || Boolean(insurer);
+  if (hint && !insurer) {
+    $('insurer-hint').textContent = hint.basis + '로 보면 ' + hint.name + '일 수 있어요. 맞는지 확인하고 골라 주세요.';
+    if (!$('insurer-select').value) $('insurer-select').value = INSURERS.includes(hint.name) ? hint.name : '';
+  }
+  $('brief-items').replaceChildren(...(result.key_items || []).map(item => {
+    const li = make('li'); li.append(make('span',item.name),make('b',item.display));
+    if (item.why) li.title = item.why;
+    return li;
+  }));
+  $('brief-items-box').hidden = !result.key_items?.length;
+  $('brief-cautions').replaceChildren(...(result.cautions || []).map(text => make('li',text)));
+  $('brief-cautions-box').hidden = !result.cautions?.length;
+  $('brief-issues').replaceChildren(...issuesOf(result,built).map(text => make('li',text)));
+  $('brief-check').textContent = 'AI가 고른 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
+    + (check.total > check.pass ? ' 확인하지 못한 ' + (check.total - check.pass) + '개는 쓰지 않았어요.' : '');
+  renderMacMail(job);
+}
+const MAIL_TEXT = {rendering:'가입 메일로 보낼 이미지를 Mac이 만들고 있어요.', sending:'가입 메일로 보내는 중이에요.',
+  sent:'가입 메일로 이미지를 보냈어요. 도착까지 몇 분 걸릴 수 있어요.', sent_text:'가입 메일로 요약 글을 보냈어요(이미지는 이 화면에서 받아 주세요).',
+  skip_unverified:'가입 메일 인증이 끝나지 않아 메일은 보내지 않았어요.', skip_member:'메일은 보내지 않았어요.'};
+function renderMacMail(job) {
+  const status = job.mail_status, text = !job.mail_me ? '' : !status ? 'Mac이 가입 메일로 보낼 준비를 하고 있어요.'
+    : MAIL_TEXT[status] || '메일을 보내지 못했어요. 아래 ‘내 메일로 받기’를 이용해 주세요.';
+  $('mac-mail').hidden = !text; $('mac-mail').textContent = text;
+  if (!job.mail_me || (status && !['rendering','sending'].includes(status))) return;
+  // 메일 발송이 끝날 때까지만 잠깐 더 확인한다.
+  const watch = ++mailWatch, owner = ai;
+  (async () => {
+    for (let i = 0; i < 40 && watch === mailWatch && ai === owner && jobs; i++) {
+      await new Promise(resolve => setTimeout(resolve,3000));
+      if (watch !== mailWatch || ai !== owner || !jobs) return;
+      let fresh;
+      try { fresh = await jobs.read(job.id); } catch { continue; }
+      if (!fresh || watch !== mailWatch) return;
+      if (fresh.mail_status && !['rendering','sending'].includes(fresh.mail_status)) { owner.job = fresh; return renderMacMail(fresh); }
+    }
+  })();
+}
+$('insurer-select').onchange = () => {
+  const custom = $('insurer-select').value === '*';
+  $('insurer-text').hidden = !custom;
+  if (custom) $('insurer-text').focus();
+};
+$('insurer-apply').onclick = async () => {
+  const name = ($('insurer-select').value === '*' ? $('insurer-text').value : $('insurer-select').value).trim();
+  const design = designs.get(0), owner = doc;
+  if (!name) return $('insurer-select').focus();
+  if (!design || !doc || editing) return;
+  editing = true;
+  try {
+    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+    const next = await editor.redrawCover({...design.state, insurer:name});
+    if (doc !== owner) return;
+    if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
+    setDesign(0,next); $('review').checked = false; feedback();
+    drawLibrary();
+    $('cards').querySelector('[data-page="0"] [data-action="edit"]')?.focus({preventScroll:true});
+  } catch { if (doc === owner) feedback('표지를 다시 그리지 못했어요. 표지 수정에서 입력해 주세요.'); }
+  finally { editing = false; }
+};
+
+// ───────────────────────── 기존 자동(규칙) 방식 ─────────────────────────
 const AUTO_PAGES = 3;
 async function autoSummary(signal) {
   // Cover + up to three key pages, drawn with the same rules as the manual editor.
@@ -258,19 +627,19 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=e33535a732');
+    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
       const result = await editor.autoPage(p,{payment:doc.coverFields?.payment,used});
       if (doc !== owner) return false;
-      if (result) { designs.set(p.number,{...result,url:URL.createObjectURL(result.blob),thumbUrl:URL.createObjectURL(result.thumbBlob)}); made.push(p); }
+      if (result) { setDesign(p.number,result); made.push(p); }
     }
     const coverResult = made.length ? await editor.autoCover(doc.coverFields,made) : null;
     signal.throwIfAborted();
     if (doc !== owner) return false;
     if (coverResult) {
-      designs.set(0,{...coverResult,url:URL.createObjectURL(coverResult.blob),thumbUrl:URL.createObjectURL(coverResult.thumbBlob)});
+      setDesign(0,coverResult);
       cover = {number:0,title:'요약 표지',reason:'자동으로 만든 요약 표지'};
     }
     if (!made.length) { autoNote = '요약 이미지를 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
@@ -293,11 +662,12 @@ function makeCard(p) {
   input.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 선택');
   input.disabled = p.excluded; check.append(input); el.append(check);
   const sheet = button('','view'); sheet.className = 'sheet'; sheet.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 크게 보기');
-  const img = make('img'); img.alt = ''; img.loading = p.number <= 4 ? 'eager' : 'lazy'; img.src = design?.thumbUrl || p.thumbUrl;
+  const img = make('img'); img.alt = ''; img.loading = autoView || p.number <= 4 ? 'eager' : 'lazy'; img.src = design?.thumbUrl || p.thumbUrl;
   sheet.append(img); el.append(sheet);
   const info = make('div',undefined,'card-info'), tags = make('div',undefined,'tags');
   tags.append(make('span', p.number ? p.number + '쪽' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
-  if (p.recommended) tags.append(make('span','추천','rec'));
+  if (ai && autoView && p.number && design?.auto) tags.append(make('span','AI 선택','rec'));
+  else if (p.recommended) tags.append(make('span','추천','rec'));
   info.append(tags,make('strong',design?.title || p.title),make('p',p.reason)); el.append(info);
   const actions = make('div',undefined,'card-actions');
   if (p.excluded) actions.append(button('이 쪽 되살리기','restore'));
@@ -310,6 +680,7 @@ function makeCard(p) {
 }
 function drawLibrary() {
   $('cards').replaceChildren(...(autoView ? selected() : pages()).map(makeCard));
+  $('cards').dataset.count = autoView ? $('cards').children.length : '';
   const excluded = doc.pages.filter(p=>p.excluded).length;
   const rec = doc.pages.filter(p=>p.recommended).length;
   $('recommended').textContent = '추천 ' + rec + '장만 선택'; $('recommended').disabled = !rec;
@@ -323,6 +694,8 @@ function drawLibrary() {
   if (!autoView && autoNote) $('summary').append(' · ' + autoNote);
   else if (!doc.text.trim()) $('summary').append(' · 글자층이 없어 전달할 쪽을 직접 선택해 주세요.');
   $('cover').textContent = cover ? '요약 표지 수정' : '요약 표지 만들기';
+  renderBrief();
+  syncPanels();
   updateSelection();
 }
 function updateSelection() {
@@ -335,7 +708,7 @@ function updateSelection() {
   $('zip').disabled = working || !chosen.length || (!$('review-box').hidden && !$('review').checked);
   $('zip').textContent = working ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
   $('review').disabled = working;
-  $('library').inert = working; $('file-actions').inert = working;
+  $('library').inert = working; $('file-actions').inert = working; $('todo').inert = working;
   mail.update();
   const available = pages().filter(p=>!p.excluded);
   $('all').setAttribute('aria-pressed',String(chosen.length > 0 && chosen.length === available.length));
@@ -367,7 +740,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=e33535a732');
+    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number) {
@@ -377,16 +750,13 @@ async function edit(p) {
         number:page.number, title:designs.get(page.number)?.title || page.title,
         selected:choices.has(page.number), recommended:page.recommended
       }));
-      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state);
+      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state,{insurers:INSURERS});
     }
     if (!result || doc !== owner || !active) return;
     const n = p?.number || 0;
-    const old = designs.get(n);
-    const design = {...result,url:URL.createObjectURL(result.blob),thumbUrl:URL.createObjectURL(result.thumbBlob)};
-    designs.set(n,design);
-    if (old) releaseDesign(old);
+    setDesign(n,result);
     if (!n) cover = {number:0,title:'요약 표지',reason:'선택한 핵심 내용과 꼭 볼 쪽'};
-    choices.add(n); $('review').checked = false; drawLibrary(); feedback();
+    choices.add(n); $('review').checked = false; drawLibrary(); showWorkspace(); feedback();
     $('cards').querySelector('[data-page="'+n+'"] [data-action="edit"]')?.focus({preventScroll:true});
   } catch { if (doc === owner && active) feedback('이미지를 꾸미지 못했어요. 이 쪽에서 다시 시도해 주세요.'); }
   finally { editing = false; }
@@ -402,7 +772,7 @@ $('cards').onclick = e => {
   if (!action || !active || saving) return;
   const n = Number(e.target.closest('article').dataset.page);
   const p = pages().find(item=>item.number === n);
-  if (action === 'view') return openView(pages(),p);
+  if (action === 'view') return openView(autoView ? selected() : pages(),p);
   if (action === 'edit') return edit(p);
   if (action === 'restore') {
     p.excluded = false; p.reason = '설계사가 되살린 원문'; choices.add(n);
@@ -411,7 +781,7 @@ $('cards').onclick = e => {
     releaseDesign(designs.get(n)); designs.delete(n);
     if (!n) {cover = null; choices.delete(0);}
   }
-  $('review').checked = false; drawLibrary();
+  $('review').checked = false; drawLibrary(); showWorkspace();
   ($('cards').querySelector('[data-page="'+n+'"] [data-action="edit"]') || $('cover')).focus({preventScroll:true});
 };
 
@@ -435,7 +805,7 @@ function viewPage() {
 }
 function openView(list,page=list[0]) {
   if (!list.length) return;
-  viewList = list; viewIndex = list.indexOf(page); viewPage(); $('viewer').showModal();
+  viewList = list; viewIndex = Math.max(0,list.indexOf(page)); viewPage(); $('viewer').showModal();
 }
 $('preview').onclick = () => openView(selected());
 $('prev').onclick = () => { if (viewIndex) {viewIndex--; viewPage();} };

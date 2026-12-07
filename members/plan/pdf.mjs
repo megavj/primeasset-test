@@ -281,7 +281,27 @@ export function releasePdf(result) {
   }
 }
 
-export async function convertPdf(file, {onReady, onProgress, onPassword, signal} = {}) {
+// Scanned PDFs have no text layer. A quick look at a few pages decides this before anything is uploaded.
+// The first three pages can be picture-only covers or brochures, so the middle and the last page are checked too.
+async function probeText(doc, signal) {
+  try {
+    const total = doc.numPages;
+    for (const n of new Set([1,2,3,Math.ceil(total/2),total])) {
+      if (n > total) continue;
+      const page = await doc.getPage(n);
+      try {
+        const layer = await readTextLayer(page,signal);
+        if (layer.items.reduce((sum,item) => sum + (item.str || '').replace(/\s/g,'').length, 0) >= 20) return true;
+      } finally { page.cleanup(); }
+    }
+    return false;
+  } catch {
+    signal?.throwIfAborted();
+    return true; // Unknown: let the full conversion decide.
+  }
+}
+
+export async function convertPdf(file, {onReady, onProgress, onPassword, onPage, signal} = {}) {
   const data = await file.arrayBuffer();
   signal?.throwIfAborted();
   const task = getDocument({
@@ -304,7 +324,7 @@ export async function convertPdf(file, {onReady, onProgress, onPassword, signal}
   };
   try {
     const doc = await Promise.race([task.promise,aborted]);
-    if (onReady) await Promise.race([onReady(doc.numPages),aborted]);
+    if (onReady) await Promise.race([Promise.resolve(probeText(doc,signal)).then(hasText => onReady(doc.numPages,{hasText})),aborted]);
     signal?.throwIfAborted();
     const fingerprints = new Map();
     onProgress?.(0,doc.numPages);
@@ -312,6 +332,7 @@ export async function convertPdf(file, {onReady, onProgress, onPassword, signal}
       signal?.throwIfAborted();
       const page = await doc.getPage(n);
       pages.push(await convertPage(page,n,fingerprints,signal));
+      onPage?.(pages.at(-1));
       onProgress?.(n,doc.numPages);
     }
     recommend(pages);

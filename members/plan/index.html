@@ -15,9 +15,10 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./plan.css?v=5f7e0206ca">
+<link rel="stylesheet" href="./plan.css?v=a450823111">
 <link rel="stylesheet" href="./editor.css?v=358beddb3c">
 <link rel="stylesheet" href="./mail.css?v=65caaead51">
+<link rel="stylesheet" href="./ai.css?v=7c1f046914">
 </head>
 <body class="g-members intranet-light plan">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -26,7 +27,7 @@
   <nav class="crumb" aria-label="현재 위치"><a href="/members/#home">설계사 인트라넷</a><span aria-hidden="true">/</span>설계안요약(미완)</nav>
   <header class="plan-heading"><div>
     <p id="file-meta" class="file-meta" hidden><span class="file-tag">PDF</span><strong id="file-name"></strong><span id="page-count"></span></p>
-    <h1 id="page-title">설계안요약</h1><p id="page-intro">PDF를 올리면 요약 표지와 핵심 쪽 이미지를 자동으로 만들어 드려요.</p>
+    <h1 id="page-title">설계안요약</h1><p id="page-intro">PDF를 올리면 AI가 읽고 요약 표지와 핵심 쪽 이미지를 만들어 드려요.</p>
     <a id="guide-link" class="pl-btn" href="/members/plan/guide/" hidden>사용 예시 <span aria-hidden="true">→</span></a></div>
     <div id="file-actions" class="action-group" hidden><button id="original" type="button" class="pl-btn">원본 PDF 받기</button><button id="replace" type="button" class="pl-btn">다른 파일 열기</button></div>
   </header>
@@ -35,28 +36,58 @@
   <section id="app" hidden aria-label="설계안요약 작업">
     <section id="drop" class="upload-box" aria-labelledby="upload-title">
       <div class="notebook" aria-hidden="true"><i></i><b></b><span></span></div>
-      <div class="upload-copy"><h2 id="upload-title">원본 설계서 열기</h2><p>PDF 파일을 여기에 끌어다 놓거나 기기에서 선택하세요.</p>
-      <button id="pick" class="pl-btn primary" type="button">PDF 선택</button></div>
+      <div class="upload-copy"><h2 id="upload-title">원본 설계서 올리기</h2><p>PDF를 여기에 끌어다 놓거나 기기에서 선택하세요. AI가 전체를 읽는 2~3분 동안 핵심 내용을 먼저 알려 드려요.</p>
+      <div class="upload-actions"><button id="pick" class="pl-btn primary" type="button">PDF 선택</button><button id="pick-local" class="pl-link" type="button">AI 없이 직접 고르기</button></div></div>
     </section>
     <input id="file" type="file" accept="application/pdf,.pdf" hidden aria-label="설계서 PDF 선택">
-    <p id="privacy" class="privacy-line">이미지 변환은 이 기기에서 진행됩니다. 메일 받기를 선택하면 첨부할 파일이 가입 메일로 전송됩니다.</p>
-    <section id="converting" class="progress-box" aria-label="이미지 변환" hidden>
-      <h2 id="progress-text" role="status">PDF를 열고 있어요.</h2><progress id="progress" aria-labelledby="progress-text"></progress>
-      <div id="conversion-options" hidden>
-        <p id="conversion-meta"></p><p id="estimate"></p>
-        <div class="delivery-options">
-          <label id="auto-mail-label"><input type="checkbox" id="auto-mail"> <span id="auto-recipient"></span></label>
-          <div id="auto-details" hidden>
-            <p>추천 이미지를 보냅니다. 고객 정보가 담길 수 있으니 받은 뒤 정리해 주세요.</p>
-            <label><input type="checkbox" id="auto-pdf"> 원본 PDF 함께</label>
-          </div>
-          <p id="auto-reason" hidden></p>
-        </div>
+    <p id="privacy" class="privacy-line">올린 설계서는 요약을 위해 회사 Mac의 AI가 원문 그대로 읽고, 7일 뒤 자동으로 지워집니다. ‘AI 없이 직접 고르기’는 이 기기 안에서만 처리합니다.</p>
+    <section id="recent" class="recent" aria-labelledby="recent-title" hidden>
+      <div class="recent-head"><h2 id="recent-title">최근 요약</h2><p>올린 날부터 7일 동안 다시 열 수 있어요. 다시 열어도 AI가 새로 읽지 않아요.</p></div>
+      <ul id="recent-list" class="recent-list"></ul>
+    </section>
+    <section id="waiting" class="waiting" aria-labelledby="stage-text" hidden>
+      <div class="wait-preview">
+        <div class="wait-sheet"><img id="wait-image" alt="" hidden><div id="wait-blank" class="wait-blank" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+        <p class="wait-file"><span class="file-tag">PDF</span><strong id="wait-name"></strong><span id="wait-meta"></span></p>
+        <p id="local-progress" class="wait-local" role="status"></p>
       </div>
-      <p id="close-warning">이 창을 닫으면 이미지 변환이 멈춥니다.</p>
-      <div class="action-group"><button id="start-conversion" type="button" class="pl-btn primary" hidden>변환 시작</button><button id="cancel" type="button" class="pl-btn">변환 취소</button></div>
+      <div class="wait-main">
+        <ol id="steps" class="steps" aria-label="진행 단계"></ol>
+        <div class="wait-status">
+          <h2 id="stage-text" role="status" aria-live="polite" tabindex="-1">PDF를 열고 있어요.</h2>
+          <p id="eta" class="eta"></p>
+          <progress id="progress" max="1" aria-labelledby="stage-text"></progress>
+        </div>
+        <div id="ai-live" class="ai-live" hidden>
+          <dl id="facts" class="facts" aria-label="지금까지 확인한 값"></dl>
+          <section class="found" aria-labelledby="found-title">
+            <h3 id="found-title">지금 파악한 내용</h3>
+            <ol id="feed" class="feed" aria-live="polite" aria-relevant="additions"></ol>
+            <p id="feed-wait" class="feed-wait">설계서를 읽는 대로 한 줄씩 알려 드릴게요.</p>
+          </section>
+          <section id="items-box" class="found" aria-labelledby="items-title" hidden><h3 id="items-title">원문에서 확인한 핵심 담보</h3><ul id="items" class="items"></ul></section>
+          <section id="roles-box" class="found" aria-labelledby="roles-title" hidden><h3 id="roles-title">쪽별 역할</h3><ul id="roles" class="roles"></ul></section>
+          <div class="wait-mail">
+            <label id="mail-me-label" class="switch"><input type="checkbox" id="mail-me" role="switch"><span class="switch-track" aria-hidden="true"></span><span id="mail-me-text">끝나면 내 메일로 받기</span></label>
+            <p id="mail-me-reason" class="wait-fine" hidden></p>
+            <p class="wait-fine">창을 닫아도 Mac이 끝까지 처리합니다. 나중에 ‘최근 요약’에서 다시 열 수 있어요.</p>
+          </div>
+        </div>
+        <p id="wait-note" class="wait-note" role="status" hidden></p>
+        <div class="action-group wait-actions"><button id="go-local" type="button" class="pl-btn" hidden>AI 없이 바로 만들기</button><button id="later" type="button" class="pl-btn" hidden>닫고 나중에 보기</button><button id="cancel" type="button" class="pl-btn">취소</button></div>
+      </div>
     </section>
     <p id="feedback" role="status" hidden></p>
+    <p id="ai-note" class="ai-note" role="status" hidden></p>
+    <section id="todo" class="todo" aria-labelledby="todo-title" hidden>
+      <h2 id="todo-title">확인 필요</h2>
+      <div id="insurer-pick" class="insurer-pick" hidden>
+        <label for="insurer-select">보험사 이름을 원문에서 확인하지 못했어요. 맞는 보험사를 골라 주세요.</label>
+        <div class="insurer-row"><select id="insurer-select"></select><input id="insurer-text" type="text" placeholder="보험사 이름 입력" aria-label="보험사 이름 직접 입력" maxlength="30" hidden><button id="insurer-apply" type="button" class="pl-btn">표지에 넣기</button></div>
+        <p id="insurer-hint" class="todo-fine" hidden></p>
+      </div>
+      <ul id="brief-issues"></ul>
+    </section>
     <section id="library" hidden aria-labelledby="library-title">
       <div class="library-heading"><div><h2 id="library-title" tabindex="-1">쪽별 이미지</h2><p id="summary"></p></div>
         <div class="heading-actions"><button type="button" id="fix-all" class="pl-btn fix-all" hidden>모든 쪽 보며 고치기</button><button type="button" id="cover" class="pl-btn cover-btn">요약 표지 만들기</button></div>
@@ -65,6 +96,16 @@
         <div class="view-tools"><span>이미지를 눌러서 크게 보기</span><button type="button" class="pl-btn" id="layout-toggle" aria-controls="cards">한 열로 보기</button></div>
       </div>
       <div id="cards" class="plan-grid"></div>
+    </section>
+    <section id="brief" class="brief" aria-labelledby="brief-title" hidden>
+      <div class="brief-head"><h2 id="brief-title">AI가 파악한 내용</h2><p id="brief-sub"></p></div>
+      <dl id="brief-facts" class="facts"></dl>
+      <div class="brief-cols">
+        <section aria-labelledby="brief-items-title" id="brief-items-box"><h3 id="brief-items-title">핵심 담보</h3><ul id="brief-items" class="items"></ul></section>
+        <section aria-labelledby="brief-cautions-title" id="brief-cautions-box"><h3 id="brief-cautions-title">설계사가 확인할 점</h3><ul id="brief-cautions" class="cautions"></ul></section>
+      </div>
+      <p id="brief-check" class="wait-fine"></p>
+      <p id="mac-mail" class="wait-fine" role="status" hidden></p>
     </section>
     <section class="save-bar" id="save-bar" hidden aria-label="선택한 이미지 저장과 메일 받기"><div class="save-inner">
       <label id="review-box" class="review" hidden><input id="review" type="checkbox">설계서 원문과 숫자를 확인했어요</label>
@@ -102,6 +143,6 @@
 <script defer src="/assets/vendor/supabase-2.118.0.js"></script>
 <script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
 <script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
-<script type="module" src="./plan.mjs?v=683eb2afb2"></script>
+<script type="module" src="./plan.mjs?v=9f21d08e96"></script>
 </body>
 </html>
