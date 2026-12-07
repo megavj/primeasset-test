@@ -1,6 +1,6 @@
 import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=49775c7881';
 import { verifyNumbers } from './pdf.mjs?v=6040f09257';
-import { coverState, coverMost, groupsToText, textToGroups } from './purpose.mjs?v=94bfd3cfc4';
+import { coverState, coverMost, groupsToText, textToGroups } from './purpose.mjs?v=075a75f5b0';
 
 const TYPES = {
   highlight:'형광펜', circle:'동그라미', underline:'밑줄', bracket:'괄호', note:'포스트잇 메모', line:'연결선'

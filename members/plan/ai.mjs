@@ -1,7 +1,7 @@
 // AI 요약 작업(올리기·진행 확인·취소·메일 받기·최근 요약)과, AI 판단 결과를 요약 이미지로 바꾸는 공용 코드.
 // 화면(plan.mjs)과 Mac의 메일 첨부 렌더(render.mjs)가 같은 buildSummary()를 쓰므로 두 결과가 같다.
 import {jpgName} from './zip.mjs?v=89b96392b1';
-import {hasPurpose, purposeName, coverModel, coverSources, pagePlan} from './purpose.mjs?v=94bfd3cfc4';
+import {hasPurpose, purposeName, coverModel, coverSources, pagePlan} from './purpose.mjs?v=075a75f5b0';
 
 export const MAX_BYTES = 30 * 1024 * 1024;   // 저장소 버킷 상한과 같다
 export const MAX_PAGES = 60;                 // 처리기 상한과 같다
@@ -175,7 +175,9 @@ function placeMark(page, h) {
     const near = all.filter(s => Math.abs(s.y + s.h / 2 - cy) <= Math.max(box.h, s.h) * .8 && s.x <= cx + box.w * .6 && s.x + s.w >= cx - box.w * .6)
       .sort((a,b) => Math.abs(a.x + a.w / 2 - cx) - Math.abs(b.x + b.w / 2 - cx))[0];
     // 같은 줄에서 겹치는 글자를 찾았으면 그 자리로(금액이 글자의 앞부분이면 너비는 처리기 값).
-    if (near) box = squeeze(near.text) === amount ? {x:near.x, y:near.y, w:near.w, h:near.h} : {x:near.x, y:near.y, w:Math.min(near.w, box.w), h:near.h};
+    // 표의 가운데 칸은 글자 조각 뒤에 빈칸이 붙어 조각이 옆 칸까지 넓게 잡히는 설계서가 있다. 그때 가로 자리는 처리기가 낱말 단위로 잰 값을 쓴다.
+    if (near) box = squeeze(near.text) !== amount ? {x:near.x, y:near.y, w:Math.min(near.w, box.w), h:near.h}
+      : near.w > box.w * 1.1 ? {x:box.x, y:near.y, w:box.w, h:near.h} : {x:near.x, y:near.y, w:near.w, h:near.h};
   } else if (all.length === 1) {
     box = {x:all[0].x, y:all[0].y, w:all[0].w, h:all[0].h};
   } else if (all.length > 1) {
@@ -185,7 +187,8 @@ function placeMark(page, h) {
   }
   if (!box) return {memo:h.memo, color:colorOf(h.memo)};
   // 환급률 표처럼 행 전체를 칠하는 표시: 높이는 방금 맞춘 글자 자리를 따르고, 왼쪽 끝만 그 행의 첫 칸(경과기간)까지 넓힌다.
-  if (h.row && h.row.x < box.x) box = {x:h.row.x, y:box.y, w:box.x + box.w - h.row.x, h:box.h};
+  // 환급률 표의 행: 경과기간 칸부터 그 환급률 칸까지. 같은 값이 여러 기준 칸에 반복되는 행은 처리기가 마지막 칸까지 잡아 준다(row가 더 길다).
+  if (h.row && h.row.x < box.x) box = {x:h.row.x, y:box.y, w:Math.max(box.x + box.w, h.row.x + h.row.w) - h.row.x, h:box.h};
   const pad = box.h * .18;   // 형광펜이 글자를 살짝 넘치게
   return {x:Math.max(0, box.x - pad), y:Math.max(0, box.y - pad * .6), w:box.w + pad * 2, h:box.h + pad * 1.2, memo:h.memo, color:colorOf(h.memo)};
 }

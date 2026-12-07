@@ -90,11 +90,13 @@ function refundTables(result) {
   return (result?.refund_points?.tables || []).filter(t => (t.points || []).length);
 }
 const whenText = p => p.when_label || p.when || '';
+// 기준(이율)이 여럿일 때 앞에 둘 순서: 현재·적용 이율 → 공시이율 → 평균공시이율 → 그 밖(최저보증이율 등). 같은 순위면 원문에 먼저 나온 표.
+const basisRank = basis => /최저/.test(basis || '') ? 3 : /현재|적용/.test(basis || '') ? 0 : /공시/.test(basis || '') ? (/평균/.test(basis) ? 2 : 1) : 3;
 /** 표지와 환급금 쪽에 쓸 환급률 시점. 기준(이율)이 여럿이면 현재(공시)이율 표를 앞에 두고, 다른 기준은 이름표를 붙여 따로 적는다. */
 export function refundView(result) {
   const tables = refundTables(result);
   if (!tables.length) return null;
-  const main = tables.find(t => /현재|공시|적용/.test(t.basis || '')) || tables[0];
+  const main = tables.reduce((best, t) => basisRank(t.basis) < basisRank(best.basis) ? t : best);
   const point = (table, kind) => table.points.find(p => p.kind === kind);
   const head = point(main,'100%초과') || point(main,'납입완료') || point(main,'최고');
   if (!head) return null;
