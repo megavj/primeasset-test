@@ -79,3 +79,16 @@ body.plan .card-edit {border:0;border-radius:0;border-top:1px solid var(--rule);
   .save-actions strong {display:none}.save-actions .pl-btn {flex:1;white-space:nowrap;padding:9px 6px;font-size:13px}
   .image-well {padding:4px}.dialog-head,.viewer-foot {padding:8px 10px}
 }
+
+/* 자동 요약 보기: 완성본만 크게, 쪽 선택 도구는 '모든 쪽 보며 고치기'에서 */
+.heading-actions {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.fix-all {white-space:nowrap}
+.auto-view .choice-tools {display:none}
+.auto-view .plan-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){
+  .library-heading .fix-all {grid-column:1/-1;grid-row:3;justify-self:start;margin-top:8px;font-size:13px}
+  .auto-view .plan-grid {grid-template-columns:minmax(0,1fr)}
+  body.plan .auto-view .sheet {height:clamp(260px,95vw,460px)}
+}
+body.plan .auto-view .sheet {height:clamp(260px,27vw,430px)}
+@media(max-width:620px){body.plan .auto-view .sheet {height:clamp(260px,95vw,460px)}}

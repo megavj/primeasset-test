@@ -41,7 +41,9 @@ const keywords = ['보험료', '지급', '진단', '수술', '갱신', '환급',
 function assessPage(text, number) {
   const head = text.slice(0, 240);
   const matches = groups.map(g => ({...g, hit: text.match(g.wording), inHead: g.wording.test(head)}))
-    .filter(g => g.hit).sort((a,b) => Number(b.inHead) - Number(a.inHead) || a.hit.index - b.hit.index);
+    .filter(g => g.hit).sort((a,b) => Number(b.inHead) - Number(a.inHead)
+      // A running header such as '가입설계서' on every page should not hide the page's own topic.
+      || Number(a.title === '가입제안서') - Number(b.title === '가입제안서') || a.hit.index - b.hit.index);
   const words = keywords.filter(word => text.includes(word));
   const first = matches[0];
   const keyword = first?.hit[0] || words[0];
@@ -88,7 +90,8 @@ function runGeometry(item, style, viewport) {
   return {
     x,y,cos: Math.cos(angle),sin: Math.sin(angle),height,
     advance: (style.vertical ? item.height : item.width) * viewport.scale,
-    ascent: height * Math.min(1.2, Math.max(.5, style.ascent ?? .85)),
+    // Some embedded fonts report no ascent (NaN); fall back so the mark box stays valid.
+    ascent: height * Math.min(1.2, Math.max(.5, Number.isFinite(style.ascent) ? style.ascent : .85)),
     family: style.fontFamily || 'sans-serif'
   };
 }
@@ -116,9 +119,17 @@ function extractLayer(layer, viewport) {
   const measure = document.createElement('canvas').getContext('2d');
   const lines = [];
   const found = [];
+  const cells = [];
   let runs = [], line = '';
   function finishLine() {
     if (line.trim()) lines.push(line.trim());
+    if (line.trim() && runs.length) {
+      // Upright text boxes (page fractions) let a table amount find the item name in its row.
+      // Trailing blank runs can stretch across the next cell, so measure to the last visible run.
+      const a = runs[0].geometry, b = (runs.findLast(r => r.str.trim()) || runs.at(-1)).geometry;
+      if (Math.abs(a.sin) < .05) cells.push({text:line.trim(), x0:a.x/viewport.width, x1:(b.x+b.advance)/viewport.width,
+        y0:(a.y-a.ascent)/viewport.height, y1:(a.y-a.ascent+a.height)/viewport.height});
+    }
     for (const match of line.matchAll(terms)) {
       if (found.length >= 64) break;
       const end = match.index + match[0].length;
@@ -129,12 +140,16 @@ function extractLayer(layer, viewport) {
       const y = Math.max(0, Math.min(...points.map(p=>p[1])));
       const w = Math.min(1, Math.max(...points.map(p=>p[0]))) - x;
       const h = Math.min(1, Math.max(...points.map(p=>p[1]))) - y;
-      if (w > 0 && h > 0) found.push({text:match[0], x,y,w,h});
+      // The line text lets the automatic summary label a mark (e.g. 암진단비 3,000만원).
+      if (w > 0 && h > 0) found.push({text:match[0], x,y,w,h, line:line.trim().slice(0,160),
+        before:line.slice(Math.max(0,match.index-40), match.index)});
     }
     runs = [];
     line = '';
   }
   for (const item of layer.items) {
+    // Some PDF makers encode word spaces as control glyphs; keep length (geometry) but read them as spaces.
+    if (item.str) item.str = item.str.replace(/[\u0001-\u0008\u000b-\u001f\u007f]/g, ' ');
     if (item.str) {
       const geometry = runGeometry(item, layer.styles[item.fontName] || {}, viewport);
       const prev = runs.at(-1)?.geometry;
@@ -154,6 +169,14 @@ function extractLayer(layer, viewport) {
     if (item.hasEOL) finishLine();
   }
   finishLine();
+  for (const s of found) {
+    // Same-row cell to the left whose text contains letters (the item name of a table row).
+    const mid = s.y + s.h/2;
+    const pad = s.h*.6; // vertically centred cells beside a wrapped neighbour
+    const left = cells.filter(c => c.y0 - pad <= mid && c.y1 + pad >= mid && c.x1 <= s.x + .002 && /[가-힣A-Za-z]{2}|^\d+\s*(?:년|개월|세)/.test(c.text))
+      .sort((p,q) => q.x1 - p.x1);
+    s.rowLabels = left.slice(0,4).map(c => c.text.slice(0,40));
+  }
   return {text:lines.join('\n'), suggestions:found};
 }
 

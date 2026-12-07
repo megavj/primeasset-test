@@ -12,6 +12,8 @@ const make = (tag, text, cls) => {
 };
 let pdf, editor, doc, original, cover, conversion, saving;
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
+// autoView: show only the automatic summary (cover + key pages) until the planner opens every page.
+let autoView = false, autoNote = '';
 const choices = new Set(), designs = new Map();
 const pages = () => doc ? (cover ? [cover,...doc.pages] : doc.pages) : [];
 const selected = () => pages().filter(p => choices.has(p.number));
@@ -48,6 +50,7 @@ function discardDocument() {
   designs.clear(); choices.clear();
   pdf?.releasePdf(doc);
   doc = original = cover = null;
+  autoView = false; autoNote = '';
   viewList = []; $('view-image').removeAttribute('src'); $('view-image').alt = '';
   for (const id of ['cards','file-name','page-count','summary','view-title','count']) $(id).replaceChildren();
   $('review').checked = $('single-review').checked = false;
@@ -58,7 +61,7 @@ function gate(message, href, label) {
   $('file-actions').hidden = $('file-meta').hidden = true;
   $('guide-link').hidden = true;
   $('page-title').textContent = startTitle;
-  $('page-intro').textContent = '설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.';
+  $('page-intro').textContent = 'PDF를 올리면 요약 표지와 핵심 쪽 이미지를 자동으로 만들어 드려요.';
   $('gate').textContent = message + ' ';
   if (href) {
     const a = make('a',label); a.href = href;
@@ -122,9 +125,10 @@ function showWorkspace() {
   $('file-actions').hidden = $('file-meta').hidden = $('library').hidden || !active;
   $('save-bar').hidden = $('library').hidden;
   if (active) {
-    $('page-title').textContent = $('library').hidden ? startTitle : '전달할 이미지 선택';
+    $('page-title').textContent = $('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택';
     $('page-intro').textContent = $('library').hidden
-      ? '설계서에서 함께 볼 쪽을 고르고, 설명을 더해 이미지로 저장하세요.'
+      ? 'PDF를 올리면 요약 표지와 핵심 쪽 이미지를 자동으로 만들어 드려요.'
+      : autoView ? '자동으로 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.'
       : '전달할 쪽을 체크하세요. 설명이 필요한 곳에는 표시와 메모를 더할 수 있어요.';
   }
 }
@@ -170,7 +174,7 @@ async function loadFile(file) {
   $('progress-text').textContent = 'PDF를 열고 있어요.'; $('progress').removeAttribute('value');
   let delivery, startedAt;
   try {
-    pdf ||= await import('./pdf.mjs?v=4737ea1db7');
+    pdf ||= await import('./pdf.mjs?v=738694066b');
     controller.signal.throwIfAborted();
     const result = await pdf.convertPdf(file, {
       signal:controller.signal,
@@ -191,10 +195,14 @@ async function loadFile(file) {
     doc.pages.filter(p=>p.recommended).forEach(p=>choices.add(p.number));
     $('file-name').textContent = file.name;
     $('page-count').textContent = doc.pages.length + '쪽';
+    $('progress').removeAttribute('value');
+    $('progress-text').textContent = '요약 표지와 핵심 쪽을 만들고 있어요.';
+    const made = await autoSummary(controller.signal);
+    if (controller.signal.aborted || !active || doc !== result) return;
     drawLibrary();
     if (delivery.auto) {
-      const recommended = doc.pages.filter(p=>p.recommended && !p.excluded);
-      void mail.autoSend({images:imageFiles(recommended), pdf:delivery.includePdf ? file : null});
+      const send = made ? selected() : doc.pages.filter(p=>p.recommended && !p.excluded);
+      void mail.autoSend({images:imageFiles(send), pdf:delivery.includePdf ? file : null});
     }
   } catch (error) {
     if (active) feedback(controller.signal.aborted ? '변환을 취소했어요.' : 'PDF를 열지 못했어요. 파일과 암호를 확인해 주세요.');
@@ -236,6 +244,47 @@ new ResizeObserver(() => {
   document.body.style.setProperty('--save-bar-height',height + 'px');
 }).observe($('save-bar'));
 
+const AUTO_PAGES = 3;
+async function autoSummary(signal) {
+  // Cover + up to three key pages, drawn with the same rules as the manual editor.
+  const owner = doc;
+  if (!doc.text.trim()) { autoNote = '글자를 읽을 수 없는 PDF라 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
+  // One page per topic, most useful topic first: coverage list, benefit details, refunds, contract terms.
+  const weight = {'가입담보 요약':40,'보장내용':30,'환급금':20,'가입조건':10};
+  const ranked = doc.pages.filter(p=>!p.excluded && p.score>0 && (p.recommended || weight[p.category]))
+    .sort((a,b)=>(weight[b.category]||0)-(weight[a.category]||0) || b.score-a.score || a.number-b.number);
+  const topics = new Set();
+  const first = ranked.filter(p=>!topics.has(p.category) && topics.add(p.category));
+  const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
+  if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
+  try {
+    editor ||= await import('./editor.mjs?v=e33535a732');
+    const made = [], used = new Set();
+    for (const p of picks) {
+      signal.throwIfAborted();
+      const result = await editor.autoPage(p,{payment:doc.coverFields?.payment,used});
+      if (doc !== owner) return false;
+      if (result) { designs.set(p.number,{...result,url:URL.createObjectURL(result.blob),thumbUrl:URL.createObjectURL(result.thumbBlob)}); made.push(p); }
+    }
+    const coverResult = made.length ? await editor.autoCover(doc.coverFields,made) : null;
+    signal.throwIfAborted();
+    if (doc !== owner) return false;
+    if (coverResult) {
+      designs.set(0,{...coverResult,url:URL.createObjectURL(coverResult.blob),thumbUrl:URL.createObjectURL(coverResult.thumbBlob)});
+      cover = {number:0,title:'요약 표지',reason:'자동으로 만든 요약 표지'};
+    }
+    if (!made.length) { autoNote = '요약 이미지를 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
+    choices.clear();
+    if (coverResult) choices.add(0);
+    for (const p of made) { choices.add(p.number); p.reason = '자동 요약 · ' + p.reason; }
+    autoView = true;
+    return true;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    autoNote = '자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.';
+    return false;
+  }
+}
 function makeCard(p) {
   const design = designs.get(p.number);
   const el = make('article',undefined,'plan-card'); el.dataset.page = p.number;
@@ -260,12 +309,19 @@ function makeCard(p) {
   return el;
 }
 function drawLibrary() {
-  $('cards').replaceChildren(...pages().map(makeCard));
+  $('cards').replaceChildren(...(autoView ? selected() : pages()).map(makeCard));
   const excluded = doc.pages.filter(p=>p.excluded).length;
   const rec = doc.pages.filter(p=>p.recommended).length;
   $('recommended').textContent = '추천 ' + rec + '장만 선택'; $('recommended').disabled = !rec;
-  $('summary').textContent = '원문 ' + doc.pages.length + '쪽 · 추천 ' + rec + '장 · 제외 ' + excluded + '쪽';
-  if (!doc.text.trim()) $('summary').append(' · 글자층이 없어 전달할 쪽을 직접 선택해 주세요.');
+  $('library').classList.toggle('auto-view',autoView);
+  $('library-title').textContent = autoView ? '완성된 요약 ' + selected().length + '장' : '쪽별 이미지';
+  $('fix-all').textContent = autoView ? '모든 쪽 보며 고치기' : '완성본만 보기';
+  $('fix-all').hidden = !autoView && !designs.size;
+  $('summary').textContent = autoView
+    ? '원문 ' + doc.pages.length + '쪽에서 표지와 핵심 ' + selected().filter(p=>p.number).length + '쪽을 골라 형광펜과 메모를 넣었어요.'
+    : '원문 ' + doc.pages.length + '쪽 · 추천 ' + rec + '장 · 제외 ' + excluded + '쪽';
+  if (!autoView && autoNote) $('summary').append(' · ' + autoNote);
+  else if (!doc.text.trim()) $('summary').append(' · 글자층이 없어 전달할 쪽을 직접 선택해 주세요.');
   $('cover').textContent = cover ? '요약 표지 수정' : '요약 표지 만들기';
   updateSelection();
 }
@@ -311,7 +367,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=e8d9327a61');
+    editor ||= await import('./editor.mjs?v=e33535a732');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number) {
@@ -336,6 +392,11 @@ async function edit(p) {
   finally { editing = false; }
 }
 $('cover').onclick = () => edit(cover);
+$('fix-all').onclick = () => {
+  if (!doc || saving) return;
+  autoView = !autoView; drawLibrary(); showWorkspace();
+  $('library-title').focus({preventScroll:true});
+};
 $('cards').onclick = e => {
   const action = e.target.closest('[data-action]')?.dataset.action || (e.target.closest('.card-info') && 'view');
   if (!action || !active || saving) return;
