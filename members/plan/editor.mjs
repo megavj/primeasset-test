@@ -1,5 +1,5 @@
-import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=3aecb558bd';
-import { verifyNumbers } from './pdf.mjs?v=4737ea1db7';
+import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=d5bbdafd45';
+import { verifyNumbers } from './pdf.mjs?v=6040f09257';
 
 const TYPES = {
   highlight:'형광펜', circle:'동그라미', underline:'밑줄', bracket:'괄호', note:'포스트잇 메모', line:'연결선'
@@ -63,6 +63,42 @@ function listenSave(ui,save) {
 function warnLoad(ui) {
   if(ui.dialog.open) ui.message.textContent='미리보기를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요.';
 }
+// Placement rules shared by the editor and the automatic summary.
+function boundsIn(layout,o) {
+  const {margin,source}=layout;
+  return o.type==='note'?margin:o.type==='line'?{x:50,y:source.y,w:1498,h:1800-source.y}:source;
+}
+function constrainIn(layout,o,resize=false) {
+  const b=boundsIn(layout,o), minW=Math.min(b.w,o.type==='note'?132:12), minH=Math.min(b.h,o.type==='note'?102:12);
+  if(resize) {
+    o.w=clamp(o.w,minW,b.x+b.w-o.x);o.h=clamp(o.h,minH,b.y+b.h-o.y);
+  } else {
+    o.w=clamp(o.w,minW,b.w);o.h=clamp(o.h,minH,b.h);
+    o.x=clamp(o.x,b.x,b.x+b.w-o.w);o.y=clamp(o.y,b.y,b.y+b.h-o.h);
+  }
+  return o;
+}
+function placeNote(state,layout,{anchor=null,text='',color,id}) {
+  const {margin,source,wide}=layout;
+  const w=wide?Math.min(650,margin.w):margin.w, h=clamp(145+Math.ceil(text.length/9)*54,186,Math.min(margin.h,580));
+  let x=wide&&anchor?anchor.x:margin.x;
+  x=clamp(x,margin.x,margin.x+margin.w-w);
+  const desired=wide?margin.y:anchor?anchor.y:margin.y;
+  const existing=state.objects.filter(o=>o.type==='note'&&o.x<x+w&&o.x+o.w>x);
+  const positions=[desired,margin.y,...existing.map(o=>o.y+o.h+22),...existing.map(o=>o.y-h-22)];
+  const ys=positions.map(y=>clamp(y,margin.y,margin.y+margin.h-h)).sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired));
+  const y=ys.find(v=>existing.every(o=>v>=o.y+o.h+5||v+h+5<=o.y))??ys[0];
+  const note=constrainIn(layout,{id,type:'note',color,text,x,y,w,h,anchorId:anchor?.id??null,link:true});
+  if(!note.anchorId) {
+    // For a standalone note, point a short distance into the adjacent source edge.
+    note.anchorArea=anchor || {
+      x:wide?clamp(x+w/2,source.x,source.x+source.w):source.x+source.w-Math.min(24,source.w/2),
+      y:wide?source.y+source.h-Math.min(24,source.h/2):clamp(y+h/2,source.y,source.y+source.h),
+      w:0,h:0
+    };
+  }
+  return note;
+}
 function fullTitle(page) {
   return page.title && page.title!=='원문 '+page.number+'쪽' ? String(page.title) : '보장 내용 메모';
 }
@@ -70,7 +106,7 @@ function fullTitle(page) {
 export function editPage(page, documentText='', previous=null) {
   const ui=shell(page.number+'쪽 꾸미기','보장 메모 편집','꾸민 이미지 적용');
   const state=previous ? copy(previous) : {title:fullTitle(page),objects:[]};
-  const {margin,source,wide}=pageLayout(page);
+  const layout=pageLayout(page), {source}=layout;
   const history=[];
   let active=null, color='yellow', nextId=Math.max(0,...state.objects.map(o=>o.id))+1, drag=null, src=null;
   let valid=true, placement=null;
@@ -165,17 +201,7 @@ export function editPage(page, documentText='', previous=null) {
     numberMessage([state.title,...state.objects.filter(o=>o.type==='note').map(o=>o.text)].join('\n'),documentText,numbers);
   }
   function current() {return state.objects.find(o=>o.id===active);}
-  function bounds(o) {return o.type==='note'?margin:o.type==='line'?{x:50,y:source.y,w:1498,h:1800-source.y}:source;}
-  function constrain(o, resize=false) {
-    const b=bounds(o), minW=Math.min(b.w,o.type==='note'?132:12), minH=Math.min(b.h,o.type==='note'?102:12);
-    if(resize) {
-      o.w=clamp(o.w,minW,b.x+b.w-o.x);o.h=clamp(o.h,minH,b.y+b.h-o.y);
-    } else {
-      o.w=clamp(o.w,minW,b.w);o.h=clamp(o.h,minH,b.h);
-      o.x=clamp(o.x,b.x,b.x+b.w-o.w);o.y=clamp(o.y,b.y,b.y+b.h-o.h);
-    }
-    return o;
-  }
+  const constrain=(o,resize=false)=>constrainIn(layout,o,resize);
   function sync() {
     const o=current();active=o?.id??null;
     selection.replaceChildren(new Option('표시 선택', ''));
@@ -193,24 +219,7 @@ export function editPage(page, documentText='', previous=null) {
   }
   function mark(type,x,y,w,h) {return constrain({type,id:nextId++,x,y,w,h,color});}
   function marginNote(anchor,text='') {
-    const w=wide?Math.min(650,margin.w):margin.w, h=clamp(145+Math.ceil(text.length/9)*54,186,Math.min(margin.h,580));
-    let x=wide&&anchor?anchor.x:margin.x;
-    x=clamp(x,margin.x,margin.x+margin.w-w);
-    const desired=wide?margin.y:anchor?anchor.y:margin.y;
-    const existing=state.objects.filter(o=>o.type==='note'&&o.x<x+w&&o.x+o.w>x);
-    const positions=[desired,margin.y,...existing.map(o=>o.y+o.h+22),...existing.map(o=>o.y-h-22)];
-    const ys=positions.map(y=>clamp(y,margin.y,margin.y+margin.h-h)).sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired));
-    const y=ys.find(v=>existing.every(o=>v>=o.y+o.h+5||v+h+5<=o.y))??ys[0];
-    const note=constrain({id:nextId++,type:'note',color,text,x,y,w,h,anchorId:anchor?.id??null,link:true});
-    if(!note.anchorId) {
-      // For a standalone note, point a short distance into the adjacent source edge.
-      note.anchorArea=anchor || {
-        x:wide?clamp(x+w/2,source.x,source.x+source.w):source.x+source.w-Math.min(24,source.w/2),
-        y:wide?source.y+source.h-Math.min(24,source.h/2):clamp(y+h/2,source.y,source.y+source.h),
-        w:0,h:0
-      };
-    }
-    return note;
+    return placeNote(state,layout,{anchor,text,color,id:nextId++});
   }
   function add(type) {
     remember();const selected=current(), area=placement;placement=null;let o;
@@ -322,14 +331,14 @@ export function editPage(page, documentText='', previous=null) {
   return ui.done;
 }
 
-export function editCover(prefills={}, selectedPages=[], documentText='', previous=null) {
+export function editCover(prefills={}, selectedPages=[], documentText='', previous=null, {insurers=[]}={}) {
   const ui=shell('요약 표지 만들기','보장 메모 편집','요약 표지 적용');
   const candidates=new Map(selectedPages.map(p=>[p.number,{number:p.number,title:fullTitle(p)}]));
   for(const p of previous?.toc || []) if(!candidates.has(p.number)) candidates.set(p.number,p);
   const defaults=[...selectedPages].filter(p=>p.selected!==false).sort((a,b)=>Number(b.recommended)-Number(a.recommended)).slice(0,3);
   const state=previous?copy(previous):{
     title:'나의 보장 메모', insurer:prefills.insurer||'', product:prefills.product||'', premium:prefills.premium||'',
-    payment:prefills.payment||'', maturity:prefills.maturity||'', comment:'',
+    premiumLabel:prefills.premiumLabel||'', payment:prefills.payment||'', maturity:prefills.maturity||'', comment:'',
     toc:defaults.sort((a,b)=>a.number-b.number).map(p=>({...candidates.get(p.number)}))
   };
   const available=[...candidates.values()].sort((a,b)=>a.number-b.number);
@@ -338,13 +347,22 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
   const group=section(ui.controls,'표지에 담을 내용');
   group.append(el('p','pe-hint','원문에서 읽은 값은 보험료 항목명과 함께 대조해 주세요. 빈 칸은 직접 입력할 수 있어요.'));
   function input(parent,key,name,placeholder='') {
-    const node=el('input');node.type='text';node.value=state[key];node.placeholder=placeholder;
+    const node=el('input');node.type='text';node.value=state[key]??'';node.placeholder=placeholder;
     if(key==='comment') node.maxLength=40;
     node.addEventListener('input',()=>{state[key]=node.value;refresh();});
     parent.append(field(name,node));return node;
   }
-  input(group,'title','표지 제목');input(group,'insurer','보험사');input(group,'product','상품명');
-  input(group,'premium','월 납입보험료','금액과 단위');input(group,'payment','납입기간','원문에 적힌 납입기간');
+  input(group,'title','표지 제목');
+  const insurerInput=input(group,'insurer','보험사',insurers.length?'목록에서 고르거나 직접 입력':'');
+  if(insurers.length) {
+    // Choose from the list or type a name; the insurer is never guessed for the planner.
+    const options=el('datalist');options.id='pe-insurers-'+Date.now().toString(36);
+    for(const name of insurers) options.append(new Option(name));
+    insurerInput.setAttribute('list',options.id);group.append(options);
+  }
+  input(group,'product','상품명');
+  input(group,'premiumLabel','보험료 이름','비우면 ‘월 납입보험료’');
+  input(group,'premium',state.premiumLabel||'월 납입보험료','금액과 단위');input(group,'payment','납입기간','원문에 적힌 납입기간');
   input(group,'maturity','만기','원문에 적힌 만기');
   const toc=section(ui.controls,'꼭 볼 쪽 목차');
   const count=el('p','pe-hint');toc.append(count);
@@ -377,7 +395,7 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
       box.checked=state.toc.some(p=>p.number===n);box.disabled=!box.checked&&state.toc.length>=4;
       entries.get(n).disabled=!box.checked;
     }
-    numberMessage([state.title,state.insurer,state.product,state.premium,state.payment,state.maturity,state.comment,...state.toc.map(p=>p.title)].join('\n'),documentText,numbers);
+    numberMessage([state.title,state.insurer,state.product,state.premiumLabel,state.premium,state.payment,state.maturity,state.comment,...state.toc.map(p=>p.title)].join('\n'),documentText,numbers);
   }
   listenSave(ui,async()=>{
     if(!state.title.trim()||state.toc.some(p=>!p.title.trim())){ui.message.textContent='표지 제목과 선택한 쪽의 목차 제목을 입력해 주세요.';return;}
@@ -390,4 +408,155 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
     if(ui.dialog.open){refresh();ui.save.disabled=false;}
   }).catch(()=>warnLoad(ui));
   return ui.done;
+}
+
+// ── Automatic summary (no dialog) ──────────────────────────────────────────
+// Same drawing and placement rules as the editor; the planner only reviews the result.
+const PRIORITY=[
+  [/(?:월|합계|총|계약|1회|초회)\s*(?:납입)?\s*보험료|보험료\s*(?:합계|계)/,60],
+  [/암|뇌|심장|심근|허혈|급성|중대한/,32],[/진단/,22],[/수술/,14],[/입원/,10],[/사망|후유장해/,10],
+  [/환급/,8],[/갱신/,6],[/가입금액/,4]
+];
+const cleanLabel=text=>String(text||'').normalize('NFKC')
+  .replace(/^[\s\d.)\]①-⑳·•\-–|:：]+/,'').replace(/[|:：·\s]+$/,'').replace(/\s+/g,' ').trim();
+const AMOUNT=/\d+(?:,\d{3})*(?:\.\d+)?\s*(?:조|억|천만|백만|십만|만|천|백)?\s*(?:원|%|년|세|회|일)?/g;
+// Coverage-name wording, not payment conditions ('진단확정 시 (최초 1회한)').
+const ITEM=/진단비|수술비|입원|일당|사망|후유장해|장해|치료비|배상|지원금|보험료|환급금|가입금액/;
+const CONDITION=/\s시\b|시\s*\(|경우|이후|이내|미만|이상|최초|한도/;
+function labelFor(s) {
+  // Text just before the amount on the same line, without other numbers (e.g. '5,000만원 3,615원').
+  const own=cleanLabel(String(s.before||'').replace(AMOUNT,' ').replace(/[/()]+\s*$/,''));
+  const row=(s.rowLabels||[]).map(cleanLabel); // nearest cell first, leftmost last
+  // Neighbouring cells can arrive merged ('허혈성…진단비 허혈성…으로 진단확정 시'); keep the item-name word.
+  const split=t=>CONDITION.test(t)?(t.split(' ').find(w=>ITEM.test(w)&&!CONDITION.test(w))||t):t;
+  const named=[own,...row].map(split).filter(t=>/[가-힣A-Za-z]{2}/.test(t));
+  let label=named.find(t=>ITEM.test(t)&&!CONDITION.test(t))||named.find(t=>!CONDITION.test(t))||'';
+  if(label.length>18) {const cut=label.slice(-18);label=cut.includes(' ')?cut.slice(cut.indexOf(' ')+1):cut;}
+  return label;
+}
+function scoreSuggestion(s) {
+  const context=[s.line,...(s.rowLabels||[])].join(' ');
+  const premium=PRIORITY[0][0].test(context);
+  let score=/원/.test(s.text)?6:0;
+  for(const [re,w] of PRIORITY) if(re.test(context)) score+=w;
+  // Coverage amounts (만원·억원) matter more than each row's small premium.
+  if(/(?:억|만)\s*원/.test(s.text)) score+=8;
+  else if(/^[\d,]+\s*원$/.test(s.text)&&!premium) score-=12;
+  if(/^0\s*원$/.test(s.text)) score=0;
+  if(/유사암|소액암|경계성/.test(context.replace(/유사암\s*제외/g,''))) score-=12;
+  // Larger coverage first when the wording ties (3,000만원 before 600만원).
+  const value=Number((s.text.match(/[\d,]+/)||['0'])[0].replaceAll(',',''))*(/억/.test(s.text)?10000:1);
+  if(/(?:억|만)\s*원/.test(s.text)&&value>0) score+=Math.min(6,Math.log10(value)*1.5);
+  if(/^\d+\s*(?:회|일|년|세)/.test(s.text)) score-=3;
+  return score;
+}
+function refundPick(page,payment) {
+  // Refund table: the refund at the end of the payment period (else the last row), rightmost 원 amount.
+  const rows=new Map();
+  for(const s of page.suggestions||[]) if(/원$/.test(s.text)) {
+    const key=Math.round((s.y+s.h/2)*200);(rows.get(key)||rows.set(key,[]).get(key)).push(s);
+  }
+  const list=[...rows.values()].filter(r=>r.length>=2).sort((a,b)=>a[0].y-b[0].y);
+  if(!list.length) return [];
+  const years=(String(payment||'').match(/\d+\s*년/)||[''])[0].replace(/\s/g,'');
+  const rowName=r=>cleanLabel((r[0].rowLabels||[]).at(-1)||'').replace(/\s/g,'');
+  const row=(years&&list.find(r=>rowName(r).startsWith(years)))||list.at(-1);
+  const s=row.reduce((a,b)=>b.x>a.x?b:a);
+  const when=String((s.rowLabels||[]).at(-1)||'').trim();
+  return [{...s,memo:(/^\d+\s*(?:년|개월)/.test(when)?when+' 시점 ':'')+'해약환급금 '+s.text}];
+}
+export function pickHighlights(page,limit=2,{payment='',used=new Set()}={}) {
+  if(page.category==='환급금') { const r=refundPick(page,payment); if(r.length) return r; }
+  const ranked=(page.suggestions||[]).map((s,i)=>({s,i,score:scoreSuggestion(s)}))
+    .filter(r=>r.score>0&&/원|%/.test(r.s.text)&&!(String(r.s.line).length>40&&!(r.s.rowLabels||[]).length)&&labelFor(r.s)&&!used.has(labelFor(r.s)+' '+r.s.text)).sort((a,b)=>b.score-a.score||a.i-b.i);
+  const picked=[];
+  for(const r of ranked) {
+    const s=r.s;
+    if(picked.some(p=>Math.abs(p.y-s.y)<Math.max(p.h,s.h)*1.2)) continue; // one mark per row
+    picked.push(s);if(picked.length>=limit) break;
+  }
+  return picked.sort((a,b)=>a.y-b.y||a.x-b.x).map(s=>{
+    const label=labelFor(s);
+    return {...s,memo:label?label+' '+s.text:s.text};
+  });
+}
+async function offscreen(draw) {
+  const canvas=document.createElement('canvas');canvas.width=WIDTH;canvas.height=HEIGHT;
+  try {
+    const ok=draw(canvas.getContext('2d'));
+    if(!ok) return null;
+    return await exportJpegs(canvas);
+  } finally {canvas.width=1;canvas.height=1;}
+}
+const PALETTE=['yellow','green','purple','pink'];
+// Notes for a portrait page: one per mark, in the order of the source rows and level with their row where possible.
+// Keeping the order means the guides never cross; each guide stays in the gutter (see drawPage 'gutter').
+function stackNotes(state,layout,items,nextId) {
+  const {margin,source}=layout, gap=20;
+  const rows=items.map(item=>{
+    const h=clamp(145+Math.ceil(item.memo.length/9)*54,186,Math.min(margin.h,580));
+    return {...item,h,want:item.mark?item.mark.y+item.mark.h/2-h/2:Infinity};
+  }).sort((a,b)=>a.want-b.want);
+  let y=margin.y;
+  for(const r of rows) { r.y=Math.max(y,clamp(Number.isFinite(r.want)?r.want:y,margin.y,margin.y+margin.h-r.h)); y=r.y+r.h+gap; }
+  let limit=margin.y+margin.h;
+  for(const r of [...rows].reverse()) { r.y=Math.max(margin.y,Math.min(r.y,limit-r.h)); limit=r.y-gap; }
+  for(const r of rows) {
+    const note=constrainIn(layout,{id:nextId(),type:'note',color:r.color,text:r.memo,x:margin.x,y:r.y,w:margin.w,h:r.h,
+      anchorId:r.mark?.id??null,link:true,route:'gutter'});
+    if(!r.mark) note.anchorArea={x:source.x+source.w-Math.min(24,source.w/2),y:clamp(note.y+note.h/2,source.y,source.y+source.h),w:0,h:0};
+    state.objects.push(note);
+  }
+}
+// One composer for both sources of marks: the rule-based picks and the AI's verified highlights.
+// Each mark is {x,y,w,h (page fractions), memo, color}; a mark without a box becomes a standalone note.
+async function composePage(page,title,marks) {
+  const layout=pageLayout(page), {source}=layout;
+  const src=await sourceImage(page);
+  await loadArtworkFonts([title,...marks.map(m=>m.memo)].join(''));
+  // Fewer marks when the memo text does not fit; the planner can add more by hand.
+  for(let n=marks.length;n>=0;n--) {
+    const state={title,objects:[]};let id=1;
+    const items=marks.slice(0,n).map((m,i)=>{
+      // A different colour for each mark ties a highlight to its note without drawing across the table.
+      const color=COLORS[m.color]?m.color:PALETTE[i%PALETTE.length];
+      const mark=m.w>0&&m.h>0?constrainIn(layout,{type:'highlight',id:id++,x:source.x+m.x*source.w,y:source.y+m.y*source.h,w:m.w*source.w,h:m.h*source.h,color}):null;
+      if(mark) state.objects.push(mark);
+      return {mark,memo:m.memo,color};
+    });
+    if(layout.wide) for(const item of items) state.objects.push(placeNote(state,layout,{anchor:item.mark,text:item.memo,color:item.color,id:id++}));
+    else stackNotes(state,layout,items,()=>id++);
+    const out=await offscreen(ctx=>drawPage(ctx,page,src,state,null));
+    if(out) return {...out,state:copy(state),title,auto:true,marks:n};
+  }
+  return null;
+}
+export async function autoPage(page,{payment='',used=new Set()}={}) {
+  // Skip memos already shown on an earlier page (the same 3,000만원 twice adds nothing).
+  const marks=pickHighlights(page,2,{payment,used});
+  const out=await composePage(page,fullTitle(page),marks);
+  if(out) for(const m of marks.slice(0,out.marks)) used.add(m.memo);
+  return out;
+}
+export function aiPage(page,{title='',marks=[]}={}) {
+  return composePage(page,String(title||'').trim()||fullTitle(page),marks);
+}
+// Redraw a cover from its saved state, e.g. after the planner chooses the insurer on the result screen.
+export async function redrawCover(state) {
+  await loadArtworkFonts(Object.values(state).filter(v=>typeof v==='string').join('')+state.toc.map(p=>p.title).join(''));
+  const out=await offscreen(ctx=>drawCover(ctx,state));
+  return out?{...out,state:copy(state),title:state.title,auto:true}:null;
+}
+export async function autoCover(prefills={}, picks=[]) {
+  const base={title:'나의 보장 메모',insurer:prefills.insurer||'',product:prefills.product||'',premium:prefills.premium||'',
+    premiumLabel:prefills.premiumLabel||'',payment:prefills.payment||'',maturity:prefills.maturity||'',comment:'',
+    toc:picks.slice(0,4).map(p=>({number:p.number,title:fullTitle(p)}))};
+  await loadArtworkFonts(Object.values(base).filter(v=>typeof v==='string').join('')+base.toc.map(p=>p.title).join(''));
+  const tries=[base,{...base,product:base.product.length>26?base.product.slice(0,25)+'…':base.product},{...base,product:''},
+    {...base,product:'',premiumLabel:'',payment:base.payment.slice(0,14),maturity:base.maturity.slice(0,14)}];
+  for(const state of tries) {
+    const out=await offscreen(ctx=>drawCover(ctx,state));
+    if(out) return {...out,state:copy(state),title:state.title,auto:true};
+  }
+  return null;
 }

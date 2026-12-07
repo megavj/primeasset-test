@@ -54,11 +54,20 @@ function label(c, value, x, y, {size=54, family=sans, weight=400, color=ink, ali
   c.save(); face(c,size,family,weight); c.textAlign=align; c.textBaseline='top'; c.fillStyle=color;
   c.fillText(value,x,y); c.restore();
 }
+// Long product names such as '(무) ○○보험(1040형)[1종]2609' may also break before '(' or '[' and after ')' or ']'.
+function pieces(word) {
+  const out=[];let from=0;
+  for (let i=1;i<word.length;i++) {
+    if ('(['.includes(word[i]) && !'(['.includes(word[i-1]) || ')]'.includes(word[i-1]) && !')]'.includes(word[i])) {out.push(word.slice(from,i));from=i;}
+  }
+  out.push(word.slice(from));
+  return out;
+}
 function wrap(c, value, width) {
   const out=[];
   for (const para of String(value).split('\n')) {
     let line='';
-    for (const word of para.split(/(\s+)/).filter(Boolean)) {
+    for (const word of para.split(/(\s+)/).filter(Boolean).flatMap(w=>w.trim()&&w.length>12?pieces(w):[w])) {
       if (!word.trim()) { if (line) line+=word; continue; }
       if (line && c.measureText(line+word).width>width) {out.push(line.trimEnd());line='';}
       if (c.measureText(word).width<=width) {line+=word;continue;}
@@ -128,7 +137,8 @@ export function drawCover(c,state) {
   write(state.title,{x:135,y:190,w:900,h:290},{size:155,min:80,family:pen,leading:1.02});
   notebook(c,1172,120);
   fill(c,COLORS.yellow.paper,55,524,1490,223);
-  label(c,'월 납입보험료',100,540,{family:hand,size:66});
+  // 월납이 아니거나 '할인 후'처럼 이름이 다른 보험료는 표지 글자도 그에 맞춘다(기본은 예전과 같은 글자).
+  write(state.premiumLabel || '월 납입보험료',{x:100,y:533,w:762,h:76},{family:hand,size:66,min:40,weight:400});
   write(state.premium || '원본 PDF 참조',{x:95,y:596,w:775,h:149},{size:142,min:68,leading:1.02,weight:780});
   stroke(c,'#CFB977',2,[[875,552],[875,722]]);
   write([state.payment,state.maturity].filter(Boolean).join('\n'),{x:912,y:553,w:594,h:169},{size:59,min:40,middle:true});
@@ -201,9 +211,27 @@ export function drawPage(c,page,img,state,selection=null) {
   const marks=state.objects.filter(o=>o.type!=='note');
   const notes=state.objects.filter(o=>o.type==='note');
   for(const o of marks) renderMark(c,o);
+  // 자동·AI 요약의 메모: 표의 다른 숫자를 가로질러 취소선처럼 보이지 않게, 원문 가장자리와 메모 사이 여백에서만 잇는다.
+  // 꺾이는 자리(세로선)는 선마다 다르게 두고, 아래 줄일수록 원문 쪽에서 꺾어 선끼리 만나지 않게 한다.
+  const gutter=notes.map(n=>{
+    const target=marks.find(o=>o.id===n.anchorId) || n.anchorArea;
+    if(!(target && n.link && n.route==='gutter' && n.x>=source.x+source.w)) return null;
+    const y0=clamp(target.y+target.h/2,source.y,source.y+source.h);
+    return {n,y0,y1:clamp(y0,n.y+18,n.y+n.h-18)};
+  }).filter(Boolean);
+  const down=gutter.filter(g=>g.y1>g.y0+1).sort((p,q)=>q.y0-p.y0), up=gutter.filter(g=>g.y1<g.y0-1).sort((p,q)=>p.y0-q.y0);
+  for(const g of gutter) {
+    const color=COLORS[g.n.color].ink, x0=source.x+source.w+5, x1=g.n.x;
+    const lanes=g.y1>g.y0?down:up, lane=lanes.indexOf(g);
+    const turn=lane<0?(x0+x1)/2:x0+(x1-x0)*(lane+1)/(lanes.length+1);
+    c.save();c.lineJoin='round';stroke(c,color,3.5,[[x0,g.y0],[turn,g.y0],[turn,g.y1],[x1,g.y1]]);
+    c.fillStyle=color;c.beginPath();c.arc(x0,g.y0,6.5,0,Math.PI*2);c.fill();c.restore();
+  }
   for(const n of notes) {
     const target=marks.find(o=>o.id===n.anchorId) || n.anchorArea;
-    if(target && n.link) {
+    if(gutter.some(g=>g.n===n)) {
+      // drawn above
+    } else if(target && n.link) {
       // Join the closest two edges so the guide crosses as little of the PDF as possible.
       function closest(a,length,b,span) {
         if (a+length<b) return [a+length,b];
