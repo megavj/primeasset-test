@@ -1,6 +1,7 @@
 // AI 요약 작업(올리기·진행 확인·취소·메일 받기·최근 요약)과, AI 판단 결과를 요약 이미지로 바꾸는 공용 코드.
 // 화면(plan.mjs)과 Mac의 메일 첨부 렌더(render.mjs)가 같은 buildSummary()를 쓰므로 두 결과가 같다.
 import {jpgName} from './zip.mjs?v=89b96392b1';
+import {hasPurpose, purposeName, coverModel, coverSources, pagePlan} from './purpose.mjs?v=94bfd3cfc4';
 
 export const MAX_BYTES = 30 * 1024 * 1024;   // 저장소 버킷 상한과 같다
 export const MAX_PAGES = 60;                 // 처리기 상한과 같다
@@ -93,12 +94,25 @@ export function createJobs(sb, session) {
     const {error} = await sb.from('plan_jobs').update({mail_me:Boolean(on)}).eq('id',id);
     if (error) throw failure('메일 받기 설정을 저장하지 못했어요.','mail');
   }
+  // 설계사가 고른 목적(sql/002의 purpose_pick 칸). 칸이 아직 없는 DB에서도 화면이 멈추지 않게, 실패하면 조용히 넘어간다.
+  async function readPurpose(id) {
+    try {
+      const {data, error} = await sb.from('plan_jobs').select('purpose_pick').eq('id',id).maybeSingle();
+      return error ? null : data?.purpose_pick || null;
+    } catch { return null; }
+  }
+  async function setPurpose(id, name) {
+    try {
+      const {error} = await sb.from('plan_jobs').update({purpose_pick:name || null}).eq('id',id);
+      return !error;
+    } catch { return false; }
+  }
   async function download(row) {
     const {data, error} = await sb.storage.from(BUCKET).download(row.storage_path);
     if (error || !data) throw failure('보관된 PDF를 받지 못했어요. 7일이 지났다면 다시 올려 주세요.','download');
     return new File([data], row.file_name || '설계서.pdf', {type:'application/pdf'});
   }
-  return {upload, create, read, recent, cancel, setMail, download, newId:uuid};
+  return {upload, create, read, recent, cancel, setMail, readPurpose, setPurpose, download, newId:uuid};
 }
 
 // ── 대기 화면에 보여 줄 값 ──
@@ -133,6 +147,13 @@ export function feedOf(job) {
   }
   return lines.filter(line => line.text);
 }
+// 지금까지 원문에서 확인한 담보 수(분류별)와 AI가 본 목적. 예전 처리기의 작업에는 없다.
+export function tallyOf(job) {
+  const cov = job?.quick?.cov;
+  if (!cov?.n) return '';
+  return '담보 ' + cov.n + '개 확인 · ' + (cov.cats || []).map(([cat,n]) => cat + ' ' + n).join(' · ');
+}
+export const livePurposeOf = job => job?.quick?.purpose?.name || '';
 export const rolesOf = job => (job?.story || []).filter(item => item.k === 'role');
 export const itemsOf = job => (job?.story || []).filter(item => item.k === 'item');
 
@@ -163,6 +184,8 @@ function placeMark(page, h) {
     if (scored[0].n > (scored[1]?.n ?? -1)) box = {x:scored[0].s.x, y:scored[0].s.y, w:scored[0].s.w, h:scored[0].s.h};
   }
   if (!box) return {memo:h.memo, color:colorOf(h.memo)};
+  // 환급률 표처럼 행 전체를 칠하는 표시: 높이는 방금 맞춘 글자 자리를 따르고, 왼쪽 끝만 그 행의 첫 칸(경과기간)까지 넓힌다.
+  if (h.row && h.row.x < box.x) box = {x:h.row.x, y:box.y, w:box.x + box.w - h.row.x, h:box.h};
   const pad = box.h * .18;   // 형광펜이 글자를 살짝 넘치게
   return {x:Math.max(0, box.x - pad), y:Math.max(0, box.y - pad * .6), w:box.w + pad * 2, h:box.h + pad * 1.2, memo:h.memo, color:colorOf(h.memo)};
 }
@@ -177,27 +200,42 @@ export function coverPrefill(result, insurer) {
     payment: cover.pay_period || '', maturity: cover.maturity || ''
   };
 }
-/** 결과의 쪽마다 형광펜·메모를 넣은 이미지와 요약 표지를 만든다. 반환: {pages:[{number,title,reason,design,missing}], cover} */
-export async function buildSummary(doc, result, editor, {insurer, signal} = {}) {
+/** 결과의 쪽마다 형광펜·메모를 넣은 이미지와 요약 표지를 만든다. 반환: {pages:[{number,title,reason,design,missing}], cover, purpose, sources}
+ *  목적 판단이 들어 있는 결과(v2)는 '전체 담보 분류'로 그 목적의 핵심 쪽·표시·표지를 짠다. purpose를 주면 그 목적으로(설계사가 바꾼 경우),
+ *  없으면 결과에 저장된 목적 → AI 판단 순으로 따른다. AI는 다시 부르지 않는다. 예전 결과(v1)는 AI가 고른 쪽·표시를 그대로 쓴다. */
+export async function buildSummary(doc, result, editor, {insurer, signal, purpose} = {}) {
+  const planned = hasPurpose(result), name = planned ? purposeName(result,purpose) : null;
+  const outs = planned ? pagePlan(result,name).map(p => ({page:p.page, title:p.title, reason:p.reason, role:p.role, picked:p.picked, highlights:p.marks}))
+    : result?.output_pages || [];
   const pages = [];
-  for (const out of result?.output_pages || []) {
+  for (const out of outs) {
     signal?.throwIfAborted();
     const page = doc.pages[out.page - 1];
     if (!page || page.excluded && !page.url) continue;
-    const marks = (out.highlights || []).map(h => placeMark(page,h));
-    // 한 쪽 안에서는 표시마다 다른 색(형광펜과 메모가 같은 색이라 짝이 보인다). 뜻에 맞는 색을 먼저 쓰고 겹치면 다음 색.
+    const source = out.highlights || [], marks = source.map(h => placeMark(page,h));
+    // 한 쪽 안에서는 메모마다 다른 색(형광펜과 메모가 같은 색이라 짝이 보인다). 뜻에 맞는 색을 먼저 쓰고 겹치면 다음 색.
+    // 메모 없이 형광펜만 칠하는 담보는 자기 묶음의 대표 메모와 같은 색으로 칠한다.
     const taken = new Set();
-    for (const mark of marks) {
+    marks.forEach((mark,i) => {
+      if (source[i].lead === false) return;
       if (taken.has(mark.color)) mark.color = ['yellow','green','purple','pink'].find(c => !taken.has(c)) || mark.color;
       taken.add(mark.color);
-    }
-    const design = await editor.aiPage(page,{title:out.title, marks});
-    if (design) pages.push({number:page.number, title:design.title, reason:out.reason || '', role:out.role || '', design,
-      missing:marks.filter(m => !(m.w > 0)).length, dropped:marks.length - design.marks});
+    });
+    marks.forEach((mark,i) => {
+      if (source[i].lead === false) { mark.memo = ''; mark.color = marks[source[i].of]?.color || marks.find(m => m.memo)?.color || 'yellow'; }
+    });
+    const drawn = marks.filter(m => m.memo || m.w > 0);
+    const design = await editor.aiPage(page,{title:out.title, marks:drawn});
+    if (design) pages.push({number:page.number, title:design.title, reason:out.reason || '', role:out.role || '', picked:out.picked !== false, design,
+      missing:marks.filter(m => m.memo && !(m.w > 0)).length, dropped:drawn.length - design.marks});
   }
   signal?.throwIfAborted();
-  const cover = pages.length ? await editor.autoCover(coverPrefill(result,insurer), pages.map(p => ({number:p.number, title:p.title}))) : null;
-  return {pages, cover};
+  const toc = pages.map(p => ({number:p.number, title:p.title}));
+  const cover = pages.length ? await editor.autoCover(coverPrefill(result,insurer), toc, planned ? {model:coverModel(result,name)} : {}) : null;
+  // 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다)
+  const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state)
+    : [...new Set([result?.cover?.premium?.page, ...pages.map(p => p.number)].filter(n => Number.isInteger(n) && n > 0))].sort((a,b) => a - b);
+  return {pages, cover, purpose:name, sources};
 }
 /** 내려받기·메일 첨부에 쓰는 파일 이름과 순서(표지 → 쪽 번호 순). 화면과 Mac 렌더가 함께 쓴다. */
 export function summaryFiles(built) {
@@ -215,11 +253,17 @@ export function issuesOf(result, built) {
   if (by('보험료').length) lines.push('보험료를 원문에서 확인하지 못했어요. 표지 수정에서 직접 입력해 주세요.');
   for (const kind of ['상품명','납입기간','만기']) if (by(kind).length) lines.push(kind + '을(를) 원문에서 확인하지 못해 비워 두었어요.');
   if (by('핵심 담보').length) lines.push('핵심 담보 ' + by('핵심 담보').length + '개는 원문에서 확인하지 못해 뺐어요: ' + by('핵심 담보').map(f => f.label).join(', '));
+  // 목적 판단 방식: 전체 담보 목록·환급률의 대조 결과
+  for (const note of result?.check?.notes || []) lines.push(note);
+  if (by('담보').length) lines.push('담보 ' + by('담보').length + '개는 원문에서 확인하지 못해 목록에서 뺐어요: ' + by('담보').map(f => f.label).join(', '));
+  if (by('담보 보험료').length) lines.push('담보 ' + by('담보 보험료').length + '개는 보험료를 원문에서 확인하지 못해 보험료 없이 두었어요: ' + by('담보 보험료').map(f => f.label).join(', '));
+  if (by('환급률').length) lines.push('환급률 시점 ' + by('환급률').length + '개는 원문에서 확인하지 못해 뺐어요.');
+  if (result?.purpose?.note) lines.push(result.purpose.note);
   if (by('해약환급금').length) lines.push('해약환급금 값을 원문에서 확인하지 못해 뺐어요.');
   if (marks.length) lines.push([...new Set(marks.map(f => f.page))].filter(Boolean).join('·') + '쪽의 표시 ' + marks.length + '개는 원문에서 확인하지 못해 넣지 않았어요.');
   const missing = (built?.pages || []).filter(p => p.missing || p.dropped);
   if (missing.length) lines.push(missing.map(p => p.number).join('·') + '쪽은 표시 자리를 다 찾지 못했어요. 표시 수정에서 자리를 확인해 주세요.');
-  const units = [...(result?.key_items || []), ...(result?.output_pages || []).flatMap(o => o.highlights || [])].filter(x => x.unit_check).length;
+  const units = (hasPurpose(result) ? result.coverages : [...(result?.key_items || []), ...(result?.output_pages || []).flatMap(o => o.highlights || [])]).filter(x => x.unit_check).length;
   if (units) lines.push('단위를 확인하지 못한 금액이 ' + units + '개 있어요. 표 머리의 단위(만원·천원)를 확인해 주세요.');
   return lines;
 }

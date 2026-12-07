@@ -126,11 +126,82 @@ body.plan .insurer-row :is(select,input) {flex:1 1 190px;min-width:0;max-width:3
 .cautions li + li {margin-top:5px}
 .brief > .wait-fine {margin-top:14px}
 
+/* ── 목적 판단 방식: 대기 화면의 담보 집계·목적, 결과 화면의 목적 표시줄, 전체 담보 분류 ── */
+.live-purpose {display:flex;align-items:baseline;gap:10px;margin:16px 0 0;font-size:15px;animation:line-in .55s cubic-bezier(.2,.7,.2,1) both}
+.live-purpose span {font-size:12px;color:var(--muted)}
+.live-purpose strong {font-size:17px;font-weight:700;letter-spacing:-.02em}
+.tally {margin:8px 0 0;font-size:13.5px;line-height:1.55;color:#4a5264;font-variant-numeric:tabular-nums}
+.live-purpose + .tally {margin-top:4px}
+
+.purpose-bar {display:flex;align-items:flex-start;justify-content:space-between;gap:14px 34px;margin:0 0 18px;padding:17px 20px 18px;
+  border:1px solid var(--rule);border-left:4px solid var(--plan-ink);border-radius:4px 12px 12px 4px;background:var(--paper)}
+.purpose-main {min-width:0}
+.purpose-bar h2 {display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:0;font-size:inherit;letter-spacing:0}
+.purpose-eyebrow {font-size:12.5px;font-weight:500;color:var(--muted)}
+.purpose-bar h2 strong {font-size:clamp(20px,2.1vw,25px);font-weight:720;letter-spacing:-.04em}
+.purpose-bar #purpose-reason {max-width:44em;margin:5px 0 0;font-size:14.5px;line-height:1.55;color:#4a5264}
+.purpose-pick {flex:none;width:min(280px,100%)}
+.purpose-pick label {display:block;margin-bottom:5px;font-size:12.5px;color:var(--muted)}
+body.plan .purpose-pick select {width:100%;padding:9px 10px;border:1px solid #b9bbba;border-radius:8px;background:#fffdf8;color:var(--plan-ink);font-size:15px;font-weight:600}
+.purpose-fine {margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+
+.brief-cats {margin-top:22px}
+.brief-cats h3 {margin:0 0 4px;font-size:13px;font-weight:650;letter-spacing:0;color:var(--muted)}
+.brief-cats > .wait-fine {margin:0 0 8px}
+.cat {border-bottom:1px solid #efebdf}
+.cat summary {display:grid;grid-template-columns:minmax(0,15em) minmax(60px,1fr);align-items:center;gap:16px;padding:9px 2px;cursor:pointer;list-style:none}
+.cat summary::-webkit-details-marker {display:none}
+.cat-name {display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14.5px}
+.cat-name::before {content:"";flex:none;align-self:center;width:6px;height:6px;border-right:1.6px solid #7b8090;border-bottom:1.6px solid #7b8090;transform:rotate(-45deg);transition:transform .18s ease}
+.cat[open] .cat-name::before {transform:rotate(45deg)}
+.cat-name b {font-weight:680}.cat-name span {font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cat-name i {padding:1px 7px;border-radius:99px;background:#f8e2a7;color:#624e1e;font-size:11.5px;font-style:normal;font-weight:650}
+.cat-bar {height:5px;border-radius:3px;background:#efebdf;overflow:hidden}
+.cat-bar span {display:block;height:100%;min-width:2px;border-radius:3px;background:#8a93a8}
+.cat-rows {margin:0 0 10px;padding:0 0 0 22px;list-style:none}
+.cat-rows li {display:grid;grid-template-columns:minmax(0,1fr) auto 6.2em 3.2em;gap:14px;padding:5px 2px;border-top:1px solid #f4f0e6;font-size:13.5px;line-height:1.45}
+.cat-rows li b {font-weight:680;white-space:nowrap;text-align:right}
+.cat-rows li span:nth-child(3),.cat-rows li span:nth-child(4) {color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ── PC 전용(폭 1024px 이상): 완성 이미지를 원문 쪽과 나란히 ── */
+.seg {display:none}
+@media (min-width:1024px) {
+  .seg:not([hidden]) {display:inline-flex;border:1px solid #b9bbba;border-radius:8px;overflow:hidden;background:var(--paper)}
+  body.plan .seg button {border:0;border-radius:0;background:none;color:var(--plan-ink);padding:7px 13px;font-size:13.5px;line-height:1.35;cursor:pointer}
+  body.plan .seg button + button {border-left:1px solid #b9bbba}
+  body.plan .seg button[aria-pressed=true] {background:var(--plan-ink);color:#fff}
+  body.plan .auto-view .plan-grid.compare {grid-template-columns:minmax(0,1fr);gap:22px}
+  .plan-card.compare {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info actions" "panes panes"}
+  .plan-card.compare .card-info {grid-area:info;padding:15px 16px 14px 56px;cursor:default}
+  .plan-card.compare .card-info strong {margin:5px 0 3px;font-size:19px}
+  .plan-card.compare .card-actions {grid-area:actions;align-items:center;gap:8px;padding:0 16px}
+  body.plan .plan-card.compare .card-edit {width:auto;border:1px solid #b9bbba;border-radius:8px;background:var(--paper);padding:8px 14px;white-space:nowrap}
+  .plan-card.compare .card-edit::after {content:none}
+  .compare-panes {grid-area:panes;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule)}
+  .pane {min-width:0;margin:0;background:#eae7de}
+  .pane + .pane {border-left:1px solid var(--rule)}
+  .pane figcaption {display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px;padding:0 16px;border-bottom:1px solid var(--rule);background:#f6f3ea;font-size:13px;color:#565c69}
+  body.plan .auto-view .plan-grid.compare .pane :is(.sheet,.source-sheet) {display:grid;place-items:center;width:100%;height:clamp(440px,calc(100dvh - 384px),740px);padding:18px;border:0;border-radius:0;background:none;cursor:zoom-in}
+  .pane :is(.sheet,.source-sheet) img {display:block;max-width:100%;max-height:100%;min-height:0;object-fit:contain;background:#fff;box-shadow:0 1px 6px #3333}
+  .pane .source-sheet:focus-visible {outline-offset:-3px!important}
+  .pane-pager {display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  body.plan .pane-pager button {width:44px;padding:0;border:1px solid #b9bbba;border-radius:8px;background:var(--paper);color:var(--plan-ink);font-size:18px;line-height:1;cursor:pointer}
+}
+@media (max-width:760px) {
+  .purpose-bar {flex-direction:column;gap:12px;padding:14px 15px 15px}
+  .purpose-pick {width:100%}
+  .cat summary {grid-template-columns:minmax(0,1fr) 72px}
+  .cat-rows {padding-left:14px}
+  .cat-rows li {grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .cat-rows li span:nth-child(3),.cat-rows li span:nth-child(4) {display:none}
+}
+
 @keyframes line-in {from {opacity:0;transform:translateY(6px)} to {opacity:1;transform:none}}
 @keyframes sheet-in {from {opacity:0} to {opacity:1}}
 @keyframes wait-slide {from {background-position:100% 0} to {background-position:0 0}}
 @media (prefers-reduced-motion:reduce) {
-  .wait-sheet img,.feed-line,.items li,.roles li,.fact dd,.wait-status progress:indeterminate {animation:none!important}
+  .wait-sheet img,.feed-line,.items li,.roles li,.fact dd,.live-purpose,.wait-status progress:indeterminate {animation:none!important}
+  .cat-name::before {transition:none}
   .switch-track,.switch-track::after,.steps li::before,.wait-status progress::-webkit-progress-value {transition:none}
 }
 @media (max-width:760px) {

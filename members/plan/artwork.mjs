@@ -17,7 +17,8 @@ const pen = '"Plan Memo Pen", ' + hand;
 export const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 export async function loadArtworkFonts(sample) {
-  const text = (sample || '') + '설계안 보험료 납입 보장 설계사 메모 확인 함께 볼 쪽 원문 만기 가입금액 자세한 내용은 PDF에서 확인해 주세요 0123456789%';
+  const text = (sample || '') + '설계안 보험료 납입 보장 설계사 메모 확인 함께 볼 쪽 원문 만기 가입금액 자세한 내용은 PDF에서 확인해 주세요 0123456789%'
+    + '나의 핵심 넣은 기타 특약 갱신 외 개 시점 환급률 기준 펼쳐';
   await Promise.all([
     document.fonts.load('48px "Plan Memo Pen"', text),
     document.fonts.load('48px "Plan Memo Hand"', text),
@@ -67,7 +68,7 @@ function wrap(c, value, width) {
   const out=[];
   for (const para of String(value).split('\n')) {
     let line='';
-    for (const word of para.split(/(\s+)/).filter(Boolean).flatMap(w=>w.trim()&&w.length>12?pieces(w):[w])) {
+    for (const word of para.split(/(\s+)/).filter(Boolean).flatMap(w=>w.trim()&&(w.length>12||c.measureText(w).width>width)?pieces(w):[w])) {
       if (!word.trim()) { if (line) line+=word; continue; }
       if (line && c.measureText(line+word).width>width) {out.push(line.trimEnd());line='';}
       if (c.measureText(word).width<=width) {line+=word;continue;}
@@ -81,8 +82,13 @@ function wrap(c, value, width) {
   return out;
 }
 // If text cannot fit, surface it in the editor and refuse to save a cut-off image.
-function fit(c,text,b,{size=68,min=45,family=sans,weight=500,leading=1.14,color=ink,align='left',middle=false}={}) {
+function fit(c,text,b,{size=68,min=45,family=sans,weight=500,leading=1.14,color=ink,align='left',middle=false,words=false}={}) {
   if (!text) return true;
+  if (words) {
+    // 낱말(담보 이름·금액)이 줄 중간에서 끊기지 않게, 가장 긴 낱말이 한 줄에 들어갈 때까지 글자를 먼저 줄인다.
+    const parts=String(text).split(/\s+/).filter(Boolean);
+    for(;size>min;size-=2){face(c,size,family,weight);if(parts.every(w=>c.measureText(w).width<=b.w))break;}
+  }
   let lines;
   for (; ; size=Math.max(min,size-2)) {
     face(c,size,family,weight); lines=wrap(c,text,b.w);
@@ -109,8 +115,8 @@ function book(c,x,y,scale=1) {
 function footer(c) {
   // 2026-12-07 이사님 지시: '담당 설계사가 설명을 위해…' 문구 삭제(지저분해 보임). 원본 함께 전달 안내는 설계안요약 첫 화면 문구로 옮김.
 }
-function notebook(c,x,y) {
-  c.save(); c.translate(x,y); c.rotate(.068);
+function notebook(c,x,y,scale=1) {
+  c.save(); c.translate(x,y); c.rotate(.068); c.scale(scale,scale);
   fill(c,'#E0CDB6',12,16,270,288);
   fill(c,'#FFF9E8',6,4,270,288);
   c.strokeStyle=ink;c.lineWidth=4;c.strokeRect(6,4,270,288);
@@ -125,7 +131,132 @@ function notebook(c,x,y) {
   c.restore();
 }
 
+// 한 줄 글자: 자리에 맞게 조금 줄이고, 그래도 넘치면 끝을 '…'로 줄인다. 그린 너비를 돌려준다.
+function oneLine(c,value,x,y,w,{size=54,min=36,family=sans,weight=400,color=ink,align='left'}={}) {
+  let text=String(value??'');
+  for(;;size-=2){face(c,size,family,weight);if(c.measureText(text).width<=w||size<=min)break;}
+  if(c.measureText(text).width>w){while(text.length>1&&c.measureText(text+'…').width>w)text=text.slice(0,-1);text+='…';}
+  const width=c.measureText(text).width;
+  c.save();c.textAlign=align;c.textBaseline='top';c.fillStyle=color;
+  c.fillText(text,align==='right'?x+w:align==='center'?x+w/2:x,y);c.restore();
+  return {width,size};
+}
+function pill(c,x,y,w,h,r,{fillColor,strokeColor,line=2}={}) {
+  c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+  if(fillColor){c.fillStyle=fillColor;c.fill();}
+  if(strokeColor){c.strokeStyle=strokeColor;c.lineWidth=line;c.stroke();}
+}
+const muted='#5F6672';
+
+// 목적 판단 방식의 표지: 맨 위에 설계 목적 한 줄, 그 아래 보험료·납입/만기, 목적의 핵심 분류(대표 담보와 금액),
+// 환급형이면 환급률 줄(기준 이름표와 함께), '함께 넣은 보장'과 '기타 특약 N개'는 작게.
+// 담보 수에 따라 글자 크기를 한꺼번에 맞추고(같은 비율), 가장 작게 해도 넘치면 false를 돌려줘 담는 양을 줄이게 한다.
+function drawPurposeCover(c,state) {
+  let valid=true;
+  const write=(text,b,options)=>{if(!fit(c,text,b,options)) valid=false;};
+  fill(c,cream,0,0,WIDTH,HEIGHT);   // 본문은 담보 줄마다 밑줄이 있어 공책 줄을 따로 긋지 않는다
+  // ── 머리: 목적 한 줄 · 상품 · 보험료 ──
+  fill(c,'#FBF2DB',48,48,1504,636);
+  for(let y=158;y<452;y+=82) stroke(c,rule,1.7,[[58,y],[1542,y]]);
+  stroke(c,'#E2A496',2.5,[[102,58],[102,446]]);
+  book(c,136,84,.9);
+  label(c,state.title||'나의 보장 메모',190,64,{size:50,family:pen});
+  oneLine(c,state.insurer ? state.insurer+'  /  가입제안서' : '가입제안서',880,74,650,{size:40,min:30,color:muted,align:'right'});
+  write(state.purpose||'보장 요약',{x:134,y:146,w:1100,h:196},{size:134,min:74,family:pen,leading:1.0,middle:true});
+  notebook(c,1300,150,.64);
+  write(state.product||'원본 설계서에서 확인해 주세요.',{x:136,y:352,w:1100,h:96},{size:46,min:33,weight:600,leading:1.12,middle:true});
+  fill(c,COLORS.yellow.paper,55,462,1490,215);
+  write(state.premiumLabel || '월 납입보험료',{x:100,y:470,w:762,h:70},{family:hand,size:60,min:38,weight:400});
+  write(state.premium || '원본 PDF 참조',{x:95,y:530,w:775,h:142},{size:132,min:64,leading:1.02,weight:780});
+  stroke(c,'#CFB977',2,[[875,490],[875,652]]);
+  write([state.payment,state.maturity].filter(Boolean).join('\n'),{x:912,y:486,w:594,h:166},{size:58,min:38,middle:true});
+
+  // ── 본문: 높이를 먼저 재고(비율 s), 들어가는 가장 큰 비율로 그린다 ──
+  const groups=(state.groups||[]).filter(g=>g.items?.length), extras=(state.extras||[]).filter(g=>g.items?.length);
+  const refund=state.refund&&state.refund.rate ? state.refund : null, others=Number(state.others)||0;
+  const toc=state.toc||[], top=708, bottom=1846;
+  const sizes=s=>({
+    refund:refund ? (250+(refund.subs?.length||0)*56+26)*s+26 : 0,
+    head:groups.length ? 104*s : 0,
+    group:g=>(70+g.items.length*90+22)*s,
+    extras:extras.length ? (66+(extras.length+(others?1:0))*62+10)*s : others ? 76*s : 0,
+    toc:toc.length ? 78*s : 0, comment:state.comment ? 86*s : 0
+  });
+  const total=s=>{const z=sizes(s);return z.refund+z.head+groups.reduce((n,g)=>n+z.group(g),0)+z.extras+z.toc+z.comment;};
+  let s=1.16;
+  while(s>.8&&total(s)>bottom-top) s=Math.round((s-.02)*100)/100;
+  if(total(s)>bottom-top) valid=false;
+  const z=sizes(s), px=v=>v*s;
+  let y=top;
+  if(refund) {
+    const h=z.refund-26;
+    fill(c,COLORS.purple.paper,55,y,1490,h);fill(c,COLORS.purple.ink,55,y,5,h);
+    oneLine(c,refund.line||'환급률',96,y+px(18),1400,{size:px(58),min:px(40),family:hand});
+    const rate=oneLine(c,refund.rate,92,y+px(86),900,{size:px(140),min:px(96),weight:800});
+    if(rate.width>900) valid=false;
+    if(refund.basis) {
+      face(c,px(42),sans,650);
+      const text=refund.basis+' 기준'.repeat(/기준|가정|확인/.test(refund.basis)?0:1), w=Math.min(c.measureText(text).width+px(44),1420-rate.width);
+      const bx=92+rate.width+px(34), by=y+px(136);
+      pill(c,bx,by,w,px(72),px(14),{fillColor:'#FFFEFA',strokeColor:COLORS.purple.ink,line:2.5});
+      oneLine(c,text,bx+px(22),by+px(13),w-px(44),{size:px(42),min:px(30),weight:650});
+    }
+    (refund.subs||[]).forEach((text,i)=>oneLine(c,text,98,y+px(250)+i*px(56),1400,{size:px(42),min:px(30),color:'#4A5264'}));
+    y+=z.refund;
+  }
+  if(groups.length) { label(c,'핵심 보장',66,y-px(4),{size:px(92),family:pen}); y+=z.head; }
+  const palette=Object.values(COLORS);
+  groups.forEach((g,gi)=>{
+    const color=palette[gi%4];
+    face(c,px(46),sans,720);
+    const tw=Math.min(c.measureText(g.label).width+px(52),900);
+    fill(c,color.paper,65,y,tw,px(62));fill(c,color.ink,65,y,5,px(62));
+    oneLine(c,g.label,65+px(28),y+px(8),tw-px(40),{size:px(46),min:px(34),weight:720});
+    if(g.more>0) oneLine(c,'외 '+g.more+'개',1130,y+px(12),400,{size:px(40),min:px(30),color:muted,align:'right'});
+    let ry=y+px(70);
+    for(const item of g.items) {
+      const amount=oneLine(c,item.amount||'',930,ry+px(12),600,{size:px(66),min:px(46),weight:740,align:'right'});
+      if(amount.width>600) valid=false;
+      const room=1530-92-amount.width-px(46)-(item.renewal?px(112):0);
+      const name=oneLine(c,item.name,92,ry+px(10),room,{size:px(66),min:px(46),family:hand});
+      if(item.renewal) {
+        const bx=92+name.width+px(18);
+        pill(c,bx,ry+px(24),px(92),px(48),px(12),{strokeColor:COLORS.pink.ink,line:2.5});
+        oneLine(c,'갱신',bx,ry+px(30),px(92),{size:px(34),min:px(26),weight:650,color:COLORS.pink.ink,align:'center'});
+      }
+      stroke(c,rule,1.6,[[65,ry+px(88)],[1530,ry+px(88)]]);
+      ry+=px(90);
+    }
+    y+=z.group(g);
+  });
+  if(z.extras&&!extras.length) {
+    oneLine(c,'그 밖에 기타 특약 '+others+'개',92,y+px(8),1400,{size:px(44),min:px(32),color:muted});
+    y+=z.extras;
+  } else if(z.extras) {
+    label(c,'함께 넣은 보장',70,y,{size:px(52),family:hand,color:muted});
+    let ey=y+px(66);
+    for(const g of extras) {
+      const head=oneLine(c,g.label,92,ey,430,{size:px(44),min:px(32),weight:700});
+      const item=g.items[0], text=[item.name,item.amount].filter(Boolean).join(' ')+(item.renewal?' (갱신)':'')+(g.more>0?' 외 '+g.more+'개':'');
+      oneLine(c,text,92+head.width+px(30),ey,1530-92-head.width-px(30),{size:px(44),min:px(30),color:'#3F4960'});
+      ey+=px(62);
+    }
+    if(others) oneLine(c,'기타 특약 '+others+'개',92,ey,1400,{size:px(44),min:px(32),color:muted});
+    y+=z.extras;
+  }
+  if(toc.length) {
+    const head=oneLine(c,'함께 펼쳐 볼 쪽',70,y+px(14),520,{size:px(50),min:px(36),family:hand,color:muted});
+    oneLine(c,toc.map(p=>p.number+'쪽').join(' · '),70+head.width+px(34),y+px(12),1460-head.width-px(34),{size:px(50),min:px(34),weight:700});
+    y+=z.toc;
+  }
+  if(state.comment) write(state.comment,{x:72,y:y+px(6),w:1444,h:px(76)},{size:px(56),min:px(40),family:hand,middle:true});
+  fill(c,'#EAE5D5',54,1872,1492,84);
+  write('자세한 내용은 함께 보낸 PDF에서 확인해 주세요.',{x:83,y:1874,w:1436,h:80},{size:58,min:46,leading:1.07,middle:true});
+  return valid;
+}
+
 export function drawCover(c,state) {
+  if(state.layout==='purpose') return drawPurposeCover(c,state);
   let valid=true;
   const write=(text,b,options)=>{if(!fit(c,text,b,options)) valid=false;};
   paper(c);
@@ -196,7 +327,7 @@ function renderNote(c,n,index) {
   const numeric=/[0-9]/.test(n.text);
   const amount=/^\s*[\d,.]+\s*(?:억|천|백|만|원|%|세|년|회|개월|일|\s)+\s*$/.test(n.text);
   return fit(c,n.text,{x:n.x+pad,y:n.y+12,w:n.w-2*pad,h:n.h-25},
-    {size:amount?119:numeric?70:77,min:54,family:numeric?sans:hand,weight:amount?750:numeric?550:400,middle:true});
+    {size:amount?119:numeric?70:77,min:54,family:numeric?sans:hand,weight:amount?750:numeric?550:400,middle:true,words:true});
 }
 
 export function drawPage(c,page,img,state,selection=null) {
