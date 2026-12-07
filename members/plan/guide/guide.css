@@ -26,7 +26,7 @@
 
 .guide-intro {
   display: grid;
-  grid-template: "title sample" auto "desc desc" auto "action action" auto "facts facts" auto / minmax(0, 1fr) 94px;
+  grid-template: "title sample" auto "desc desc" auto "action action" auto / minmax(0, 1fr) 94px;
   align-items: center;
   gap: 16px;
   padding: 24px 20px 18px;
@@ -135,12 +135,12 @@
 @media (min-width: 620px) {
   .plan-guide .guide-wrap { width: min(1080px, calc(100% - 64px)); }
   .guide-intro {
-    grid-template: "copy sample" auto "facts sample" auto / minmax(0, 1fr) 27%;
+    grid-template: "copy sample" auto / minmax(0, 1fr) 27%;
     gap: 0 22px;
     padding: 0;
     overflow: hidden;
   }
-  .intro-copy { grid-area: copy; display: block; padding: 30px 0 0 32px; }
+  .intro-copy { grid-area: copy; display: block; padding: 30px 0 30px 32px; }
   .intro-copy h1 span { display: inline; }
   .intro-copy p { margin: 14px 0 18px; }
   .intro-sample { align-self: stretch; display: grid; align-content: center; justify-items: center; padding: 20px; background: #e5e8d9; }
@@ -155,7 +155,7 @@
 @media (min-width: 900px) {
   .plan-guide .guide-wrap { padding-top: 16px; }
   .guide-intro { grid-template-columns: minmax(0, 1fr) 31%; gap: 0 36px; }
-  .intro-copy { padding: 36px 0 0 40px; }
+  .intro-copy { padding: 40px 0 40px 40px; }
   .intro-copy p { max-width: 32em; font-size: 17px; }
   .intro-sample img { width: 164px; }
   .guide-facts { margin: 22px 0 24px 40px; gap: 8px 36px; }
@@ -177,3 +177,4 @@
 
 .mail-dialog-figure img{max-width:420px;margin-inline:auto}
 @media (max-width:760px){.mail-figure img{width:100%;height:auto}}
+@media (max-width: 619.98px) { .intro-sample figcaption { display: none; } }
