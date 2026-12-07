@@ -178,3 +178,6 @@
 .mail-dialog-figure img{max-width:420px;margin-inline:auto}
 @media (max-width:760px){.mail-figure img{width:100%;height:auto}}
 @media (max-width: 619.98px) { .intro-sample figcaption { display: none; } }
+
+/* 2026-12-08 넓은 예시 그림(PC 나란히 보기·목적 바꾸기) */
+.guide-figure.guide-wide { width: 100%; margin: 18px 0 0; }
