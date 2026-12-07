@@ -301,3 +301,6 @@ body.g-coach .coach-app :is(#send,.diagsubmit):hover { background:var(--accent-h
 /* 12-04 디자인 점검: 도구 연결·확인 실패 안내 — 상태 문장을 또렷하게, 다시 시도 버튼 */
 .pa-gate--error>p:first-child{font-weight:600;color:var(--text,#1f2937)}
 .pa-gate-retry{margin-top:14px;min-height:44px}
+
+/* 2026-12-07 디자인 규칙: 'AI 답변 준비됨'은 평소 늘 같은 상태라 숨기고, 문제 있을 때만 표시 */
+body.g-coach #coach-status.is-ready{display:none}

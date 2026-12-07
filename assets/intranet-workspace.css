@@ -283,3 +283,10 @@
   .art-wrap .art-card-title{font-size:17px}
   .art-wrap .art-card-acts{padding-top:8px}
 }
+
+/* 2026-12-07 디자인 규칙: 작성글 목록의 분류 알약을 '구글형 · 저축보험' 한 줄 글자로(정보는 그대로, 장식만 제거) */
+.art-wrap .art-card .art-tags{gap:0}
+.art-wrap .art-card .art-tags li,.art-wrap .art-card .art-tags li:not(.is-product,.is-draft),.art-wrap .art-card .art-tags li.is-ch,.art-wrap .art-card .art-tags li:is(.is-product,.is-draft){padding:0;border:0;border-radius:0;background:none;color:var(--text-2);font-weight:500}
+.art-wrap .art-card .art-tags li.is-ch{color:var(--accent);font-weight:600}
+.art-wrap .art-card .art-tags li:is(.is-new,.is-product){color:#b3261e;font-weight:600}
+.art-wrap .art-card .art-tags li.is-draft{color:#174b78;font-weight:600}
