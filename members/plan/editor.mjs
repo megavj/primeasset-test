@@ -1,4 +1,4 @@
-import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=d5bbdafd45';
+import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=4f0a30501f';
 import { verifyNumbers } from './pdf.mjs?v=6040f09257';
 
 const TYPES = {

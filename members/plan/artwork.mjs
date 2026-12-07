@@ -2,10 +2,11 @@
 export const WIDTH = 1600;
 export const HEIGHT = 2000;
 export const COLORS = {
-  yellow: { name: '노랑', paper: '#F8E2A7', ink: '#AE7A17' },
-  green: { name: '연두', paper: '#D8E5CC', ink: '#608153' },
-  purple: { name: '보라', paper: '#E2DCEE', ink: '#89689F' },
-  pink: { name: '분홍', paper: '#F2D3C8', ink: '#AD6E5D' }
+  // hi·edge: 형광펜(밝은 칠)과 색깔펜 테두리(2026-12-07 이사님 '눈에 잘 띄게')
+  yellow: { name: '노랑', paper: '#F8E2A7', ink: '#AE7A17', hi: '#FFE14D', edge: '#E03131' },
+  green: { name: '연두', paper: '#D8E5CC', ink: '#608153', hi: '#B9F3A1', edge: '#2B8A3E' },
+  purple: { name: '보라', paper: '#E2DCEE', ink: '#89689F', hi: '#E3D3FF', edge: '#7048E8' },
+  pink: { name: '분홍', paper: '#F2D3C8', ink: '#AD6E5D', hi: '#FFCCDA', edge: '#D6336C' }
 };
 const ink = '#303B59';
 const cream = '#FFF8EB';
@@ -13,7 +14,6 @@ const rule = '#D9D2BE';
 const sans = '"Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const hand = '"Plan Memo Hand", ' + sans;
 const pen = '"Plan Memo Pen", ' + hand;
-const disclaimer = '담당 설계사가 설명을 위해 표시를 더한 사본입니다. 정확한 내용은 원본 설계서를 확인해 주세요.';
 export const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 export async function loadArtworkFonts(sample) {
@@ -107,8 +107,7 @@ function book(c,x,y,scale=1) {
   stroke(c,ink,2,[[21,3],[21,28]]); c.restore();
 }
 function footer(c) {
-  fill(c,'#F0EADB',48,1810,1504,168);
-  fit(c,disclaimer,{x:76,y:1819,w:1448,h:150},{size:60,min:54,leading:1.13,color:'#4A5264',middle:true});
+  // 2026-12-07 이사님 지시: '담당 설계사가 설명을 위해…' 문구 삭제(지저분해 보임). 원본 함께 전달 안내는 설계안요약 첫 화면 문구로 옮김.
 }
 function notebook(c,x,y) {
   c.save(); c.translate(x,y); c.rotate(.068);
@@ -167,7 +166,11 @@ function renderMark(c,o) {
   c.save(); c.lineCap='round'; c.lineJoin='round';
   const sw=clamp(h/8,3,9);
   if(o.type==='highlight') {
-    c.globalAlpha=.35; box(c,color.ink,o);
+    // 원문 글자를 가리지 않게 '곱하기'로 밝은 형광펜을 넓게 칠하고, 색깔펜 테두리를 둘러 멀리서도 보이게 한다.
+    const p=clamp(h*.4,7,16), hx=x-p, hy=y-p*.6, hw=w+p*2, hh=h+p*1.2, rr=Math.min(12,hh/2);
+    const path=()=>{c.beginPath();c.moveTo(hx+rr,hy);c.arcTo(hx+hw,hy,hx+hw,hy+hh,rr);c.arcTo(hx+hw,hy+hh,hx,hy+hh,rr);c.arcTo(hx,hy+hh,hx,hy,rr);c.arcTo(hx,hy,hx+hw,hy,rr);c.closePath();};
+    c.globalCompositeOperation='multiply';c.globalAlpha=.9;c.fillStyle=color.hi||color.paper;path();c.fill();
+    c.globalCompositeOperation='source-over';c.globalAlpha=1;c.strokeStyle=color.edge||color.ink;c.lineWidth=clamp(h/5,4,7);path();c.stroke();
   } else if(o.type==='circle') {
     c.strokeStyle=color.ink;c.lineWidth=sw;c.beginPath();
     c.moveTo(x+w*.54,y+2);

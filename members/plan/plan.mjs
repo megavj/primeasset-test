@@ -513,7 +513,7 @@ new ResizeObserver(() => {
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+  editor ||= await import('./editor.mjs?v=c701d6f8ee');
   const built = await buildSummary(doc,result,editor,{signal});
   if (doc !== owner || !built.pages.length) return false;
   for (const p of built.pages) {
@@ -601,7 +601,7 @@ $('insurer-apply').onclick = async () => {
   if (!design || !doc || editing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+    editor ||= await import('./editor.mjs?v=c701d6f8ee');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
@@ -627,7 +627,7 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+    editor ||= await import('./editor.mjs?v=c701d6f8ee');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
@@ -740,7 +740,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=bc78ec7a9b');
+    editor ||= await import('./editor.mjs?v=c701d6f8ee');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number) {
