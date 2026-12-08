@@ -1,7 +1,7 @@
 // AI 요약 작업(올리기·진행 확인·취소·메일 받기·최근 요약)과, AI 판단 결과를 요약 이미지로 바꾸는 공용 코드.
 // 화면(plan.mjs)과 Mac의 메일 첨부 렌더(render.mjs)가 같은 buildSummary()를 쓰므로 두 결과가 같다.
-import {jpgName} from './zip.mjs?v=89b96392b1';
-import {hasPurpose, purposeName, coverModel, coverSources, pagePlan, view, MAX_NOTES} from './purpose.mjs?v=974f7bd136';
+import {jpgName} from './zip.mjs?v=996f184ac2';
+import {hasPurpose, purposeName, coverModel, coverSources, pagePlan, view, MAX_NOTES, listModel, listSources} from './purpose.mjs?v=07b925dc8f';
 
 export const MAX_BYTES = 30 * 1024 * 1024;   // 저장소 버킷 상한과 같다
 export const MAX_PAGES = 60;                 // 처리기 상한과 같다
@@ -208,9 +208,10 @@ export function coverPrefill(result, insurer) {
     payment: cover.pay_period || '', maturity: cover.maturity || ''
   };
 }
-/** 결과의 쪽마다 형광펜·메모를 넣은 이미지와 요약 표지를 만든다. 반환: {pages:[{number,title,reason,design,missing}], cover, purpose, sources}
- *  목적 판단이 들어 있는 결과(v2)는 '전체 담보 분류'로 그 목적의 핵심 쪽·표시·표지를 짠다. purpose를 주면 그 목적으로(설계사가 바꾼 경우),
- *  없으면 결과에 저장된 목적 → AI 판단 순으로 따른다. AI는 다시 부르지 않는다. 예전 결과(v1)는 AI가 고른 쪽·표시를 그대로 쓴다. */
+/** 결과의 쪽마다 형광펜·메모를 넣은 이미지와 요약 표지, 전체 보장 목록 장을 만든다.
+ *  반환: {pages:[{number,title,reason,design,missing}], cover, lists:[목록 장], purpose, sources, listSources}
+ *  목적 판단이 들어 있는 결과(v2~)는 '전체 담보 분류'로 그 목적의 핵심 쪽·표시·표지·목록을 짠다. purpose를 주면 그 목적으로(설계사가 바꾼 경우),
+ *  없으면 결과에 저장된 목적 → 처리기가 정한 목적 순으로 따른다. AI는 다시 부르지 않는다. 예전 결과(v1)는 AI가 고른 쪽·표시를 그대로 쓴다(목록 장 없음). */
 export async function buildSummary(doc, result, editor, {insurer, signal, purpose} = {}) {
   const planned = hasPurpose(result), name = planned ? purposeName(result,purpose) : null;
   const outs = planned ? pagePlan(result,name).map(p => ({page:p.page, title:p.title, reason:p.reason, role:p.role, picked:p.picked, highlights:p.marks}))
@@ -248,16 +249,23 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
   }
   signal?.throwIfAborted();
   const toc = pages.map(p => ({number:p.number, title:p.title}));
-  const cover = pages.length ? await editor.autoCover(coverPrefill(result,insurer), toc, planned ? {model:coverModel(result,name)} : {}) : null;
+  // 전체 보장 목록(표지 다음 장): 표지의 '외 N개'에 가려진 담보까지 모두 적는다. 고객에게 보내는 이미지(화면·ZIP·메일 첨부)에 함께 들어간다.
+  const prefill = coverPrefill(result,insurer);
+  const lists = planned && pages.length ? await editor.autoList(listModel(result,name), {insurer:prefill.insurer, product:prefill.product}) : [];
+  signal?.throwIfAborted();
+  // 표지에는 목록 장이 몇째 장인지 적는다(표지가 1장이므로 2장부터).
+  const listNote = lists.length ? '전체 목록 ' + lists.map((_,i) => i + 2).join('·') + '장' : '';
+  const cover = pages.length ? await editor.autoCover(prefill, toc, planned ? {model:coverModel(result,name), listNote} : {}) : null;
   // 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다)
   const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state,name)
     : [...new Set([result?.cover?.premium?.page, ...pages.map(p => p.number)].filter(n => Number.isInteger(n) && n > 0))].sort((a,b) => a - b);
-  return {pages, cover, purpose:name, sources};
+  return {pages, cover, lists:cover ? lists : [], purpose:name, sources, listSources:planned ? listSources(result) : []};
 }
-/** 내려받기·메일 첨부에 쓰는 파일 이름과 순서(표지 → 쪽 번호 순). 화면과 Mac 렌더가 함께 쓴다. */
+/** 내려받기·메일 첨부에 쓰는 파일 이름과 순서(표지 → 전체 보장 목록 → 쪽 번호 순). 화면과 Mac 렌더가 함께 쓴다. */
 export function summaryFiles(built) {
   const list = [];
   if (built.cover) list.push({number:0, title:built.cover.title, blob:built.cover.blob});
+  (built.lists || []).forEach((sheet,i) => list.push({number:-(i + 1), title:sheet.title, blob:sheet.blob}));
   for (const p of built.pages) list.push({number:p.number, title:p.title, blob:p.design.blob});
   return list.map((p,i) => ({name:jpgName({number:p.number, title:p.title}, i + 1), blob:p.blob}));
 }

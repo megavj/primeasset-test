@@ -1,9 +1,9 @@
-import {storeZip, jpgName} from './zip.mjs?v=89b96392b1';
+import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
 import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
-  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=4e53dcc9f9';
-import {hasPurpose, purposeChoices, keyItems, secList, view} from './purpose.mjs?v=974f7bd136';
+  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=a51b1e9742';
+import {hasPurpose, purposeChoices, keyItems, secList, view} from './purpose.mjs?v=07b925dc8f';
 
 const $ = id => document.getElementById(id);
 const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
@@ -14,6 +14,8 @@ const make = (tag, text, cls) => {
   return el;
 };
 let pdf, editor, doc, original, cover, saving, jobs;
+// lists: 우리가 그린 '전체 보장 목록' 장(표지 다음 장). 원문 쪽이 아니어서 쪽 번호를 음수(-1, -2)로 둔다(0 = 요약 표지, 양수 = 원문 쪽).
+let lists = [];
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
 // run: 지금 열고 있는 설계서(이 기기의 쪽 이미지 변환 + Mac의 AI 작업). 끝나면 null.
 let run = null;
@@ -39,7 +41,9 @@ function rememberPick(id, name) {
   remember.set(PICKS, JSON.stringify(all));
 }
 const choices = new Set(), designs = new Map();
-const pages = () => doc ? (cover ? [cover,...doc.pages] : doc.pages) : [];
+const pages = () => doc ? [...(cover ? [cover] : []), ...lists, ...doc.pages] : [];
+// 카드·보기 창에 쓰는 이름: 원문 쪽은 'N쪽', 표지는 '요약 표지', 목록 장은 제목 그대로
+const sheetName = p => p.number > 0 ? p.number + '쪽' : p.number ? p.title : '요약 표지';
 const selected = () => pages().filter(p => choices.has(p.number));
 const output = p => designs.get(p.number) || p;
 const isDecorated = p => designs.has(p.number);
@@ -85,7 +89,7 @@ function discardDocument() {
   for (const design of designs.values()) releaseDesign(design);
   designs.clear(); choices.clear();
   pdf?.releasePdf(doc);
-  doc = original = cover = ai = null;
+  doc = original = cover = ai = null; lists = [];
   autoView = false; autoNote = ''; mailWatch++;
   viewList = []; $('view-image').removeAttribute('src'); $('view-image').alt = '';
   for (const id of ['cards','file-name','page-count','summary','view-title','count','brief-facts','brief-items','brief-cautions','brief-issues','brief-cats','purpose-select','missing-list','missing-notes']) $(id).replaceChildren();
@@ -284,6 +288,9 @@ function renderWaiting(current) {
   $('tally').hidden = !tally;
   if ($('tally').textContent !== tally) $('tally').textContent = tally;
   $('live-purpose').hidden = !purposeNow;
+  // 지금 처리기는 목적을 프로그램 규칙으로 정한다(예전 처리기의 작업은 AI가 판단했다).
+  const purposeLabel = job.quick?.purpose?.by === 'rule' ? '자동으로 본 목적' : 'AI가 본 목적';
+  if ($('live-purpose').firstElementChild.textContent !== purposeLabel) $('live-purpose').firstElementChild.textContent = purposeLabel;
   if ($('live-purpose-name').textContent !== purposeNow) $('live-purpose-name').textContent = purposeNow;
   const kindNow = liveKindOf(job) ? '보종 ' + liveKindOf(job) : '';
   if ($('live-kind').textContent !== kindNow) $('live-kind').textContent = kindNow;
@@ -555,6 +562,9 @@ function adoptBuilt(built, previous = null) {
     if (old) { releaseDesign(old); designs.delete(p.number); }
     if (page) { page.reason = page.plainReason ?? page.reason; page.byPurpose = false; }
   }
+  for (const sheet of lists) { const old = designs.get(sheet.number); if (old) { releaseDesign(old); designs.delete(sheet.number); } }
+  lists = (built.lists || []).map((sheet,i) => ({number:-(i + 1), title:sheet.title, reason:'표지에 다 싣지 못한 담보까지 모두 적은 목록(고객에게 함께 보내요)'}));
+  (built.lists || []).forEach((sheet,i) => setDesign(-(i + 1),sheet));
   for (const p of built.pages) {
     setDesign(p.number,p.design);
     const page = doc.pages[p.number - 1];
@@ -570,12 +580,13 @@ function adoptBuilt(built, previous = null) {
   }
   choices.clear();
   if (built.cover) choices.add(0);
+  for (const sheet of lists) choices.add(sheet.number);
   for (const p of built.pages) choices.add(p.number);
 }
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=1487471282');
+  editor ||= await import('./editor.mjs?v=41559e578c');
   // 설계사가 전에 고른 목적이 있으면 그 목적으로 만든다(DB의 저장 칸 → 이 기기의 기억 순).
   const picked = hasPurpose(result) ? (await jobs?.readPurpose(job.id)) || localPicks()[job.id]?.[0] || null : null;
   signal?.throwIfAborted();
@@ -591,7 +602,9 @@ function renderPurpose() {
   if (!ai || !hasPurpose(ai.result)) return;
   const judged = ai.result.purpose;
   // AI가 적은 목적을 알아보지 못했으면 처리기가 보험료가 많이 들어간 분류로 정한다(그때는 그렇게 적는다).
-  $('purpose-title').firstElementChild.textContent = judged.ai ? 'AI가 본 목적' : '보험료가 몰린 분류로 본 목적';
+  // 지금 처리기는 목적을 프로그램 규칙(보종과 보험료가 몰린 칸)으로 정한다. AI가 목적을 판단하던 예전 결과는 그대로 'AI가 본 목적'이라고 적는다.
+  const byRule = judged.by === 'rule';
+  $('purpose-title').firstElementChild.textContent = byRule ? '자동으로 본 목적' : judged.ai ? 'AI가 본 목적' : '보험료가 몰린 분류로 본 목적';
   $('purpose-ai').textContent = judged.name;
   $('purpose-reason').textContent = judged.reason || '';
   $('purpose-reason').hidden = !judged.reason;
@@ -600,13 +613,13 @@ function renderPurpose() {
   $('purpose-kind').hidden = !kind?.name;
   $('purpose-kind').textContent = kind?.name ? '보종 ' + kind.name + (kind.reason ? ' — ' + kind.reason : '') : '';
   $('purpose-select').replaceChildren(...purposeChoices(ai.result).map(choice => {
-    const option = new Option(choice.name + (choice.name === judged.name ? ' (AI 판단)' : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
+    const option = new Option(choice.name + (choice.name === judged.name ? (byRule ? ' (자동 판단)' : ' (AI 판단)') : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
     option.disabled = !choice.available;
     return option;
   }));
   $('purpose-select').value = ai.purpose;
   $('purpose-select').disabled = false;
-  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 표지·핵심 쪽·형광펜을 바로 다시 만들어요. AI를 다시 부르지 않아요.'
+  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 표지·전체 보장 목록·핵심 쪽을 바로 다시 만들어요. AI를 다시 부르지 않아요.'
     : '지금 요약은 ‘' + ai.purpose + '’ 기준으로 다시 만든 것이에요.';
 }
 $('purpose-select').onchange = async () => {
@@ -617,7 +630,7 @@ $('purpose-select').onchange = async () => {
   $('purpose-select').disabled = true;
   $('purpose-note').textContent = '‘' + name + '’ 기준으로 표지와 핵심 쪽을 다시 만들고 있어요.';
   try {
-    editor ||= await import('./editor.mjs?v=1487471282');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     // 설계사가 고른 보험사는 그대로 둔다. AI를 다시 부르지 않고, 이미 받은 '전체 담보 분류'로 이 기기에서 다시 만든다.
     const insurer = designs.get(0)?.state?.insurer || undefined;
     const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
@@ -684,7 +697,7 @@ function renderBrief() {
   $('brief-issues').replaceChildren(...issuesOf(result,built).map(text => make('li',text)));
   // 담보별 만기·받는 횟수 표기(이름 옆 작은 표시): 그 담보의 줄에서 확인한 것만 쓴다. 확인하지 못한 것은 표시를 넣지 않을 뿐이라 '확인 필요'에는 올리지 않는다.
   const attrs = check.attrs || 0, attrsPass = check.attrs_pass || 0;
-  $('brief-check').textContent = 'AI가 고른 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
+  $('brief-check').textContent = 'AI가 읽어 낸 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
     + (check.total > check.pass ? ' 확인하지 못한 ' + (check.total - check.pass) + '개는 쓰지 않았어요.' : '')
     + (attrs ? ' 담보별 만기·받는 횟수 표기는 ' + attrs + '개 중 ' + attrsPass + '개를 확인했' + (attrs > attrsPass ? '고, 나머지 ' + (attrs - attrsPass) + '개는 표시하지 않았어요.' : '어요.') : '');
   renderMacMail(job);
@@ -778,11 +791,17 @@ $('insurer-apply').onclick = async () => {
   if (!design || !doc || editing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=1487471282');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
     setDesign(0,next); $('review').checked = false; feedback();
+    // 전체 보장 목록 장의 머리에도 보험사가 들어간다
+    for (const sheet of lists) {
+      const old = designs.get(sheet.number), again = old?.state ? await editor.redrawList({...old.state, insurer:name}) : null;
+      if (doc !== owner) return;
+      if (again) setDesign(sheet.number,again);
+    }
     drawLibrary();
     $('cards').querySelector('[data-page="0"] [data-action="edit"]')?.focus({preventScroll:true});
   } catch { if (doc === owner) feedback('표지를 다시 그리지 못했어요. 표지 수정에서 입력해 주세요.'); }
@@ -804,7 +823,7 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=1487471282');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
@@ -836,19 +855,20 @@ function makeCard(p) {
   const el = make('article',undefined,'plan-card'); el.dataset.page = p.number;
   const check = make('label',undefined,'card-check');
   const input = make('input'); input.type = 'checkbox';
-  input.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 선택');
+  input.setAttribute('aria-label',sheetName(p) + ' 선택');
   input.disabled = p.excluded; check.append(input); el.append(check);
-  const sheet = button('','view'); sheet.className = 'sheet'; sheet.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 크게 보기');
+  const sheet = button('','view'); sheet.className = 'sheet'; sheet.setAttribute('aria-label',sheetName(p) + ' 크게 보기');
   const img = make('img'); img.alt = ''; img.loading = autoView || p.number <= 4 ? 'eager' : 'lazy'; img.src = design?.thumbUrl || p.thumbUrl;
   sheet.append(img); el.append(sheet);
   const info = make('div',undefined,'card-info'), tags = make('div',undefined,'tags');
-  tags.append(make('span', p.number ? p.number + '쪽' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
-  if (ai && autoView && p.number && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : 'AI 선택','rec'));
+  tags.append(make('span', p.number > 0 ? p.number + '쪽' : p.number ? '목록' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
+  if (ai && autoView && p.number > 0 && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : 'AI 선택','rec'));
   else if (p.recommended) tags.append(make('span','추천','rec'));
   info.append(tags,make('strong',design?.title || p.title),make('p',p.reason)); el.append(info);
   if (design && compareOn()) compareCard(el,p,design,sheet,img);
   const actions = make('div',undefined,'card-actions');
   if (p.excluded) actions.append(button('이 쪽 되살리기','restore'));
+  else if (p.number < 0) { /* 전체 보장 목록 장: 담보 목록에서 그대로 그린 장이라 손으로 고치지 않는다(빼려면 선택을 푼다) */ }
   else {
     actions.append(button(p.number ? (design ? '표시 수정' : '표시·메모 추가') : '표지 수정','edit'));
     if (design) {const clear = button(p.number ? '원문으로' : '표지 삭제','clear'); clear.classList.add('restore-original'); actions.append(clear);}
@@ -861,8 +881,13 @@ function coverSources() {
   const fromAi = ai?.built?.sources?.filter(n => doc.pages[n - 1]) || [];
   return fromAi.length ? fromAi : selected().filter(p => p.number).map(p => p.number);
 }
+function listSourcePages() {
+  const fromAi = ai?.built?.listSources?.filter(n => doc.pages[n - 1]) || [];
+  return fromAi.length ? fromAi : coverSources();
+}
+const sourcesOf = n => n > 0 ? [n] : n ? listSourcePages() : coverSources();
 function compareCard(el, p, design, sheet, img) {
-  const sources = p.number ? [p.number] : coverSources();
+  const sources = sourcesOf(p.number);
   if (!sources.length) return;
   el.classList.add('compare');
   img.src = design.url; img.loading = 'lazy';     // 비교하려면 큰 이미지가 필요하다
@@ -873,7 +898,7 @@ function compareCard(el, p, design, sheet, img) {
   const show = () => {
     const n = sources[at];
     original.src = doc.pages[n - 1].url; source.dataset.source = n;
-    label.textContent = '원문 ' + n + '쪽' + (p.number ? ' · 표시 없는 원본' : ' · 표지의 숫자를 가져온 쪽');
+    label.textContent = '원문 ' + n + '쪽' + (p.number > 0 ? ' · 표시 없는 원본' : p.number ? ' · 목록의 담보가 적힌 쪽' : ' · 표지의 숫자를 가져온 쪽');
     source.setAttribute('aria-label','원문 ' + n + '쪽 크게 보기');
   };
   caption.append(label);
@@ -901,10 +926,11 @@ function drawLibrary() {
   $('recommended').textContent = '추천 ' + rec + '장만 선택'; $('recommended').disabled = !rec;
   $('library').classList.toggle('auto-view',autoView);
   $('library-title').textContent = autoView ? '완성된 요약 ' + selected().length + '장' : '쪽별 이미지';
+  const keyCount = selected().filter(p => p.number > 0).length, listCount = selected().filter(p => p.number < 0).length;
   $('fix-all').textContent = autoView ? '모든 쪽 보며 고치기' : '완성본만 보기';
   $('fix-all').hidden = !autoView && !designs.size;
   $('summary').textContent = autoView
-    ? '원문 ' + doc.pages.length + '쪽에서 표지와 핵심 ' + selected().filter(p=>p.number).length + '쪽을 골라 형광펜과 메모를 넣었어요.'
+    ? '원문 ' + doc.pages.length + '쪽에서 표지' + (listCount ? '·전체 보장 목록' : '') + '과 핵심 ' + keyCount + '쪽을 만들고 형광펜과 메모를 넣었어요.'
     : '원문 ' + doc.pages.length + '쪽 · 추천 ' + rec + '장 · 제외 ' + excluded + '쪽';
   if (!autoView && autoNote) $('summary').append(' · ' + autoNote);
   else if (!doc.text.trim()) $('summary').append(' · 글자층이 없어 전달할 쪽을 직접 선택해 주세요.');
@@ -955,9 +981,10 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=1487471282');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     if (!owner || doc !== owner || !active) return;
     let result;
+    if (p?.number < 0) return;      // 전체 보장 목록 장은 손으로 고치지 않는다
     if (p?.number) {
       result = await editor.editPage(p,doc.text,designs.get(p.number)?.state);
     } else {
@@ -989,7 +1016,7 @@ $('cards').onclick = e => {
   const p = pages().find(item=>item.number === n);
   if (action === 'source') {
     // 원문 쪽 크게 보기(형광펜 없는 원본). 표지는 숫자를 가져온 쪽들을 넘겨 볼 수 있다.
-    const list = (n ? [n] : coverSources()).map(number => doc.pages[number - 1]).filter(Boolean);
+    const list = sourcesOf(n).map(number => doc.pages[number - 1]).filter(Boolean);
     return openView(list,doc.pages[Number(e.target.closest('[data-source]')?.dataset.source) - 1],{raw:true});
   }
   if (action === 'view') return openView(autoView ? selected() : pages(),p);
@@ -1016,7 +1043,7 @@ $('zoom').onclick = () => setZoom($('zoom').getAttribute('aria-pressed') !== 'tr
 function viewPage() {
   // viewRaw: 나란히 보기에서 연 원문 쪽(꾸미기 전 원본 그대로)
   const p = viewList[viewIndex], out = viewRaw ? p : output(p), decorated = !viewRaw && isDecorated(p);
-  const title = viewRaw ? '원문 ' + p.number + '쪽' : (p.number ? p.number + '쪽 · ' : '') + out.title;
+  const title = viewRaw ? '원문 ' + p.number + '쪽' : (p.number > 0 ? p.number + '쪽 · ' : '') + out.title;
   $('view-title').textContent = title; $('view-image').alt = title; $('view-image').src = out.url;
   $('view-pos').textContent = (viewIndex+1) + ' / ' + viewList.length;
   $('prev').disabled = !viewIndex; $('next').disabled = viewIndex === viewList.length - 1;
