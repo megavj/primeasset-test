@@ -56,7 +56,8 @@ export async function storeZip(entries, signal) {
 
 export function jpgName(page, order) {
   const pageLabel = page.number + '쪽';
-  const label = !page.number ? '요약표지' : page.title.endsWith(pageLabel) ? page.title : page.title + '_' + pageLabel;
+  // 쪽 번호: 0 = 요약 표지, 음수 = 우리가 그린 전체 보장 목록 장(원문 쪽이 아니다), 양수 = 원문 쪽
+  const label = !page.number ? '요약표지' : page.number < 0 ? page.title : page.title.endsWith(pageLabel) ? page.title : page.title + '_' + pageLabel;
   const clean = label.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, '_').slice(0,64);
   return String(order).padStart(2,'0') + '_' + clean + '.jpg';
 }

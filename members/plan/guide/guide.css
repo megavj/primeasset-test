@@ -118,6 +118,8 @@
 .guide-note p, .result-reading h3 + p { margin-top: 5px; }
 .result-pair { display: grid; gap: 18px 26px; align-items: center; margin-top: 20px; }
 .result-pair .guide-figure { width: min(100%, 392px); margin: 0 auto; }
+.types-pair { display: grid; gap: 4px 26px; align-items: start; }
+.types-pair .guide-figure { width: min(100%, 392px); }
 .result-reading p + h3 { margin-top: 18px; }
 .mail-figure { max-width: 576px; }
 
@@ -151,6 +153,7 @@
   .guide-section { padding: 36px 0; }
   .guide-rows > div { grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; }
   .result-pair { grid-template-columns: minmax(0, .92fr) minmax(0, 1fr); }
+  .types-pair { grid-template-columns: repeat(2, minmax(0, 392px)); }
 }
 @media (min-width: 900px) {
   .plan-guide .guide-wrap { padding-top: 16px; }

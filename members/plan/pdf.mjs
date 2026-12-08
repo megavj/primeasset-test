@@ -309,7 +309,10 @@ export async function convertPdf(file, {onReady, onProgress, onPassword, onPage,
     cMapUrl:new URL('cmaps/',assets).href, cMapPacked:true,
     standardFontDataUrl:new URL('standard_fonts/',assets).href,
     iccUrl:new URL('iccs/',assets).href, wasmUrl:new URL('wasm/',assets).href,
-    isEvalSupported:false, enableXfa:false, verbosity:VerbosityLevel.ERRORS
+    isEvalSupported:false, enableXfa:false, verbosity:VerbosityLevel.ERRORS,
+    // 쪽 그림이 실행할 때마다 똑같이 나오게 한다. 켜 두면 표의 가는 선(그림 마스크)을 작업 스레드가 따로 그려 보내는데, 도착 순서에 따라
+    // 같은 PDF의 같은 쪽이 화소 몇 개씩 다르게 그려졌다(하나손보 설계서: 화면 이미지와 메일 첨부가 바이트까지 같지 않았음). 끄면 모든 쪽이 늘 같게 그려진다.
+    isOffscreenCanvasSupported:false
   });
   const pages = [];
   let cancelLoad;

@@ -1,9 +1,9 @@
-import {storeZip, jpgName} from './zip.mjs?v=89b96392b1';
+import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
-import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf,
-  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=3a5c0918cd';
-import {hasPurpose, purposeChoices, keyItems, keyCats, catLabel, CATS} from './purpose.mjs?v=075a75f5b0';
+import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
+  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=a51b1e9742';
+import {hasPurpose, purposeChoices, keyItems, secList, view} from './purpose.mjs?v=07b925dc8f';
 
 const $ = id => document.getElementById(id);
 const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
@@ -14,6 +14,8 @@ const make = (tag, text, cls) => {
   return el;
 };
 let pdf, editor, doc, original, cover, saving, jobs;
+// lists: 우리가 그린 '전체 보장 목록' 장(표지 다음 장). 원문 쪽이 아니어서 쪽 번호를 음수(-1, -2)로 둔다(0 = 요약 표지, 양수 = 원문 쪽).
+let lists = [];
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
 // run: 지금 열고 있는 설계서(이 기기의 쪽 이미지 변환 + Mac의 AI 작업). 끝나면 null.
 let run = null;
@@ -39,7 +41,9 @@ function rememberPick(id, name) {
   remember.set(PICKS, JSON.stringify(all));
 }
 const choices = new Set(), designs = new Map();
-const pages = () => doc ? (cover ? [cover,...doc.pages] : doc.pages) : [];
+const pages = () => doc ? [...(cover ? [cover] : []), ...lists, ...doc.pages] : [];
+// 카드·보기 창에 쓰는 이름: 원문 쪽은 'N쪽', 표지는 '요약 표지', 목록 장은 제목 그대로
+const sheetName = p => p.number > 0 ? p.number + '쪽' : p.number ? p.title : '요약 표지';
 const selected = () => pages().filter(p => choices.has(p.number));
 const output = p => designs.get(p.number) || p;
 const isDecorated = p => designs.has(p.number);
@@ -85,11 +89,12 @@ function discardDocument() {
   for (const design of designs.values()) releaseDesign(design);
   designs.clear(); choices.clear();
   pdf?.releasePdf(doc);
-  doc = original = cover = ai = null;
+  doc = original = cover = ai = null; lists = [];
   autoView = false; autoNote = ''; mailWatch++;
   viewList = []; $('view-image').removeAttribute('src'); $('view-image').alt = '';
-  for (const id of ['cards','file-name','page-count','summary','view-title','count','brief-facts','brief-items','brief-cautions','brief-issues','brief-cats','purpose-select']) $(id).replaceChildren();
-  $('ai-note').hidden = $('brief').hidden = $('todo').hidden = $('purpose-bar').hidden = true; $('ai-note').textContent = '';
+  for (const id of ['cards','file-name','page-count','summary','view-title','count','brief-facts','brief-items','brief-cautions','brief-issues','brief-cats','purpose-select','missing-list','missing-notes']) $(id).replaceChildren();
+  $('ai-note').hidden = $('brief').hidden = $('todo').hidden = $('purpose-bar').hidden = $('missing-box').hidden = true; $('ai-note').textContent = '';
+  $('missing-box').open = false;
   $('review').checked = $('single-review').checked = false;
   $('file').value = '';
 }
@@ -163,6 +168,8 @@ function syncPanels() {
   // 확인할 것이 없으면 '확인 필요' 상자는 통째로 숨긴다(보험사를 고른 뒤 빈 상자가 남지 않게).
   $('brief').hidden = $('library').hidden || !ai || !autoView;
   $('purpose-bar').hidden = $('brief').hidden || !hasPurpose(ai.result);
+  // 설계사 화면 전용 점검(이 설계에 없는 대표 보장). 고객에게 보내는 이미지·ZIP·메일에는 들어가지 않는다.
+  $('missing-box').hidden = $('purpose-bar').hidden || !ai.result.missing_common;
   $('compare-toggle').hidden = $('library').hidden || !autoView || !wideScreen.matches;
   $('todo').hidden = $('brief').hidden || ($('insurer-pick').hidden && !$('brief-issues').children.length);
   $('ai-note').hidden = $('library').hidden || !$('ai-note').textContent;
@@ -217,7 +224,7 @@ function resetWaiting(current) {
   $('facts').replaceChildren(); factList($('facts'),{}, {waiting:true});
   $('feed').replaceChildren(); $('roles').replaceChildren(); $('items').replaceChildren();
   $('roles-box').hidden = $('items-box').hidden = true; $('feed-wait').hidden = false;
-  $('tally').hidden = $('live-purpose').hidden = true; $('tally').textContent = $('live-purpose-name').textContent = '';
+  $('tally').hidden = $('live-purpose').hidden = true; $('tally').textContent = $('live-purpose-name').textContent = $('live-kind').textContent = '';
   $('wait-note').hidden = true; $('wait-note').textContent = '';
   $('go-local').hidden = $('later').hidden = true;
   $('cancel').textContent = '취소';
@@ -281,7 +288,12 @@ function renderWaiting(current) {
   $('tally').hidden = !tally;
   if ($('tally').textContent !== tally) $('tally').textContent = tally;
   $('live-purpose').hidden = !purposeNow;
+  // 지금 처리기는 목적을 프로그램 규칙으로 정한다(예전 처리기의 작업은 AI가 판단했다).
+  const purposeLabel = job.quick?.purpose?.by === 'rule' ? '자동으로 본 목적' : 'AI가 본 목적';
+  if ($('live-purpose').firstElementChild.textContent !== purposeLabel) $('live-purpose').firstElementChild.textContent = purposeLabel;
   if ($('live-purpose-name').textContent !== purposeNow) $('live-purpose-name').textContent = purposeNow;
+  const kindNow = liveKindOf(job) ? '보종 ' + liveKindOf(job) : '';
+  if ($('live-kind').textContent !== kindNow) $('live-kind').textContent = kindNow;
   const roles = rolesOf(job), items = itemsOf(job);
   for (const role of roles.slice($('roles').children.length)) {
     const li = make('li'); li.append(make('b',role.p + '쪽'),make('span',role.r || '기타'));
@@ -400,7 +412,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
   const stopped = () => new DOMException('멈췄습니다.','AbortError');
   let result = null;
   try {
-    pdf ||= await import('./pdf.mjs?v=6040f09257');
+    pdf ||= await import('./pdf.mjs?v=393348fe82');
     controller.signal.throwIfAborted();
     result = await pdf.convertPdf(file, {
       signal:controller.signal,
@@ -550,6 +562,9 @@ function adoptBuilt(built, previous = null) {
     if (old) { releaseDesign(old); designs.delete(p.number); }
     if (page) { page.reason = page.plainReason ?? page.reason; page.byPurpose = false; }
   }
+  for (const sheet of lists) { const old = designs.get(sheet.number); if (old) { releaseDesign(old); designs.delete(sheet.number); } }
+  lists = (built.lists || []).map((sheet,i) => ({number:-(i + 1), title:sheet.title, reason:'표지에 다 싣지 못한 담보까지 모두 적은 목록(고객에게 함께 보내요)'}));
+  (built.lists || []).forEach((sheet,i) => setDesign(-(i + 1),sheet));
   for (const p of built.pages) {
     setDesign(p.number,p.design);
     const page = doc.pages[p.number - 1];
@@ -565,12 +580,13 @@ function adoptBuilt(built, previous = null) {
   }
   choices.clear();
   if (built.cover) choices.add(0);
+  for (const sheet of lists) choices.add(sheet.number);
   for (const p of built.pages) choices.add(p.number);
 }
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=16097d5148');
+  editor ||= await import('./editor.mjs?v=41559e578c');
   // 설계사가 전에 고른 목적이 있으면 그 목적으로 만든다(DB의 저장 칸 → 이 기기의 기억 순).
   const picked = hasPurpose(result) ? (await jobs?.readPurpose(job.id)) || localPicks()[job.id]?.[0] || null : null;
   signal?.throwIfAborted();
@@ -586,18 +602,24 @@ function renderPurpose() {
   if (!ai || !hasPurpose(ai.result)) return;
   const judged = ai.result.purpose;
   // AI가 적은 목적을 알아보지 못했으면 처리기가 보험료가 많이 들어간 분류로 정한다(그때는 그렇게 적는다).
-  $('purpose-title').firstElementChild.textContent = judged.ai ? 'AI가 본 목적' : '보험료가 몰린 분류로 본 목적';
+  // 지금 처리기는 목적을 프로그램 규칙(보종과 보험료가 몰린 칸)으로 정한다. AI가 목적을 판단하던 예전 결과는 그대로 'AI가 본 목적'이라고 적는다.
+  const byRule = judged.by === 'rule';
+  $('purpose-title').firstElementChild.textContent = byRule ? '자동으로 본 목적' : judged.ai ? 'AI가 본 목적' : '보험료가 몰린 분류로 본 목적';
   $('purpose-ai').textContent = judged.name;
   $('purpose-reason').textContent = judged.reason || '';
   $('purpose-reason').hidden = !judged.reason;
+  // 보종: 표지의 칸 순서와 쉬운 한 줄, 설계사 전용 점검 목록이 이 보종의 기준을 따른다.
+  const kind = ai.result.kind;
+  $('purpose-kind').hidden = !kind?.name;
+  $('purpose-kind').textContent = kind?.name ? '보종 ' + kind.name + (kind.reason ? ' — ' + kind.reason : '') : '';
   $('purpose-select').replaceChildren(...purposeChoices(ai.result).map(choice => {
-    const option = new Option(choice.name + (choice.name === judged.name ? ' (AI 판단)' : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
+    const option = new Option(choice.name + (choice.name === judged.name ? (byRule ? ' (자동 판단)' : ' (AI 판단)') : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
     option.disabled = !choice.available;
     return option;
   }));
   $('purpose-select').value = ai.purpose;
   $('purpose-select').disabled = false;
-  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 표지·핵심 쪽·형광펜을 바로 다시 만들어요. AI를 다시 부르지 않아요.'
+  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 표지·전체 보장 목록·핵심 쪽을 바로 다시 만들어요. AI를 다시 부르지 않아요.'
     : '지금 요약은 ‘' + ai.purpose + '’ 기준으로 다시 만든 것이에요.';
 }
 $('purpose-select').onchange = async () => {
@@ -608,7 +630,7 @@ $('purpose-select').onchange = async () => {
   $('purpose-select').disabled = true;
   $('purpose-note').textContent = '‘' + name + '’ 기준으로 표지와 핵심 쪽을 다시 만들고 있어요.';
   try {
-    editor ||= await import('./editor.mjs?v=16097d5148');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     // 설계사가 고른 보험사는 그대로 둔다. AI를 다시 부르지 않고, 이미 받은 '전체 담보 분류'로 이 기기에서 다시 만든다.
     const insurer = designs.get(0)?.state?.insurer || undefined;
     const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
@@ -636,11 +658,15 @@ function renderBrief() {
   const insurer = designs.get(0)?.state?.insurer || coverInfo.insurer || '';
   $('brief-sub').textContent = 'Claude Opus가 ' + result.pages + '쪽을 읽고 고른 값을 원문과 대조했어요.';
   $('brief-facts').replaceChildren();
-  factList($('brief-facts'),{insurer, product:coverInfo.product || '', premium:premium ? [premium.label,premium.display].join(' ') : '',
+  const steps = coverInfo.premium_steps || [];
+  factList($('brief-facts'),{insurer, product:coverInfo.product || '',
+    premium:steps.length >= 2 ? steps.map(s => s.label + ' ' + s.display).join(' → ') : premium ? [premium.label,premium.display].join(' ') : '',
     pay:[coverInfo.pay_cycle,coverInfo.pay_period].filter(Boolean).join(' · '), maturity:coverInfo.maturity || '', hint:coverInfo.insurer_hint});
   const extra = [...(coverInfo.premium_extra || []).map(x => x.label + ' ' + x.display), premium?.note, coverInfo.term_note,
     result.refund ? [result.refund.when,'해약환급금',result.refund.display].filter(Boolean).join(' ') + (result.refund.unit_note ? ' · ' + result.refund.unit_note : '') : ''].filter(Boolean);
   for (const text of extra) { const row = make('div',undefined,'fact wide'); row.append(make('dt','참고'),make('dd',text)); $('brief-facts').append(row); }
+  // 고객이 알아둘 조건(면책·감액·자기부담·갱신 등): 근거 원문이 확인된 것만
+  for (const fact of result.facts || []) { const row = make('div',undefined,'fact wide'); row.append(make('dt','조건'),make('dd',fact.text + ' (' + fact.page + '쪽)')); $('brief-facts').append(row); }
   // 보험사: 원문에서 확인되지 않으면 설계사가 고른다(추측해서 넣지 않는다).
   $('insurer-pick').hidden = Boolean(insurer);
   if (!insurer && !$('insurer-select').options.length) {
@@ -654,7 +680,7 @@ function renderBrief() {
   }
   const planned = hasPurpose(result);
   // 핵심 담보: 목적 판단이 있으면 지금 적용한 목적의 핵심 담보(설계사가 목적을 바꾸면 함께 바뀐다)
-  const core = planned ? keyItems(result,ai.purpose,8).map(c => ({name:c.short || c.name, display:c.display + (c.renewal ? ' · 갱신' : ''), why:c.name}))
+  const core = planned ? keyItems(result,ai.purpose,8).map(c => ({name:c.short, display:c.display + (c.renewal ? ' · 갱신' : ''), why:c.name}))
     : result.key_items || [];
   $('brief-items-title').textContent = planned ? '핵심 담보 · ' + ai.purpose : '핵심 담보';
   $('brief-items').replaceChildren(...core.map(item => {
@@ -664,41 +690,73 @@ function renderBrief() {
   }));
   $('brief-items-box').hidden = !core.length;
   renderCats(planned ? result : null);
+  renderMissing(planned ? result : null);
   renderPurpose();
   $('brief-cautions').replaceChildren(...(result.cautions || []).map(text => make('li',text)));
   $('brief-cautions-box').hidden = !result.cautions?.length;
   $('brief-issues').replaceChildren(...issuesOf(result,built).map(text => make('li',text)));
-  $('brief-check').textContent = 'AI가 고른 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
-    + (check.total > check.pass ? ' 확인하지 못한 ' + (check.total - check.pass) + '개는 쓰지 않았어요.' : '');
+  // 담보별 만기·받는 횟수 표기(이름 옆 작은 표시): 그 담보의 줄에서 확인한 것만 쓴다. 확인하지 못한 것은 표시를 넣지 않을 뿐이라 '확인 필요'에는 올리지 않는다.
+  const attrs = check.attrs || 0, attrsPass = check.attrs_pass || 0;
+  $('brief-check').textContent = 'AI가 읽어 낸 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
+    + (check.total > check.pass ? ' 확인하지 못한 ' + (check.total - check.pass) + '개는 쓰지 않았어요.' : '')
+    + (attrs ? ' 담보별 만기·받는 횟수 표기는 ' + attrs + '개 중 ' + attrsPass + '개를 확인했' + (attrs > attrsPass ? '고, 나머지 ' + (attrs - attrsPass) + '개는 표시하지 않았어요.' : '어요.') : '');
   renderMacMail(job);
 }
-// 전체 담보 분류: AI가 원문에서 빠짐없이 옮겨 적고 처리기가 대조한 목록. 분류를 누르면 그 분류의 담보가 펼쳐진다.
+// 전체 담보 분류: AI가 원문에서 빠짐없이 옮겨 적고 처리기가 대조한 목록을 보종 기준의 칸별로. 칸을 누르면 그 칸의 담보가 펼쳐진다.
 function renderCats(result) {
   $('brief-cats-box').hidden = !result;
   if (!result) return;
-  const count = result.coverage_count || {}, all = result.coverages, key = keyCats(result,ai.purpose);
-  const weight = new Map((result.purpose.weights || []).map(([cat,w]) => [cat,w]));
-  $('brief-count').textContent = (count.source && count.source !== count.kept ? '원문 담보 ' + count.source + '개 가운데 ' + count.kept + '개를 정리했어요.'
-    : '담보 ' + all.length + '개를 원문에서 옮겨 분류했어요.')
+  const count = result.coverage_count || {}, shown = view(result), all = shown.coverages, services = shown.services;
+  const kept = all.length + services.length;
+  $('brief-count').textContent = (count.source && count.source !== kept ? '원문 담보 ' + count.source + '개 가운데 ' + kept + '개를 정리했어요.'
+    : '담보 ' + all.length + '개' + (services.length ? '와 서비스 특약 ' + services.length + '개' : '') + '를 원문에서 옮겨 분류했어요.')
     + (count.sum === 'match' ? ' 담보 보험료를 모두 더한 값이 원문 합계(' + count.sum_display + ')와 같아요.' : '');
-  $('brief-cats').replaceChildren(...CATS.filter(cat => all.some(c => c.cat === cat)).map(cat => {
-    const list = all.filter(c => c.cat === cat), box = make('details',undefined,'cat');
-    const head = make('summary'), name = make('span',undefined,'cat-name');
-    name.append(make('b',catLabel(cat)),make('span',list.length + '개'));
-    if (key.includes(cat)) name.append(make('i','핵심'));
-    // 보험료가 이 분류에 얼마나 몰렸는지는 막대 길이로만 보여 준다(계산한 숫자는 적지 않는다).
+  const boxes = secList(result,ai.purpose).map(group => {
+    const box = make('details',undefined,'cat'), head = make('summary'), name = make('span',undefined,'cat-name');
+    name.append(make('b',group.label),make('span',group.list.length + '개'));
+    if (group.core) name.append(make('i','핵심'));
+    // 보험료가 이 칸에 얼마나 몰렸는지는 막대 길이로만 보여 준다(계산한 숫자는 적지 않는다).
     const bar = make('span',undefined,'cat-bar'), fill = make('span');
-    fill.style.width = Math.round((weight.get(cat) || 0) * 100) + '%'; bar.append(fill); bar.setAttribute('aria-hidden','true');
+    fill.style.width = Math.round(group.share * 100) + '%'; bar.append(fill); bar.setAttribute('aria-hidden','true');
     head.append(name,bar);
     const rows = make('ul',undefined,'cat-rows');
-    for (const c of list) {
-      const li = make('li');
-      li.append(make('span',c.name + (c.renewal ? ' (갱신)' : '')),make('b',c.display),make('span',c.premium_display || ''),make('span',c.page + '쪽'));
+    for (const c of group.list) {
+      const li = make('li'), title = make('span',c.name + (c.renewal ? ' (갱신)' : ''));
+      // 이름 옆 작은 표시: 보장이 끝나는 시점, 받는 횟수 조건, 두 번째 피보험자
+      for (const tag of [c.end_note, c.pay_rule, ...(c.tags || []), c.other ? '다른 피보험자' + (c.who ? ' ' + c.who : '') : ''].filter(Boolean)) title.append(' ',make('em',tag));
+      li.append(title,make('b',c.display),make('span',c.premium_display || ''),make('span',c.page + '쪽'));
       rows.append(li);
     }
     box.append(head,rows);
     return box;
+  });
+  if (services.length) {
+    // 금액 없는 서비스 특약: 담보 개수에는 따로 센다(빠진 담보로 치지 않는다).
+    const box = make('details',undefined,'cat'), head = make('summary'), name = make('span',undefined,'cat-name'), rows = make('ul',undefined,'cat-rows');
+    name.append(make('b','서비스 특약'),make('span',services.length + '개'));
+    head.append(name,make('span'));
+    for (const s of services) { const li = make('li'); li.append(make('span',s.name),make('b','금액 없음'),make('span',''),make('span',s.page + '쪽')); rows.append(li); }
+    box.append(head,rows); boxes.push(box);
+  }
+  $('brief-cats').replaceChildren(...boxes);
+}
+// 설계사 화면 전용: 이 설계에 없는 대표 보장(보종별 점검 목록에서 원문 담보 목록에 없는 것). 고객용 이미지·ZIP·메일에는 넣지 않는다.
+function renderMissing(result) {
+  const missing = result?.missing_common;
+  if (!missing) return;
+  const items = missing.items || [], notes = missing.notes || [];
+  $('missing-title').textContent = !items.length && notes.length ? '설계사 점검' : '이 설계에 없는 대표 보장';
+  $('missing-count').textContent = items.length ? items.length + '개' : notes.length ? notes.length + '가지' : '없음';
+  $('missing-note').textContent = items.length ? '‘' + missing.kind + '’ 설계에서 흔히 함께 넣는 보장 ' + missing.checked + '가지 가운데, 이 설계서의 담보 목록에서 찾지 못한 것이에요. 필요한 보장인지 고객과 상의해 보세요.'
+    : notes.length ? '' : '‘' + missing.kind + '’ 설계에서 흔히 함께 넣는 보장 ' + missing.checked + '가지가 모두 들어 있어요.';
+  $('missing-note').hidden = !$('missing-note').textContent;
+  $('missing-list').replaceChildren(...items.map(item => {
+    const li = make('li'), name = make('b',item.name);
+    if (item.hint) name.append(make('em',item.hint));
+    li.append(name,make('span',item.basis || ''));
+    return li;
   }));
+  $('missing-notes').replaceChildren(...notes.map(text => make('li',text)));
 }
 const MAIL_TEXT = {rendering:'가입 메일로 보낼 이미지를 Mac이 만들고 있어요.', sending:'가입 메일로 보내는 중이에요.',
   sent:'가입 메일로 이미지를 보냈어요. 도착까지 몇 분 걸릴 수 있어요.', sent_text:'가입 메일로 요약 글을 보냈어요(이미지는 이 화면에서 받아 주세요).',
@@ -733,11 +791,17 @@ $('insurer-apply').onclick = async () => {
   if (!design || !doc || editing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=16097d5148');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
     setDesign(0,next); $('review').checked = false; feedback();
+    // 전체 보장 목록 장의 머리에도 보험사가 들어간다
+    for (const sheet of lists) {
+      const old = designs.get(sheet.number), again = old?.state ? await editor.redrawList({...old.state, insurer:name}) : null;
+      if (doc !== owner) return;
+      if (again) setDesign(sheet.number,again);
+    }
     drawLibrary();
     $('cards').querySelector('[data-page="0"] [data-action="edit"]')?.focus({preventScroll:true});
   } catch { if (doc === owner) feedback('표지를 다시 그리지 못했어요. 표지 수정에서 입력해 주세요.'); }
@@ -759,7 +823,7 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=16097d5148');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
@@ -791,19 +855,20 @@ function makeCard(p) {
   const el = make('article',undefined,'plan-card'); el.dataset.page = p.number;
   const check = make('label',undefined,'card-check');
   const input = make('input'); input.type = 'checkbox';
-  input.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 선택');
+  input.setAttribute('aria-label',sheetName(p) + ' 선택');
   input.disabled = p.excluded; check.append(input); el.append(check);
-  const sheet = button('','view'); sheet.className = 'sheet'; sheet.setAttribute('aria-label',(p.number ? p.number + '쪽' : '요약 표지') + ' 크게 보기');
+  const sheet = button('','view'); sheet.className = 'sheet'; sheet.setAttribute('aria-label',sheetName(p) + ' 크게 보기');
   const img = make('img'); img.alt = ''; img.loading = autoView || p.number <= 4 ? 'eager' : 'lazy'; img.src = design?.thumbUrl || p.thumbUrl;
   sheet.append(img); el.append(sheet);
   const info = make('div',undefined,'card-info'), tags = make('div',undefined,'tags');
-  tags.append(make('span', p.number ? p.number + '쪽' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
-  if (ai && autoView && p.number && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : 'AI 선택','rec'));
+  tags.append(make('span', p.number > 0 ? p.number + '쪽' : p.number ? '목록' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
+  if (ai && autoView && p.number > 0 && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : 'AI 선택','rec'));
   else if (p.recommended) tags.append(make('span','추천','rec'));
   info.append(tags,make('strong',design?.title || p.title),make('p',p.reason)); el.append(info);
   if (design && compareOn()) compareCard(el,p,design,sheet,img);
   const actions = make('div',undefined,'card-actions');
   if (p.excluded) actions.append(button('이 쪽 되살리기','restore'));
+  else if (p.number < 0) { /* 전체 보장 목록 장: 담보 목록에서 그대로 그린 장이라 손으로 고치지 않는다(빼려면 선택을 푼다) */ }
   else {
     actions.append(button(p.number ? (design ? '표시 수정' : '표시·메모 추가') : '표지 수정','edit'));
     if (design) {const clear = button(p.number ? '원문으로' : '표지 삭제','clear'); clear.classList.add('restore-original'); actions.append(clear);}
@@ -816,8 +881,13 @@ function coverSources() {
   const fromAi = ai?.built?.sources?.filter(n => doc.pages[n - 1]) || [];
   return fromAi.length ? fromAi : selected().filter(p => p.number).map(p => p.number);
 }
+function listSourcePages() {
+  const fromAi = ai?.built?.listSources?.filter(n => doc.pages[n - 1]) || [];
+  return fromAi.length ? fromAi : coverSources();
+}
+const sourcesOf = n => n > 0 ? [n] : n ? listSourcePages() : coverSources();
 function compareCard(el, p, design, sheet, img) {
-  const sources = p.number ? [p.number] : coverSources();
+  const sources = sourcesOf(p.number);
   if (!sources.length) return;
   el.classList.add('compare');
   img.src = design.url; img.loading = 'lazy';     // 비교하려면 큰 이미지가 필요하다
@@ -828,7 +898,7 @@ function compareCard(el, p, design, sheet, img) {
   const show = () => {
     const n = sources[at];
     original.src = doc.pages[n - 1].url; source.dataset.source = n;
-    label.textContent = '원문 ' + n + '쪽' + (p.number ? ' · 표시 없는 원본' : ' · 표지의 숫자를 가져온 쪽');
+    label.textContent = '원문 ' + n + '쪽' + (p.number > 0 ? ' · 표시 없는 원본' : p.number ? ' · 목록의 담보가 적힌 쪽' : ' · 표지의 숫자를 가져온 쪽');
     source.setAttribute('aria-label','원문 ' + n + '쪽 크게 보기');
   };
   caption.append(label);
@@ -856,10 +926,11 @@ function drawLibrary() {
   $('recommended').textContent = '추천 ' + rec + '장만 선택'; $('recommended').disabled = !rec;
   $('library').classList.toggle('auto-view',autoView);
   $('library-title').textContent = autoView ? '완성된 요약 ' + selected().length + '장' : '쪽별 이미지';
+  const keyCount = selected().filter(p => p.number > 0).length, listCount = selected().filter(p => p.number < 0).length;
   $('fix-all').textContent = autoView ? '모든 쪽 보며 고치기' : '완성본만 보기';
   $('fix-all').hidden = !autoView && !designs.size;
   $('summary').textContent = autoView
-    ? '원문 ' + doc.pages.length + '쪽에서 표지와 핵심 ' + selected().filter(p=>p.number).length + '쪽을 골라 형광펜과 메모를 넣었어요.'
+    ? '원문 ' + doc.pages.length + '쪽에서 표지' + (listCount ? '·전체 보장 목록' : '') + '과 핵심 ' + keyCount + '쪽을 만들고 형광펜과 메모를 넣었어요.'
     : '원문 ' + doc.pages.length + '쪽 · 추천 ' + rec + '장 · 제외 ' + excluded + '쪽';
   if (!autoView && autoNote) $('summary').append(' · ' + autoNote);
   else if (!doc.text.trim()) $('summary').append(' · 글자층이 없어 전달할 쪽을 직접 선택해 주세요.');
@@ -910,9 +981,10 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=16097d5148');
+    editor ||= await import('./editor.mjs?v=41559e578c');
     if (!owner || doc !== owner || !active) return;
     let result;
+    if (p?.number < 0) return;      // 전체 보장 목록 장은 손으로 고치지 않는다
     if (p?.number) {
       result = await editor.editPage(p,doc.text,designs.get(p.number)?.state);
     } else {
@@ -944,7 +1016,7 @@ $('cards').onclick = e => {
   const p = pages().find(item=>item.number === n);
   if (action === 'source') {
     // 원문 쪽 크게 보기(형광펜 없는 원본). 표지는 숫자를 가져온 쪽들을 넘겨 볼 수 있다.
-    const list = (n ? [n] : coverSources()).map(number => doc.pages[number - 1]).filter(Boolean);
+    const list = sourcesOf(n).map(number => doc.pages[number - 1]).filter(Boolean);
     return openView(list,doc.pages[Number(e.target.closest('[data-source]')?.dataset.source) - 1],{raw:true});
   }
   if (action === 'view') return openView(autoView ? selected() : pages(),p);
@@ -971,7 +1043,7 @@ $('zoom').onclick = () => setZoom($('zoom').getAttribute('aria-pressed') !== 'tr
 function viewPage() {
   // viewRaw: 나란히 보기에서 연 원문 쪽(꾸미기 전 원본 그대로)
   const p = viewList[viewIndex], out = viewRaw ? p : output(p), decorated = !viewRaw && isDecorated(p);
-  const title = viewRaw ? '원문 ' + p.number + '쪽' : (p.number ? p.number + '쪽 · ' : '') + out.title;
+  const title = viewRaw ? '원문 ' + p.number + '쪽' : (p.number > 0 ? p.number + '쪽 · ' : '') + out.title;
   $('view-title').textContent = title; $('view-image').alt = title; $('view-image').src = out.url;
   $('view-pos').textContent = (viewIndex+1) + ' / ' + viewList.length;
   $('prev').disabled = !viewIndex; $('next').disabled = viewIndex === viewList.length - 1;

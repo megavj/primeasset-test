@@ -1,6 +1,6 @@
-import { COLORS, WIDTH, HEIGHT, clamp, drawCover, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=49775c7881';
-import { verifyNumbers } from './pdf.mjs?v=6040f09257';
-import { coverState, coverMost, groupsToText, textToGroups } from './purpose.mjs?v=075a75f5b0';
+import { COLORS, WIDTH, HEIGHT, clamp, coverScale, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=d4dfaaf35e';
+import { verifyNumbers } from './pdf.mjs?v=393348fe82';
+import { coverState, coverMost, coverLeast, groupsToText, textToGroups, stepsToText, textToSteps } from './purpose.mjs?v=07b925dc8f';
 
 const TYPES = {
   highlight:'형광펜', circle:'동그라미', underline:'밑줄', bracket:'괄호', note:'포스트잇 메모', line:'연결선'
@@ -368,15 +368,20 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
   input(group,'premium',state.premiumLabel||'월 납입보험료','금액과 단위');input(group,'payment','납입기간','원문에 적힌 납입기간');
   input(group,'maturity','만기','원문에 적힌 만기');
   if(purposeCover) {
-    // 핵심 보장·함께 넣은 보장은 글로 고친다: '[분류]' 줄 아래에 '이름 | 금액 | 갱신'을 한 줄씩.
+    // 핵심 보장·함께 넣은 보장은 글로 고친다: '[칸]' 줄 아래에 '~ 쉬운 한 줄'과 '이름 | 금액 | 갱신 | 작은 표시'를 한 줄씩.
     const area=(parent,name,value,rows,apply,hint)=>{
       const node=el('textarea');node.rows=rows;node.value=value;node.setAttribute('aria-label',name);
       node.addEventListener('input',()=>{apply(node.value);refresh();});
       parent.append(field(name,node));if(hint) parent.append(el('p','pe-hint',hint));return node;
     };
+    if(state.steps?.length) {
+      const stepBox=section(ui.controls,'보험료 단계');
+      area(stepBox,'보험료 단계',stepsToText(state.steps),Math.max(2,state.steps.length),value=>{state.steps=textToSteps(value);},
+        '보험료가 바뀌는 순서대로 ‘이름 | 금액’을 한 줄씩 적어요. 바뀌는 이유가 원문에 있으면 ‘| 이유’를 덧붙여요(원문 글자 그대로). 두 줄보다 적으면 위의 보험료 하나만 보여 줘요.');
+    }
     const core=section(ui.controls,'핵심 보장');
-    area(core,'핵심 보장',groupsToText(state.groups),Math.min(9,Math.max(4,groupsToText(state.groups).split('\n').length)),
-      value=>{state.groups=textToGroups(value);},'[분류] 줄 아래에 ‘이름 | 금액’을 한 줄씩 적어요. 갱신형은 끝에 ‘| 갱신’을 붙여요.');
+    area(core,'핵심 보장',groupsToText(state.groups),Math.min(12,Math.max(4,groupsToText(state.groups).split('\n').length)),
+      value=>{state.groups=textToGroups(value);},'[칸] 줄 아래에 ‘이름 | 금액’을 한 줄씩 적어요. ‘~’로 시작하는 줄은 그 칸의 쉬운 한 줄, 금액 뒤의 ‘| 갱신’·‘| 6세까지’는 이름 옆 작은 표시예요.');
     if(state.refund) {
       const refund=section(ui.controls,'환급률 줄');
       const part=(key,name)=>{
@@ -387,12 +392,23 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
       area(refund,'아래에 덧붙일 줄',(state.refund.subs||[]).join('\n'),3,value=>{state.refund.subs=value.split('\n').map(t=>t.trim()).filter(Boolean);},
         '환급률은 반드시 기준(이율) 이름표와 함께 보여 주세요.');
     }
+    if(state.facts?.length||state.early) {
+      const factBox=section(ui.controls,'알아둘 조건');
+      if(state.early) area(factBox,'일찍 끝나는 보장',state.early,2,value=>{state.early=value.replace(/\s*\n\s*/g,' ').trim();},
+        '상품 만기보다 일찍 끝나는 담보를 모은 줄이에요. 두 줄 안에 들어가게 적어요.');
+      area(factBox,'알아둘 조건',(state.facts||[]).join('\n'),Math.max(2,(state.facts||[]).length),value=>{state.facts=value.split('\n').map(t=>t.trim()).filter(Boolean);},
+        '원문에 적힌 조건만 한 줄씩 적어요. 지급을 약속하는 말은 쓰지 않아요.');
+    }
     const extra=section(ui.controls,'함께 넣은 보장');
-    area(extra,'함께 넣은 보장',groupsToText(state.extras),Math.min(7,Math.max(3,groupsToText(state.extras).split('\n').length)),
+    area(extra,'함께 넣은 보장',groupsToText(state.extras),Math.min(8,Math.max(3,groupsToText(state.extras).split('\n').length)),
       value=>{state.extras=textToGroups(value);});
     const others=el('input');others.type='number';others.min='0';others.max='300';others.value=String(state.others||0);
     others.addEventListener('input',()=>{state.others=Math.max(0,Math.floor(Number(others.value)||0));refresh();});
     extra.append(field('기타 특약 수',others));
+    // ‘외 N개’ 옆에 적는, 전체 보장 목록 장을 가리키는 말. 목록 장을 함께 보내지 않을 때는 비워요.
+    const note=el('input');note.type='text';note.value=state.listNote||'';note.maxLength=20;note.placeholder='예: 전체 목록 2장';
+    note.addEventListener('input',()=>{state.listNote=note.value.trim();refresh();});
+    extra.append(field('목록 안내',note));
   }
   const toc=section(ui.controls,'꼭 볼 쪽 목차');
   const count=el('p','pe-hint');toc.append(count);
@@ -425,10 +441,13 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
       box.checked=state.toc.some(p=>p.number===n);box.disabled=!box.checked&&state.toc.length>=4;
       entries.get(n).disabled=!box.checked;
     }
-    const extraText=purposeCover ? [state.purpose,groupsToText(state.groups),groupsToText(state.extras).replace(/외\s*\d+\s*개/g,''),
+    // 사다리('1종 20만 · 2종 50만')의 금액은 원문의 '20만원'과 견줄 수 있게 '원'을 붙여 확인한다(표지에는 붙이지 않는다).
+    const won=text=>String(text||'').replace(/(\d[\d,.]*(?:억|천만|백만|십만|만|천|백)+)(?!\s*원)(?=\s*(?:[·~|]|$))/gm,'$1원');
+    const extraText=purposeCover ? [state.purpose,won(groupsToText(state.groups)),won(groupsToText(state.extras)).replace(/외\s*\d+\s*개/g,''),
+      (state.steps||[]).map(step=>step.amount).join('\n'),(state.facts||[]).join('\n'),state.early||'',
       state.refund ? [state.refund.line,state.refund.rate,state.refund.basis,...(state.refund.subs||[])].join('\n') : ''] : [];
     numberMessage([state.title,state.insurer,state.product,state.premiumLabel,state.premium,state.payment,state.maturity,state.comment,
-      ...(purposeCover ? [] : state.toc.map(p=>p.title)),...extraText].join('\n').replace(/외\s*\d+\s*개/g,''),documentText,numbers);
+      ...(purposeCover ? [] : state.toc.map(p=>p.title)),...extraText].join('\n').replace(/외\s*\d+\s*개/g,'').replace(/전체 목록 [\d·]+장/g,''),documentText,numbers);
   }
   listenSave(ui,async()=>{
     if(!state.title.trim()||state.toc.some(p=>!p.title.trim())){ui.message.textContent='표지 제목과 선택한 쪽의 목차 제목을 입력해 주세요.';return;}
@@ -531,6 +550,13 @@ function stackNotes(state,layout,items,nextId) {
     const center=item.mark?item.mark.y+item.mark.h/2:Infinity;
     return {...item,h,center,want:center-h/2};
   }).sort((a,b)=>a.center-b.center);   // by the row itself: notes of different heights must not swap places (the guides would cross)
+  // 메모를 다 쌓은 높이가 여백보다 크면 겹친다. 조금 모자라면(2할까지) 높이를 고르게 줄이고(글자는 상자에 맞춰 작아진다), 더 모자라면 메모 수를 줄여 다시 짜게 한다.
+  const gaps=gap*Math.max(0,rows.length-1), tall=rows.reduce((n,r)=>n+r.h,0);
+  if(tall+gaps>margin.h) {
+    const fit=(margin.h-gaps)/tall;
+    if(fit<.8) return false;
+    for(const r of rows) { r.h=Math.floor(r.h*fit); r.want=r.center-r.h/2; }
+  }
   let y=margin.y;
   for(const r of rows) { r.y=Math.max(y,clamp(Number.isFinite(r.want)?r.want:y,margin.y,margin.y+margin.h-r.h)); y=r.y+r.h+gap; }
   let limit=margin.y+margin.h;
@@ -541,6 +567,7 @@ function stackNotes(state,layout,items,nextId) {
     if(!r.mark) note.anchorArea={x:source.x+source.w-Math.min(24,source.w/2),y:clamp(note.y+note.h/2,source.y,source.y+source.h),w:0,h:0};
     state.objects.push(note);
   }
+  return true;
 }
 // One composer for both sources of marks: the rule-based picks and the AI's verified highlights.
 // Each mark is {x,y,w,h (page fractions), memo, color}; a mark without a box becomes a standalone note.
@@ -563,7 +590,7 @@ async function composePage(page,title,marks) {
       return keep?{mark,memo:m.memo,color}:null;
     }).filter(Boolean);
     if(layout.wide) for(const item of items) state.objects.push(placeNote(state,layout,{anchor:item.mark,text:item.memo,color:item.color,id:id++}));
-    else stackNotes(state,layout,items,()=>id++);
+    else if(!stackNotes(state,layout,items,()=>id++)) continue;      // 메모가 여백에 다 들어가지 않는다 → 메모 하나를 덜어 다시(형광펜은 남는다)
     const out=await offscreen(ctx=>drawPage(ctx,page,src,state,null));
     if(out) return {...out,state:copy(state),title,auto:true,marks:marks.length-(noted-n)};
   }
@@ -585,35 +612,72 @@ export async function redrawCover(state) {
   const out=await offscreen(ctx=>drawCover(ctx,state));
   return out?{...out,state:copy(state),title:state.title,auto:true}:null;
 }
-// model: the purpose-first cover content (purpose.mjs coverModel). The cover then leads with the purpose and its key coverage;
-// when the page is too full the content is reduced step by step (fewer coverages per group, fewer side notes).
-export async function autoCover(prefills={}, picks=[], {model=null}={}) {
+// model: the purpose-first cover content (purpose.mjs coverModel). The cover leads with the purpose and the sections of the product type.
+// Fit to one page. Every section shows at least two coverages (one large figure alone reads as the amount of the whole section),
+// and the 'ending early' line and the pinned side notes (waiver, second insured) always stay. When the page is too full, the less
+// important things give way first; then the rows get denser and the heading lower; only then are the last sections folded into
+// one-line side notes. Whatever room is left goes to a third row, section by section from the first.
+// listNote: the words that point at the full list sheet ('전체 목록 2장'), written next to every '외 N개'.
+const GROW_SCALE=.87, AIM_SCALE=.84;   // 줄을 더 넣는 것은 글자가 GROW_SCALE보다 작아지지 않을 때만. 처음 맞출 때는 AIM_SCALE이 되도록 덜 중요한 것부터 뺀다.
+export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}={}) {
   const base={title:'나의 보장 메모',insurer:prefills.insurer||'',product:prefills.product||'',premium:prefills.premium||'',
-    premiumLabel:prefills.premiumLabel||'',payment:prefills.payment||'',maturity:prefills.maturity||'',comment:'',
+    premiumLabel:prefills.premiumLabel||'',stepsLabel:prefills.stepsLabel||'',payment:prefills.payment||'',maturity:prefills.maturity||'',comment:'',
     toc:picks.slice(0,4).map(p=>({number:p.number,title:fullTitle(p)}))};
   if(model) {
-    await loadArtworkFonts(JSON.stringify([base,model.headline,model.groups.map(g=>[g.label,g.items.map(c=>[c.short,c.display])]),
-      model.extras.map(g=>[g.label,g.items.map(c=>[c.short,c.display])]),model.refund&&[model.refund.line,model.refund.rate,model.refund.basis,model.refund.subs]]));
-    // Fit to one page: every key group first gets one row and as many side notes as fit; then, group by group from the
-    // first, one more row at a time while the page still holds (up to coverMost rows a group). Too long a product name is cut last.
+    const noted={...base,listNote};
+    const everything=folded=>coverState(model,noted,{rows:99,folded,extras:99,facts:9});
+    await loadArtworkFonts(JSON.stringify([everything(0),everything(model.sections.length)]));
     const probe=document.createElement('canvas');probe.width=WIDTH;probe.height=HEIGHT;
     try {
-      const pc=probe.getContext('2d'), most=coverMost(model);
+      const pc=probe.getContext('2d'), pinned=model.extras.filter(g=>g.pin).length, count=model.sections.length;
       const products=[...new Set([base.product,base.product.length>44?base.product.slice(0,43)+'…':base.product,''])];
       for(const product of products) {
-        const fits=(perGroup,extras)=>drawCover(pc,coverState(model,{...base,product},{perGroup,extras,subs:extras?3:1}));
-        let rows=model.groups.map(()=>1), extras=Math.min(3,model.extras.length);
-        while(extras>0&&!fits(rows,extras)) extras--;
-        if(!fits(rows,extras)) continue;
+        const make=caps=>({...coverState(model,{...noted,product},caps),plain:caps.plain});
+        const scale=caps=>coverScale(pc,make(caps));
+        // 칸이 다섯 이상이면 '핵심 보장' 제목 없이 칸 이름표만 쓴다(그만큼 글자를 키운다).
+        const caps={rows:model.sections.map((_,i)=>coverLeast(model,i)),folded:0,extras:Math.min(4,model.extras.length),facts:Math.min(2,model.facts.length),
+          early:99,plain:count>=5,dense:false,tight:false,toc:true};
+        // 1) 칸마다 두 줄(담보가 하나뿐인 칸은 한 줄)은 넣는다. 글자가 작아지면 덜 중요한 것부터 뺀다: 함께 넣은 보장(두 줄까지, 납입면제·부모 담보 줄은 남김)
+        //    → '핵심 보장' 제목 → 알아둘 조건 셋째 줄.
+        while(scale(caps)<AIM_SCALE) {
+          const keep=pinned+caps.folded;
+          if(caps.extras>Math.max(keep,2)) caps.extras--;
+          else if(!caps.plain) caps.plain=true;
+          else if(caps.facts>2) caps.facts--;
+          else break;
+        }
+        //    그래도 한 장에 들어가지 않으면: 줄을 촘촘하게 → 머리를 낮게 → '함께 펼쳐 볼 쪽' 줄 → 알아둘 조건 둘째 줄 → 함께 넣은 보장
+        //    → 알아둘 조건(일찍 끝나는 보장 줄은 남김) → 뒤 칸부터 '함께 넣은 보장'의 한 줄로 접는다.
+        while(!scale(caps)) {
+          const keep=pinned+caps.folded;
+          if(!caps.dense) caps.dense=true;
+          else if(!caps.tight) caps.tight=true;
+          else if(caps.toc) caps.toc=false;
+          else if(caps.facts>1) caps.facts--;
+          else if(caps.extras>keep) caps.extras--;
+          else if(caps.facts>0) caps.facts--;
+          else if(caps.folded<count-1) {caps.folded++;caps.extras=pinned+caps.folded;}
+          else break;
+        }
+        if(!scale(caps)) continue;
+        const grow=change=>{const next={...caps,...change};if(scale(next)<(next.dense?.9:GROW_SCALE)) return false;Object.assign(caps,next);return true;};
+        // 머리만 낮추면 되는 경우에는 줄을 촘촘하게 하지 않는다(줄이 큰 쪽이 읽기 좋다)
+        if(caps.dense) grow({dense:false});
+        if(caps.tight) grow({tight:false});
+        if(!caps.toc) grow({toc:true});
+        // 2) 자리가 남으면 앞 칸부터 한 줄씩 더 넣는다(칸마다 셋까지, 칸이 적으면 더).
         for(let grown=true;grown;) {
           grown=false;
-          for(let i=0;i<rows.length;i++) {
-            if(rows[i]>=Math.min(most,model.groups[i].items.length)) continue;
-            const next=rows.map((n,k)=>k===i?n+1:n);
-            if(fits(next,extras)) {rows=next;grown=true;}
-          }
+          for(let i=0;i<count-caps.folded;i++) if(caps.rows[i]<coverMost(model,i)&&grow({rows:caps.rows.map((n,k)=>k===i?n+1:n)})) grown=true;
         }
-        const state=coverState(model,{...base,product},{perGroup:rows,extras,subs:extras?3:1});
+        while(caps.facts<Math.min(3,model.facts.length)&&grow({facts:caps.facts+1}));
+        while(caps.extras<Math.min(6,model.extras.length+caps.folded)&&grow({extras:caps.extras+1}));
+        // 3) '일찍 끝나는 보장' 줄이 두 줄을 넘거나 이름이 잘리면 그 줄의 조각 수를 줄여 다시 맞춘다(끝에 '등'이 붙는다).
+        let state=null;
+        for(let early=Math.min(caps.early,(model.early||[]).length);;early--) {
+          state=make({...caps,early,subs:caps.extras?3:1});
+          if(drawCover(pc,state)||early<=1) break;
+        }
         const out=await offscreen(ctx=>drawCover(ctx,state));
         if(out) return {...out,state:copy(state),title:state.title,auto:true};
       }
@@ -627,4 +691,29 @@ export async function autoCover(prefills={}, picks=[], {model=null}={}) {
     if(out) return {...out,state:copy(state),title:state.title,auto:true};
   }
   return null;
+}
+
+// ── Full list of coverages (the sheet after the cover) ─────────────────────
+// model: purpose.mjs listModel. One sheet when it fits at a readable size, otherwise two (see artwork.mjs listLayout).
+// Returns [] when the list cannot be drawn; the cover then carries no pointer to it.
+export async function autoList(model, {insurer='', product=''}={}) {
+  if(!model||!model.sections?.length) return [];
+  await loadArtworkFonts(JSON.stringify(model)+insurer+product);
+  const probe=document.createElement('canvas');probe.width=WIDTH;probe.height=HEIGHT;
+  let states;
+  try { states=listLayout(probe.getContext('2d'),model,{title:'전체 보장 목록',insurer,product}); }
+  finally {probe.width=1;probe.height=1;}
+  const made=[];
+  for(const state of states) {
+    const out=await offscreen(ctx=>drawList(ctx,state));
+    if(!out) return [];
+    made.push({...out,state:copy(state),title:state.pages>1?'전체 보장 목록 '+state.page:'전체 보장 목록',auto:true});
+  }
+  return made;
+}
+// Redraw a list sheet from its saved state (the planner chose the insurer on the result screen).
+export async function redrawList(state) {
+  await loadArtworkFonts(JSON.stringify(state));
+  const out=await offscreen(ctx=>drawList(ctx,state));
+  return out?{...out,state:copy(state),title:state.pages>1?'전체 보장 목록 '+state.page:'전체 보장 목록',auto:true}:null;
 }

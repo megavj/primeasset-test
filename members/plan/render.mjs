@@ -1,9 +1,9 @@
 // Mac 처리기의 메일 첨부용. worker/render.cjs가 headless Chrome에서 이 모듈을 불러,
 // 설계사 화면과 같은 코드(pdf.mjs → ai.mjs buildSummary → editor·artwork)로 요약 이미지를 만든다.
 // 설계사가 결과 화면에서 목적을 바꿨으면 처리기가 그 이름을 result.purpose.pick 에 실어 준다(buildSummary가 그 목적을 먼저 따른다).
-import {convertPdf, releasePdf} from './pdf.mjs?v=6040f09257';
-import * as editor from './editor.mjs?v=16097d5148';
-import {buildSummary, summaryFiles} from './ai.mjs?v=3a5c0918cd';
+import {convertPdf, releasePdf} from './pdf.mjs?v=393348fe82';
+import * as editor from './editor.mjs?v=41559e578c';
+import {buildSummary, summaryFiles} from './ai.mjs?v=a51b1e9742';
 
 export async function renderJob({bytes, name, password, result}) {
   const file = new File([bytes], name || '설계서.pdf', {type:'application/pdf'});
