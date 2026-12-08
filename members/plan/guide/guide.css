@@ -13,6 +13,7 @@
   line-height: 1.7;
 }
 .guide-wrap :where(h1, h2, h3, p, dl, dd, figure, ol) { margin: 0; }
+.guide-wrap img { max-width: 100%; }
 .guide-wrap a { color: var(--forest); }
 .plan-guide .guide-wrap :is(a, summary, [tabindex]):focus-visible {
   outline: 3px solid #286b50;
@@ -26,7 +27,7 @@
 
 .guide-intro {
   display: grid;
-  grid-template: "title sample" auto "desc desc" auto "action action" auto / minmax(0, 1fr) 94px;
+  grid-template: "title sample" auto "desc desc" auto "timing timing" auto "action action" auto / minmax(0, 1fr) 94px;
   align-items: center;
   gap: 16px;
   padding: 24px 20px 18px;
@@ -38,6 +39,7 @@
 .intro-copy h1 { grid-area: title; font-size: clamp(33px, 4.2vw, 54px); font-weight: 710; letter-spacing: -.055em; line-height: 1.15; }
 .intro-copy h1 span { display: block; }
 .intro-copy p { grid-area: desc; max-width: 36em; color: #edf2eb; font-size: 16px; line-height: 1.65; }
+.intro-copy .intro-timing { grid-area: timing; }
 .guide-wrap .guide-start {
   display: inline-flex;
   justify-content: center;
@@ -95,6 +97,8 @@
   letter-spacing: -.045em;
 }
 .guide-section h3 { font-size: 18px; font-weight: 650; line-height: 1.45; letter-spacing: -.025em; }
+.guide-section h3 + p { margin-top: 8px; }
+.guide-section .guide-subheading { margin-top: 28px; }
 .step-no { flex: none; color: var(--forest); font-size: .68em; font-weight: 570; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 .guide-section p, .guide-rows dd { color: var(--sub); }
 .guide-section p + p { margin-top: 10px; }
@@ -105,6 +109,7 @@
 .guide-rows > div { display: grid; gap: 3px 16px; padding: 13px 0; }
 .guide-rows > div + div { border-top: 1px solid var(--rule); }
 .guide-rows dt { color: var(--forest); font-size: 15px; font-weight: 700; }
+.kind-detail { color: var(--sub); font-size: 13px; font-weight: 500; }
 .guide-example { margin-top: 8px; }
 .guide-example summary { width: fit-content; padding: 10px 4px; color: var(--forest); cursor: pointer; font-size: 15px; font-weight: 620; }
 .guide-example summary:hover { text-decoration: underline; }
@@ -115,12 +120,14 @@
 .guide-figure figcaption a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 620; }
 .guide-note { margin-top: 12px; padding: 16px 20px; border-inline-start: 3px solid var(--forest); background: var(--pale); }
 .guide-note h3 { color: var(--forest); }
-.guide-note p, .result-reading h3 + p { margin-top: 5px; }
-.result-pair { display: grid; gap: 18px 26px; align-items: center; margin-top: 20px; }
-.result-pair .guide-figure { width: min(100%, 392px); margin: 0 auto; }
+.guide-note p { margin-top: 5px; }
+.result-sequence { display: grid; gap: 26px; margin-top: 22px; padding: 0; list-style: none; }
+.result-sequence > li { min-width: 0; }
+.result-sequence h3 span { color: var(--forest); }
+.result-sequence .guide-figure { width: min(100%, 360px); margin: 14px auto 0; }
+.example-more { display: flex; align-items: center; min-height: 44px; width: fit-content; font-size: 13px; }
 .types-pair { display: grid; gap: 4px 26px; align-items: start; }
 .types-pair .guide-figure { width: min(100%, 392px); }
-.result-reading p + h3 { margin-top: 18px; }
 .mail-figure { max-width: 576px; }
 
 .guide-faq details { background: #fff; border-bottom: 1px solid var(--rule); }
@@ -152,8 +159,11 @@
   .guide-index ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .guide-section { padding: 36px 0; }
   .guide-rows > div { grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; }
-  .result-pair { grid-template-columns: minmax(0, .92fr) minmax(0, 1fr); }
   .types-pair { grid-template-columns: repeat(2, minmax(0, 392px)); }
+}
+@media (min-width: 1100px) {
+  .result-sequence { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .result-sequence p { min-height: 5.1em; font-size: 15px; }
 }
 @media (min-width: 900px) {
   .plan-guide .guide-wrap { padding-top: 16px; }
