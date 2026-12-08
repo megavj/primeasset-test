@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./guide.css?v=931b6b969f">
+<link rel="stylesheet" href="./guide.css?v=cbdf560c04">
 </head>
 <body class="g-members intranet-light plan-guide">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -32,13 +32,13 @@
     <header class="guide-intro">
       <div class="intro-copy">
         <h1>설계안요약 <span>사용안내 (미완성 · 시험 중)</span></h1>
-        <p>설계서 PDF 한 부를 올리면 AI가 담보를 빠짐없이 읽어 내고, 정해진 기준에 따라 요약 표지·전체 보장 목록·핵심 쪽을 만들어요. <strong>요약본과 원본 설계안을 함께 고객에게 전달하세요.</strong> 훨씬 쉽게 이해해요.</p>
-        <p>AI 분석은 보통 1~2분, 담보가 많으면 5분쯤 걸려요. 30MB·60쪽 이하 PDF를 읽고, 최근 요약은 7일 동안 보관돼요.</p>
+        <p>설계서 PDF로 <strong>고객에게 보험 설계를 쉽게 설명할 자료</strong>를 만들어요. 요약 표지 → 전체 보장 목록 → 핵심 쪽 순서로 확인하고, 원본 설계안과 함께 전달하세요.</p>
+        <p class="intro-timing">보통 <strong>3분 안팎</strong>, 담보가 아주 많은 태아보험은 <strong>5~6분</strong> 걸려요. 30MB·60쪽 이하 PDF를 읽고, 최근 요약은 7일 동안 보관해요.</p>
         <a class="guide-start" href="/members/plan/">설계안요약 시작하기 <span aria-hidden="true">→</span></a>
       </div>
       <figure class="intro-sample">
-        <img src="/assets/img/plan-guide/purpose-cover.webp?v=96a3e36faa" width="600" height="750" alt="가상 단기납 종신 설계서로 만든 표지. 맨 위에 설계 목적, 아래에 월 보험료와 10년 시점 환급률, 핵심 보장이 크게 보여요.">
-        <figcaption>가상 설계서의 요약 표지</figcaption>
+        <img src="/assets/img/plan-guide/fix1-refund-cover.webp" width="1200" height="1500" alt="가상 종신 설계서의 새 요약 표지. 이율 기준별 환급률과 사망 보장, 전체 목록 안내를 보여 줘요.">
+        <figcaption>환급형 표지 · 가상 설계서</figcaption>
       </figure>
     </header>
 
@@ -49,7 +49,7 @@
           <li><a href="#upload"><span aria-hidden="true">01</span>PDF 올리기</a></li>
           <li><a href="#wait"><span aria-hidden="true">02</span>분석 기다리기</a></li>
           <li><a href="#result"><span aria-hidden="true">03</span>결과 확인하기</a></li>
-          <li><a href="#purpose"><span aria-hidden="true">04</span>목적 확인·바꾸기</a></li>
+          <li><a href="#purpose"><span aria-hidden="true">04</span>표지 읽기·목적 바꾸기</a></li>
           <li><a href="#edit"><span aria-hidden="true">05</span>표지·표시 수정</a></li>
           <li><a href="#save"><span aria-hidden="true">06</span>저장·메일 받기</a></li>
         </ol>
@@ -64,9 +64,6 @@
             <div><dt>암호가 있는 PDF</dt><dd><strong>PDF 암호 입력</strong> 창에서 파일 암호를 입력하고 <strong>열기</strong>를 누르세요. 암호가 틀리면 다시 입력할 수 있어요.</dd></div>
             <div><dt>AI 없이 작업하기</dt><dd>회사 Mac이 꺼져 있거나 직접 고르고 싶다면 파일을 열기 전에 <strong>AI 없이 직접 고르기</strong>를 누르세요. PDF를 AI에 올리지 않고 이 기기에서 쪽별 이미지를 준비해요.</dd></div>
           </dl>
-          <details class="guide-example"><summary>PDF 선택 버튼 위치 보기</summary>
-            <img src="/assets/img/plan-guide/upload-start.webp?v=2e5aa84458" width="358" height="342" alt="원본 설계서 올리기 영역 아래에 PDF 선택과 AI 없이 직접 고르기 버튼이 나란히 있어요." loading="lazy" decoding="async">
-          </details>
           <a class="section-back" href="#contents">사용 순서로 ↑</a>
         </section>
 
@@ -87,56 +84,92 @@
 
         <section aria-labelledby="result" class="guide-section">
           <h2 id="result" tabindex="-1"><span class="step-no" aria-hidden="true">03</span>결과 확인하기</h2>
-          <p><strong>요약 이미지 완성</strong> 화면에는 표지 1장, <strong>전체 보장 목록</strong> 1~2장, 핵심 쪽이 차례로 나와요. 전체 보장 목록은 표지에 다 싣지 못한 담보까지 칸별로 모두 적은 장이에요. 표지와 함께 고객에게 보내요. 핵심 쪽에서는 설계 목적의 핵심 담보가 모두 <strong>넓은 형광펜과 색깔펜 테두리</strong>로 표시돼요. 이미지를 누르면 크게 보고 내려받을 수 있어요.</p>
-          <div class="result-pair">
-            <figure class="guide-figure">
-              <img src="/assets/img/plan-guide/purpose-page.webp?v=37465307ee" width="600" height="750" alt="가입담보 표에서 핵심 담보 행마다 넓은 형광펜과 색깔펜 테두리가 칠해져 있고, 여백에 같은 색 메모가 있어요." loading="lazy" decoding="async">
-              <figcaption>핵심 담보 형광펜 예시(가상 설계서)</figcaption>
-            </figure>
-            <div class="result-reading">
-              <h3>핵심 쪽에서 볼 곳</h3>
-              <p>카드 아래에 적힌 <strong>그 쪽을 고른 까닭</strong>을 읽고, 형광펜과 같은 색의 여백 메모를 짝지어 보세요. 핵심 쪽은 설계 목적의 칸에 든 담보가 가장 많이 적힌 쪽부터 골라요.</p>
-              <h3>금액이 어느 담보에 붙었나요?</h3>
-              <p>AI는 고른 숫자가 해당 쪽 원문에 있는지 대조해요. 찾지 못한 값은 요약에서 빼고 <strong>확인 필요</strong>에 알려 줘요.</p>
-              <p>같은 금액이 여러 담보에 나올 수 있어요. 설계사가 형광펜이 놓인 행의 <strong>담보명·금액·표의 단위</strong>를 원문과 맞춰 보세요.</p>
-            </div>
-          </div>
-          <h3>PC에서 원문과 나란히 보기</h3>
-          <p>PC 화면에서는 <strong>원문과 나란히</strong>가 기본으로 켜져 왼쪽에 원문 쪽, 오른쪽에 요약 이미지가 나와요. 표지는 숫자를 가져온 원문 쪽을 화살표로 넘겨 볼 수 있어요. 한 장씩 보려면 옆의 보기 버튼을 누르세요. 휴대폰은 지금처럼 한 장씩 보여요.</p>
-          <figure class="guide-figure guide-wide">
-            <img src="/assets/img/plan-guide/pc-compare.webp?v=40c458b82c" width="1160" height="778" alt="왼쪽에 원문 2쪽 계약사항 표, 오른쪽에 같은 숫자로 만든 요약 표지가 나란히 있어요." loading="lazy" decoding="async">
-            <figcaption>PC의 원문과 나란히 보기(가상 설계서)</figcaption>
-          </figure>
+          <p><strong>요약 이미지 완성</strong>에 아래 순서로 나와요. 표지와 전체 목록을 읽고, 핵심 쪽에서 원문을 확인하세요. 예시 그림은 <strong>크게 보기</strong>로 열 수 있어요.</p>
+          <ol class="result-sequence" role="list">
+            <li>
+              <h3><span aria-hidden="true">1.</span> 요약 표지</h3>
+              <p>보험료와 주요 보장을 한눈에 보는 첫 장이에요. 보험 종류에 맞춰 칸을 나눠요.</p>
+              <figure class="guide-figure">
+                <img src="/assets/img/plan-guide/fix1-child-cover.webp" width="1200" height="1500" alt="태아·어린이 표지. 출생 전후 보험료와 칸마다 여러 담보, 일찍 끝나는 보장, 전체 목록 2·3장 안내가 있어요." loading="lazy" decoding="async">
+                <figcaption>태아·어린이 예시 <a href="/assets/img/plan-guide/fix1-child-cover.webp" aria-label="태아·어린이 요약 표지 크게 보기">크게 보기</a></figcaption>
+              </figure>
+            </li>
+            <li>
+              <h3><span aria-hidden="true">2.</span> 전체 보장 목록</h3>
+              <p>표지에 못 담은 보장까지 담보명·가입금액·조건을 적어요. 담보가 많으면 두 장이에요.</p>
+              <figure class="guide-figure">
+                <img src="/assets/img/plan-guide/fix1-child-list-1.webp" width="1200" height="1500" alt="같은 태아·어린이 설계의 전체 보장 목록 첫 장. 태아·선천이상, 어린이 특정질병, 3대 진단비와 수술비가 두 단으로 나와요." loading="lazy" decoding="async">
+                <figcaption>태아 목록 1/2 <a href="/assets/img/plan-guide/fix1-child-list-1.webp" aria-label="태아 전체 보장 목록 첫 장 크게 보기">크게 보기</a></figcaption>
+              </figure>
+              <a class="example-more" href="/assets/img/plan-guide/fix1-child-list-2.webp">이어지는 목록 2/2 보기 →</a>
+            </li>
+            <li>
+              <h3><span aria-hidden="true">3.</span> 핵심 쪽</h3>
+              <p>원문에서 주요 담보를 형광펜으로 짚어요. 같은 색의 여백 메모와 짝지어 읽으세요.</p>
+              <figure class="guide-figure">
+                <img src="/assets/img/plan-guide/fix1-care-page.webp" width="1200" height="1500" alt="가상 간병 설계서의 핵심 쪽. 간병 담보와 가입금액에 형광펜이 있고, 여백에 같은 색 설명 메모가 붙어 있어요." loading="lazy" decoding="async">
+                <figcaption>가상 간병 예시 <a href="/assets/img/plan-guide/fix1-care-page.webp" aria-label="가상 간병 설계의 핵심 쪽 크게 보기">크게 보기</a></figcaption>
+              </figure>
+            </li>
+          </ol>
+          <aside class="guide-note" aria-labelledby="review-title">
+            <h3 id="review-title">고객에게 보내기 전</h3>
+            <p><strong>담보명·금액·표의 단위</strong>를 원문과 맞춰 보세요. 숫자는 원문 그대로 쓰며, 대조하지 못한 값은 빼고 알려 줘요. 목록에도 제외한 담보가 있으면 안내가 붙어요.</p>
+            <p>요약은 설명 자료예요. <strong>보험금 지급 여부·금액을 정하지 않으며, 약관과 보험사 심사에 따라 결정돼요.</strong></p>
+          </aside>
+          <details class="guide-example"><summary>PC에서 원문과 나란히 보기</summary>
+            <p>PC에서는 <strong>원문과 나란히</strong>가 기본이에요. 왼쪽 원문과 오른쪽 요약을 비교하고, 화살표로 원문 쪽을 넘겨 보세요. 휴대폰에서는 한 장씩 열어 확인해요.</p>
+          </details>
           <a class="section-back" href="#contents">사용 순서로 ↑</a>
         </section>
 
         <section aria-labelledby="purpose" class="guide-section">
-          <h2 id="purpose" tabindex="-1"><span class="step-no" aria-hidden="true">04</span>목적 확인·바꾸기</h2>
-          <p>AI는 설계서의 담보·금액·조건을 빠짐없이 읽어 내는 일만 해요. 보종과 설계 목적, 담보를 담을 칸, 표지에 올릴 담보, 핵심 쪽은 <strong>정해진 기준</strong>으로 정해요. 그래서 다시 분석해도 칸과 순서가 흔들리지 않아요. 건강보험은 <strong>보험료가 어디에 몰렸는지</strong>로 목적을 정해요. 예: 3대진단 중심, 수술·입원 중심, 간병 중심, 종합 건강, 어린이·태아, 운전자, 화재, 환급형(단기납 종신·연금·저축), 실손.</p>
-          <dl class="guide-rows">
-            <div><dt>표지 구성</dt><dd>표지는 <strong>보종</strong>(태아·어린이, 건강, 운전자, 화재·재물, 간병, 환급형, 실손)에 맞는 칸 순서로 나뉘어요. 칸마다 <strong>쉬운 한 줄</strong>(정해 둔 문구)과 가입금액이 큰 순서로 담보 2~3개가 나와요. 3대 진단비 칸은 암·뇌·심장을 하나씩 보여 줘서, 한 금액이 칸 전체의 금액처럼 읽히지 않아요. 다 싣지 못한 담보는 <strong>외 N개 · 전체 목록 2장</strong>으로 안내해요. 기본계약·납입면제·부모 담보는 <strong>함께 넣은 보장</strong>으로 작게, 나머지는 <strong>기타 특약 N개</strong>로 묶여요.</dd></div>
-            <div><dt>전체 보장 목록</dt><dd>표지 다음 장이에요(담보가 많으면 두 장). 설계서의 담보를 하나도 빼지 않고 칸별로 <strong>담보명·가입금액(원문 그대로)·작은 표시</strong>(매회, 최초 1회, 6세까지, 갱신)와 함께 적어요. 부모 담보와 납입면제는 따로 묶고, 보장 금액이 없는 서비스 특약은 맨 끝에 개수만 적어요. 이름이 비슷한 담보에 붙는 ※는 함께 받는 보장인지 약관에서 확인하라는 뜻이에요. 원문 대조에 실패해 뺀 담보가 있으면 목록 끝에 ‘담보 N개는 금액을 원문에서 확인하지 못해 적지 않았어요’라고 알려요. 고객에게 보내는 이미지·ZIP·메일에 함께 들어가요.</dd></div>
-            <div><dt>알아둘 조건</dt><dd>상품 만기보다 먼저 끝나는 담보는 ‘6세까지’ 같은 작은 표시가 붙고, 표지의 <strong>알아둘 조건</strong>에 ‘일찍 끝나는 보장’ 한 줄로 모여요. 그 아래 조건은 ‘감액: ○○진단비 1년 미만 진단 시 가입금액의 50%’처럼 <strong>이름표 뒤에 원문 글자를 그대로</strong> 옮겨 적어요(AI가 지은 문장이 아니에요). 체증형처럼 금액이 바뀌는 방식이나 ‘6주 미만’ 같은 구분 조건도 원문에 적혀 있을 때만 담보 옆에 붙여요.</dd></div>
-            <div><dt>수술비 묶음</dt><dd>1종~5종처럼 종별로 나뉜 수술비는 <strong>1종 20만 · 2종 50만 · … · 매회</strong>처럼 한 줄로 묶어 보여 주고, 개수도 하나로 세요. ‘매회’, ‘같은 병 1회’, ‘최초 1회’는 원문에 적힌 받는 횟수 조건이에요.</dd></div>
-            <div><dt>보험료 단계</dt><dd>출생 전 → 출생 후 → 13회차부터처럼 보험료가 바뀌는 설계는 표지에 <strong>단계마다 금액</strong>이 나란히 나와요. 단계마다 원문과 대조한 값만 쓰고, 바뀌는 이유는 원문에 적혀 있을 때만 금액 아래에 작게 붙여요.</dd></div>
-            <div><dt>설계사 전용 점검</dt><dd>결과 화면의 <strong>이 설계에 없는 대표 보장</strong>은 그 보종에서 흔히 함께 넣는 보장 가운데 담보 목록에 없는 것을 알려 주는 접힘 상자예요. 설계사 화면에만 보이고, 고객에게 보내는 이미지·ZIP·메일에는 들어가지 않아요.</dd></div>
-            <div><dt>환급형</dt><dd>납입 완료 시점, 환급률이 처음 100%를 넘는 시점, 가장 높은 시점을 <strong>이율 기준 이름표</strong>와 함께 보여 줘요.</dd></div>
-            <div><dt>목적 바꾸기</dt><dd>결과 화면 위 <strong>자동으로 본 목적</strong>의 <strong>목적 바꾸기</strong>에서 고르세요. AI를 다시 부르지 않고 1초 안에 표지·전체 보장 목록·핵심 쪽·형광펜이 다시 만들어지고, 다음에 다시 열어도 고른 목적이 유지돼요. ‘해당 담보 없음’이 붙은 목적은 이 설계서에 그 담보가 없다는 뜻이에요.</dd></div>
+          <h2 id="purpose" tabindex="-1"><span class="step-no" aria-hidden="true">04</span>표지 읽기·목적 바꾸기</h2>
+          <h3>보험 종류마다 표지가 달라요</h3>
+          <p>보험 종류에 맞는 칸과 순서로 정리해요. 아래 항목은 <strong>설계서에 있는 보장과 확인된 조건</strong>만 나와요.</p>
+          <dl class="guide-rows kind-rows">
+            <div><dt>태아·어린이</dt><dd>태아·선천이상, 어린이 질병, 3대 진단비 등을 나누고 출생 전후 보험료를 보여 줘요.</dd></div>
+            <div><dt>건강(3대진단)</dt><dd>암·뇌·심장 진단비와 수술·입원·치료를 나누고, 뇌혈관·뇌졸중 같은 범위 이름을 남겨요.</dd></div>
+            <div><dt>운전자</dt><dd>교통사고처리지원금·변호사선임비용·벌금(대인·대물)·자동차부상치료비를 구분해요.</dd></div>
+            <div><dt>화재</dt><dd>건물·가재도구·배상책임·누수·임시거주비 등으로 나눠요.</dd></div>
+            <div><dt>간병</dt><dd>간병인 사용·지원, 요양병원을 구분하고 금액이 늘어나는 조건·갱신 주기를 보여 줘요.</dd></div>
+            <div><dt>환급형<br><span class="kind-detail">종신·연금·저축</span></dt><dd>납입기간과 주요 시점의 환급률을 이율 기준별로 보여 줘요.</dd></div>
+            <div><dt>실손</dt><dd>급여·비급여를 나누고 보상 기준·공제금액·갱신·재가입 조건을 보여 줘요.</dd></div>
           </dl>
-          <div class="types-pair">
-            <figure class="guide-figure">
-              <img src="/assets/img/plan-guide/types-cover.webp?v=19b377a784" width="600" height="750" alt="가상 태아·어린이 설계서의 표지. 보험료가 출생 전, 출생 후, 13회차부터 세 단계로 나오고, 태아·선천이상부터 상해까지 칸마다 쉬운 한 줄과 담보 두세 개가 있어요. 3대 진단비 칸에는 암, 뇌혈관, 허혈성심장이 각각의 금액과 함께 있고, 종수술비는 한 줄로 묶여 있어요." loading="lazy" decoding="async">
-              <figcaption>보종 기준으로 나뉜 표지 예시(가상 태아·어린이 설계서)</figcaption>
-            </figure>
-            <figure class="guide-figure">
-              <img src="/assets/img/plan-guide/list-page.webp?v=f40187c851" width="600" height="750" alt="같은 가상 설계서의 전체 보장 목록 장. 칸별로 담보명과 가입금액이 두 단으로 빠짐없이 적혀 있고, 매회, 최초 1회, 6세까지 같은 작은 표시가 붙어 있어요. 부모 담보와 납입면제는 따로 묶여 있어요." loading="lazy" decoding="async">
-              <figcaption>표지 다음에 붙는 전체 보장 목록 예시(같은 가상 설계서)</figcaption>
-            </figure>
-          </div>
-          <figure class="guide-figure guide-wide">
-            <img src="/assets/img/plan-guide/purpose-bar.webp?v=e41368ec2a" width="1160" height="150" alt="자동으로 본 목적: 환급형. 그 이유 한 줄과 오른쪽의 목적 바꾸기 선택 상자." loading="lazy" decoding="async">
-            <figcaption>결과 화면 위의 자동으로 본 목적과 목적 바꾸기</figcaption>
-          </figure>
+          <details class="guide-example"><summary>건강·운전자 표지 예시 보기</summary>
+            <div class="types-pair">
+              <figure class="guide-figure">
+                <img src="/assets/img/plan-guide/fix1-health-cover.webp" width="1200" height="1500" alt="건강보험 표지. 암·뇌·심장 진단비를 나누고 수술비 묶음, 보장 시작과 금액 변동 조건을 보여 줘요." loading="lazy" decoding="async">
+                <figcaption>건강(3대진단) <a href="/assets/img/plan-guide/fix1-health-cover.webp" aria-label="건강보험 요약 표지 크게 보기">크게 보기</a></figcaption>
+              </figure>
+              <figure class="guide-figure">
+                <img src="/assets/img/plan-guide/fix1-driver-cover.webp" width="1200" height="1500" alt="운전자보험 표지. 처리지원금의 42일 이상·6주 미만 조건, 벌금의 대인·대물 구분과 부상등급별 금액을 보여 줘요." loading="lazy" decoding="async">
+                <figcaption>운전자 <a href="/assets/img/plan-guide/fix1-driver-cover.webp" aria-label="운전자보험 요약 표지 크게 보기">크게 보기</a></figcaption>
+              </figure>
+            </div>
+          </details>
+
+          <h3 class="guide-subheading">표지의 작은 표시 읽기</h3>
+          <dl class="guide-rows">
+            <div><dt>칸마다 담보 2~3개</dt><dd>담보가 여러 개면 보통 가입금액이 큰 순으로 2~3개를 보여 줘요. 3대 진단비 칸은 암·뇌·심장을 하나씩 짚어요. <strong>각 금액은 그 담보의 가입금액</strong>이에요.</dd></div>
+            <div><dt>외 N개 · 전체 목록 N장</dt><dd>‘외 12개’는 표지에 더 싣지 못한 담보예요. ‘전체 목록 2·3장’은 <strong>결과의 두 번째·세 번째 장</strong>에서 보라는 뜻이에요.</dd></div>
+            <div><dt>수술비 묶음</dt><dd>1~5종 수술비는 <strong>‘1종 20만 · 2종 50만 · …’</strong>처럼 종별 금액을 한 줄로 묶어요. 표지의 담보 개수도 묶음 하나로 세요.</dd></div>
+            <div><dt>횟수 표시</dt><dd><strong>매회</strong>는 해당 수술 때마다, <strong>최초 1회</strong>는 처음 한 번, <strong>같은 병 1회</strong>는 동일 질병에 한 번이라는 원문의 횟수 조건이에요. 표시만으로 지급을 판단하지 마세요.</dd></div>
+            <div><dt>보험료 단계</dt><dd>출생 전 → 출생 후 → 13회차부터처럼 바뀌는 시점별 금액을 보여 줘요. 바뀌는 이유는 원문에 있을 때만 붙어요.</dd></div>
+            <div><dt>일찍 끝나는 보장</dt><dd>상품 만기보다 먼저 끝나는 담보에 ‘6세까지’, ‘1년’ 등을 붙이고 <strong>알아둘 조건</strong>에도 모아 보여 줘요.</dd></div>
+            <div><dt>알아둘 조건</dt><dd>보장 시작·감액·금액 변동 등의 조건을 원문에서 옮겨요. ‘6주 미만’ 같은 구분도 확인된 것만 붙여요. <strong>일부 조건과 횟수 표시는 분석할 때마다 조금 다를 수 있어요.</strong></dd></div>
+            <div><dt>부모 담보·납입면제</dt><dd><strong>함께 넣은 보장</strong>에 따로 표시해요. 부모 담보는 아이 보장과 구분하고, 납입면제는 해당 조건에서 보험료 납입을 면제하는 내용이니 원문 조건을 함께 보세요.</dd></div>
+          </dl>
+          <aside class="guide-note" aria-labelledby="advisor-title">
+            <h3 id="advisor-title">설계사 전용 점검</h3>
+            <p><strong>이 설계에 없는 대표 보장</strong>은 기준 목록 중 담보명에서 찾지 못한 항목을 알려 주는 접힘 상자예요. 원문을 확인하세요. 이 안내는 <strong>고객 이미지·ZIP·메일에는 들어가지 않아요.</strong></p>
+            <p><strong>확인 필요</strong>는 원문과 맞지 않거나 확인하지 못한 숫자 등을 알려 줘요. 그 값은 요약에 쓰지 않으니, 안내된 원문 쪽을 확인한 뒤 전달하세요.</p>
+          </aside>
+          <h3 class="guide-subheading">목적 확인·바꾸기</h3>
+          <p>보종·칸·순서와 핵심 쪽은 정해진 기준으로 정해요. 강조할 내용이 다르면 결과 위 <strong>자동으로 본 목적 → 목적 바꾸기</strong>에서 고르세요. AI 재분석 없이 표지·전체 목록·핵심 쪽을 다시 만들고, 선택은 저장돼요.</p>
+          <details class="guide-example"><summary>목적 바꾸기 위치 보기</summary>
+            <img src="/assets/img/plan-guide/purpose-bar.webp?v=e41368ec2a" width="1160" height="150" alt="자동으로 본 목적과 그 이유가 왼쪽에, 목적 바꾸기 선택 상자가 오른쪽에 있어요." loading="lazy" decoding="async">
+          </details>
           <a class="section-back" href="#contents">사용 순서로 ↑</a>
         </section>
 
@@ -177,24 +210,28 @@
 
         <section aria-labelledby="faq" class="guide-section guide-faq">
           <h2 id="faq" tabindex="-1">자주 묻는 질문</h2>
+          <details><summary>‘외 12개’는 어디서 보나요?</summary>
+            <p>표지 다음의 <strong>전체 보장 목록</strong>에서 확인하세요. ‘전체 목록 2장’은 결과의 두 번째 장, ‘2·3장’은 두 번째와 세 번째 장을 뜻해요. 이 목록도 고객에게 보내는 이미지·ZIP·메일에 포함돼요.</p>
+          </details>
+          <details><summary>왜 이 담보는 ‘확인 필요’로 나오나요?</summary>
+            <p>금액·단위가 원문과 맞지 않거나, 담보 수·수술비 종 구성이 다를 때 나와요. <strong>원문에서 확인하지 못한 숫자는 쓰지 않아요.</strong> 안내된 쪽의 담보명·금액·단위를 확인하고, 필요한 부분은 <strong>표지 수정</strong>이나 <strong>표시 수정</strong>에서 보완하세요.</p>
+            <p>목록 끝에 제외한 담보 안내가 있으면 원문과 함께 확인하세요. 금액 없는 서비스 특약은 개수로 따로 나와요. <strong>※는 이름이 비슷한 담보</strong>이며, 함께 받는지는 약관에서 확인하라는 뜻이에요.</p>
+          </details>
+          <details><summary>고객에게 보내는 그림에 ‘없는 보장’ 안내가 들어가나요?</summary>
+            <p>아니요. <strong>이 설계에 없는 대표 보장</strong> 상자는 설계사 화면에만 보이고, 고객 이미지·ZIP·메일에는 들어가지 않아요. 간병·실손에는 이 점검 목록이 없고, 환급형에는 이율 기준 등 확인할 점이 나와요.</p>
+          </details>
           <details><summary>자동으로 본 목적이 틀렸어요.</summary>
             <p>결과 화면 위 <strong>목적 바꾸기</strong>에서 맞는 목적을 고르세요. AI를 다시 부르지 않고 바로 표지·전체 보장 목록·핵심 쪽·형광펜이 다시 만들어지고, 고른 목적은 저장돼요.</p>
           </details>
-          <details><summary>‘담보 개수 확인 필요’가 떠요.</summary>
-            <p>원문에 적힌 담보 수와 AI가 정리한 담보 수가 다를 때 나와요. 원문 가입담보 표에서 빠진 담보가 없는지 확인하고, 필요하면 <strong>표시 수정</strong>이나 <strong>표지 수정</strong>으로 보완하세요. 원문에서 확인하지 못한 숫자는 요약에 넣지 않아요.</p>
-          </details>
           <details><summary>환급률이 두 가지 기준으로 나와요.</summary>
-            <p>설계서에는 보통 <strong>최저보증이율 기준</strong>(이율이 내려가도 보장되는 값)과 <strong>현재 공시이율 기준</strong>(지금 이율이 계속된다고 가정한 값) 표가 함께 있어요. 요약에는 어느 기준인지 이름표를 붙여 섞이지 않게 보여 줘요. 고객에게는 두 기준의 차이를 함께 설명해 주세요.</p>
+            <p>원문의 <strong>최저보증이율</strong>·<strong>공시이율</strong> 등 계산 기준을 이름표로 구분한 거예요. 납입 완료, 처음 100%를 넘는 시점, 표 안 최고 시점을 기준별로 보세요. <strong>공시이율 가정 값은 확정된 환급금이 아니에요.</strong></p>
           </details>
           <details><summary>분석이 오래 걸릴 때는 어떻게 하나요?</summary>
-            <p>접수 뒤 25초 넘게 대기 중이면 안내가 떠요. 조금 더 기다리거나 <strong>AI 없이 바로 만들기</strong>를 누르세요. 이 버튼을 누르면 진행 중인 AI 요청을 취소하고 이 기기에서 작업을 이어가요.</p>
-            <p>이미 전체 분석 중이라면 새 줄이 잠시 뜨지 않을 수 있어요. <strong>평소보다 조금 더 걸리고 있어요</strong>가 뜨면 그대로 기다리거나 <strong>닫고 나중에 보기</strong>로 나갔다가 최근 요약에서 다시 여세요.</p>
+            <p>보통 <strong>3분 안팎</strong>, 담보가 아주 많은 태아보험은 <strong>5~6분</strong> 걸려요. 분석 중 새 줄이 잠시 뜨지 않아도 기다려 주세요. <strong>닫고 나중에 보기</strong>가 보이면 나갔다가 최근 요약에서 다시 열 수 있어요.</p>
+            <p>접수 뒤 대기가 길어져 <strong>AI 없이 바로 만들기</strong>가 나타나면 직접 작업할 수도 있어요. 누르면 진행 중인 AI 요청은 취소돼요.</p>
           </details>
           <details><summary>보험사 이름이 비어 있어요.</summary>
             <p>원문에서 이름을 확인하지 못하면 표지에 보험사를 자동으로 넣지 않아요. <strong>확인 필요</strong>의 <strong>보험사 고르기</strong> 목록에서 이름을 고르세요. 목록에 없으면 <strong>직접 입력</strong>으로 이름을 적으세요. 원문과 맞으면 <strong>표지에 넣기</strong>를 누르세요.</p>
-          </details>
-          <details><summary>‘확인 필요’에 나온 금액은 어디에서 고치나요?</summary>
-            <p>보험료가 비었으면 원문에서 금액과 단위를 읽고 <strong>표지 수정</strong>에서 입력하세요. 표시 자리를 찾지 못한 쪽은 <strong>표시 수정</strong>에서 담보와 금액의 위치를 확인하세요. 단위 안내가 있으면 원본 표 머리의 만원·천원 표기를 살펴보세요.</p>
           </details>
           <details><summary>메일이 오지 않거나 요약 글만 왔어요.</summary>
             <p>가입 메일 인증을 마쳐야 메일을 받을 수 있어요. 발송 완료 뒤에는 도착까지 몇 분 걸릴 수 있어요. 발송 결과를 확인하지 못했다는 안내가 뜨면 다시 보내기 전에 메일함부터 확인하세요.</p>
