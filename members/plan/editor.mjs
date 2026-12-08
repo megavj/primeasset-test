@@ -1,6 +1,6 @@
-import { COLORS, WIDTH, HEIGHT, clamp, coverScale, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=d4dfaaf35e';
+import { COLORS, WIDTH, HEIGHT, clamp, coverScale, coverFactsCut, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=c7421c884c';
 import { verifyNumbers } from './pdf.mjs?v=393348fe82';
-import { coverState, coverMost, coverLeast, groupsToText, textToGroups, stepsToText, textToSteps } from './purpose.mjs?v=07b925dc8f';
+import { coverState, coverMost, coverLeast, groupsToText, textToGroups, stepsToText, textToSteps } from './purpose.mjs?v=0e1ecdf23f';
 
 const TYPES = {
   highlight:'형광펜', circle:'동그라미', underline:'밑줄', bracket:'괄호', note:'포스트잇 메모', line:'연결선'
@@ -332,7 +332,23 @@ export function editPage(page, documentText='', previous=null) {
   return ui.done;
 }
 
-export function editCover(prefills={}, selectedPages=[], documentText='', previous=null, {insurers=[]}={}) {
+// 표지 글에서 숫자 확인에 쓰는 글자만 모은다. '외 N개'(담보 수)·'전체 목록 N장'·'원문 N쪽'(쪽 안내)은 설계서의 값이 아니라 우리가 붙인 말이라 뺀다.
+// 설계사 한마디에 적은 연락처(전화번호)와 날짜(○월 ○일)는 설계서의 숫자가 아니므로 원문 확인에서 뺀다. 금액·기간·비율 같은 다른 숫자는 한마디에서도 확인한다.
+const OWN_WORDS_RX=/(^|[^\d])(?:01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}|0\d{1,2}[-\s.]\d{3,4}[-\s.]\d{4}|1[5-8]\d{2}-\d{4}|(?:\d{4}년\s*)?\d{1,2}월\s*\d{1,2}일)(?!\d)/g;
+const ownWords=text=>String(text||'').replace(OWN_WORDS_RX,'$1 ');
+// 사다리('1종 20만 · 2종 50만')의 금액은 원문의 '20만원'과 견줄 수 있게 '원'을 붙여 확인한다(표지에는 붙이지 않는다).
+function coverNumbersText(state) {
+  const purposeCover=state.layout==='purpose';
+  const won=text=>String(text||'').replace(/(\d[\d,.]*(?:억|천만|백만|십만|만|천|백)+)(?!\s*원)(?=\s*(?:[·~|]|$))/gm,'$1원');
+  const extraText=purposeCover ? [state.purpose,won(groupsToText(state.groups)),won(groupsToText(state.extras)),
+    (state.steps||[]).map(step=>[step.label,step.amount,step.why].filter(Boolean).join(' ')).join('\n'),(state.facts||[]).join('\n'),state.early||'',
+    state.refund ? [state.refund.line,state.refund.rate,state.refund.basis,...(state.refund.subs||[])].join('\n') : ''] : [];
+  return [state.title,state.insurer,state.product,state.premiumLabel,state.premium,state.payment,state.maturity,ownWords(state.comment),
+    ...(purposeCover ? [] : (state.toc||[]).map(p=>p.title)),...extraText].join('\n')
+    .replace(/외\s*\d+\s*개/g,'').replace(/전체 목록 [\d·]+장/g,'').replace(/원문\s*\d+\s*쪽/g,'');
+}
+// verified: 처리기가 설계서 원문과 대조해 준 값들(금액·보험료·만기·조건 글). 이 기기에서 읽은 원문 글자(documentText)에는 표 머리의 단위가 숫자 옆에 없을 수 있어 함께 근거로 쓴다.
+export function editCover(prefills={}, selectedPages=[], documentText='', previous=null, {insurers=[], verified=''}={}) {
   const ui=shell('요약 표지 만들기','보장 메모 편집','요약 표지 적용');
   const candidates=new Map(selectedPages.map(p=>[p.number,{number:p.number,title:fullTitle(p)}]));
   for(const p of previous?.toc || []) if(!candidates.has(p.number)) candidates.set(p.number,p);
@@ -344,6 +360,12 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
   };
   const available=[...candidates.values()].sort((a,b)=>a.number-b.number);
   const entries=new Map(), checks=new Map();
+  // 표지의 숫자는 원문에서 확인되는 값만 쓴다(3차 수정: 확인되지 않는 숫자가 있으면 저장하지 않는다 — 손으로 고친 숫자가 대조를 거치지 않고 고객에게 가지 않게).
+  // 확인의 근거: 원문 글자 + 처리기가 대조해 준 값 + 이 창을 열 때의 표지 글(자동으로 만든 표지이거나, 앞서 같은 확인을 거쳐 저장한 표지).
+  const trusted=[documentText,verified,coverNumbersText(state)].join('\n');
+  const unverified=()=>verifyNumbers(coverNumbersText(state),trusted);
+  // 글자를 하나도 읽을 수 없는 스캔본(처리기의 대조 값도 없음)은 견줄 원문이 없다: 예전처럼 안내만 하고 저장은 막지 않는다(설계사가 원본을 보고 직접 적는 표지).
+  const checkable=Boolean(String(documentText||'').trim()||verified);
   ui.canvas.setAttribute('aria-label','요약 표지 미리보기');
   const group=section(ui.controls,'표지에 담을 내용');
   group.append(el('p','pe-hint','원문에서 읽은 값은 보험료 항목명과 함께 대조해 주세요. 빈 칸은 직접 입력할 수 있어요.'));
@@ -396,8 +418,10 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
       const factBox=section(ui.controls,'알아둘 조건');
       if(state.early) area(factBox,'일찍 끝나는 보장',state.early,2,value=>{state.early=value.replace(/\s*\n\s*/g,' ').trim();},
         '상품 만기보다 일찍 끝나는 담보를 모은 줄이에요. 두 줄 안에 들어가게 적어요.');
-      area(factBox,'알아둘 조건',(state.facts||[]).join('\n'),Math.max(2,(state.facts||[]).length),value=>{state.facts=value.split('\n').map(t=>t.trim()).filter(Boolean);},
-        '원문에 적힌 조건만 한 줄씩 적어요. 지급을 약속하는 말은 쓰지 않아요.');
+      // 표지에 싣지 않은 조건의 수('외 N개')는 여기서 줄을 지우거나 더하면 함께 바뀐다(조건 전체는 전체 보장 목록 장에 적혀 있다)
+      const allFacts=(state.facts||[]).length+(Number(state.factsMore)||0);
+      area(factBox,'알아둘 조건',(state.facts||[]).join('\n'),Math.max(2,(state.facts||[]).length),value=>{state.facts=value.split('\n').map(t=>t.trim()).filter(Boolean);state.factsMore=Math.max(0,allFacts-state.facts.length);},
+        '원문에 적힌 조건만 한 줄씩 적어요. 한 줄은 표지에서 두 줄까지 들어가요(더 긴 조건은 전체 보장 목록 장에서 보여 줘요). 지급을 약속하는 말은 쓰지 않아요.');
     }
     const extra=section(ui.controls,'함께 넣은 보장');
     area(extra,'함께 넣은 보장',groupsToText(state.extras),Math.min(8,Math.max(3,groupsToText(state.extras).split('\n').length)),
@@ -405,10 +429,11 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
     const others=el('input');others.type='number';others.min='0';others.max='300';others.value=String(state.others||0);
     others.addEventListener('input',()=>{state.others=Math.max(0,Math.floor(Number(others.value)||0));refresh();});
     extra.append(field('기타 특약 수',others));
-    // ‘외 N개’ 옆에 적는, 전체 보장 목록 장을 가리키는 말. 목록 장을 함께 보내지 않을 때는 비워요.
+    // ‘외 N개’ 옆에 적는, 전체 보장 목록 장을 가리키는 말. 결과 화면이 내보낼 장에 맞춰 자동으로 다시 적는다(plan.mjs syncCoverNote). 설계사가 다른 말로 적은 것은 그대로 둔다.
     const note=el('input');note.type='text';note.value=state.listNote||'';note.maxLength=20;note.placeholder='예: 전체 목록 2장';
     note.addEventListener('input',()=>{state.listNote=note.value.trim();refresh();});
     extra.append(field('목록 안내',note));
+    extra.append(el('p','pe-hint','‘외 N개’ 옆에 적는 말이에요. 함께 내보내는 전체 보장 목록 장에 맞춰 자동으로 바뀌어요(목록 장을 빼면 비워져요). 다른 말로 적으면 그대로 둬요.'));
   }
   const toc=section(ui.controls,'꼭 볼 쪽 목차');
   const count=el('p','pe-hint');toc.append(count);
@@ -441,19 +466,23 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
       box.checked=state.toc.some(p=>p.number===n);box.disabled=!box.checked&&state.toc.length>=4;
       entries.get(n).disabled=!box.checked;
     }
-    // 사다리('1종 20만 · 2종 50만')의 금액은 원문의 '20만원'과 견줄 수 있게 '원'을 붙여 확인한다(표지에는 붙이지 않는다).
-    const won=text=>String(text||'').replace(/(\d[\d,.]*(?:억|천만|백만|십만|만|천|백)+)(?!\s*원)(?=\s*(?:[·~|]|$))/gm,'$1원');
-    const extraText=purposeCover ? [state.purpose,won(groupsToText(state.groups)),won(groupsToText(state.extras)).replace(/외\s*\d+\s*개/g,''),
-      (state.steps||[]).map(step=>step.amount).join('\n'),(state.facts||[]).join('\n'),state.early||'',
-      state.refund ? [state.refund.line,state.refund.rate,state.refund.basis,...(state.refund.subs||[])].join('\n') : ''] : [];
-    numberMessage([state.title,state.insurer,state.product,state.premiumLabel,state.premium,state.payment,state.maturity,state.comment,
-      ...(purposeCover ? [] : state.toc.map(p=>p.title)),...extraText].join('\n').replace(/외\s*\d+\s*개/g,'').replace(/전체 목록 [\d·]+장/g,''),documentText,numbers);
+    const {missing,numbers:found}=unverified();
+    numbers.classList.toggle('pe-warning',missing.length>0);
+    numbers.textContent=missing.length ? '원문에서 찾지 못한 숫자 · '+missing.join(', ')+(checkable?' — 원문과 같은 값으로 고쳐야 저장할 수 있어요.':' — PDF와 대조해 주세요.')
+      : found.length ? '숫자 확인됨 · 원문에서 찾았어요.' : '';
   }
   listenSave(ui,async()=>{
     if(!state.title.trim()||state.toc.some(p=>!p.title.trim())){ui.message.textContent='표지 제목과 선택한 쪽의 목차 제목을 입력해 주세요.';return;}
+    const {missing}=unverified();
+    if(checkable&&missing.length){ui.message.textContent='원문에서 확인되지 않는 숫자가 있어 저장하지 않았어요: '+missing.join(', ')+'. 원문과 같은 값으로 고쳐 주세요.';return;}
     await loadArtworkFonts(JSON.stringify(state));
     if(!ui.dialog.open)return;
-    if(!drawCover(ui.ctx,state)) {ui.message.textContent=purposeCover?'표지 글이 영역을 넘습니다. 핵심 보장 줄 수나 긴 문구를 줄여 주세요.':'표지 글이 영역을 넘습니다. 긴 상품명·제목·문구를 줄여 주세요.';return;}
+    if(!drawCover(ui.ctx,state)) {
+      const cut=purposeCover?coverFactsCut(ui.ctx,state):[];
+      ui.message.textContent=cut.length?'알아둘 조건이 두 줄을 넘어 다 들어가지 않아요. 그 줄을 줄이거나 지워 주세요(전체 보장 목록 장에는 그대로 적혀 있어요): '+cut[0].slice(0,24)+'…'
+        :purposeCover?'표지 글이 영역을 넘습니다. 핵심 보장 줄 수나 긴 문구를 줄여 주세요.':'표지 글이 영역을 넘습니다. 긴 상품명·제목·문구를 줄여 주세요.';
+      return;
+    }
     return {...await exportJpegs(ui.canvas),state:copy(state),title:state.title};
   });
   refresh();loadArtworkFonts(JSON.stringify(state)).then(()=>{
@@ -631,11 +660,16 @@ export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}
     try {
       const pc=probe.getContext('2d'), pinned=model.extras.filter(g=>g.pin).length, count=model.sections.length;
       const products=[...new Set([base.product,base.product.length>44?base.product.slice(0,43)+'…':base.product,''])];
-      for(const product of products) {
-        const make=caps=>({...coverState(model,{...noted,product},caps),plain:caps.plain});
+      // 알아둘 조건은 표지의 두 줄에 온전히 들어가는 것만 싣는다(말줄임표로 줄이지 않는다). 들어가지 않는 조건이 나오면 그 조건을 빼고(skip) 처음부터 다시 맞춘다.
+      // 뺀 조건도 전체 보장 목록 장에는 온전히 적혀 있다.
+      const skip=[];
+      for(let pi=0;pi<products.length;pi++) {
+        const product=products[pi];
+        const make=caps=>({...coverState(model,{...noted,product},{...caps,skipFacts:skip}),plain:caps.plain});
         const scale=caps=>coverScale(pc,make(caps));
+        const usable=model.facts.filter(text=>!skip.includes(text)).length;
         // 칸이 다섯 이상이면 '핵심 보장' 제목 없이 칸 이름표만 쓴다(그만큼 글자를 키운다).
-        const caps={rows:model.sections.map((_,i)=>coverLeast(model,i)),folded:0,extras:Math.min(4,model.extras.length),facts:Math.min(2,model.facts.length),
+        const caps={rows:model.sections.map((_,i)=>coverLeast(model,i)),folded:0,extras:Math.min(4,model.extras.length),facts:Math.min(2,usable),
           early:99,plain:count>=5,dense:false,tight:false,toc:true};
         // 1) 칸마다 두 줄(담보가 하나뿐인 칸은 한 줄)은 넣는다. 글자가 작아지면 덜 중요한 것부터 뺀다: 함께 넣은 보장(두 줄까지, 납입면제·부모 담보 줄은 남김)
         //    → '핵심 보장' 제목 → 알아둘 조건 셋째 줄.
@@ -670,7 +704,7 @@ export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}
           grown=false;
           for(let i=0;i<count-caps.folded;i++) if(caps.rows[i]<coverMost(model,i)&&grow({rows:caps.rows.map((n,k)=>k===i?n+1:n)})) grown=true;
         }
-        while(caps.facts<Math.min(3,model.facts.length)&&grow({facts:caps.facts+1}));
+        while(caps.facts<Math.min(3,usable)&&grow({facts:caps.facts+1}));
         while(caps.extras<Math.min(6,model.extras.length+caps.folded)&&grow({extras:caps.extras+1}));
         // 3) '일찍 끝나는 보장' 줄이 두 줄을 넘거나 이름이 잘리면 그 줄의 조각 수를 줄여 다시 맞춘다(끝에 '등'이 붙는다).
         let state=null;
@@ -678,6 +712,8 @@ export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}
           state=make({...caps,early,subs:caps.extras?3:1});
           if(drawCover(pc,state)||early<=1) break;
         }
+        const cut=coverFactsCut(pc,state);
+        if(cut.length) { skip.push(...cut.filter(text=>!skip.includes(text))); pi--; continue; }      // 그 조건을 빼고 같은 상품 이름으로 다시
         const out=await offscreen(ctx=>drawCover(ctx,state));
         if(out) return {...out,state:copy(state),title:state.title,auto:true};
       }

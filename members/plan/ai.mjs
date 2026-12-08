@@ -1,7 +1,7 @@
 // AI 요약 작업(올리기·진행 확인·취소·메일 받기·최근 요약)과, AI 판단 결과를 요약 이미지로 바꾸는 공용 코드.
 // 화면(plan.mjs)과 Mac의 메일 첨부 렌더(render.mjs)가 같은 buildSummary()를 쓰므로 두 결과가 같다.
 import {jpgName} from './zip.mjs?v=996f184ac2';
-import {hasPurpose, purposeName, coverModel, coverSources, pagePlan, view, MAX_NOTES, listModel, listSources} from './purpose.mjs?v=07b925dc8f';
+import {hasPurpose, purposeName, coverModel, coverSources, pagePlan, view, MAX_NOTES, listModel, listSources, listNoteOf} from './purpose.mjs?v=0e1ecdf23f';
 
 export const MAX_BYTES = 30 * 1024 * 1024;   // 저장소 버킷 상한과 같다
 export const MAX_PAGES = 60;                 // 처리기 상한과 같다
@@ -254,7 +254,7 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
   const lists = planned && pages.length ? await editor.autoList(listModel(result,name), {insurer:prefill.insurer, product:prefill.product}) : [];
   signal?.throwIfAborted();
   // 표지에는 목록 장이 몇째 장인지 적는다(표지가 1장이므로 2장부터).
-  const listNote = lists.length ? '전체 목록 ' + lists.map((_,i) => i + 2).join('·') + '장' : '';
+  const listNote = listNoteOf(lists.length);
   const cover = pages.length ? await editor.autoCover(prefill, toc, planned ? {model:coverModel(result,name), listNote} : {}) : null;
   // 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다)
   const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state,name)

@@ -466,6 +466,10 @@ export function fitName(text, limit = 40, cut = true) {
 const COVER_NAME = 26;      // 표지의 담보 이름은 덜 중요한 괄호 설명을 떼어 이 글자 수 안팎으로(금액과 한 줄에 놓인다)
 // 괄호 설명만 떼고 글자는 자르지 않는다. 그래도 아주 길 때(44자 초과)만 마지막 수단으로 자른다(제외·체증 같은 조각은 그때도 남는다).
 const coverName = (name, limit = COVER_NAME) => { const t = fitName(name, limit, false); return t.length > 44 ? fitName(name, 44) : t; };
+/** 표지에 적힌 담보 이름(shown)이 이 담보(전체 이름 full)를 가리키는가. 표지의 이름은 괄호 설명을 덜어 낸 이름일 수 있다. */
+export const sameCoverName = (full, shown) => full === shown || [COVER_NAME, 18].some(limit => coverName(full, limit) === shown);
+/** 표지에 적는, 전체 보장 목록 장을 가리키는 말. count: 함께 내보내는 목록 장 수(표지가 1장이므로 2장부터). 목록 장이 없으면 빈 글. */
+export const listNoteOf = count => count > 0 ? '전체 목록 ' + Array.from({length:count}, (_,i) => i + 2).join('·') + '장' : '';
 const unitItem = (u, compact) => ({name:coverName(u.name, compact ? 18 : COVER_NAME), amount:compact ? u.brief : u.amount, renewal:u.renewal,
   tags:compact ? u.tags.slice(0, 1) : u.tags, ladder:!compact && u.kind === 'ladder'});
 /** 상품 만기보다 일찍 끝나는 보장을 끝나는 때별로 묶은 조각들('저체중아입원일당 외 2개 1년', '뇌성마비진단 6세까지' …).
@@ -516,8 +520,9 @@ export function coverModel(result, name) {
 /** 표지 그림 상태. 자리가 모자라면 caps를 줄여 다시 만든다.
  *  rows: 칸마다 보여 줄 줄 수 · folded: 뒤에서부터 접어 '함께 넣은 보장'의 한 줄로 내릴 칸 수 · extras: 함께 넣은 보장 줄 수 · facts: 알아둘 조건 줄 수
  *  early: '일찍 끝나는 보장' 한 줄에 적을 조각 수(모자라면 끝에 '등') · dense: 줄을 촘촘하게 · tight: 머리(목적·보험료)를 낮게 · toc: '함께 펼쳐 볼 쪽' 줄
+ *  skipFacts: 표지에 온전히 들어가지 않아 싣지 않을 조건(글)
  *  base.listNote: 전체 보장 목록 장을 가리키는 말('전체 목록 2장'). 줄인 담보가 있는 칸의 '외 N개' 옆에 적는다. */
-export function coverState(model, base, {rows = 2, folded = 0, extras = 4, facts = 2, subs = 3, early = 99, dense = false, tight = false, toc = true} = {}) {
+export function coverState(model, base, {rows = 2, folded = 0, extras = 4, facts = 2, subs = 3, early = 99, dense = false, tight = false, toc = true, skipFacts = []} = {}) {
   const open = model.sections.slice(0, model.sections.length - folded), shut = model.sections.slice(model.sections.length - folded);
   const count = i => Array.isArray(rows) ? rows[i] ?? 1 : rows;
   const pinned = model.extras.filter(g => g.pin), loose = model.extras.filter(g => !g.pin);
@@ -526,10 +531,13 @@ export function coverState(model, base, {rows = 2, folded = 0, extras = 4, facts
   const kept = lines.slice(0, extras), cutLines = lines.slice(extras);
   const parts = (model.early || []).slice(0, Math.max(0, early));
   const earlyLine = parts.length ? '일찍 끝나는 보장: ' + parts.join(' · ') + (parts.length < (model.early || []).length ? ' 등' : '') : '';
+  // 알아둘 조건: 앞에서부터 facts개. 표지의 두 줄에 온전히 들어가지 않는 조건(skipFacts)은 건너뛴다(말줄임표로 줄여 싣지 않는다).
+  // 싣지 못한 조건의 수(factsMore)는 '외 N개 · 전체 목록 2장'으로 알린다 — 전체 보장 목록 장에는 모든 조건이 온전히 적혀 있다.
+  const shownFacts = model.facts.filter(text => !skipFacts.includes(text)).slice(0, facts);
   return {...base, toc:toc ? base.toc || [] : [], layout:'purpose', purpose:model.headline, lead:model.lead, steps:model.steps, dense, tight,
     groups:open.map((s,i) => ({label:s.label, easy:s.easy, items:s.units.slice(0, count(i)).map(u => unitItem(u, false)), more:Math.max(0, s.units.length - count(i))})),
     early:earlyLine,
-    facts:model.facts.slice(0, facts),
+    facts:shownFacts, factsMore:model.facts.length - shownFacts.length,
     extras:kept.map(g => ({label:g.label, items:g.items.slice(0, g.show || 1), more:Math.max(0, g.items.length - (g.show || 1))})),
     others:model.others + cutLines.reduce((n,g) => n + g.count, 0),
     refund:model.refund ? {line:model.refund.line, rate:model.refund.rate, basis:model.refund.basis, subs:model.refund.subs.slice(0, subs)} : null,
@@ -569,8 +577,16 @@ export function coverSources(result, state, name) {
  *  total: 줄에 담긴 원문 담보 수의 합 = 결과의 담보 수. twins: 이름이 비슷한데 가르는 조건이 원문에 없는 담보가 있는가(주석 한 번). */
 export function listModel(result, name) {
   const v = view(result), applied = purposeName(result, name), purpose = BY_NAME.get(applied);
+  // 알아둘 조건(3차 수정): 표지에는 두 줄에 들어가는 조건 몇 개만 실리므로, 이 장에 모든 조건을 줄을 바꿔 온전히 적는다.
+  // 한 담보에 걸린 조건(cov — 처리기가 붙인 담보 번호)은 그 담보의 줄 아래에(담보 이름을 뺀 글 note), 나머지는 목록 끝 '알아둘 조건'에.
+  // 예전 결과(cov·note 없음)의 조건은 모두 목록 끝에 적는다.
+  const notesOf = new Map(), loose = [];
+  for (const f of (result.facts || []).filter(f => f && f.text)) {
+    if (Number.isInteger(f.cov) && v.coverages[f.cov]) (notesOf.get(f.cov) || notesOf.set(f.cov, []).get(f.cov)).push(f.note || f.text);
+    else loose.push(f.text);
+  }
   const row = (u, {waiver = false} = {}) => ({name:u.name, amount:waiver && /면제/.test(u.items[0].name) ? '있음' : u.full, renewal:u.renewal,
-    tags:u.tags, ladder:u.kind === 'ladder', twin:u.twin, count:u.items.length});
+    tags:u.tags, ladder:u.kind === 'ladder', twin:u.twin, count:u.items.length, notes:u.items.flatMap(c => notesOf.get(c.i) || [])});
   const order = [...new Set([...purpose.secs.flat(), ...SECS])].filter(sec => sec !== '납입면제');
   const sections = [];
   for (const sec of order) {
@@ -590,8 +606,44 @@ export function listModel(result, name) {
   // AI가 센 '원문 담보 수'는 틀릴 수 있어 고객용 글에는 쓰지 않는다(그 차이는 설계사 화면의 '담보 개수 확인 필요'로만 알린다).
   const dropped = (result.check?.failed || []).filter(f => f.kind === '담보').length;
   const short = dropped > 0 ? {missing:dropped} : null;
-  return {name:applied, kind:v.kind, product:cover.product || '', sections, services:v.services.length, total, short,
+  // 보험료가 바뀌는 이유(원문 글자가 확인된 것): 표지에는 한 줄에 들어갈 때만 실리므로 여기에도 온전히 적는다.
+  const reasons = (cover.premium_steps || []).filter(step => step.why).map(step => '보험료 ' + step.label + ': ' + step.why);
+  return {name:applied, kind:v.kind, product:cover.product || '', sections, services:v.services.length, total, short, facts:loose, reasons,
     grouped:sections.some(s => s.rows.some(r => r.ladder)), twins:sections.some(s => s.rows.some(r => r.twin))};
+}
+// ── 표지 편집에서 고친 담보 금액을 전체 보장 목록에도 ──
+const STEP = /^(\d+)\s*(종|급)\s+(.+)$/;
+const stepsOf = text => new Map(String(text ?? '').split(/ · | ~ /).map(piece => piece.trim().match(STEP)).filter(Boolean).map(m => [m[1] + m[2], m[3].trim()]));
+/** 사다리 글('1종 20만 · 2종 50만 · … · 매회')에서, 표지에서 고친 종(급)의 금액만 같은 값으로 바꾼다. 바뀐 것이 없으면 null. */
+function ladderSync(full, from, to) {
+  const before = stepsOf(from), after = stepsOf(to);
+  let any = false;
+  const out = String(full ?? '').split(' · ').map(piece => {
+    const m = piece.trim().match(STEP), key = m && m[1] + m[2];
+    if (!m || !before.has(key) || !after.has(key) || before.get(key) === after.get(key) || m[3].trim() !== before.get(key)) return piece;
+    any = true;
+    return key + ' ' + after.get(key);
+  }).join(' · ');
+  return any ? out : null;
+}
+/** 표지 편집 전후(before·after: 표지 상태의 groups·extras)를 견줘, 같은 이름의 담보인데 금액 글자가 달라진 것을 전체 보장 목록(model)의 같은 담보에도 옮긴다.
+ *  목록 장은 손으로 고치지 않으므로, 표지에서 고친 값이 목록과 어긋나지 않게 하려는 것이다. 표지의 금액은 저장할 때 원문에 있는 숫자인지 확인한 값이다.
+ *  model은 그 자리에서 고치고, 바뀐 담보 이름들을 돌려준다(없으면 빈 배열). */
+export function syncListAmounts(model, before, after) {
+  const items = state => [...(state?.groups || []), ...(state?.extras || [])].flatMap(g => g.items || []);
+  const old = new Map();
+  for (const item of items(before)) if (item.name && !old.has(item.name)) old.set(item.name, item.amount || '');
+  const changed = [];
+  for (const item of items(after)) {
+    const from = old.get(item.name), to = item.amount || '';
+    if (from === undefined || from === to || !to) continue;
+    for (const sec of model.sections || []) for (const row of sec.rows) {
+      if (!sameCoverName(row.name, item.name)) continue;
+      const next = row.ladder ? ladderSync(row.amount, from, to) : row.amount === from ? to : null;
+      if (next && next !== row.amount) { row.amount = next; changed.push(row.name); }
+    }
+  }
+  return changed;
 }
 /** 전체 보장 목록의 숫자를 가져온 원문 쪽(나란히 보기에서 목록 장 옆에 보여 준다): 담보가 적힌 쪽 모두. */
 export function listSources(result) {
