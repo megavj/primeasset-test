@@ -1,29 +1,87 @@
-// 설계 목적 → 핵심 분류 대응표와, AI가 정리한 '전체 담보 분류'로 표지·핵심 쪽·형광펜을 짜는 계산.
+// 보종별 기준(2026-12-08): 보종·칸·목적 대응표와, AI가 정리한 '전체 담보 분류'로 표지·핵심 쪽·형광펜을 짜는 계산.
 // 화면에서 설계사가 목적을 바꾸면 AI를 다시 부르지 않고 이 계산만 다시 한다(화면과 Mac 메일 렌더가 같은 코드를 쓴다).
 // 여기서는 숫자를 만들지 않는다. 금액·보험료·환급률은 처리기가 원문과 대조해 준 글자를 그대로 쓰고,
-// 순서를 정할 때만 크기를 비교한다(비교에 쓴 값은 어디에도 표시하지 않는다).
+// 순서를 정할 때만 크기를 비교한다(비교에 쓴 값은 어디에도 표시하지 않는다). 지급 여부·예상 보험금은 계산하지 않는다.
 
+export const KINDS = ['태아·어린이','건강','운전자','화재·재물','간병','환급형','실손'];
+// 예전 분류(14개 바구니). 예전 결과(v2)를 새 칸 체계로 옮길 때만 쓴다.
 export const CATS = ['3대진단비','수술비','입원·치료','간병','실손','사망·후유장해','배상책임','운전자',
   '태아·산모·신생아','화재·재물','납입면제','기본계약(의무)','적립·환급','기타 특약'];
-const LABELS = {'3대진단비':'3대 진단비', '기본계약(의무)':'기본계약', '적립·환급':'적립·환급'};
-export const catLabel = cat => LABELS[cat] || cat;
+// 칸(고객 표지의 칸) → 예전 분류. 처리기(worker/planqueue.py)의 SEC_CAT과 같아야 한다(qa/purpose/parity.cjs가 확인).
+export const SEC_CAT = {
+  '태아·선천이상':'태아·산모·신생아', '산모·출산':'태아·산모·신생아', '어린이 특정질병':'입원·치료',
+  '암진단':'3대진단비', '뇌진단':'3대진단비', '심장진단':'3대진단비',
+  '수술비':'수술비', '입원·치료':'입원·치료', '상해':'입원·치료', '후유장해':'사망·후유장해', '사망':'사망·후유장해',
+  '간병인 사용일당':'간병', '간병인 지원일당':'간병', '요양병원 간병':'간병', '간병·요양':'간병',
+  '실손 급여':'실손', '실손 비급여':'실손', '배상책임':'배상책임',
+  '교통사고처리지원금':'운전자', '변호사선임비용':'운전자', '벌금':'운전자', '자동차부상치료비':'운전자', '면허·기타 운전자':'운전자',
+  '건물':'화재·재물', '가재도구':'화재·재물', '누수':'화재·재물', '임시거주·풍수재·도난':'화재·재물', '비용손해':'화재·재물',
+  '납입면제':'납입면제', '기본계약(의무)':'기본계약(의무)', '적립·환급':'적립·환급', '기타 특약':'기타 특약'
+};
+export const SECS = Object.keys(SEC_CAT);
+const LABELS = {'암진단':'암 진단비', '뇌진단':'뇌 진단비', '심장진단':'심장 진단비', '기본계약(의무)':'기본계약', '임시거주·풍수재·도난':'임시거주비·풍수재·도난 등',
+  '면허·기타 운전자':'면허·그 밖의 운전자 보장', '간병·요양':'간호·간병·요양'};
+export const secLabel = sec => LABELS[sec] || sec;
+export const catLabel = secLabel;
 
-// 목적 → 핵심 분류(앞에 둔 분류부터 크게 보여 준다). 처리기(worker/planqueue.py)의 PURPOSE_CATS와 같아야 한다(qa/purpose/parity.cjs가 확인).
+// 목적 → 보종, 표지에 보여 줄 칸(순서), 핵심 칸 수(앞에서부터). 한 묶음에 칸이 여럿이면 표지에서 한 칸으로 합쳐 보여 준다(어린이의 3대 진단비).
+// 처리기의 PURPOSES와 같아야 한다(qa/purpose/parity.cjs가 확인).
 export const PURPOSES = [
-  {name:'3대진단 중심', line:'3대 진단비 중심 설계', cats:['3대진단비']},
-  {name:'수술·입원 중심', line:'수술비·입원비 중심 설계', cats:['수술비','입원·치료']},
-  {name:'간병 중심', line:'간병 보장 중심 설계', cats:['간병']},
-  {name:'종합 건강', line:'종합 건강 보장 설계', cats:['3대진단비','수술비','입원·치료']},
-  {name:'어린이·태아', line:'어린이·태아 보장 설계', cats:['태아·산모·신생아','3대진단비','수술비','입원·치료']},
-  {name:'운전자', line:'운전자 보장 설계', cats:['운전자']},
-  {name:'화재', line:'화재·재물 보장 설계', cats:['화재·재물','배상책임']},
-  {name:'환급형', line:'환급률 중심 설계', cats:['적립·환급','사망·후유장해']},
-  {name:'실손', line:'실손의료비 보장 설계', cats:['실손']}
+  {name:'3대진단 중심', kind:'건강', line:'3대 진단비 중심 설계', core:3, secs:[['암진단'],['뇌진단'],['심장진단'],['수술비'],['입원·치료'],['후유장해']]},
+  {name:'수술·입원 중심', kind:'건강', line:'수술비·입원비 중심 설계', core:2, secs:[['수술비'],['입원·치료'],['암진단'],['뇌진단'],['심장진단'],['후유장해']]},
+  {name:'간병 중심', kind:'간병', line:'간병 보장 중심 설계', core:4, secs:[['간병인 사용일당'],['간병인 지원일당'],['요양병원 간병'],['간병·요양']]},
+  {name:'종합 건강', kind:'건강', line:'종합 건강 보장 설계', core:5, secs:[['암진단'],['뇌진단'],['심장진단'],['수술비'],['입원·치료'],['후유장해']]},
+  {name:'어린이·태아', kind:'태아·어린이', line:'어린이·태아 보장 설계', core:4, secs:[['태아·선천이상'],['산모·출산'],['어린이 특정질병'],['암진단','뇌진단','심장진단'],
+    ['수술비'],['입원·치료'],['상해'],['배상책임']]},
+  {name:'운전자', kind:'운전자', line:'운전자 보장 설계', core:4, secs:[['교통사고처리지원금'],['변호사선임비용'],['벌금'],['자동차부상치료비'],['면허·기타 운전자']]},
+  {name:'화재', kind:'화재·재물', line:'화재·재물 보장 설계', core:4, secs:[['건물'],['가재도구'],['배상책임'],['누수'],['임시거주·풍수재·도난'],['비용손해']]},
+  {name:'환급형', kind:'환급형', line:'환급률 중심 설계', core:2, secs:[['적립·환급'],['사망']]},
+  {name:'실손', kind:'실손', line:'실손의료비 보장 설계', core:2, secs:[['실손 급여'],['실손 비급여']]}
 ];
 const BY_NAME = new Map(PURPOSES.map(p => [p.name, p]));
 export const MAX_MARKS = 8;     // 한 쪽의 형광펜
 export const MAX_NOTES = 4;     // 한 쪽의 메모
 export const MAX_PAGES = 4;     // 표지와 함께 보내는 핵심 쪽
+const sectionLabel = section => section.length > 1 ? '3대 진단비' : secLabel(section[0]);
+
+// 칸마다 고객에게 보여 주는 쉬운 한 줄(금액·숫자·지급 약속 없이 일반 설명만).
+// FIXED: 기준표(REF_TYPES)에 적힌 문장 — AI가 쓴 줄보다 먼저 쓴다. DEFAULT: AI가 쓴 줄이 없거나 쓸 수 없을 때.
+const EASY_FIXED = {
+  '태아·선천이상':'태어날 때 생길 수 있는 문제를 보장해요(태아 때만 가입 가능)',
+  '배상책임':'남(아래층 등)에게 준 피해를 물어 줘요',
+  '누수':'우리 집 배관이 새서 생긴 우리 집 수리비',
+  '간병인 사용일당':'간병인을 직접 쓰면 하루 금액을 받아요',
+  '간병인 지원일당':'보험사가 간병인을 보내 줘요'
+};
+const EASY_DEFAULT = {
+  '산모·출산':'임신·출산 과정에서 엄마에게 생기는 일을 보장해요',
+  '어린이 특정질병':'아이에게 생기기 쉬운 큰 병과 감염병 진단을 보장해요',
+  '3대 진단비':'암·뇌·심장 질환으로 진단받으면 받는 돈이에요',
+  '암진단':'암으로 진단받으면 받는 돈이에요',
+  '뇌진단':'뇌 질환으로 진단받으면 받는 돈이에요(범위는 담보 이름대로)',
+  '심장진단':'심장 질환으로 진단받으면 받는 돈이에요(범위는 담보 이름대로)',
+  '수술비':'수술을 받으면 정해진 금액을 받아요',
+  '입원·치료':'입원하거나 치료받을 때 정해진 금액을 받아요',
+  '상해':'다쳐서 생긴 골절·화상·입원·수술을 보장해요',
+  '후유장해':'다치거나 아파서 장해가 남으면 정도에 따라 받아요',
+  '사망':'사망하면 유족이 받는 돈이에요',
+  '요양병원 간병':'요양병원에 입원해 간병을 받을 때 보장해요',
+  '간병·요양':'간호·간병 서비스나 오랜 요양이 필요할 때 보장해요',
+  '실손 급여':'건강보험이 되는 병원비 가운데 내가 낸 돈을 보장해요',
+  '실손 비급여':'건강보험이 안 되는 병원비(비급여)를 보장해요',
+  '교통사고처리지원금':'사고로 형사 합의가 필요할 때 합의금을 보장해요',
+  '변호사선임비용':'사고로 변호사가 필요할 때 선임 비용을 보장해요',
+  '벌금':'사고로 벌금이 나오면 보장해요',
+  '자동차부상치료비':'자동차 사고로 다치면 부상 등급에 따라 받아요',
+  '면허·기타 운전자':'면허 정지·취소 같은 그 밖의 운전 관련 보장이에요',
+  '건물':'집(건물)이 불에 타거나 부서진 피해를 보장해요',
+  '가재도구':'집 안 살림(가구·가전)의 피해를 보장해요',
+  '임시거주·풍수재·도난':'임시 거주비, 태풍·홍수, 도난 같은 생활 피해를 보장해요',
+  '비용손해':'사고 뒤처리에 드는 비용을 보장해요',
+  '적립·환급':'돌려받을 돈을 위해 따로 쌓는 부분이에요'
+};
+// 보종 전체를 한마디로(표지의 '핵심 보장' 옆에 작게). 기준표에 문장이 있는 보종만.
+const KIND_LINE = {'운전자':'사고로 형사 문제가 생겼을 때 합의금·변호사·벌금을 보장해요', '실손':'실제로 쓴 병원비를 정해진 비율만큼 돌려받아요'};
 
 /** 목적 판단이 들어 있는 결과인가(예전 결과에는 purpose·coverages가 없다). */
 export const hasPurpose = result => Boolean(result && result.v >= 2 && result.purpose && BY_NAME.has(result.purpose.name)
@@ -52,36 +110,278 @@ export function wonValue(text) {
 }
 const premiumOf = c => wonValue(c.premium_display || c.premium || '');
 const amountOf = c => wonValue(c.display || c.amount || '');
-// 기본계약·주계약은 그 상품의 뼈대라 같은 분류 안에서 맨 앞에 둔다(예: 화재보험의 건물 화재, 종신보험의 사망보험금).
-const isBase = c => /기본계약|주계약|주보험/.test(c.name || '');
-/** 기본계약·주계약 먼저, 그다음 보험료가 큰 순(보험료가 없는 표는 가입금액이 큰 순), 같으면 원문 순서. */
-export function ranked(list) {
-  const byPremium = list.filter(c => premiumOf(c) > 0).length * 2 >= list.length;
-  return list.map((c,i) => ({c,i})).sort((a,b) => Number(isBase(b.c)) - Number(isBase(a.c))
-    || (byPremium ? premiumOf(b.c) - premiumOf(a.c) : 0) || amountOf(b.c) - amountOf(a.c) || a.i - b.i).map(x => x.c);
+const squeeze = value => String(value ?? '').replace(/\s+/g,'');
+const nfkcSq = value => squeeze(String(value ?? '').normalize('NFKC'));
+
+// ── 예전 분류(14개)와 담보명으로 칸 정하기: 예전 결과(v2)를 새 칸 체계로 옮길 때. 처리기의 refine_sec과 같은 규칙 ──
+export function refineSec(cat, name, kind) {
+  const n = nfkcSq(name), child = kind === '태아·어린이', has = (pattern, text = n) => new RegExp(pattern).test(text);
+  if (cat === '3대진단비') {
+    if (child && has('소아|어린이')) return '어린이 특정질병';
+    if (has('뇌') && !has('종양|암')) return '뇌진단';
+    if (has('심장|심근|허혈|심혈관|부정맥|심부전')) return '심장진단';
+    return '암진단';
+  }
+  if (cat === '수술비') {
+    if (child && has('선천이상|선천성')) return '태아·선천이상';
+    if (child && has('^(?:일반)?상해|흉터')) return '상해';
+    return '수술비';
+  }
+  if (cat === '입원·치료') {
+    if (child) {
+      if (has('신생아|저체중|미숙아|선천|주산기|인큐베이터')) return '태아·선천이상';
+      if (has('^(?:일반)?상해|골절|화상|부식|깁스|부목|치아파절|스쿨존|교통')) return '상해';
+      if (has('뇌성마비|장애|감염|수족구|로타|바이러스|ADHD|아토피|성조숙|소아|어린이|틱|언어|말더듬|성장|수막염|재생불량|가와사키|결핵|폐렴|천식|백일해|홍역|성홍열|중이염|뇌전증|자폐|발달')) return '어린이 특정질병';
+      // 그 밖의 질병 진단비(양성뇌종양 등)도 어린이 설계에서는 어린이 특정질병 칸이다. 입원·통원·치료비·수술과 암·뇌혈관·심장 진단은 그대로 둔다.
+      if (has('진단') && !has('입원|통원|치료|수술|일당|암|뇌혈관|뇌졸중|뇌출혈|심근|허혈|심혈관')) return '어린이 특정질병';
+    }
+    return '입원·치료';
+  }
+  if (cat === '태아·산모·신생아')
+    return has('산모|임신|출산|유산|모성|분만|자궁|임산부|태반|양수') && !has('신생아|저체중|선천|출생|태아|다운') ? '산모·출산' : '태아·선천이상';
+  if (cat === '간병') {
+    const plain = n.replace(/\([^()]*제외\)/g,'');       // '(요양병원제외)'는 요양병원 담보가 아니다
+    if (has('요양병원', plain)) return '요양병원 간병';
+    if (has('간병인') && has('지원')) return '간병인 지원일당';
+    if (has('간병인')) return '간병인 사용일당';
+    return '간병·요양';
+  }
+  if (cat === '실손') return has('비급여') ? '실손 비급여' : '실손 급여';
+  if (cat === '사망·후유장해') return has('후유|장해') ? '후유장해' : '사망';
+  if (cat === '운전자') {
+    if (child) return '상해';
+    if (has('처리지원금|형사합의|합의금')) return '교통사고처리지원금';
+    if (has('변호사')) return '변호사선임비용';
+    if (has('벌금')) return '벌금';
+    if (has('부상|상해등급')) return '자동차부상치료비';
+    return '면허·기타 운전자';
+  }
+  if (cat === '화재·재물') {
+    if (has('임시거주|풍수|지진|대설|태풍|도난|가전|유리')) return '임시거주·풍수재·도난';
+    if (has('누수|급배수|누출|스프링클러')) return '누수';
+    if (has('벌금|복구비|비용|잔존물|소방|위로금')) return '비용손해';
+    if (has('가재|집기|동산')) return '가재도구';
+    return '건물';
+  }
+  return SEC_CAT[cat] ? cat : '기타 특약';
 }
-// 분류마다 대표 하나씩 먼저(한 분류가 자리를 다 차지하지 않게), 남는 자리는 분류를 가리지 않고 순위대로.
+// 받는 횟수 조건(예전 결과용: 담보명에 적힌 것만). 처리기의 RULE_MAP과 같은 규칙.
+const RULES = [[/최초1회/, '최초 1회'], [/연간1회|연1회|매년1회|1년1회/, '1년 1회'], [/동일질병|동일한질병|하나의질병|1질병당/, '같은 병 1회'],
+  [/1사고당|동일사고|동일한사고|하나의사고|매사고/, '같은 사고 1회'], [/매회|회당|시마다|때마다/, '매회']];
+export function ruleLabel(text) {
+  const t = squeeze(text);
+  for (const [rx, label] of RULES) if (rx.test(t)) return label;
+  return '';
+}
+// 받는 횟수 조건을 붙이지 않는 칸: 실손(통원 1회당 공제 같은 말은 '매회 지급'이 아니다)·납입면제·적립.
+// '매회'·'같은 병 1회'·'같은 사고 1회'는 수술 담보에만 붙인다(다른 담보의 '1사고당'은 한도를 가리키는 말일 수 있다). 처리기의 name_rule과 같다.
+export const NO_RULE_SECS = ['납입면제','실손 급여','실손 비급여','적립·환급'];
+const SURGERY_RULES = ['매회','같은 병 1회','같은 사고 1회'];
+export function nameRule(sec, name) {
+  const label = ruleLabel(name);
+  return NO_RULE_SECS.includes(sec) || (SURGERY_RULES.includes(label) && !(sec === '수술비' || squeeze(name).includes('수술'))) ? '' : label;
+}
+
+// ── 1종·2종…(1급·2급…)으로 나뉜 담보 묶음. 처리기의 ladder_groups와 같은 규칙 ──
+const RANGE = /[([]?\s*(\d{1,2})\s*[-~∼～]\s*(\d{1,2})\s*(종|급)\s*[)\]]?/g;
+/** 담보명의 종·급 표기('(1종)', '[14급]') → {n, unit, start, end}. '1-5종' 같은 범위 표기는 종 표기가 아니다. */
+export function gradeOf(name) {
+  const t = String(name ?? '');
+  let found = null;
+  for (const m of t.matchAll(/(\d{1,2})\s*(종|급)/g)) {
+    const before = t.slice(0, m.index).trimEnd(), after = t.slice(m.index + m[0].length).trimStart();
+    if (/[-~∼～\d]$/.test(before) || /^[-~∼～]\s*\d/.test(after)) continue;
+    found = {n:Number(m[1]), unit:m[2], start:m.index, end:m.index + m[0].length};
+  }
+  return found;
+}
+function stripGrade(text, grade) {
+  let t = String(text ?? '');
+  const g = grade || gradeOf(t);
+  if (g) {
+    let a = g.start, b = g.end;
+    if (a > 0 && '(['.includes(t[a - 1]) && b < t.length && ')]'.includes(t[b])) { a--; b++; }
+    t = t.slice(0, a) + t.slice(b);
+  }
+  return t.replace(RANGE, '');
+}
+const familyKey = (name, grade) => stripGrade(name, grade).normalize('NFKC').replace(/[\s┗└ㄴ]+/g,'');
+const bareAmount = display => { const d = String(display ?? ''); return d.length > 1 && d.endsWith('원') ? d.slice(0, -1) : d; };
+const groupBase = short => stripGrade(short).replace(/\(\s*\)|\[\s*\]/g,'').trim().replace(/\s+/g,' ');
+function autoShort(name) {
+  let t = String(name ?? '').replace(/^\s*[\d.\-]+\s*/, '').replace(/\((?:건강고지|건강체할인형|보통약관|무배당|무)\)/g, '').trim().replace(/(?:담보|특별약관|특약)\s*$/, '');
+  const head = t.split(/[(（[]/)[0].trim();
+  if (head.length >= 3) t = head;
+  return t.replace(/\s+/g,' ').trim().slice(0, 24);
+}
+/** 묶음 목록을 만들고 담보에 group·grade를 적는다. 종 번호가 둘 이상 서로 달라야 묶음이다. */
+export function ladderGroups(coverages) {
+  const fam = new Map();
+  for (const c of coverages) {
+    c.group = null; c.grade = null;
+    const g = gradeOf(c.name);
+    if (!g) continue;
+    const key = [c.sec, Boolean(c.other), g.unit, familyKey(c.name, g)].join('|');
+    if (!fam.has(key)) fam.set(key, {sec:c.sec, unit:g.unit, rows:[]});
+    fam.get(key).rows.push({n:g.n, c});
+  }
+  const groups = [];
+  for (const {sec, unit, rows} of fam.values()) {
+    const numbers = [...new Set(rows.map(r => r.n))].sort((a,b) => a - b);
+    if (numbers.length < 2) continue;
+    rows.sort((a,b) => a.n - b.n || a.c.i - b.c.i);
+    let span = null;
+    for (const {c} of rows) {
+      const m = [...String(c.name).matchAll(RANGE)].find(x => x[3] === unit);
+      if (m) { span = [Number(m[1]), Number(m[2])]; break; }
+    }
+    const from = span && span[0] <= span[1] ? span : [numbers[0], numbers.at(-1)];
+    const want = Array.from({length:from[1] - from[0] + 1}, (_,k) => from[0] + k);
+    const ok = numbers.join() === want.join() && rows.length === numbers.length;
+    let base = '';
+    for (const {c} of rows) { const s = groupBase(c.short); if (squeeze(s).length >= 2) { base = s; break; } }
+    base ||= autoShort(stripGrade(rows[0].c.name)) || rows[0].c.short;
+    const rules = new Set(rows.map(r => r.c.pay_rule || ''));
+    groups.push({id:'', sec, unit, name:base + ' ' + numbers[0] + '~' + numbers.at(-1) + unit, grades:rows.map(r => r.n), range:span, ok,
+      items:rows.map(r => r.c.i), rule:rules.size === 1 ? [...rules][0] : '', rows});
+  }
+  groups.sort((a,b) => Math.min(...a.items) - Math.min(...b.items));
+  groups.forEach((g,k) => {
+    g.id = 'g' + (k + 1);
+    for (const {n, c} of g.rows) { c.group = g.id; c.grade = n + g.unit; }
+    delete g.rows;
+  });
+  return groups;
+}
+const ladderSteps = (rows, unit) => rows.map(r => r.n + unit + ' ' + bareAmount(r.c.display));
+const ladderText = (rows, unit, rule, short) => {
+  const steps = ladderSteps(rows, unit);
+  return ((short || steps.length > 6) && steps.length > 1 ? steps[0] + ' ~ ' + steps.at(-1) : steps.join(' · ')) + (rule ? ' · ' + rule : '');
+};
+
+// ── 결과를 새 칸 체계로 본 모습(v3는 처리기가 정한 칸 그대로, v2는 분류와 담보명으로 칸을 정한다) ──
+const views = new WeakMap();
+export function view(result) {
+  let v = views.get(result);
+  if (v) return v;
+  const kind = KINDS.includes(result.kind?.name) ? result.kind.name : BY_NAME.get(result.purpose?.name)?.kind || '건강';
+  const legacy = !(result.v >= 3);
+  const coverages = (result.coverages || []).map((c,i) => {
+    const sec = SEC_CAT[c.sec] ? c.sec : refineSec(CATS.includes(c.cat) ? c.cat : '기타 특약', c.name, kind);
+    return {...c, i, sec, other:Boolean(c.other), pay_rule:c.pay_rule ?? nameRule(sec, c.name), end_note:c.end_note || '', tags:c.tags || []};
+  });
+  v = {kind, legacy, coverages, groups:ladderGroups(coverages), services:result.services || []};
+  views.set(result, v);
+  return v;
+}
+
+// ── 표지·핵심 담보의 한 줄 단위 ──
+const isBase = c => /기본계약|주계약|주보험/.test(c.name || '');
+/** 묶음(1종~N종)은 한 줄, 그 밖에는 담보 하나가 한 줄. 두 번째 피보험자의 담보는 넣지 않는다. */
+function coverUnits(v, secs, list = v.coverages) {
+  const byId = new Map(), units = [];
+  for (const c of list) {
+    if (!secs.includes(c.sec) || c.other) continue;
+    if (c.group) {
+      if (!byId.has(c.group)) { byId.set(c.group, {kind:'ladder', sec:c.sec, i:c.i, items:[], group:c.group}); units.push(byId.get(c.group)); }
+      byId.get(c.group).items.push(c);
+    } else units.push({kind:'one', sec:c.sec, i:c.i, items:[c], group:null});
+  }
+  for (const u of units) {
+    u.premium = u.items.reduce((n,c) => n + premiumOf(c), 0);
+    u.value = Math.max(...u.items.map(amountOf));
+    u.base = u.items.some(isBase);
+    u.renewal = u.items.some(c => c.renewal);
+    const ends = new Set(u.items.map(c => c.end_note || ''));
+    u.end = ends.size === 1 ? [...ends][0] : '';
+    if (u.kind === 'ladder') {
+      const group = v.groups.find(g => g.id === u.group), unit = (u.items[0].grade || '').slice(-1) || '종';
+      const rows = u.items.map(c => ({n:Number(String(c.grade || '0').replace(/\D/g,'')) || 0, c})).sort((a,b) => a.n - b.n || a.c.i - b.c.i);
+      const rules = new Set(u.items.map(c => c.pay_rule || ''));
+      u.rule = rules.size === 1 ? [...rules][0] : '';
+      u.name = group?.name || groupBase(u.items[0].short) + ' ' + rows[0].n + '~' + rows.at(-1).n + unit;
+      u.amount = ladderText(rows, unit, u.rule, false);
+      u.brief = ladderText(rows, unit, u.rule, true);
+      u.steps = ladderSteps(rows, unit);
+      u.top = rows.at(-1).n;
+      u.tags = [u.end].filter(Boolean);
+    } else {
+      const c = u.items[0];
+      u.rule = c.pay_rule || '';
+      u.name = c.short || c.name;
+      u.amount = u.brief = c.display;
+      u.tags = [c.end_note, c.pay_rule, ...(c.tags || [])].filter(Boolean);
+    }
+  }
+  return units;
+}
+// 수술비 칸의 하위 구분(기준표 2번): 종수술비(1~N종 묶음) / 일반 수술비 / N대·특정 수술비. 이름의 '○○제외'는 빼고 본다. 처리기의 surgery_kind와 같다.
+const SURGERY_SPECIAL = /\d+대|N대|특정|로봇|다빈치|인공관절|이식|개흉|개두|심장|관상동맥|탈장|충수|치핵|제왕절개|백내장|인공와우/;
+export function surgeryKind(unit) {
+  if (unit.kind === 'ladder') return '종';
+  return SURGERY_SPECIAL.test(squeeze(String(unit.items[0].name ?? '').normalize('NFKC')).replace(/[([][^()[\]]*제외[)\]]/g, '')) ? '특정' : '일반';
+}
+/** 한 칸 안의 순서: 기본계약·주계약 먼저 → 가입금액이 큰 순 → 보험료가 큰 순 → 원문 순서.
+ *  보험료가 가장 많이 들어간 담보가 따로 있으면 둘째 자리에(대표 = 가장 큰 금액, 그다음 보험료 비중이 가장 큰 담보).
+ *  수술비 칸은 하위 구분이 보이게: 종수술비 사다리 → 일반 수술비의 대표 → N대·특정 수술비의 대표 → 나머지. */
+function rankUnits(units, sec) {
+  const priced = units.filter(u => u.premium > 0).length * 2 >= units.length;
+  const order = [...units].sort((a,b) => Number(b.base) - Number(a.base) || b.value - a.value || (priced ? b.premium - a.premium : 0) || a.i - b.i);
+  if (sec === '수술비') {
+    const ladders = order.filter(u => u.kind === 'ladder').sort((a,b) => b.premium - a.premium || b.value - a.value || a.i - b.i);
+    const rest = order.filter(u => u.kind !== 'ladder');
+    const heads = ['일반','특정'].map(kind => rest.find(u => surgeryKind(u) === kind)).filter(Boolean);
+    return [...ladders, ...heads, ...rest.filter(u => !heads.includes(u))];
+  }
+  if (priced && order.length > 2) {
+    const top = order.reduce((best,u) => u.premium > best.premium || (u.premium === best.premium && u.i < best.i) ? u : best);
+    if (top.premium > 0 && top !== order[0] && top !== order[1]) { order.splice(order.indexOf(top), 1); order.splice(1, 0, top); }
+  }
+  return order;
+}
+// 칸마다 대표 하나씩 먼저(한 칸이 자리를 다 차지하지 않게), 남는 자리는 칸을 가리지 않고 순위대로.
 function pickKey(lists, max) {
   const heads = lists.map(list => list[0]).filter(Boolean);
-  return [...heads, ...ranked(lists.flatMap(list => list.slice(1)))].slice(0, Math.max(0, max));
+  return [...heads, ...rankUnits(lists.flatMap(list => list.slice(1)))].slice(0, Math.max(0, max));
 }
-const inCat = (result, cat) => (result.coverages || []).filter(c => c.cat === cat);
-
-/** 그 목적의 핵심 분류 가운데 이 설계서에 실제로 담보가 있는 것. */
+function sectionUnits(v, section, list) {
+  const lists = section.map(sec => rankUnits(coverUnits(v, [sec], list), sec)).filter(l => l.length);
+  return lists.length <= 1 ? lists[0] || [] : pickKey(lists, 1e6);
+}
+/** 그 목적의 표지 칸 가운데 이 설계서에 담보가 있는 것(순서대로). coreOnly면 핵심 칸만. */
+function purposeSections(result, name, coreOnly = false) {
+  const v = view(result), purpose = BY_NAME.get(purposeName(result, name));
+  return purpose.secs.map((section,k) => ({section, core:k < purpose.core, label:sectionLabel(section), units:sectionUnits(v, section)}))
+    .filter(s => s.units.length && (!coreOnly || s.core));
+}
+/** 그 목적의 핵심 칸 이름(이 설계서에 담보가 있는 것만). 처리기의 core_secs와 같다. */
 export function keyCats(result, name) {
-  const purpose = BY_NAME.get(purposeName(result, name));
-  return purpose.cats.filter(cat => inCat(result, cat).length);
+  const v = view(result), purpose = BY_NAME.get(purposeName(result, name));
+  const have = new Set(v.coverages.filter(c => !c.other).map(c => c.sec));
+  return purpose.secs.slice(0, purpose.core).flat().filter(sec => have.has(sec));
 }
-/** 핵심 담보(메일 본문·결과 화면 목록용). 처리기의 key_items와 같은 규칙. */
+/** 핵심 담보(메일 본문·결과 화면 목록용): 핵심 칸마다 대표 하나씩 먼저, 그다음은 순위대로. 처리기의 key_units와 같은 규칙. */
 export function keyItems(result, name, max = 8) {
-  return pickKey(keyCats(result, name).map(cat => ranked(inCat(result, cat))), max);
+  return pickKey(purposeSections(result, name, true).map(s => s.units), max)
+    .map(u => ({short:u.name, display:u.brief, renewal:u.renewal, name:u.items.map(c => c.name).join(', '), tags:u.tags}));
 }
-/** 목적 선택 목록: 그 목적에 해당하는 담보(또는 환급률 표)가 있는지와 함께. */
+/** 목적 선택 목록: 그 목적의 핵심 칸에 담보(또는 환급률 표)가 있는지와 함께. */
 export function purposeChoices(result) {
+  const v = view(result);
   return PURPOSES.map(p => {
-    const count = p.cats.reduce((n, cat) => n + inCat(result, cat).length, 0);
+    const core = p.secs.slice(0, p.core).flat();
+    const count = v.coverages.filter(c => !c.other && core.includes(c.sec)).length;
     const refund = p.name === '환급형' && Boolean(refundView(result));
     return {name:p.name, line:p.line, count, available:count > 0 || refund || p.name === result.purpose?.name};
+  });
+}
+/** 전체 담보를 칸별로(설계사 화면의 목록). 칸 순서는 칸 목록 순서, 핵심 칸 표시와 보험료 비중(막대 길이 전용)을 함께. */
+export function secList(result, name) {
+  const v = view(result), core = keyCats(result, name);
+  const total = v.coverages.reduce((n,c) => n + premiumOf(c), 0);
+  return SECS.filter(sec => v.coverages.some(c => c.sec === sec)).map(sec => {
+    const list = v.coverages.filter(c => c.sec === sec);
+    return {sec, label:secLabel(sec), core:core.includes(sec), share:total ? list.reduce((n,c) => n + premiumOf(c), 0) / total : 0, list};
   });
 }
 
@@ -120,42 +420,86 @@ export function refundView(result) {
 }
 
 // ── 표지 ──
-/** 표지에 담을 내용(줄이기 전의 전체). groups: 핵심 분류, extras: 함께 넣은 보장, others: 기타 특약 수. */
+/** 칸의 쉬운 한 줄: 기준표 문장 → AI가 쓴 줄(처리기가 숫자·단정 표현을 걸러 준 것) → 기본 문장. */
+function easyLine(result, s) {
+  const key = s.section.length > 1 ? '3대 진단비' : s.section[0];
+  if (key === '수술비') {
+    const ladder = s.units.find(u => u.kind === 'ladder' && u.items[0].grade?.endsWith('종'));
+    if (ladder) return '수술이 클수록(1종→' + ladder.top + '종) 더 많이 받아요';
+    if (s.units.every(u => surgeryKind(u) === '특정')) return '정해진 질병 수술이면 방법과 상관없이 같은 금액';
+  }
+  return EASY_FIXED[key] || (s.section.length === 1 && result.easy?.[key]) || EASY_DEFAULT[key] || '';
+}
+const unitItem = (u, compact) => ({name:u.name, amount:compact ? u.brief : u.amount, renewal:u.renewal, tags:compact ? u.tags.slice(0, 1) : u.tags, ladder:!compact && u.kind === 'ladder'});
+/** 표지에 담을 내용(줄이기 전의 전체).
+ *  sections: 보종 기준의 칸(순서대로, 핵심 칸 표시) · extras: 함께 넣은 보장(납입면제·부모 담보는 앞에 고정) · others: 기타 특약 수
+ *  steps: 보험료 단계 · facts: 알아둘 조건 · refund: 환급률 줄 · caution: 환급형의 해지 주의 한 줄(원문 근거가 있을 때만) */
 export function coverModel(result, name) {
-  const applied = purposeName(result, name), purpose = BY_NAME.get(applied);
-  const all = result.coverages || [], cats = keyCats(result, applied);
-  const groups = cats.map(cat => ({cat, label:catLabel(cat), items:ranked(inCat(result, cat))}));
-  const sum = list => list.reduce((n, c) => n + premiumOf(c), 0);
-  const rest = CATS.filter(cat => !cats.includes(cat) && cat !== '기타 특약' && inCat(result, cat).length)
-    .map(cat => ({cat, label:catLabel(cat), items:ranked(inCat(result, cat))}))
-    // 기본계약(의무)을 먼저, 그다음은 보험료가 많이 들어간 분류부터
-    .sort((a,b) => Number(b.cat === '기본계약(의무)') - Number(a.cat === '기본계약(의무)') || sum(b.items) - sum(a.items) || b.items.length - a.items.length);
-  const shown = new Set([...groups, ...rest].flatMap(g => g.items));
+  const v = view(result), applied = purposeName(result, name), purpose = BY_NAME.get(applied);
+  const sections = purposeSections(result, applied).map(s => ({...s, easy:easyLine(result, s)}));
+  const inPurpose = new Set(purpose.secs.flat());
+  const line = (label, units, extra = {}) => ({label, items:units.map(u => unitItem(u, true)), count:units.length, ...extra});
+  const extras = [];
+  // 납입면제는 금액 대신 '있음'으로 이름을 보여 준다(납입지원은 이름 그대로).
+  const waiver = coverUnits(v, ['납입면제']);
+  if (waiver.length) {
+    const has = waiver.some(u => /면제/.test(u.items[0].name)), support = waiver.filter(u => !/면제/.test(u.items[0].name));
+    extras.push({label:'납입면제', pin:true, count:waiver.length, show:9,
+      items:[...(has ? [{name:'보험료 납입면제 있음', amount:'', renewal:false, tags:[]}] : []), ...support.map(u => ({name:u.name, amount:'', renewal:false, tags:[]}))]});
+  }
+  // 두 번째 피보험자의 담보는 따로(어린이·태아 설계에서는 '부모 담보')
+  const other = v.coverages.filter(c => c.other);
+  if (other.length) {
+    const units = rankUnits(coverUnits({...v, coverages:other.map(c => ({...c, other:false}))}, SECS));
+    extras.push(line(v.kind === '태아·어린이' ? '부모 담보' : '다른 피보험자 담보', units, {pin:true, show:2}));
+  }
+  const sum = units => units.reduce((n,u) => n + u.premium, 0);
+  const rest = SECS.filter(sec => !inPurpose.has(sec) && !['납입면제','기타 특약'].includes(sec)).map(sec => ({sec, units:rankUnits(coverUnits(v, [sec]), sec)})).filter(g => g.units.length)
+    // 기본계약(의무)을 먼저, 그다음은 보험료가 많이 들어간 칸부터
+    .sort((a,b) => Number(b.sec === '기본계약(의무)') - Number(a.sec === '기본계약(의무)') || sum(b.units) - sum(a.units) || b.units.length - a.units.length);
+  for (const g of rest) extras.push(line(secLabel(g.sec), g.units));
+  // 금액 없는 서비스·제도성 특약(대리청구인지정, 보험료자동납입 등)은 보장이 아니어서 고객 표지에는 넣지 않는다(설계사 화면의 담보 목록에는 따로 보인다).
   const ai = result.purpose || {};
   const headline = applied === ai.name && ai.headline ? ai.headline : purpose.line;
   const refund = applied === '환급형' ? refundView(result) : null;
-  return {name:applied, headline, groups, extras:rest, others:all.filter(c => !shown.has(c)).length, refund};
+  const steps = (result.cover?.premium_steps || []).map(s => ({label:s.label, amount:s.display}));
+  // 환급형의 해지 주의 한 줄은 원문에 그 근거(무·저해지 표기 등)가 있을 때만 쓴다. 쓰면 같은 뜻의 '알아둘 조건'(해지)은 겹쳐 적지 않는다.
+  const caution = refund && result.lapse ? '납입 중 해지하면 돌려받는 돈이 적어요' : '';
+  return {name:applied, kind:v.kind, headline, lead:KIND_LINE[purpose.kind] || '', sections, extras, others:coverUnits(v, ['기타 특약']).length,
+    steps:steps.length >= 2 ? steps : [], facts:(result.facts || []).filter(f => f.text && !(caution && f.kind === '해지')).map(f => f.text), refund, caution};
 }
-/** 표지 그림 상태. 자리가 모자라면 caps를 줄여 다시 만든다(분류별 대표 담보 수 → 함께 넣은 보장 수). */
-export function coverState(model, base, {perGroup = 3, extras = 3, subs = 3} = {}) {
-  const row = c => ({name:c.short || c.name, amount:c.display, renewal:Boolean(c.renewal)});
-  const kept = model.extras.slice(0, extras), cut = model.extras.slice(extras);
-  const rows = i => Array.isArray(perGroup) ? perGroup[i] ?? 1 : perGroup;   // 분류마다 줄 수를 따로 줄 수도 있다
-  return {...base, layout:'purpose', purpose:model.headline,
-    groups:model.groups.map((g,i) => ({label:g.label, items:g.items.slice(0, rows(i)).map(row), more:Math.max(0, g.items.length - rows(i))})),
-    extras:kept.map(g => ({label:g.label, items:g.items.slice(0, 1).map(row), more:g.items.length - 1})),
-    others:model.others + cut.reduce((n, g) => n + g.items.length, 0),
-    refund:model.refund ? {line:model.refund.line, rate:model.refund.rate, basis:model.refund.basis, subs:model.refund.subs.slice(0, subs)} : null};
+/** 표지 그림 상태. 자리가 모자라면 caps를 줄여 다시 만든다.
+ *  rows: 칸마다 보여 줄 줄 수 · folded: 뒤에서부터 접어 '함께 넣은 보장'의 한 줄로 내릴 칸 수 · extras: 함께 넣은 보장 줄 수 · facts: 알아둘 조건 줄 수 */
+export function coverState(model, base, {rows = 2, folded = 0, extras = 4, facts = 2, subs = 3} = {}) {
+  const open = model.sections.slice(0, model.sections.length - folded), shut = model.sections.slice(model.sections.length - folded);
+  const count = i => Array.isArray(rows) ? rows[i] ?? 1 : rows;
+  const pinned = model.extras.filter(g => g.pin), loose = model.extras.filter(g => !g.pin);
+  const lines = [...pinned, ...shut.map(s => ({label:s.label, items:s.units.map(u => unitItem(u, true)), count:s.units.length})), ...loose];
+  const kept = lines.slice(0, extras), cut = lines.slice(extras);
+  return {...base, layout:'purpose', purpose:model.headline, lead:model.lead, steps:model.steps,
+    groups:open.map((s,i) => ({label:s.label, easy:s.easy, items:s.units.slice(0, count(i)).map(u => unitItem(u, false)), more:Math.max(0, s.units.length - count(i))})),
+    facts:model.facts.slice(0, facts),
+    extras:kept.map(g => ({label:g.label, items:g.items.slice(0, g.show || 1), more:Math.max(0, g.items.length - (g.show || 1))})),
+    others:model.others + cut.reduce((n,g) => n + g.count, 0),
+    refund:model.refund ? {line:model.refund.line, rate:model.refund.rate, basis:model.refund.basis, subs:model.refund.subs.slice(0, subs)} : null,
+    caution:model.caution};
 }
-/** 한 분류에 보여 줄 대표 담보 수의 상한: 핵심 분류가 하나면 5줄, 둘이면 3줄씩, 셋 이상이면 2줄씩. */
-export const coverMost = model => model.groups.length <= 1 ? 5 : model.groups.length === 2 ? 3 : 2;
+/** 한 칸에 보여 줄 줄 수의 상한: 핵심 칸은 칸 수가 적을수록 많이(1~2칸 5줄, 3~4칸 3줄, 그보다 많으면 2줄), 핵심이 아닌 칸은 1줄(칸이 넷 이하면 2줄). */
+export function coverMost(model, i) {
+  const n = model.sections.length, s = model.sections[i];
+  const most = s.core ? (n <= 2 ? 5 : n <= 4 ? 3 : 2) : n <= 4 ? 2 : 1;
+  return Math.min(most, s.units.length);
+}
 /** 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다). */
-export function coverSources(result, state) {
+export function coverSources(result, state, name) {
   const pages = new Set();
   const add = n => { if (Number.isInteger(n) && n > 0) pages.add(n); };
   add(result.cover?.premium?.page);
-  const names = new Set([...(state?.groups || []), ...(state?.extras || [])].flatMap(g => g.items.map(i => i.name + '|' + i.amount)));
-  for (const c of result.coverages || []) if (names.has((c.short || c.name) + '|' + c.display)) add(c.page);
+  if (state?.steps?.length) for (const s of result.cover?.premium_steps || []) add(s.page);
+  const shown = new Set([...(state?.groups || []), ...(state?.extras || [])].flatMap(g => g.items.map(i => i.name + '|' + i.amount)));
+  const v = view(result);
+  for (const u of [...coverUnits(v, SECS), ...coverUnits({...v, coverages:v.coverages.filter(c => c.other).map(c => ({...c, other:false}))}, SECS)])
+    if (shown.has(u.name + '|' + u.amount) || shown.has(u.name + '|' + u.brief)) for (const c of u.items) add(c.page);
   if (state?.refund) for (const n of refundView(result)?.pages || []) add(n);
   if (!pages.size) for (const o of result.output_pages || []) add(o.page);
   return [...pages].sort((a,b) => a - b);
@@ -164,81 +508,118 @@ export function coverSources(result, state) {
 // ── 핵심 쪽과 형광펜 ──
 const overlap = (a, b) => a && b && Math.abs(a.y + a.h / 2 - (b.y + b.h / 2)) < Math.max(a.h, b.h) * .8 && a.x < b.x + b.w && b.x < a.x + a.w;
 const ROLE_TITLE = {'가입담보':'가입담보', '환급금':'해약환급금', '보장설명':'보장 내용', '계약사항':'계약사항'};
-/** 그 목적에 맞는 핵심 쪽(최대 4)과 쪽마다의 표시. 표시: {amount, quote, box, memo, lead} — memo가 빈 표시는 형광펜만 칠한다. */
-export function pagePlan(result, name) {
-  const applied = purposeName(result, name), cats = keyCats(result, applied), all = result.coverages || [];
+// 메모: 담보 이름과 금액(끝나는 시점이 다르면 함께). 묶음은 첫 종과 끝 종의 금액을 줄을 나눠 적는다(메모 칸이 좁아 낱말이 갈리지 않게).
+const memoOf = u => u.kind === 'ladder' ? u.name + '\n' + u.steps[0] + ' ~\n' + u.steps.at(-1) + (u.end ? ' (' + u.end + ')' : '')
+  : u.name + ' ' + u.amount + (u.renewal ? ' (갱신)' : '') + (u.end ? ' (' + u.end + ')' : '');
+/** 그 목적에 맞는 핵심 쪽(최대 4)과 쪽마다의 표시. 표시: {amount, quote, box, memo, lead} — memo가 빈 표시는 형광펜만 칠한다.
+ *  쪽 고르기는 처리기의 compat_pages와 같은 규칙이다. 형광펜은 보종 핵심 칸의 담보가 먼저다. */
+/** 핵심 쪽과 그 쪽의 표시. caps = {쪽 번호: 메모 수}를 주면 그 쪽은 메모를 그 수까지만 쓴다
+ *  (메모가 길어 여백에 다 들어가지 않을 때 화면이 한 개씩 줄여 다시 짠다. 메모를 못 받은 담보는 같은 칸 메모의 '외 N개'로 묶인다). */
+export function pagePlan(result, name, caps = {}) {
+  const v = view(result), applied = purposeName(result, name), purpose = BY_NAME.get(applied);
+  const have = new Set(v.coverages.filter(c => !c.other).map(c => c.sec));
+  const core = purpose.secs.slice(0, purpose.core).flat().filter(sec => have.has(sec)), shown = purpose.secs.flat().filter(sec => have.has(sec));
   const picks = result.picks || [], roles = new Map((result.page_roles || []).map(r => [r.page, r]));
   const refund = refundView(result), wantRefund = applied === '환급형' && refund;
-  // 핵심 담보가 많이 적힌 쪽부터
+  // 핵심 칸의 담보가 많이 적힌 쪽부터
   const count = new Map();
-  for (const c of all) if (cats.includes(c.cat)) count.set(c.page, (count.get(c.page) || 0) + 1);
+  for (const c of v.coverages) if (core.includes(c.sec) && !c.other) count.set(c.page, (count.get(c.page) || 0) + 1);
   const covPages = [...count.keys()].sort((a,b) => count.get(b) - count.get(a) || a - b);
   const own = applied === result.purpose?.name;
-  const relevant = picks.filter(p => own || p.role === '환급금' || (p.cats || []).some(cat => cats.includes(cat))).map(p => p.page);
+  const pickSecs = p => p.secs || (p.cats || []).flatMap(cat => SECS.filter(sec => SEC_CAT[sec] === cat));
+  const relevant = picks.filter(p => own || p.role === '환급금' || pickSecs(p).some(sec => core.includes(sec))).map(p => p.page);
   const refundFirst = wantRefund ? refund.pages.slice(0, 1) : [];
   // AI가 본 목적 그대로면 AI가 고른 쪽이 먼저다(핵심 담보가 적힌 쪽을 하나도 고르지 않았을 때만 그런 쪽을 맨 앞에 넣는다).
   // 설계사가 목적을 바꿨으면 그 목적의 핵심 담보가 많이 적힌 쪽 둘을 먼저 놓고, AI가 고른 쪽 가운데 관련 있는 쪽을 잇는다.
   const lead = own ? (relevant.some(n => count.has(n)) ? relevant.slice(0, 1) : covPages.slice(0, 1)) : covPages.slice(0, 1);
-  const order = (own ? [...lead, ...refundFirst, ...relevant, ...covPages] : [...lead, ...refundFirst, ...covPages.slice(1, 2), ...relevant, ...covPages])
+  // 목적을 바꿨을 때는 핵심 칸의 쪽 뒤에, 그 목적의 다른 표지 칸(수술비 등) 담보가 많이 적힌 쪽도 잇는다(자리가 남으면 함께 보낸다).
+  const side = new Map();
+  if (!own) for (const c of v.coverages) if (shown.includes(c.sec) && !core.includes(c.sec) && !c.other) side.set(c.page, (side.get(c.page) || 0) + 1);
+  const sidePages = [...side.keys()].sort((a,b) => side.get(b) - side.get(a) || a - b);
+  const order = (own ? [...lead, ...refundFirst, ...relevant, ...covPages] : [...lead, ...refundFirst, ...covPages.slice(1, 2), ...relevant, ...covPages, ...sidePages])
     .concat(wantRefund ? refund.pages : []).filter(n => Number.isInteger(n) && n >= 1 && n <= (result.pages || Infinity));
   let candidates = [...new Set(order)];
   if (!candidates.length) candidates = picks.map(p => p.page);   // 해당 담보가 없는 목적: AI가 고른 쪽 그대로
   const plans = candidates.map(page => {
     const pick = picks.find(p => p.page === page), role = pick?.role || roles.get(page)?.role || '';
-    const marks = [];
+    const marks = [], maxNotes = Math.max(1, Math.min(MAX_NOTES, caps[page] ?? MAX_NOTES));
     // ① 환급률 표의 핵심 시점(행): 환급형이면 반드시. 다른 목적에서는 AI가 그 쪽에서 따로 고른 값이 없을 때만 쓴다.
     const points = refund && (wantRefund || (role === '환급금' && !(pick?.highlights || []).length)) ? refund.main.points.filter(p => p.page === page) : [];
     const seen = new Set();
     for (const p of points) {
-      if (seen.has(p.when + '|' + p.rate) || marks.length >= MAX_NOTES) continue;
+      if (seen.has(p.when + '|' + p.rate) || marks.length >= maxNotes) continue;
       seen.add(p.when + '|' + p.rate);
       const tag = points.filter(q => q.when === p.when && q.rate === p.rate).map(q => ({'납입완료':'납입 완료', '100%초과':'100% 넘는 때', '최고':'가장 높은 때'})[q.kind]).filter(Boolean)[0];
       marks.push({amount:p.rate, quote:p.quote, box:p.box, row:p.row || null, lead:true,
         memo:whenText(p) + ' 환급률 ' + p.rate_display + (tag ? '\n' + tag : '')});
     }
-    // ② AI가 그 쪽에서 따로 고른 값(지급 조건·감액 기간 등, 최대 3개). 그 쪽에 핵심 담보도 있으면 담보 메모 자리 하나는 남긴다.
+    // ② 그 쪽에 적힌 이 목적의 담보: 핵심 칸 먼저(칸마다 대표 하나씩 → 나머지), 그다음 표지의 다른 칸.
     const onCoveragePage = count.has(page);
-    const onPage = pickKey(cats.map(cat => ranked(all.filter(c => c.cat === cat && c.page === page && c.box))), MAX_MARKS)
-      .filter(c => !marks.some(m => overlap(m.box, c.box)));
+    const list = v.coverages.filter(c => c.page === page && c.box && !c.other && !marks.some(m => overlap(m.box, c.box)));
+    const lists = sec => rankUnits(coverUnits(v, [sec], list), sec);
+    const units = [...pickKey(core.map(lists).filter(l => l.length), 99), ...pickKey(shown.filter(sec => !core.includes(sec)).map(lists).filter(l => l.length), 99)];
     // 환급률 시점을 표시한 쪽에는 AI가 따로 고른 값을 더하지 않는다(그 값이 다른 기준(이율)의 칸일 수 있어, 한 쪽에 기준이 섞이지 않게).
-    const extra = points.length ? [] : (pick?.highlights || []).slice(0, Math.max(0, Math.min(3, MAX_NOTES - marks.length - (onPage.length ? 1 : 0))))
+    // AI가 그 쪽에서 따로 고른 값(지급 조건·감액 기간 등, 최대 3개). 그 쪽에 이 목적의 담보도 있으면 담보 메모 자리 하나는 남긴다.
+    const extra = points.length ? [] : (pick?.highlights || []).slice(0, Math.max(0, Math.min(3, maxNotes - marks.length - (units.length ? 1 : 0))))
       .map(h => ({amount:h.amount, quote:h.quote, box:h.box, memo:h.memo, lead:true}));
-    // ③ 그 쪽에 적힌 핵심 담보 전부(많으면 8개까지), 메모는 대표 담보에만
-    const rows = onPage.slice(0, Math.max(0, MAX_MARKS - marks.length - extra.length));
-    const leads = rows.slice(0, Math.max(0, MAX_NOTES - marks.length - extra.length));
-    const followers = rows.slice(leads.length);
-    for (const c of leads) {
-      const more = followers.filter(f => (leads.findLast(l => l.cat === f.cat) || leads.at(-1)) === c).length;
-      marks.push({amount:c.amount, quote:c.quote, box:c.box, lead:true, cat:c.cat,
-        memo:(c.short || c.name) + ' ' + c.display + (c.renewal ? ' (갱신)' : '') + (more ? '\n외 ' + more + '개' : '')});
+    // ③ 메모는 앞에서부터(쪽당 4개까지), 묶음(1종~N종)은 종마다 형광펜을 칠하고 메모는 하나. 메모 자리가 없으면 같은 칸의 메모에 '외 N개'로 딸린다.
+    let notes = Math.max(0, maxNotes - marks.length - extra.length), room = Math.max(0, MAX_MARKS - marks.length - extra.length);
+    const leads = [];
+    // 묶음(1종~N종)은 종마다 칠하되, 종이 많거나(6개 초과) 자리가 모자라면 처음과 끝만 칠한다(메모의 '1급 3천만 ~ 14급 30만'과 같게. 앞에서부터 몇 개만 칠하면 뜻이 없다).
+    const gradeNo = c => Number(String(c.grade || '0').replace(/\D/g,'')) || 0;
+    const rowsOf = (u, room) => {
+      if (u.kind !== 'ladder') return u.items.slice(0, room);
+      const sorted = [...u.items].sort((a,b) => gradeNo(a) - gradeNo(b) || a.i - b.i);
+      if (sorted.length <= Math.min(6, room)) return sorted;
+      return room >= 2 && sorted.length >= 2 ? [sorted[0], sorted.at(-1)] : sorted.slice(0, 1);
+    };
+    for (const u of units) {
+      if (room <= 0) break;
+      if (notes > 0) {
+        const rows = rowsOf(u, room), at = marks.length;
+        marks.push({amount:rows[0].amount, quote:rows[0].quote, box:rows[0].box, lead:true, cat:u.sec, memo:memoOf(u)});
+        for (const c of rows.slice(1)) marks.push({amount:c.amount, quote:c.quote, box:c.box, lead:false, cat:u.sec, memo:'', of:at});
+        leads.push({unit:u, at, more:0});
+        notes--; room -= rows.length;
+      } else {
+        const owner = leads.findLast(l => l.unit.sec === u.sec), rows = u.kind === 'ladder' ? rowsOf(u, room) : u.items;
+        if (!owner || rows.length > room) continue;          // 같은 칸의 메모가 없으면 칠하지 않는다(딸린 메모 없이 색만 칠하면 오해를 산다)
+        for (const c of rows) marks.push({amount:c.amount, quote:c.quote, box:c.box, lead:false, cat:u.sec, memo:'', of:owner.at});
+        owner.more++; room -= rows.length;
+      }
     }
-    for (const c of followers) marks.push({amount:c.amount, quote:c.quote, box:c.box, lead:false, cat:c.cat, memo:'',
-      of:marks.indexOf(marks.findLast(m => m.lead && m.cat === c.cat) || marks.findLast(m => m.lead && m.cat))});
+    for (const l of leads) if (l.more) marks[l.at].memo += '\n외 ' + l.more + '개';
     for (const h of extra) if (!marks.some(m => overlap(m.box, h.box))) marks.push(h);
     const basis = points.length && refund.basis ? ' (' + refund.basis + ')' : '';
     const title = pick?.title || ROLE_TITLE[role] || (onCoveragePage ? '가입담보' : '보장 내용');
-    return {page, role, picked:Boolean(pick), title:(title + basis).slice(0, 40), reason:pick?.reason || (onCoveragePage ? '이 목적의 핵심 담보가 적힌 표' : ''), marks};
+    const any = marks.length || v.coverages.some(c => c.page === page && c.box && !c.other && shown.includes(c.sec));
+    return {page, role, picked:Boolean(pick), title:(title + basis).slice(0, 40), reason:pick?.reason || (onCoveragePage ? '이 목적의 핵심 담보가 적힌 표' : ''), marks, any};
   });
-  // 표시할 것이 하나도 없는 쪽(이 목적의 핵심 담보가 없는 담보 표 등)은 보내지 않는다. 앞에서부터 4쪽까지.
-  const marked = plans.filter(p => p.marks.length);
+  // 표시할 것이 하나도 없는 쪽(이 목적의 담보가 없는 담보 표 등)은 보내지 않는다. 앞에서부터 4쪽까지.
+  const marked = plans.filter(p => p.any);
   return (marked.length ? marked : plans).slice(0, MAX_PAGES).sort((a,b) => a.page - b.page);
 }
 
-// ── 표지 편집창에서 쓰는 글자 형식: '[분류]' 줄 아래에 '이름 | 금액 | 갱신' ──
+// ── 표지 편집창에서 쓰는 글자 형식 ──
+// '[칸 이름] 외 N개' 줄 아래에 '~ 쉬운 한 줄'(선택)과 '이름 | 금액 | 갱신 | 작은 표시…'를 한 줄씩. 사다리(1종 20만 · 2종 50만 …)는 금액 자리에 그대로 적는다.
 export function groupsToText(groups) {
-  return (groups || []).map(g => ['[' + g.label + ']' + (g.more ? ' 외 ' + g.more + '개' : ''),
-    ...g.items.map(i => [i.name, i.amount, i.renewal ? '갱신' : ''].filter(Boolean).join(' | '))].join('\n')).join('\n');
+  return (groups || []).map(g => ['[' + g.label + ']' + (g.more ? ' 외 ' + g.more + '개' : ''), ...(g.easy ? ['~ ' + g.easy] : []),
+    ...g.items.map(i => [i.name, i.amount, i.renewal ? '갱신' : '', ...(i.tags || [])].filter((t,k) => k < 2 || t).join(' | ').replace(/(?: \| )+$/, ''))].join('\n')).join('\n');
 }
+const isLadder = amount => /\d\s*(?:종|급)\s/.test(amount) && /[·~]/.test(amount);
 export function textToGroups(text) {
   const groups = [];
   for (const raw of String(text || '').split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     const head = line.match(/^\[(.+?)\]\s*(?:외\s*(\d+)\s*개)?\s*$/);
-    if (head) { groups.push({label:head[1].trim(), items:[], more:Number(head[2]) || 0}); continue; }
-    if (!groups.length) groups.push({label:'핵심 보장', items:[], more:0});
-    const [name, amount = '', flag = ''] = line.split('|').map(s => s.trim());
-    if (name) groups.at(-1).items.push({name, amount, renewal:/갱신/.test(flag)});
+    if (head) { groups.push({label:head[1].trim(), easy:'', items:[], more:Number(head[2]) || 0}); continue; }
+    if (!groups.length) groups.push({label:'핵심 보장', easy:'', items:[], more:0});
+    if (line.startsWith('~')) { groups.at(-1).easy = line.slice(1).trim(); continue; }
+    const [name, amount = '', ...flags] = line.split('|').map(s => s.trim());
+    if (name) groups.at(-1).items.push({name, amount, renewal:flags.includes('갱신'), tags:flags.filter(f => f && f !== '갱신'), ladder:isLadder(amount)});
   }
   return groups.filter(g => g.items.length || g.label);
 }
+export const stepsToText = steps => (steps || []).map(s => [s.label, s.amount].join(' | ')).join('\n');
+export const textToSteps = text => String(text || '').split('\n').map(line => line.split('|').map(s => s.trim())).filter(p => p[0] && p[1]).map(([label, amount]) => ({label, amount}));

@@ -118,6 +118,7 @@
 .guide-note p, .result-reading h3 + p { margin-top: 5px; }
 .result-pair { display: grid; gap: 18px 26px; align-items: center; margin-top: 20px; }
 .result-pair .guide-figure { width: min(100%, 392px); margin: 0 auto; }
+.guide-section .types-figure { width: min(100%, 392px); }
 .result-reading p + h3 { margin-top: 18px; }
 .mail-figure { max-width: 576px; }
 

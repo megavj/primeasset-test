@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="./plan.css?v=a450823111">
 <link rel="stylesheet" href="./editor.css?v=358beddb3c">
 <link rel="stylesheet" href="./mail.css?v=65caaead51">
-<link rel="stylesheet" href="./ai.css?v=63ab3dfb0a">
+<link rel="stylesheet" href="./ai.css?v=cb7fd96355">
 </head>
 <body class="g-members intranet-light plan">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -60,7 +60,7 @@
         </div>
         <div id="ai-live" class="ai-live" hidden>
           <dl id="facts" class="facts" aria-label="지금까지 확인한 값"></dl>
-          <p id="live-purpose" class="live-purpose" hidden><span>AI가 본 목적</span><strong id="live-purpose-name"></strong></p>
+          <p id="live-purpose" class="live-purpose" hidden><span>AI가 본 목적</span><strong id="live-purpose-name"></strong><span id="live-kind"></span></p>
           <p id="tally" class="tally" hidden></p>
           <section class="found" aria-labelledby="found-title">
             <h3 id="found-title">지금 파악한 내용</h3>
@@ -85,6 +85,7 @@
       <div class="purpose-main">
         <h2 id="purpose-title"><span class="purpose-eyebrow">AI가 본 목적</span><strong id="purpose-ai"></strong></h2>
         <p id="purpose-reason"></p>
+        <p id="purpose-kind" class="purpose-fine" hidden></p>
       </div>
       <div class="purpose-pick">
         <label for="purpose-select">목적 바꾸기</label>
@@ -101,6 +102,15 @@
       </div>
       <ul id="brief-issues"></ul>
     </section>
+    <details id="missing-box" class="missing-box" hidden>
+      <summary><span id="missing-title" class="missing-title">이 설계에 없는 대표 보장</span><strong id="missing-count"></strong><span class="missing-tag">설계사 전용</span></summary>
+      <div class="missing-body">
+        <p id="missing-note"></p>
+        <ul id="missing-list" class="missing-list"></ul>
+        <ul id="missing-notes" class="missing-notes"></ul>
+        <p class="missing-fine">이 상자는 설계사 화면에만 보여요. 고객에게 보내는 이미지·ZIP·메일에는 들어가지 않아요.</p>
+      </div>
+    </details>
     <section id="library" hidden aria-labelledby="library-title">
       <div class="library-heading"><div><h2 id="library-title" tabindex="-1">쪽별 이미지</h2><p id="summary"></p></div>
         <div class="heading-actions"><button type="button" id="fix-all" class="pl-btn fix-all" hidden>모든 쪽 보며 고치기</button><button type="button" id="cover" class="pl-btn cover-btn">요약 표지 만들기</button></div>
@@ -163,6 +173,6 @@
 <script defer src="/assets/vendor/supabase-2.118.0.js"></script>
 <script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
 <script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
-<script type="module" src="./plan.mjs?v=927858c3eb"></script>
+<script type="module" src="./plan.mjs?v=ac8f546cd9"></script>
 </body>
 </html>

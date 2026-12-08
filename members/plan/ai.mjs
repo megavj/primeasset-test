@@ -1,7 +1,7 @@
 // AI 요약 작업(올리기·진행 확인·취소·메일 받기·최근 요약)과, AI 판단 결과를 요약 이미지로 바꾸는 공용 코드.
 // 화면(plan.mjs)과 Mac의 메일 첨부 렌더(render.mjs)가 같은 buildSummary()를 쓰므로 두 결과가 같다.
 import {jpgName} from './zip.mjs?v=89b96392b1';
-import {hasPurpose, purposeName, coverModel, coverSources, pagePlan} from './purpose.mjs?v=075a75f5b0';
+import {hasPurpose, purposeName, coverModel, coverSources, pagePlan, view, MAX_NOTES} from './purpose.mjs?v=974f7bd136';
 
 export const MAX_BYTES = 30 * 1024 * 1024;   // 저장소 버킷 상한과 같다
 export const MAX_PAGES = 60;                 // 처리기 상한과 같다
@@ -147,13 +147,14 @@ export function feedOf(job) {
   }
   return lines.filter(line => line.text);
 }
-// 지금까지 원문에서 확인한 담보 수(분류별)와 AI가 본 목적. 예전 처리기의 작업에는 없다.
+// 지금까지 원문에서 확인한 담보 수(칸별)와 AI가 본 보종·목적. 예전 처리기의 작업에는 없다.
 export function tallyOf(job) {
   const cov = job?.quick?.cov;
   if (!cov?.n) return '';
   return '담보 ' + cov.n + '개 확인 · ' + (cov.cats || []).map(([cat,n]) => cat + ' ' + n).join(' · ');
 }
 export const livePurposeOf = job => job?.quick?.purpose?.name || '';
+export const liveKindOf = job => job?.quick?.kind || '';
 export const rolesOf = job => (job?.story || []).filter(item => item.k === 'role');
 export const itemsOf = job => (job?.story || []).filter(item => item.k === 'item');
 
@@ -172,8 +173,10 @@ function placeMark(page, h) {
   let box = h.box && h.box.w > 0 && h.box.h > 0 ? h.box : null;
   if (box) {
     const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    // 위아래 줄에 같은 금액이 있을 때(4종·5종이 모두 1천만원 등) 옆줄로 붙지 않게, 세로로 가장 가까운 글자를 먼저 고른다.
+    const far = s => Math.abs(s.y + s.h / 2 - cy) / Math.max(box.h, s.h) + Math.abs(s.x + s.w / 2 - cx) / Math.max(box.w, s.w);
     const near = all.filter(s => Math.abs(s.y + s.h / 2 - cy) <= Math.max(box.h, s.h) * .8 && s.x <= cx + box.w * .6 && s.x + s.w >= cx - box.w * .6)
-      .sort((a,b) => Math.abs(a.x + a.w / 2 - cx) - Math.abs(b.x + b.w / 2 - cx))[0];
+      .sort((a,b) => far(a) - far(b))[0];
     // 같은 줄에서 겹치는 글자를 찾았으면 그 자리로(금액이 글자의 앞부분이면 너비는 처리기 값).
     // 표의 가운데 칸은 글자 조각 뒤에 빈칸이 붙어 조각이 옆 칸까지 넓게 잡히는 설계서가 있다. 그때 가로 자리는 처리기가 낱말 단위로 잰 값을 쓴다.
     if (near) box = squeeze(near.text) !== amount ? {x:near.x, y:near.y, w:Math.min(near.w, box.w), h:near.h}
@@ -200,6 +203,8 @@ export function coverPrefill(result, insurer) {
     insurer: insurer ?? cover.insurer ?? '', product: cover.product || '',
     premium: premium?.display || '',
     premiumLabel: premium?.label && premium.label !== '보험료' ? premium.label : monthly ? '' : premium ? '납입보험료' : '',
+    // 보험료가 시점에 따라 달라지는 설계(출생 전·후 등)는 단계마다 이름이 붙으므로 머리글은 '월 보험료'로만 쓴다.
+    stepsLabel: monthly ? '월 보험료' : '보험료',
     payment: cover.pay_period || '', maturity: cover.maturity || ''
   };
 }
@@ -215,20 +220,29 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
     signal?.throwIfAborted();
     const page = doc.pages[out.page - 1];
     if (!page || page.excluded && !page.url) continue;
-    const source = out.highlights || [], marks = source.map(h => placeMark(page,h));
-    // 한 쪽 안에서는 메모마다 다른 색(형광펜과 메모가 같은 색이라 짝이 보인다). 뜻에 맞는 색을 먼저 쓰고 겹치면 다음 색.
-    // 메모 없이 형광펜만 칠하는 담보는 자기 묶음의 대표 메모와 같은 색으로 칠한다.
-    const taken = new Set();
-    marks.forEach((mark,i) => {
-      if (source[i].lead === false) return;
-      if (taken.has(mark.color)) mark.color = ['yellow','green','purple','pink'].find(c => !taken.has(c)) || mark.color;
-      taken.add(mark.color);
-    });
-    marks.forEach((mark,i) => {
-      if (source[i].lead === false) { mark.memo = ''; mark.color = marks[source[i].of]?.color || marks.find(m => m.memo)?.color || 'yellow'; }
-    });
-    const drawn = marks.filter(m => m.memo || m.w > 0);
-    const design = await editor.aiPage(page,{title:out.title, marks:drawn});
+    let source = out.highlights || [], marks, drawn, design;
+    for (let cap = MAX_NOTES; ; cap--) {
+      marks = source.map(h => placeMark(page,h));
+      // 한 쪽 안에서는 메모마다 다른 색(형광펜과 메모가 같은 색이라 짝이 보인다). 뜻에 맞는 색을 먼저 쓰고 겹치면 다음 색.
+      // 메모 없이 형광펜만 칠하는 담보는 자기 묶음의 대표 메모와 같은 색으로 칠한다.
+      const taken = new Set(), from = source;
+      marks.forEach((mark,i) => {
+        if (from[i].lead === false) return;
+        if (taken.has(mark.color)) mark.color = ['yellow','green','purple','pink'].find(c => !taken.has(c)) || mark.color;
+        taken.add(mark.color);
+      });
+      marks.forEach((mark,i) => {
+        if (from[i].lead === false) { mark.memo = ''; mark.color = marks[from[i].of]?.color || marks.find(m => m.memo)?.color || 'yellow'; }
+      });
+      drawn = marks.filter(m => m.memo || m.w > 0);
+      design = await editor.aiPage(page,{title:out.title, marks:drawn});
+      // 메모가 길어 여백에 다 들어가지 않으면 그리는 쪽에서 메모를 덜어 낸다(색칠만 남는다). 그럴 때는 메모 수를 하나 줄여 그 쪽을 다시 짠다:
+      // 메모를 못 받은 담보는 같은 칸 메모의 '외 N개'로 묶여, 주인 없는 색칠이 남지 않는다.
+      if (!planned || !design || design.marks >= drawn.length || cap <= 2) break;
+      const again = pagePlan(result,name,{[out.page]:cap - 1}).find(p => p.page === out.page);
+      if (!again) break;
+      source = again.marks;
+    }
     if (design) pages.push({number:page.number, title:design.title, reason:out.reason || '', role:out.role || '', picked:out.picked !== false, design,
       missing:marks.filter(m => m.memo && !(m.w > 0)).length, dropped:drawn.length - design.marks});
   }
@@ -236,7 +250,7 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
   const toc = pages.map(p => ({number:p.number, title:p.title}));
   const cover = pages.length ? await editor.autoCover(coverPrefill(result,insurer), toc, planned ? {model:coverModel(result,name)} : {}) : null;
   // 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다)
-  const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state)
+  const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state,name)
     : [...new Set([result?.cover?.premium?.page, ...pages.map(p => p.number)].filter(n => Number.isInteger(n) && n > 0))].sort((a,b) => a - b);
   return {pages, cover, purpose:name, sources};
 }
@@ -255,6 +269,7 @@ export function issuesOf(result, built) {
   const marks = by('표시');
   if (by('보험료').length) lines.push('보험료를 원문에서 확인하지 못했어요. 표지 수정에서 직접 입력해 주세요.');
   for (const kind of ['상품명','납입기간','만기']) if (by(kind).length) lines.push(kind + '을(를) 원문에서 확인하지 못해 비워 두었어요.');
+  if (by('서비스 특약').length) lines.push('서비스 특약 ' + by('서비스 특약').length + '개는 원문에서 이름을 확인하지 못해 뺐어요: ' + by('서비스 특약').map(f => f.label).join(', '));
   if (by('핵심 담보').length) lines.push('핵심 담보 ' + by('핵심 담보').length + '개는 원문에서 확인하지 못해 뺐어요: ' + by('핵심 담보').map(f => f.label).join(', '));
   // 목적 판단 방식: 전체 담보 목록·환급률의 대조 결과
   for (const note of result?.check?.notes || []) lines.push(note);
@@ -266,7 +281,7 @@ export function issuesOf(result, built) {
   if (marks.length) lines.push([...new Set(marks.map(f => f.page))].filter(Boolean).join('·') + '쪽의 표시 ' + marks.length + '개는 원문에서 확인하지 못해 넣지 않았어요.');
   const missing = (built?.pages || []).filter(p => p.missing || p.dropped);
   if (missing.length) lines.push(missing.map(p => p.number).join('·') + '쪽은 표시 자리를 다 찾지 못했어요. 표시 수정에서 자리를 확인해 주세요.');
-  const units = (hasPurpose(result) ? result.coverages : [...(result?.key_items || []), ...(result?.output_pages || []).flatMap(o => o.highlights || [])]).filter(x => x.unit_check).length;
+  const units = (hasPurpose(result) ? view(result).coverages : [...(result?.key_items || []), ...(result?.output_pages || []).flatMap(o => o.highlights || [])]).filter(x => x.unit_check).length;
   if (units) lines.push('단위를 확인하지 못한 금액이 ' + units + '개 있어요. 표 머리의 단위(만원·천원)를 확인해 주세요.');
   return lines;
 }

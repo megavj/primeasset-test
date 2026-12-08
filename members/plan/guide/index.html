@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./guide.css?v=962e6c2a28">
+<link rel="stylesheet" href="./guide.css?v=afbc18f5ef">
 </head>
 <body class="g-members intranet-light plan-guide">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -37,7 +37,7 @@
         <a class="guide-start" href="/members/plan/">설계안요약 시작하기 <span aria-hidden="true">→</span></a>
       </div>
       <figure class="intro-sample">
-        <img src="/assets/img/plan-guide/purpose-cover.webp" width="600" height="750" alt="가상 단기납 종신 설계서로 만든 표지. 맨 위에 설계 목적, 아래에 월 보험료와 10년 시점 환급률, 핵심 보장이 크게 보여요.">
+        <img src="/assets/img/plan-guide/purpose-cover.webp?v=5397834015" width="600" height="750" alt="가상 단기납 종신 설계서로 만든 표지. 맨 위에 설계 목적, 아래에 월 보험료와 10년 시점 환급률, 핵심 보장이 크게 보여요.">
         <figcaption>가상 설계서의 요약 표지</figcaption>
       </figure>
     </header>
@@ -90,7 +90,7 @@
           <p><strong>요약 이미지 완성</strong> 화면에는 표지 1장과 AI가 고른 핵심 쪽이 나와요. 설계 목적의 핵심 담보는 모두 <strong>넓은 형광펜과 색깔펜 테두리</strong>로 표시돼요. 이미지를 누르면 크게 보고 내려받을 수 있어요.</p>
           <div class="result-pair">
             <figure class="guide-figure">
-              <img src="/assets/img/plan-guide/purpose-page.webp" width="600" height="750" alt="가입담보 표에서 핵심 담보 행마다 넓은 형광펜과 색깔펜 테두리가 칠해져 있고, 여백에 같은 색 메모가 있어요." loading="lazy" decoding="async">
+              <img src="/assets/img/plan-guide/purpose-page.webp?v=6df82d61a7" width="600" height="750" alt="가입담보 표에서 핵심 담보 행마다 넓은 형광펜과 색깔펜 테두리가 칠해져 있고, 여백에 같은 색 메모가 있어요." loading="lazy" decoding="async">
               <figcaption>핵심 담보 형광펜 예시(가상 설계서)</figcaption>
             </figure>
             <div class="result-reading">
@@ -112,12 +112,19 @@
 
         <section aria-labelledby="purpose" class="guide-section">
           <h2 id="purpose" tabindex="-1"><span class="step-no" aria-hidden="true">04</span>목적 확인·바꾸기</h2>
-          <p>AI는 먼저 설계서의 담보를 빠짐없이 정리하고, <strong>보험료가 어디에 몰렸는지</strong> 보고 설계 목적을 판단해요. 예: 3대진단 중심, 수술·입원 중심, 간병 중심, 종합 건강, 어린이·태아, 운전자, 화재, 환급형(단기납 종신·연금·저축), 실손.</p>
+          <p>AI는 먼저 보종을 가리고 설계서의 담보를 빠짐없이 정리한 뒤, <strong>보험료가 어디에 몰렸는지</strong> 보고 설계 목적을 판단해요. 예: 3대진단 중심, 수술·입원 중심, 간병 중심, 종합 건강, 어린이·태아, 운전자, 화재, 환급형(단기납 종신·연금·저축), 실손.</p>
           <dl class="guide-rows">
-            <div><dt>표지 구성</dt><dd>목적의 <strong>핵심 보장</strong>은 금액과 함께 크게, 의무로 넣은 기본계약이나 보험료를 맞추려고 넣은 담보는 <strong>함께 넣은 보장</strong>으로 작게, 나머지는 <strong>기타 특약 N개</strong>로 묶여요.</dd></div>
+            <div><dt>표지 구성</dt><dd>표지는 <strong>보종</strong>(태아·어린이, 건강, 운전자, 화재·재물, 간병, 환급형, 실손)에 맞는 칸 순서로 나뉘어요. 칸마다 <strong>쉬운 한 줄</strong>과 가입금액이 가장 큰 대표 담보가 나오고, 보장이 일찍 끝나는 담보에는 ‘6세까지’ 같은 작은 표시가 붙어요. 기본계약·납입면제·부모 담보는 <strong>함께 넣은 보장</strong>으로 작게, 나머지는 <strong>기타 특약 N개</strong>로 묶여요.</dd></div>
+            <div><dt>수술비 묶음</dt><dd>1종~5종처럼 종별로 나뉜 수술비는 <strong>1종 20만 · 2종 50만 · … · 매회</strong>처럼 한 줄로 묶어 보여 주고, 개수도 하나로 세요. ‘매회’, ‘같은 병 1회’, ‘최초 1회’는 원문에 적힌 받는 횟수 조건이에요.</dd></div>
+            <div><dt>보험료 단계</dt><dd>출생 전 → 출생 후 → 13회차부터처럼 보험료가 바뀌는 설계는 표지에 <strong>단계마다 금액</strong>이 나란히 나와요. 단계마다 원문과 대조한 값만 써요.</dd></div>
+            <div><dt>설계사 전용 점검</dt><dd>결과 화면의 <strong>이 설계에 없는 대표 보장</strong>은 그 보종에서 흔히 함께 넣는 보장 가운데 담보 목록에 없는 것을 알려 주는 접힘 상자예요. 설계사 화면에만 보이고, 고객에게 보내는 이미지·ZIP·메일에는 들어가지 않아요.</dd></div>
             <div><dt>환급형</dt><dd>납입 완료 시점, 환급률이 처음 100%를 넘는 시점, 가장 높은 시점을 <strong>이율 기준 이름표</strong>와 함께 보여 줘요.</dd></div>
             <div><dt>목적 바꾸기</dt><dd>결과 화면 위 <strong>AI가 본 목적</strong>의 <strong>목적 바꾸기</strong>에서 고르세요. AI를 다시 부르지 않고 1초 안에 표지·핵심 쪽·형광펜이 다시 만들어지고, 다음에 다시 열어도 고른 목적이 유지돼요. ‘해당 담보 없음’이 붙은 목적은 이 설계서에 그 담보가 없다는 뜻이에요.</dd></div>
           </dl>
+          <figure class="guide-figure types-figure">
+            <img src="/assets/img/plan-guide/types-cover.webp?v=610eefc591" width="600" height="750" alt="가상 태아·어린이 설계서의 표지. 보험료가 출생 전, 출생 후, 13회차부터 세 단계로 나오고, 태아·선천이상부터 상해까지 칸마다 쉬운 한 줄과 대표 담보가 있어요. 종수술비는 한 줄로 묶여 있어요." loading="lazy" decoding="async">
+            <figcaption>보종 기준으로 나뉜 표지 예시(가상 태아·어린이 설계서)</figcaption>
+          </figure>
           <figure class="guide-figure guide-wide">
             <img src="/assets/img/plan-guide/purpose-bar.webp" width="1160" height="150" alt="AI가 본 목적: 환급형. 그 이유 한 줄과 오른쪽의 목적 바꾸기 선택 상자." loading="lazy" decoding="async">
             <figcaption>결과 화면 위의 AI가 본 목적과 목적 바꾸기</figcaption>
