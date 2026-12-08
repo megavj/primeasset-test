@@ -2,8 +2,8 @@ import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
 import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
-  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=a51b1e9742';
-import {hasPurpose, purposeChoices, keyItems, secList, view} from './purpose.mjs?v=07b925dc8f';
+  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=5fce50b939';
+import {hasPurpose, purposeChoices, keyItems, secList, view, listNoteOf, syncListAmounts} from './purpose.mjs?v=0e1ecdf23f';
 
 const $ = id => document.getElementById(id);
 const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
@@ -41,6 +41,8 @@ function rememberPick(id, name) {
   remember.set(PICKS, JSON.stringify(all));
 }
 const choices = new Set(), designs = new Map();
+// noteSync: 표지의 '전체 목록 N장' 안내를 지금 고른 장에 맞춰 다시 그리는 일(차례로 하나씩). syncing: 그 일이 끝나지 않은 수(끝날 때까지 내려받기·메일·보기를 잠깐 막는다).
+let noteSync = Promise.resolve(), syncing = 0;
 const pages = () => doc ? [...(cover ? [cover] : []), ...lists, ...doc.pages] : [];
 // 카드·보기 창에 쓰는 이름: 원문 쪽은 'N쪽', 표지는 '요약 표지', 목록 장은 제목 그대로
 const sheetName = p => p.number > 0 ? p.number + '쪽' : p.number ? p.title : '요약 표지';
@@ -55,7 +57,7 @@ function imageFiles(list) {
 }
 const mail = createPlanMail({getSelection() {
   const chosen = selected();
-  return {images:imageFiles(chosen), pdf:original, reviewed:!chosen.some(isDecorated) || $('review').checked};
+  return {images:imageFiles(chosen), pdf:original, reviewed:!syncing && (!chosen.some(isDecorated) || $('review').checked)};
 }});
 const button = (label, action) => {
   const b = make('button',label,'card-edit');
@@ -586,7 +588,7 @@ function adoptBuilt(built, previous = null) {
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=41559e578c');
+  editor ||= await import('./editor.mjs?v=ac13b03cc8');
   // 설계사가 전에 고른 목적이 있으면 그 목적으로 만든다(DB의 저장 칸 → 이 기기의 기억 순).
   const picked = hasPurpose(result) ? (await jobs?.readPurpose(job.id)) || localPicks()[job.id]?.[0] || null : null;
   signal?.throwIfAborted();
@@ -630,7 +632,7 @@ $('purpose-select').onchange = async () => {
   $('purpose-select').disabled = true;
   $('purpose-note').textContent = '‘' + name + '’ 기준으로 표지와 핵심 쪽을 다시 만들고 있어요.';
   try {
-    editor ||= await import('./editor.mjs?v=41559e578c');
+    editor ||= await import('./editor.mjs?v=ac13b03cc8');
     // 설계사가 고른 보험사는 그대로 둔다. AI를 다시 부르지 않고, 이미 받은 '전체 담보 분류'로 이 기기에서 다시 만든다.
     const insurer = designs.get(0)?.state?.insurer || undefined;
     const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
@@ -666,7 +668,7 @@ function renderBrief() {
     result.refund ? [result.refund.when,'해약환급금',result.refund.display].filter(Boolean).join(' ') + (result.refund.unit_note ? ' · ' + result.refund.unit_note : '') : ''].filter(Boolean);
   for (const text of extra) { const row = make('div',undefined,'fact wide'); row.append(make('dt','참고'),make('dd',text)); $('brief-facts').append(row); }
   // 고객이 알아둘 조건(면책·감액·자기부담·갱신 등): 근거 원문이 확인된 것만
-  for (const fact of result.facts || []) { const row = make('div',undefined,'fact wide'); row.append(make('dt','조건'),make('dd',fact.text + ' (' + fact.page + '쪽)')); $('brief-facts').append(row); }
+  for (const fact of result.facts || []) { const row = make('div',undefined,'fact wide'); row.append(make('dt','조건'),make('dd',fact.text + (fact.ref ? '' : ' (' + fact.page + '쪽)'))); $('brief-facts').append(row); }
   // 보험사: 원문에서 확인되지 않으면 설계사가 고른다(추측해서 넣지 않는다).
   $('insurer-pick').hidden = Boolean(insurer);
   if (!insurer && !$('insurer-select').options.length) {
@@ -760,6 +762,8 @@ function renderMissing(result) {
 }
 const MAIL_TEXT = {rendering:'가입 메일로 보낼 이미지를 Mac이 만들고 있어요.', sending:'가입 메일로 보내는 중이에요.',
   sent:'가입 메일로 이미지를 보냈어요. 도착까지 몇 분 걸릴 수 있어요.', sent_text:'가입 메일로 요약 글을 보냈어요(이미지는 이 화면에서 받아 주세요).',
+  // 용량 때문에 이미지를 다 붙이지 못한 메일(몇 장을 붙였는지는 메일 본문에 적혀 있다)
+  sent_partial:'가입 메일로 보냈지만, 용량 때문에 이미지 일부만 붙였어요. 빠진 이미지는 이 화면에서 받아 주세요.',
   skip_unverified:'가입 메일 인증이 끝나지 않아 메일은 보내지 않았어요.', skip_member:'메일은 보내지 않았어요.'};
 function renderMacMail(job) {
   const status = job.mail_status, text = !job.mail_me ? '' : !status ? 'Mac이 가입 메일로 보낼 준비를 하고 있어요.'
@@ -791,7 +795,7 @@ $('insurer-apply').onclick = async () => {
   if (!design || !doc || editing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=41559e578c');
+    editor ||= await import('./editor.mjs?v=ac13b03cc8');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
@@ -823,7 +827,7 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=41559e578c');
+    editor ||= await import('./editor.mjs?v=ac13b03cc8');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
@@ -941,15 +945,15 @@ function drawLibrary() {
 }
 function updateSelection() {
   const chosen = selected();
-  const working = Boolean(saving);
+  const working = Boolean(saving) || syncing > 0;
   $('review-box').hidden = !chosen.some(isDecorated);
   $('count').textContent = chosen.length + '장 선택';
   $('preview').textContent = '선택한 ' + chosen.length + '장 보기';
   $('preview').disabled = !chosen.length || working;
   $('zip').disabled = working || !chosen.length || (!$('review-box').hidden && !$('review').checked);
-  $('zip').textContent = working ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
-  $('review').disabled = working;
-  $('library').inert = working; $('file-actions').inert = working; $('todo').inert = working;
+  $('zip').textContent = saving ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
+  $('review').disabled = Boolean(saving);
+  $('library').inert = Boolean(saving); $('file-actions').inert = Boolean(saving); $('todo').inert = Boolean(saving);
   mail.update();
   const available = pages().filter(p=>!p.excluded);
   $('all').setAttribute('aria-pressed',String(chosen.length > 0 && chosen.length === available.length));
@@ -962,6 +966,43 @@ function updateSelection() {
 }
 function selectionChanged() {
   $('review').checked = false; feedback(); updateSelection();
+  queueNoteSync();
+}
+// ── 표지의 '전체 목록 N장' 안내를 내보낼 장에 맞추기(3차 수정) ──
+// 표지에는 '외 N개 · 전체 목록 2장'처럼 전체 보장 목록 장을 가리키는 말이 있다. 설계사가 목록 장을 빼고 내보내면(선택 해제 → ZIP·메일) 그 말이 없는 장을 가리키게 되므로,
+// 고른 장이 바뀔 때마다 표지를 그 구성에 맞게 다시 그린다: 목록 장이 없으면 '외 N개'만, 일부만 있으면 그 장 번호로. 표지에 담긴 내용(금액·조건)은 그대로다.
+// 설계사가 표지 수정에서 '목록 안내'를 직접 다른 말로 적은 표지는 건드리지 않는다.
+const AUTO_NOTE = /^(?:전체 목록 [\d·]+장)?$/;
+async function syncCoverNote() {
+  const design = designs.get(0), state = design?.state;
+  if (!doc || !state || state.layout !== 'purpose' || !choices.has(0) || !lists.length) return false;
+  const now = state.listNote || '', want = listNoteOf(lists.filter(sheet => choices.has(sheet.number)).length);
+  if (now === want || !AUTO_NOTE.test(now)) return false;
+  editor ||= await import('./editor.mjs?v=ac13b03cc8');
+  const next = await editor.redrawCover({...state, listNote:want});
+  if (!next || designs.get(0) !== design) return false;
+  setDesign(0,{...next, auto:design.auto});
+  return true;
+}
+function refreshCoverCard() {
+  const old = $('cards').querySelector('[data-page="0"]');
+  if (!old || !cover) return;
+  const focused = old.contains(document.activeElement) ? document.activeElement.dataset.action || (document.activeElement.matches('input') ? 'check' : '') : '';
+  const fresh = makeCard(cover);
+  old.replaceWith(fresh);
+  updateSelection();
+  if (focused) (focused === 'check' ? fresh.querySelector('input') : fresh.querySelector('[data-action="' + focused + '"]'))?.focus({preventScroll:true});
+}
+function queueNoteSync() {
+  const owner = doc;
+  if (!owner || !lists.length || !designs.get(0)?.state) return noteSync;
+  syncing++; updateSelection();
+  noteSync = noteSync.then(async () => {
+    try { if (doc === owner && await syncCoverNote() && doc === owner) refreshCoverCard(); }
+    catch { /* 다시 그리지 못하면 표지는 그대로 둔다 */ }
+    finally { syncing--; if (doc === owner) updateSelection(); }
+  });
+  return noteSync;
 }
 $('cards').onchange = e => {
   if (!e.target.matches('input[type=checkbox]')) return;
@@ -981,7 +1022,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=41559e578c');
+    editor ||= await import('./editor.mjs?v=ac13b03cc8');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number < 0) return;      // 전체 보장 목록 장은 손으로 고치지 않는다
@@ -992,16 +1033,53 @@ async function edit(p) {
         number:page.number, title:designs.get(page.number)?.title || page.title,
         selected:choices.has(page.number), recommended:page.recommended
       }));
-      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state,{insurers:INSURERS});
+      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state,{insurers:INSURERS, verified:verifiedText(ai?.result)});
     }
     if (!result || doc !== owner || !active) return;
-    const n = p?.number || 0;
+    const n = p?.number || 0, before = n ? null : designs.get(0)?.state;
     setDesign(n,result);
     if (!n) cover = {number:0,title:'요약 표지',reason:'선택한 핵심 내용과 꼭 볼 쪽'};
-    choices.add(n); $('review').checked = false; drawLibrary(); showWorkspace(); feedback();
+    choices.add(n); $('review').checked = false;
+    // 표지에서 담보 금액(이나 보험사·상품 이름)을 고쳤으면 전체 보장 목록 장도 같은 값으로 다시 그린다(목록 장은 손으로 고치지 않는다)
+    const synced = n ? [] : await syncListsToCover(before,result.state).catch(() => []);
+    if (doc !== owner || !active) return;
+    drawLibrary(); showWorkspace();
+    feedback(synced.length ? '표지에서 고친 금액을 전체 보장 목록에도 같은 값으로 고쳤어요(' + synced.join(', ') + '). 핵심 쪽의 메모는 ‘표시 수정’에서 확인해 주세요.' : '');
+    if (!n) await queueNoteSync();
     $('cards').querySelector('[data-page="'+n+'"] [data-action="edit"]')?.focus({preventScroll:true});
   } catch { if (doc === owner && active) feedback('이미지를 꾸미지 못했어요. 이 쪽에서 다시 시도해 주세요.'); }
   finally { editing = false; }
+}
+// 처리기가 설계서 원문과 대조해 준 값들을 한 글로(표지 수정의 숫자 확인이 근거로 쓴다). 쪽 번호·좌표 같은 값은 넣지 않는다.
+function verifiedText(result) {
+  if (!result) return '';
+  const c = result.cover || {}, out = [c.product, c.pay_period, c.maturity, c.premium?.label, c.premium?.display];
+  for (const x of [...(c.premium_extra || []), ...(c.premium_steps || [])]) out.push(x.label, x.display, x.why);
+  for (const x of result.coverages || []) out.push(x.name, x.short, x.display, x.premium_display, x.term, x.end_note, x.pay_rule, x.who, ...(x.tags || []));
+  for (const x of result.groups || []) out.push(x.name);
+  for (const x of result.facts || []) out.push(x.text);
+  for (const t of result.refund_points?.tables || []) { out.push(t.basis); for (const point of t.points || []) out.push(point.when, point.when_label, point.rate_display, point.amount_display); }
+  for (const x of result.key_items || []) out.push(x.name, x.display);
+  if (result.refund) out.push(result.refund.when, result.refund.display);
+  return out.filter(Boolean).join('\n');
+}
+// 표지 편집 전후를 견줘 전체 보장 목록 장을 다시 그린다: 같은 담보의 금액이 달라졌거나, 머리에 적는 보험사·상품 이름이 달라졌을 때. 바뀐 담보 이름들을 돌려준다.
+async function syncListsToCover(before, after) {
+  const first = lists.length ? designs.get(lists[0].number)?.state : null;
+  if (!first?.model || !before || !after) return [];
+  const model = JSON.parse(JSON.stringify(first.model));
+  const changed = after.layout === 'purpose' && before.layout === 'purpose' ? syncListAmounts(model,before,after) : [];
+  // 머리의 보험사·상품 이름은 표지 수정에서 실제로 바꿨을 때만 따라간다(자동 표지는 긴 상품 이름을 줄여 적기도 하므로, 손대지 않은 이름은 목록의 것을 그대로 둔다)
+  const insurer = before.insurer !== after.insurer ? after.insurer || '' : first.insurer || '';
+  const product = before.product !== after.product && after.product ? after.product : first.product || '';
+  if (!changed.length && insurer === (first.insurer || '') && product === (first.product || '')) return [];
+  const sheets = await editor.autoList(model,{insurer, product});
+  if (!sheets.length) return [];          // 다시 그리지 못하면 목록 장은 그대로 둔다
+  const all = lists.every(sheet => choices.has(sheet.number)), kept = new Set(lists.filter(sheet => choices.has(sheet.number)).map(sheet => sheet.number));
+  for (const sheet of lists) { const old = designs.get(sheet.number); if (old) { releaseDesign(old); designs.delete(sheet.number); } choices.delete(sheet.number); }
+  lists = sheets.map((sheet,i) => ({number:-(i + 1), title:sheet.title, reason:lists[i]?.reason || lists[0].reason}));
+  sheets.forEach((sheet,i) => { setDesign(-(i + 1),sheet); if (all || kept.has(-(i + 1))) choices.add(-(i + 1)); });
+  return changed;
 }
 $('cover').onclick = () => edit(cover);
 $('fix-all').onclick = () => {
@@ -1081,11 +1159,12 @@ $('one').onclick = async () => {
   download(blob,name);
 };
 $('zip').onclick = async () => {
-  const chosen = selected();
-  if (!active || saving || !chosen.length || (chosen.some(isDecorated) && !$('review').checked)) return;
+  if (!active || saving || syncing || !selected().length || (selected().some(isDecorated) && !$('review').checked)) return;
   const controller = new AbortController();
   saving = controller; feedback(); updateSelection();
   try {
+    await noteSync;                 // 표지의 목록 안내를 고른 장에 맞춘 뒤의 이미지를 담는다
+    const chosen = selected();
     const blob = await storeZip(imageFiles(chosen),controller.signal);
     if (active && !controller.signal.aborted) download(blob,'설계안_선택이미지.zip');
   } catch (error) {

@@ -213,6 +213,19 @@ function drawTags(c,tags,x,y,s,m=METRICS.normal) {
     x+=tag.w+9*s;
   }
 }
+// 3차 수정(2026-12-08): 조건·금액 글은 말줄임표로 줄이거나 자르지 않는다. 온전히 들어가지 않으면 그리지 않고(그 조건은 전체 보장 목록 장에 온전히 적혀 있다),
+// 꼭 그려야 하는 글(금액)이 넘치면 false를 돌려줘 담는 양을 줄이게 한다.
+const NAME_SHRINK = 10;     // 담보 이름이 자리보다 길면 보통의 최소 크기보다 이만큼 더 줄여 본다(그 뒤에야 말줄임)
+const FACT_SHRINK = 8;      // 알아둘 조건이 두 줄을 넘으면 이만큼까지 글자를 줄여 본다(그래도 넘으면 그 조건은 표지에 싣지 않는다)
+/** 알아둘 조건 한 줄을 두 줄까지 줄을 바꿔 온전히 담는 모양({lines, size}). 담을 수 없으면 null. */
+function factPlan(c,text,s,m) {
+  for (let z=m.fact; z>=m.fact-FACT_SHRINK; z-=2) {
+    face(c,z*s,sans,400);
+    const lines=wrap(c,text,X1-122);
+    if (lines.length<=2) return {lines,size:z*s};
+  }
+  return null;
+}
 // 담보 한 줄. 사다리(1종~N종)는 이름 옆에 한 줄로 들어가면 한 줄, 아니면 이름 아래에 한 줄 더 쓴다.
 function itemPlan(c,item,s,m) {
   const W=X1-X0;
@@ -227,19 +240,19 @@ function drawItem(c,item,y,s,m) {
   if (item.ladder) {
     const lw=plan.two?0:ladderWidth(c,item.amount,m.ladder*s)+44*s;
     let room=W-lw-tags.reduce((n,t)=>n+t.w+9*s,0);
-    const name=oneLine(c,item.name,X0,y+9*k*s,Math.max(200,room),{size:m.name*s,min:m.nameMin*s,family:hand});
+    const name=oneLine(c,item.name,X0,y+9*k*s,Math.max(200,room),{size:m.name*s,min:(m.nameMin-NAME_SHRINK)*s,family:hand});
     drawTags(c,tags,X0+name.width+14*s,y+19*k*s,s,m);
     if (plan.two) ok=drawLadder(c,item.amount,X1,y+(m.two-m.ladder-14)*s,W-6,m.ladder*s,m.ladderTwoMin*s);
     else ok=drawLadder(c,item.amount,X1,y+21*k*s,W,m.ladder*s,m.ladderMin*s);
   } else {
     const amount=oneLine(c,item.amount||'',X1-640,y+10*k*s,640,{size:m.amount*s,min:m.amountMin*s,weight:740,align:'right'});
-    if (amount.width>640) ok=false;
+    if (amount.cut) ok=false;              // 금액이 말줄임표로 잘리면 그리지 않은 것으로 본다(넘침)
     const room=W-amount.width-(item.amount?40*s:0);
     // 이름이 줄어들 만큼 좁으면 작은 표시부터 뒤에서 뺀다(이름이 먼저다).
     const need=widthOf(c,item.name,(m.nameMin+2)*s,hand);
     while (tags.length && need+tags.reduce((n,t)=>n+t.w+9*s,0)+14*s>room) tags.pop();
     const used=tags.reduce((n,t)=>n+t.w+9*s,0);
-    const name=oneLine(c,item.name,X0,y+9*k*s,room-used-(used?14*s:0),{size:m.name*s,min:m.nameMin*s,family:hand});
+    const name=oneLine(c,item.name,X0,y+9*k*s,room-used-(used?14*s:0),{size:m.name*s,min:(m.nameMin-NAME_SHRINK)*s,family:hand});
     drawTags(c,tags,X0+name.width+14*s,y+19*k*s,s,m);
   }
   stroke(c,rule,1.6,[[65,y+plan.h-2*s],[X1,y+plan.h-2*s]]);
@@ -255,20 +268,20 @@ function purposeBlocks(c,state) {
     fill(c,COLORS.purple.paper,55,y,1490,h);fill(c,COLORS.purple.ink,55,y,5,h);
     oneLine(c,refund.line||'환급률',96,y+px(18),1400,{size:px(58),min:px(40),family:hand});
     const rate=oneLine(c,refund.rate,92,y+px(86),900,{size:px(140),min:px(96),weight:800});
-    if(rate.width>900) valid=false;
+    if(rate.cut) valid=false;
     if(refund.basis) {
       face(c,px(42),sans,650);
       const text=refund.basis+' 기준'.repeat(/기준|가정|확인/.test(refund.basis)?0:1), w=Math.min(c.measureText(text).width+px(44),1420-rate.width);
       const bx=92+rate.width+px(34), by=y+px(136);
       pill(c,bx,by,w,px(72),px(14),{fillColor:'#FFFEFA',strokeColor:COLORS.purple.ink,line:2.5});
-      oneLine(c,text,bx+px(22),by+px(13),w-px(44),{size:px(42),min:px(30),weight:650});
+      if(oneLine(c,text,bx+px(22),by+px(13),w-px(44),{size:px(42),min:px(22),weight:650}).cut) valid=false;
     }
-    (refund.subs||[]).forEach((text,i)=>oneLine(c,text,98,y+px(250)+i*px(56),1400,{size:px(42),min:px(30),color:'#4A5264'}));
+    (refund.subs||[]).forEach((text,i)=>{ if(oneLine(c,text,98,y+px(250)+i*px(56),1400,{size:px(42),min:px(24),color:'#4A5264'}).cut) valid=false; });
     if(state.caution) oneLine(c,state.caution,98,y+px(250)+(refund.subs?.length||0)*px(56)+px(4),1400,{size:px(42),min:px(30),weight:650,color:'#7A4B3A'});
   }});
   if (groups.length&&!state.plain) blocks.push({h:s=>78*s, draw(y,s) {
     const head=oneLine(c,'핵심 보장',66,y-6*s,520,{size:72*s,min:58*s,family:pen});
-    if(state.lead) oneLine(c,state.lead,66+head.width+30*s,y+24*s,X1-66-head.width-30*s,{size:36*s,min:26*s,color:muted});
+    if(state.lead&&widthOf(c,state.lead,26*s)<=X1-66-head.width-30*s) oneLine(c,state.lead,66+head.width+30*s,y+24*s,X1-66-head.width-30*s,{size:36*s,min:26*s,color:muted});
   }});
   groups.forEach((g,gi)=>blocks.push({h:s=>m.head*s+g.items.reduce((n,item)=>n+itemPlan(c,item,s,m).h,0)+m.gap*s, draw(y,s) {
     const color=palette[gi%4];
@@ -289,20 +302,23 @@ function purposeBlocks(c,state) {
   }}));
   // 알아둘 조건: 맨 위에 '일찍 끝나는 보장'(두 줄까지), 그 아래 원문에서 확인한 조건들
   const earlyLines=s=>{ if(!early) return []; face(c,m.fact*s,sans,400); return wrap(c,early,X1-122); };
-  // 알아둘 조건은 한 줄에 다 들어가지 않으면 두 줄까지 줄을 바꾼다(글자를 줄여 한 줄에 밀어 넣지 않는다. 그래도 넘치는 둘째 줄만 줄인다).
-  const factLines=s=>facts.map(text=>{ face(c,m.fact*s,sans,400); const lines=wrap(c,text,X1-122); return lines.length<=2 ? lines : [lines[0],lines.slice(1).join(' ')]; });
-  if (facts.length||early) blocks.push({h:s=>(m.factHead+(Math.min(2,earlyLines(s).length)+factLines(s).reduce((n,lines)=>n+Math.max(1,lines.length),0))*m.factLine+8)*s, draw(y,s) {
+  // 조건 한 줄은 두 줄까지 줄을 바꿔 온전히 적는다. 글자를 조금 줄여도 두 줄에 다 들어가지 않는 조건은 그리지 않고 넘침으로 알린다
+  // (말줄임표로 줄이거나 자르지 않는다. 부르는 쪽이 그 조건을 표지에서 뺀다 — 전체 보장 목록 장에는 온전히 적혀 있다).
+  const factPlans=s=>facts.map(text=>factPlan(c,text,s,m));
+  if (facts.length||early) blocks.push({h:s=>(m.factHead+(Math.min(2,earlyLines(s).length)+factPlans(s).reduce((n,plan)=>n+(plan?plan.lines.length:0),0))*m.factLine+8)*s, draw(y,s) {
     label(c,'알아둘 조건',70,y,{size:46*(m.factHead/54)*s,family:hand,color:muted});
+    // 표지에 싣지 못한 조건이 있으면 그 수와, 모든 조건을 온전히 적은 '전체 보장 목록' 장을 가리키는 말을 함께 적는다.
+    if(Number(state.factsMore)>0) oneLine(c,'외 '+Number(state.factsMore)+'개'+(state.listNote?' · '+state.listNote:''),X1-520,y+(m.factHead-m.easy*1.2)/2*s,520,{size:m.easy*s,min:(m.easy-8)*s,color:muted,align:'right'});
     let fy=y+m.factHead*s;
     const dot=()=>{ c.fillStyle=soft;c.beginPath();c.arc(102,fy+m.fact*.55*s,5*s,0,Math.PI*2);c.fill(); };
     const lines=earlyLines(s);
     if(lines.length>2) valid=false;           // 두 줄에 다 들어가지 않으면 담는 조각 수를 줄여 다시 맞춘다
     if(lines.length) dot();
     for(const line of lines.slice(0,2)) { label(c,line,122,fy,{size:m.fact*s,color:'#3F4960',weight:line===lines[0]?560:400}); fy+=m.factLine*s; }
-    for(const lines of factLines(s)) {
+    for(const plan of factPlans(s)) {
+      if(!plan) { valid=false; continue; }
       dot();
-      if(lines.length>1) { label(c,lines[0],122,fy,{size:m.fact*s,color:'#3F4960'}); fy+=m.factLine*s; }
-      oneLine(c,lines.at(-1)||'',122,fy,X1-122,{size:m.fact*s,min:(m.fact-12)*s,color:'#3F4960'}); fy+=m.factLine*s;
+      for(const line of plan.lines) { label(c,line,122,fy,{size:plan.size,color:'#3F4960'}); fy+=m.factLine*s; }
     }
   }});
   if (extras.length||others) blocks.push({h:s=>extras.length ? (m.extraHead+(extras.length+(others?1:0))*m.extraLine+8)*s : 70*s, draw(y,s) {
@@ -311,8 +327,17 @@ function purposeBlocks(c,state) {
     let ey=y+m.extraHead*s;
     for(const g of extras) {
       const head=oneLine(c,g.label,X0,ey,430,{size:m.extra*s,min:(m.extra-10)*s,weight:700});
-      const text=g.items.map(item=>[item.name,item.amount].filter(Boolean).join(' ')+[...(item.tags||[]),item.renewal?'갱신':''].filter(Boolean).map(t=>' ('+t+')').join('')).join(' · ')+(g.more>0?' 외 '+g.more+'개':'');
-      oneLine(c,text,X0+head.width+28*s,ey,X1-X0-head.width-28*s,{size:m.extra*s,min:(m.extra-11)*s,color:'#3F4960'});
+      // 한 줄에 다 들어가지 않으면 뒤의 담보부터 '외 N개'로 넘긴다(이름·금액·조건을 말줄임표로 자르지 않는다). 하나만 남아도 넘치면 작은 표시를 빼고, 그래도 넘치면 넘침으로 알린다.
+      const room=X1-X0-head.width-28*s, min=(m.extra-11)*s;
+      const part=(item,tags)=>[item.name,item.amount].filter(Boolean).join(' ')+(tags?[...(item.tags||[]),item.renewal?'갱신':''].filter(Boolean).map(t=>' ('+t+')').join(''):'');
+      let text='';
+      for(let n=g.items.length,tags=true;;) {
+        const more=(Number(g.more)||0)+g.items.length-n;
+        text=g.items.slice(0,n).map(item=>part(item,tags)).join(' · ')+(more>0?' 외 '+more+'개':'');
+        if(widthOf(c,text,min)<=room) break;
+        if(n>1) n--; else if(tags) tags=false; else { valid=false; break; }
+      }
+      oneLine(c,text,X0+head.width+28*s,ey,room,{size:m.extra*s,min,color:'#3F4960'});
       ey+=m.extraLine*s;
     }
     if(others) oneLine(c,'기타 특약 '+others+'개'+(state.listNote?' · '+state.listNote:''),X0,ey,1400,{size:m.extra*s,min:(m.extra-10)*s,color:muted});
@@ -330,6 +355,12 @@ export function coverScale(c,state) {
   const body=purposeBlocks(c,state), room=BODY_BOTTOM-headOf(state).top;
   for (let s=MAX_SCALE; s>=MIN_SCALE-1e-9; s=Math.round((s-.02)*100)/100) if (body.total(s)<=room) return s;
   return 0;
+}
+/** 이 표지 상태의 알아둘 조건 가운데, 그려질 크기에서 두 줄에 온전히 들어가지 않는 것(글). 자동 표지는 이 조건을 표지에서 빼고 다시 맞춘다. */
+export function coverFactsCut(c,state) {
+  if (state.layout!=='purpose') return [];
+  const s=coverScale(c,state)||MIN_SCALE, m=metricsOf(state);
+  return (state.facts||[]).filter(Boolean).filter(text=>!factPlan(c,text,s,m));
 }
 function drawPurposeCover(c,state) {
   let valid=true;
@@ -360,8 +391,9 @@ function drawPurposeCover(c,state) {
       const x=96+i*(cell+gap);
       oneLine(c,step.label,x,ly,cell,{size:38*f,min:28*f,weight:650,color:'#6A5A2E'});
       const amount=oneLine(c,step.amount,x,ay,cell,{size:big,min:50*f,weight:780});
-      if (amount.width>cell) valid=false;
-      if (step.why) oneLine(c,step.why,x+2,ay+big*1.04,cell-8,{size:27*f,min:21*f,color:'#6A5A2E'});
+      if (amount.cut) valid=false;
+      // 바뀌는 이유는 한 줄에 온전히 들어갈 때만 적는다(말줄임표로 줄이지 않는다. 전체 보장 목록 장에는 온전히 적혀 있다)
+      if (step.why&&widthOf(c,step.why,21*f)<=cell-8) oneLine(c,step.why,x+2,ay+big*1.04,cell-8,{size:27*f,min:21*f,color:'#6A5A2E'});
       if (i<n-1) chevron(c,x+cell+gap/2,ay+big*.56,32*f,'#B79A4A');
     });
   } else {
@@ -424,7 +456,7 @@ export function drawCover(c,state) {
 // 1종~N종 묶음은 사다리 한 줄(길면 줄을 나눠 모두 적는다), 부모 담보·납입면제는 따로 묶음, 서비스 특약은 맨 끝 한 줄.
 // 담보가 적으면 한 단으로 크게, 많으면 두 단, 한 장에 읽을 만한 크기로 들어가지 않으면 두 장으로 나눈다(listLayout).
 const LIST_TOP = 304, LIST_BOTTOM = 1846, LIST_X = 60, LIST_W = 1480, LIST_GAP = 44;
-const LM = {head:60, chip:48, label:35, count:29, row:54, name:35, amount:37, line:43, tag:23, tagH:33, ladder:31, ladderLine:41, note:29, noteLine:40, gap:18};
+const LM = {head:60, chip:48, label:35, count:29, row:54, name:35, amount:37, line:43, tag:23, tagH:33, ladder:31, ladderLine:41, note:29, noteLine:40, gap:18, cond:27, condLine:37};
 const TWIN_NOTE = '※ 표시는 이름이 비슷한 담보예요. 함께 받는 보장인지는 약관에서 확인해 주세요.';
 function listTags(c,row,s) {
   const tags=(row.tags||[]).filter(Boolean).map(t=>({t,w:widthOf(c,t,LM.tag*s,sans,600)+20*s}));
@@ -432,9 +464,26 @@ function listTags(c,row,s) {
   if (row.twin) tags.unshift({t:'※',w:widthOf(c,'※',LM.tag*1.2*s,sans,700)+4*s,mark:true});
   return tags;
 }
+// 작은 표시를 줄에 나눠 담는다: 이름 마지막 줄 옆(first)에 모두 들어가면 그 줄에, 아니면 다음 줄부터 줄 너비(full)에 맞춰 여러 줄로.
+// 한 줄보다 넓은 표시가 있으면 null(그 크기로는 온전히 그릴 수 없다 — 더 작은 크기로 다시 맞춘다. 표시의 글자를 줄이거나 자르지 않는다).
+function tagRows(tags,first,full,gap) {
+  if (!tags.length) return {rows:[],inline:true};
+  if (tags.some(tag=>tag.w>full)) return null;
+  if (tags.reduce((n,tag)=>n+tag.w+gap,0)<=first) return {rows:[tags],inline:true};
+  const rows=[[]]; let used=0;
+  for (const tag of tags) {
+    if (rows.at(-1).length && used+tag.w>full) { rows.push([]); used=0; }
+    rows.at(-1).push(tag); used+=tag.w+gap;
+  }
+  return {rows,inline:false};
+}
 // 한 줄(담보 하나)의 모양과 높이. 이름이 길면 괄호·띄어쓰기 자리에서 줄을 나눈다(글자를 자르거나 '…'로 줄이지 않는다).
+// 그 담보에 걸린 조건(notes — 표지에 다 싣지 못한 조건까지)은 그 줄 아래에 줄을 바꿔 온전히 적는다.
 function listRowPlan(c,row,W,s) {
-  const tags=listTags(c,row,s), tagsW=tags.reduce((n,t)=>n+t.w+8*s,0), pad=10*s;
+  const tags=listTags(c,row,s), gap=8*s, tagsW=tags.reduce((n,t)=>n+t.w+gap,0), pad=10*s;
+  face(c,LM.cond*s,sans,400);
+  const notes=(row.notes||[]).filter(Boolean).map(text=>wrap(c,text,W-pad*2-22*s));
+  const notesH=notes.reduce((n,lines)=>n+lines.length*LM.condLine*s,0)+(notes.length?8*s:0);
   if (row.ladder) {
     const lines=[]; let line='';
     for (const piece of String(row.amount||'').split(' · ')) {
@@ -442,32 +491,51 @@ function listRowPlan(c,row,W,s) {
       if (line && ladderWidth(c,next,LM.ladder*s)>W-pad-30*s) { lines.push(line); line=piece; } else line=next;
     }
     if (line) lines.push(line);
+    // 작은 표시가 많아 이름 옆에 두면 이름 자리가 반도 남지 않을 때는 이름 아래 줄로 내린다
+    const below=tagsW>(W-pad*2)*.5;
     face(c,LM.name*s,sans,560);
-    const names=wrap(c,row.name,W-pad*2-tagsW);
-    return {kind:'ladder',names,tags,lines,h:(LM.row+(names.length-1)*LM.line+lines.length*LM.ladderLine+8)*s};
+    const names=wrap(c,row.name,W-pad*2-(below?0:tagsW));
+    const placed=below ? tagRows(tags,0,W-pad*2-4*s,gap) : {rows:tags.length?[tags]:[],inline:true};
+    if (!placed) return {bad:true,h:0};
+    const tagLines=placed.inline?0:placed.rows.length;
+    const baseH=(LM.row+(names.length-1+tagLines)*LM.line+lines.length*LM.ladderLine+8)*s;
+    return {kind:'ladder',names,tags,tagRows:placed.rows,inline:placed.inline,tagLines,lines,notes,baseH,h:baseH+notesH};
   }
   const amountW=widthOf(c,row.amount||'',LM.amount*s,sans,720), room=W-pad*2-amountW-(row.amount?26*s:0);
   face(c,LM.name*s,sans,520);
   const names=wrap(c,row.name,Math.max(200,room));
-  const inline=!tags.length || c.measureText(names.at(-1)).width+12*s+tagsW<=room;
-  return {kind:'one',names,tags,inline,h:(LM.row+(names.length-1+(inline?0:1))*LM.line)*s};
+  const placed=tagRows(tags,room-c.measureText(names.at(-1)).width-12*s,W-pad*2-4*s,gap);
+  if (!placed) return {bad:true,h:0};
+  const tagLines=placed.inline?0:placed.rows.length;
+  const baseH=(LM.row+(names.length-1+tagLines)*LM.line)*s;
+  return {kind:'one',names,tags,tagRows:placed.rows,inline:placed.inline,tagLines,notes,baseH,h:baseH+notesH};
 }
 const GROUP_NOTE = '1종·2종…(1급·2급…)으로 나뉜 담보는 한 줄로 묶어 적었어요. 담보 수는 종마다 셉니다.';
 const LIST_FOOT = '가입금액은 설계서 원문 그대로예요. 지급 여부는 약관과 보험사 심사에 따라요.';
 // 대조에 실패해 뺀 담보가 있는 목록: 고객이 '전부'라고 읽지 않게 맨 먼저 알린다.
 const LIST_SHORT = '설계서의 담보 가운데 {n}개는 금액을 원문에서 확인하지 못해 이 목록에 적지 않았어요. 설계서 원문에서 확인해 주세요.';
 const shortNote = short => LIST_SHORT.replace('{n}', short.missing);
+// 목록 끝의 줄들: 뺀 담보 안내 → 알아둘 조건(어느 한 담보에 걸리지 않은 조건과 보험료가 바뀌는 이유를 온전히) → 서비스 특약 → 안내 주석.
+// kind: strong(굵은 안내) · head(작은 제목) · fact(조건 한 줄, 점을 찍고 들여 쓴다) · plain(옅은 주석)
+const TAIL = {strong:{gap:14,weight:600,color:'#4A5264',indent:0}, head:{gap:14,weight:650,color:'#4A5264',indent:0}, fact:{gap:3,weight:400,color:'#3F4960',indent:22}, plain:{gap:6,weight:400,color:muted,indent:0}};
 function listTail(model) {
-  return [...(model.short ? [{service:true,text:shortNote(model.short)}] : []),
-    ...(model.services ? [{service:true,text:'서비스 특약 '+model.services+'개 · 보장 금액 없음'}] : []), ...(model.twins ? [{text:TWIN_NOTE}] : []),
-    ...(model.grouped ? [{text:GROUP_NOTE}] : [])];
+  const facts=[...(model.facts||[]),...(model.reasons||[])].filter(Boolean);
+  return [...(model.short ? [{kind:'strong',text:shortNote(model.short)}] : []),
+    ...(facts.length ? [{kind:'head',text:'알아둘 조건'},...facts.map(text=>({kind:'fact',text}))] : []),
+    ...(model.services ? [{kind:'strong',text:'서비스 특약 '+model.services+'개 · 보장 금액 없음'}] : []), ...(model.twins ? [{kind:'plain',text:TWIN_NOTE}] : []),
+    ...(model.grouped ? [{kind:'plain',text:GROUP_NOTE}] : [])];
+}
+// 목록 끝 줄들의 모양(줄바꿈)과 높이. 줄을 바꿔 온전히 적는다(자르지 않는다).
+function tailPlan(c,model,W,s) {
+  const notes=listTail(model).map(note=>{ const style=TAIL[note.kind]; face(c,LM.note*s,sans,style.weight); return {...note,style,lines:wrap(c,note.text,W-20*s-style.indent*s)}; });
+  return {notes,h:notes.reduce((n,note)=>n+(note.lines.length*LM.noteLine+note.style.gap)*s,0)};
 }
 /** 줄들을 열(단)에 차례로 흘려 넣는다. 칸 머리만 열 끝에 남지 않게 하고, 한 칸이 다음 열로 이어지면 '(이어서)' 머리를 다시 단다.
  *  cols: 열 수(쪽 수 × 쪽당 단 수) · W·H: 열의 너비·높이 · even: 열 높이를 고르게. 다 들어가면 열 목록, 아니면 null. */
 function flowList(c,model,cols,W,H,s,even) {
   const plans=model.sections.map(sec=>sec.rows.map(row=>listRowPlan(c,row,W,s)));
-  const tail=listTail(model).map(note=>{ face(c,LM.note*s,sans,400); return {...note,lines:wrap(c,note.text,W-20*s)}; });
-  const tailH=tail.reduce((n,t)=>n+(t.lines.length*LM.noteLine+(t.service?14:6))*s,0);
+  if (plans.some(rows=>rows.some(plan=>plan.bad))) return null;      // 이 크기로는 온전히 그릴 수 없는 줄이 있다
+  const tail=tailPlan(c,model,W,s), tailH=tail.h;
   const total=plans.reduce((n,rows)=>n+(LM.head+LM.gap)*s+rows.reduce((k,p)=>k+p.h,0),0)+tailH;
   const target=even ? Math.min(H,total/cols+LM.row*2.4*s) : H;
   const out=[{items:[],h:0}]; let y=0;
@@ -490,8 +558,9 @@ function flowList(c,model,cols,W,H,s,even) {
     if (y+plan.h>H) return null;
     out.at(-1).items.push({type:'row',y,si,ri}); y+=plan.h; out.at(-1).h=y;
   }
-  if (tail.length) {
+  if (tail.notes.length) {
     if (y+tailH>H) { if (out.length>=cols) return null; open(); }
+    if (y+tailH>H) return null;
     out.at(-1).items.push({type:'tail',y:y+(y>0?8*s:0)}); out.at(-1).h=y+tailH;
   }
   return out;
@@ -526,7 +595,6 @@ export function drawList(c,state) {
   oneLine(c,counts,134+title.width+40,204,1380-title.width-40,{size:42,min:30,weight:650,color:'#4A5264',align:'right'});
   oneLine(c,state.product||'',134+title.width+40,152,1380-title.width-40,{size:36,min:26,weight:560,color:muted,align:'right'});
   // ── 본문: 열마다 칸 머리와 담보 줄 ──
-  const tail=listTail(model);
   (state.cols||[]).forEach((items,ci)=>{
     const x=LIST_X+ci*(W+LIST_GAP);
     for (const item of items) {
@@ -538,31 +606,40 @@ export function drawList(c,state) {
         oneLine(c,text,x+22*s,y+(LM.chip-LM.label*1.2)/2*s,tw-32*s,{size:LM.label*s,min:(LM.label-9)*s,weight:720});
       } else if (item.type==='row') {
         const row=model.sections[item.si].rows[item.ri], plan=listRowPlan(c,row,W,s), pad=10*s, ty=y+(LM.row-LM.name*1.22)/2*s;
-        const tagsAt=(tx,tyy)=>{ for (const tag of plan.tags) {
+        if (plan.bad) { valid=false; continue; }
+        const tagsAt=(list,tx,tyy)=>{ for (const tag of list) {
           if (tag.mark) label(c,tag.t,tx,tyy-2*s,{size:LM.tag*1.2*s,weight:700,color:COLORS.pink.ink});
           else if (tag.renewal) { pill(c,tx,tyy,tag.w,LM.tagH*s,8*s,{strokeColor:COLORS.pink.ink,line:2}); oneLine(c,tag.t,tx,tyy+(LM.tagH-LM.tag*1.2)/2*s,tag.w,{size:LM.tag*s,min:LM.tag*s,weight:650,color:COLORS.pink.ink,align:'center'}); }
-          else { pill(c,tx,tyy,tag.w,LM.tagH*s,8*s,{fillColor:tagPaper}); oneLine(c,tag.t,tx,tyy+(LM.tagH-LM.tag*1.2)/2*s,tag.w,{size:LM.tag*s,min:(LM.tag-6)*s,weight:600,color:'#5A5646',align:'center'}); }
+          else { pill(c,tx,tyy,tag.w,LM.tagH*s,8*s,{fillColor:tagPaper}); if(oneLine(c,tag.t,tx,tyy+(LM.tagH-LM.tag*1.2)/2*s,tag.w,{size:LM.tag*s,min:(LM.tag-6)*s,weight:600,color:'#5A5646',align:'center'}).cut) valid=false; }
           tx+=tag.w+8*s; } };
         const tagY=line=>y+(LM.row-LM.tagH)/2*s+line*LM.line*s;
+        const weight=plan.kind==='ladder'?560:520;
+        plan.names.forEach((line,i)=>label(c,line,x+pad,ty+i*LM.line*s,{size:LM.name*s,weight}));
+        // 작은 표시: 이름 마지막 줄 옆에, 다 들어가지 않으면 이름 아래 줄들에(줄을 바꿔 모두 그린다)
+        if (plan.inline) { if (plan.tagRows.length) tagsAt(plan.tagRows[0],x+pad+widthOf(c,plan.names.at(-1),LM.name*s,sans,weight)+12*s,tagY(plan.names.length-1)); }
+        else plan.tagRows.forEach((list,i)=>tagsAt(list,x+pad+4*s,tagY(plan.names.length+i)));
         if (plan.kind==='ladder') {
-          plan.names.forEach((line,i)=>label(c,line,x+pad,ty+i*LM.line*s,{size:LM.name*s,weight:560}));
-          tagsAt(x+pad+widthOf(c,plan.names.at(-1),LM.name*s,sans,560)+12*s,tagY(plan.names.length-1));
-          plan.lines.forEach((line,i)=>{ if(!drawLadder(c,line,x+pad+20*s,y+(LM.row+(plan.names.length-1)*LM.line+i*LM.ladderLine-4)*s,W-pad-30*s,LM.ladder*s,(LM.ladder-8)*s,'left')) valid=false; });
+          plan.lines.forEach((line,i)=>{ if(!drawLadder(c,line,x+pad+20*s,y+(LM.row+(plan.names.length-1+plan.tagLines)*LM.line+i*LM.ladderLine-4)*s,W-pad-30*s,LM.ladder*s,(LM.ladder-8)*s,'left')) valid=false; });
         } else {
-          plan.names.forEach((line,i)=>label(c,line,x+pad,ty+i*LM.line*s,{size:LM.name*s,weight:520}));
-          if (plan.tags.length) plan.inline ? tagsAt(x+pad+widthOf(c,plan.names.at(-1),LM.name*s,sans,520)+12*s,tagY(plan.names.length-1)) : tagsAt(x+pad+4*s,tagY(plan.names.length));
           const amount=oneLine(c,row.amount||'',x+W-pad-560*s,y+(LM.row-LM.amount*1.22)/2*s,560*s,{size:LM.amount*s,min:(LM.amount-9)*s,weight:720,align:'right'});
           if (amount.cut) valid=false;
+        }
+        // 그 담보에 걸린 조건: 줄 아래에 옅은 세로줄을 긋고 온전히 적는다
+        if (plan.notes.length) {
+          let ny=y+plan.baseH+2*s;
+          const top=ny;
+          for (const lines of plan.notes) for (const line of lines) { label(c,line,x+pad+22*s,ny,{size:LM.cond*s,color:'#4A5264'}); ny+=LM.condLine*s; }
+          stroke(c,soft,2.4*s,[[x+pad+8*s,top+4*s],[x+pad+8*s,ny-6*s]]);
         }
         stroke(c,rule,1.4,[[x,y+plan.h-1],[x+W,y+plan.h-1]]);
       } else {
         let ny=y;
-        for (const note of tail) {
-          face(c,LM.note*s,sans,400);
-          const lines=wrap(c,note.text,W-20*s);
-          if (note.service) ny+=14*s; else ny+=6*s;
-          lines.forEach((line,i)=>label(c,line,x+10*s,ny+i*LM.noteLine*s,{size:LM.note*s,color:note.service?'#4A5264':muted,weight:note.service?600:400}));
-          ny+=lines.length*LM.noteLine*s;
+        for (const note of tailPlan(c,model,W,s).notes) {
+          const {style}=note;
+          ny+=style.gap*s;
+          if (note.kind==='fact') { c.fillStyle=soft;c.beginPath();c.arc(x+10*s+8*s,ny+LM.note*.6*s,4*s,0,Math.PI*2);c.fill(); }
+          note.lines.forEach((line,i)=>label(c,line,x+10*s+style.indent*s,ny+i*LM.noteLine*s,{size:LM.note*s,color:style.color,weight:style.weight}));
+          ny+=note.lines.length*LM.noteLine*s;
         }
       }
     }
