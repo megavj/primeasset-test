@@ -1,83 +1,238 @@
+/* 설계안요약(/members/plan/) 화면 껍데기 — 2026-12-10 인트라넷 톤으로 정리(이사님 승인 '추천대로 ㄱ').
+   홈·내 정보와 같은 색(초록 #246349 · 바탕 #f5f4f0 · 선 #dcddd7)·글꼴(Pretendard)·간격(4/8/12/16/24/32/48)·모서리(조작부 8 · 묶음 12 · 큰 면 16).
+   글자 크기: 14(보조) · 16(본문) · 20(구역 제목) · 화면 제목 30(휴대폰 24). 그림자·그라데이션·장식 그림·이모지 없음. 누름 영역 44px 이상.
+   이 파일은 이 화면에서만 쓴다(요약 그림을 그리는 render 쪽은 editor.css만 불러 이 파일과 무관). */
 body.plan {
-  --paper:#fffdf8; --plan-ink:#303b59; --muted:#656765; --rule:#d7d5cb;
-  --text:var(--plan-ink); --accent:var(--plan-ink); --text-3:var(--muted); --bg-0:#faf8f2;
-  color:var(--plan-ink); background:var(--bg-0); line-height:1.55;
+  --pl-ink:var(--p7-ink,#292d29); --pl-muted:var(--p7-muted,#626760); --pl-line:var(--p7-line,#dcddd7);
+  --pl-green:var(--p7-green,#246349); --pl-green-hover:#194c37; --pl-tint:#e7f0e9;
+  --pl-bg:var(--p7-bg,#f5f4f0); --pl-surface:#fff; --pl-well:#efefea; --pl-control:#858b82;
+  --pl-wait:#7a4b0a; --pl-wait-bg:#fff2d8; --pl-danger:#923a35; --pl-danger-bg:#fcece9; --pl-ok:#24593d; --pl-ok-bg:#e8f2eb;
+  /* 예전 이름도 같은 값으로(남아 있는 규칙이 있어도 인트라넷 색을 따르게) */
+  --paper:var(--pl-surface); --plan-ink:var(--pl-ink); --muted:var(--pl-muted); --rule:var(--pl-line);
+  --text:var(--pl-ink); --accent:var(--pl-green); --text-3:var(--pl-muted); --bg-0:var(--pl-bg);
+  color:var(--pl-ink); background:var(--pl-bg); line-height:1.5;
 }
-.plan-wrap,.save-inner {width:min(1160px,calc(100% - 64px)); margin-inline:auto}
-.plan-wrap {padding:34px 0 60px}
-.crumb,.crumb a {color:var(--muted);font-size:13px}.crumb {display:flex;gap:12px;align-items:center}.crumb a {text-decoration:none}.crumb a:hover {text-decoration:underline}
-.plan-heading {display:flex;align-items:center;justify-content:space-between;gap:18px;margin:21px 0 26px}.plan-heading>div:first-child {min-width:0}.plan-heading .action-group {flex:none}
-.plan-heading .file-meta {display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px}.file-meta strong {word-break:break-all}.plan-heading h1 {font-size:clamp(32px,3.6vw,51px);line-height:1.18;font-weight:730;letter-spacing:-.065em}
-.plan-heading p,.upload-copy p,.library-heading p {color:var(--muted);margin:9px 0 0}
-.gate,#feedback {border:1px solid var(--rule);border-radius:10px;padding:18px 20px;background:var(--paper)}
-body.plan .pl-btn,.choice-tools button,.card-edit {border:1px solid #b9bbba;background:var(--paper);color:var(--plan-ink);padding:8px 15px;line-height:1.35;font-size:14px;cursor:pointer}
-body.plan .primary {background:var(--plan-ink);color:white;border-color:var(--plan-ink)}
-#guide-link:not([hidden]) {display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:12px;border-color:var(--plan-ink);border-radius:8px;font-weight:650;text-decoration:none}
-.pl-btn:hover:not(:disabled),.choice-tools button:hover:not(:disabled),.card-edit:hover:not(:disabled) {filter:brightness(.95)}
-.upload-box {position:relative;display:flex;align-items:center;justify-content:center;gap:56px;padding:54px 36px;border:1px dashed #9c9d8e;border-radius:14px;background:repeating-linear-gradient(transparent 0 35px,#e7dfc977 35px 36px),#faf2dd}
-.upload-box.drag {outline:3px solid var(--plan-ink);outline-offset:3px}
-.upload-copy h2,.library-heading h2 {font-size:clamp(23px,2.1vw,31px);letter-spacing:-.045em;font-weight:700}
-.upload-copy p {margin:6px 0 18px;color:#55594f}.upload-copy .pl-btn {padding-inline:25px}
-.notebook {position:relative;isolation:isolate;width:90px;height:109px;flex:none;transform:rotate(-6deg);border:2px solid #303b59;border-radius:3px;background:linear-gradient(to right,#a96866 0 13%,#e5bdb0 13%);box-shadow:2px 3px 0 #fffdf6,3px 4px 0 1px #303b59,7px 8px 0 #d3c5ad}
-.notebook:before,.notebook:after,.notebook i {content:"";position:absolute;right:-9px;top:17px;width:9px;height:15px;background:#efd88d;border:1.5px solid #303b59}
-.notebook:after {top:39px;background:#b5c8ae}.notebook i {top:61px;background:#c6bdd3}
-.notebook b {position:absolute;inset:29% 14% 38% 24%;border:1.5px solid #303b59;background:#fff4d6}.notebook b:after {content:"";position:absolute;inset:28% 15%;border-block:1px solid #a56e61}
-.notebook span {position:absolute;left:-7px;top:12px;width:13px;height:78px;background:repeating-linear-gradient(transparent 0 14px,#303b59 14px 17px,transparent 17px 19px)}
-.privacy-line {font-size:13px;color:var(--muted);text-align:center;margin:14px 0}
-.library-heading,.save-actions,.action-group,.viewer-actions,.dialog-head {display:flex;align-items:center;gap:10px}
-.file-tag {background:#f2e6ce;color:#665331;font-size:12px;font-weight:730;padding:3px 6px;border-radius:3px}
-#page-count {white-space:nowrap;font-size:14px;color:var(--muted)}.action-group {flex-wrap:wrap}
-.library-heading {margin:34px 0 13px;justify-content:space-between;gap:14px;align-items:flex-end}.library-heading p {font-size:14px;margin-top:5px}
-.cover-btn {white-space:nowrap}.library-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:13px 0;border-top:2px solid var(--plan-ink)}
-.choice-tools,.view-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.choice-tools button[aria-pressed="true"] {background:#e7e7dd;border-color:#81877e}
-.view-tools {color:var(--muted);font-size:13px}#layout-toggle {display:none}
-.plan-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
-.plan-card {min-width:0;position:relative;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--rule);border-radius:9px;overflow:hidden}
-.plan-card.checked {border-color:var(--plan-ink);box-shadow:0 0 0 1px var(--plan-ink)}
-.card-check {position:absolute;z-index:1;top:0;left:0;display:grid;place-content:center;width:48px;height:48px;cursor:pointer}
-.card-check input {margin:0;width:23px;height:23px;accent-color:var(--plan-ink);cursor:pointer}
-body.plan .sheet {border:0;border-bottom:1px solid var(--rule);border-radius:0;display:grid;place-items:center;width:100%;height:clamp(165px,16vw,225px);padding:13px;background:#eae7de;cursor:zoom-in}
-.sheet img {display:block;max-width:100%;max-height:100%;min-height:0;object-fit:contain;box-shadow:0 1px 5px #3333}
-.sheet:focus-visible,.card-edit:focus-visible {outline-offset:-3px!important}
-.card-info {padding:14px 13px 11px;flex:1;cursor:zoom-in}.card-info strong {display:block;font-size:17px;line-height:1.35;margin:6px 0}.card-info p {margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
-.tags {display:flex;gap:4px;align-items:center;flex-wrap:wrap}.tags span {font-size:11px;padding:2px 6px;border-radius:3px;background:#ebe9e1}.tags .page-no {padding-left:0;font-weight:700;background:none}.tags .rec {color:#33573d;background:#dce8d7}.tags .styled {background:#f8e2a7;color:#624e1e}
-body.plan .card-edit {border:0;border-radius:0;border-top:1px solid var(--rule);background:transparent;width:100%;text-align:left;padding-inline:13px}.card-edit:after {content:'›';float:right;font-size:18px;line-height:1}
-.card-actions {display:flex}.card-actions .restore-original {width:auto;white-space:nowrap}
-.save-bar {position:fixed;inset:auto 0 0;background:#fffdf7;border-top:1px solid #c9c6b9;padding:12px 0 max(12px,env(safe-area-inset-bottom));z-index:9}
-.save-actions {justify-content:flex-end}.save-actions strong {margin-right:auto;font-size:19px}
-.review {display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer}.review input {width:18px;height:18px;accent-color:var(--plan-ink)}
-.plan:has(#save-bar:not([hidden])) {padding-bottom:calc(var(--save-bar-height, 180px) + 16px)}
-.pl-dialog {box-sizing:border-box;margin:auto;inset:0;width:min(850px,94vw);max-height:92dvh;padding:0;color:var(--plan-ink);border:1px solid var(--rule);border-radius:12px;background:var(--paper)}
-.pl-dialog::backdrop {background:#202634b8}.pl-dialog[open].viewer {display:flex;flex-direction:column}.dialog-head,.viewer-foot {padding:11px 16px}.dialog-head {justify-content:space-between}.dialog-head h2 {font-size:18px}
-.image-well {overflow:auto;min-height:0;background:#e9e5dd;text-align:center;padding:12px}.image-well img {width:auto;max-width:100%;height:auto;vertical-align:top}
-.image-well.native-size {text-align:left}.image-well.native-size img {max-width:none}
-.viewer-actions {gap:6px;flex-wrap:wrap}.viewer-actions #one {margin-left:auto}.viewer-actions span {font-size:13px}.small {width:min(390px,92vw);padding:24px}.small h2 {font-size:23px}.small label,.small input {display:block;width:100%;margin-bottom:6px}.small input {padding:8px}.small .action-group {justify-content:flex-end;margin-top:16px}
-@media(max-width:920px){.plan-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:650px){
-  .plan-wrap,.save-inner {width:calc(100% - 32px)}.plan-wrap {padding-top:20px}.plan-heading {margin:13px 0 20px}.plan-heading p {font-size:15px}
-  .upload-box {padding:32px 20px;gap:23px;flex-direction:column;text-align:center}.notebook {width:64px;height:82px}
-  .plan-heading {display:block}.plan-heading .file-meta {font-size:13px;margin-bottom:6px}.plan-heading .action-group {margin-top:9px;gap:4px}.plan-heading .action-group .pl-btn {font-size:13px;padding:7px 11px}
-  .library-heading {display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;margin:16px 0 9px}.library-heading>div {display:contents}.library-heading p {grid-column:1/-1;grid-row:2}.library-heading .cover-btn {grid-column:2;grid-row:1;font-size:13px}.library-heading p {font-size:13px}.choice-tools button {font-size:13px;padding-inline:10px}
-  .library-tools {display:block;padding:9px 0}.view-tools {justify-content:space-between;margin-top:6px}#layout-toggle {display:inline-block;font-size:13px;padding:6px 10px}
-  .plan-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px}.card-info {padding:9px}.card-info strong {font-size:15px}.card-info p {font-size:12px}
-  .plan-grid.one-column {grid-template-columns:minmax(0,1fr)}.one-column .card-info strong {font-size:18px}.one-column .card-info p {font-size:14px}
-  body.plan .one-column .sheet {height:clamp(220px,75vw,380px)}
-  body.plan .sheet {height:clamp(127px,39vw,200px);padding:9px}.card-check {width:42px;height:44px}.card-check input {width:21px;height:21px}
-  .card-actions {flex-wrap:wrap}.card-actions .restore-original {width:100%}.save-actions {gap:6px;flex-wrap:wrap;justify-content:stretch}
-  .save-actions strong {display:none}.save-actions .pl-btn {flex:1;white-space:nowrap;padding:9px 6px;font-size:13px}
-  .image-well {padding:4px}.dialog-head,.viewer-foot {padding:8px 10px}
-}
+.plan-wrap {width:min(1160px,calc(100% - 64px)); margin-inline:auto; padding:16px 0 64px}
+.plan-wrap :where(h1,h2,h3,p,ol,ul,dl,dd,figure) {margin:0}
+.sr-only,.flow-done:not(:empty) {position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0}
 
-/* 자동 요약 보기: 완성본만 크게, 쪽 선택 도구는 '모든 쪽 보며 고치기'에서 */
-.heading-actions {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.fix-all {white-space:nowrap}
+/* ── 머리: 현재 위치 · 제목 · 사용안내 ─────────────────────── */
+.crumb {display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; color:var(--pl-muted); font-size:14px; line-height:20px}
+.crumb a {display:inline-flex; align-items:center; min-height:44px; color:var(--pl-muted); text-decoration:none}
+.crumb a:hover {color:var(--pl-ink); text-decoration:underline; text-underline-offset:4px}
+.plan-heading {display:flex; align-items:flex-start; justify-content:space-between; gap:16px 24px; margin:0 0 24px}
+.plan-heading-main {min-width:0}
+.file-meta {display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; margin:0 0 4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
+.file-meta strong {font-weight:600; color:var(--pl-ink); overflow-wrap:anywhere}
+#page-count {white-space:nowrap; font-variant-numeric:tabular-nums}
+#page-count:not(:empty)::before {content:"· "}
+.plan-heading h1 {font-size:30px; line-height:40px; font-weight:700; letter-spacing:-.01em; color:var(--pl-ink); word-break:keep-all}
+.plan-heading h1 .title-note {font-size:16px; line-height:24px; font-weight:600; letter-spacing:0; color:var(--pl-muted); white-space:nowrap}
+#page-intro {max-width:46em; margin-top:8px; font-size:16px; line-height:24px; color:var(--pl-muted)}
+.plan-heading-side {display:flex; flex:none; flex-wrap:wrap; justify-content:flex-end; gap:8px}
+.action-group {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+
+/* ── 작업 순서(올리기 → 기다리기 → 확인·고치기 → 보내기) ───── */
+.flow {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 24px; padding:0; list-style:none}
+.flow li {display:flex; align-items:center; gap:8px; min-width:0; padding-top:12px; border-top:3px solid var(--pl-line); font-size:16px; line-height:24px; color:var(--pl-muted); word-break:keep-all}
+.flow-no {display:inline-grid; place-items:center; flex:none; width:24px; height:24px; border:1px solid var(--pl-control); border-radius:50%; font-size:14px; line-height:1; font-weight:600; font-variant-numeric:tabular-nums}
+.flow li[data-state=done] {border-top-color:var(--pl-green); color:var(--pl-ink)}
+.flow li[data-state=done] .flow-no {border-color:var(--pl-green); background:var(--pl-tint); color:var(--pl-green)}
+.flow li[data-state=now] {border-top-color:var(--pl-green); color:var(--pl-green); font-weight:700}
+.flow li[data-state=now] .flow-no {border-color:var(--pl-green); background:var(--pl-green); color:#fff}
+/* 결과 화면: 보내기 전에 할 일(3줄) */
+.next-steps {display:grid; gap:8px; max-width:52em; margin:0 0 24px; padding-left:24px; font-size:16px; line-height:24px; color:var(--pl-ink)}
+.next-steps li::marker {color:var(--pl-green); font-weight:700}
+.next-steps strong {font-weight:700}
+
+/* ── 상태 안내: 로그인 확인 · 알림 · AI 없이 만든 까닭 ─────── */
+.gate {padding:20px 24px; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface); font-size:16px; line-height:24px}
+.gate a {display:inline-flex; align-items:center; min-height:44px; margin:8px 0 0; padding:10px 16px; border-radius:8px; background:var(--pl-green); color:#fff; font-weight:600; text-decoration:none}
+.gate a:hover {background:var(--pl-green-hover)}
+#feedback {margin:0 0 16px; padding:16px 20px; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface); font-size:16px; line-height:24px; overflow-wrap:anywhere}
+#feedback[data-kind=error] {border-color:var(--pl-danger-bg); background:var(--pl-danger-bg)}
+#feedback[data-kind=error]::before,.notice strong::before,.mac-mail::before {content:""; display:inline-block; flex:none; width:8px; height:8px; margin-right:8px; border-radius:50%; background:var(--pl-danger); vertical-align:2px}
+.notice {margin:0 0 16px; padding:16px 20px; border-radius:12px; background:var(--pl-wait-bg); font-size:16px; line-height:24px}
+.notice strong {display:block; margin-bottom:4px; color:var(--pl-wait); font-weight:700}
+.notice strong::before {background:var(--pl-wait)}
+.notice span {display:block; color:var(--pl-ink)}
+
+/* ── 단추 ───────────────────────────────────────────── */
+body.plan :is(.pl-btn,.choice-tools button,.card-edit) {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px;
+  border:1px solid var(--pl-control); border-radius:8px; background:var(--pl-surface); color:var(--pl-ink);
+  font-size:16px; line-height:24px; font-weight:600; text-align:center; text-decoration:none; cursor:pointer;
+}
+body.plan :is(.pl-btn,.choice-tools button,.card-edit):hover:not(:disabled) {border-color:var(--pl-green); background:var(--pl-tint)}
+body.plan .pl-btn.primary {border-color:var(--pl-green); background:var(--pl-green); color:#fff}
+body.plan .pl-btn.primary:hover:not(:disabled) {border-color:var(--pl-green-hover); background:var(--pl-green-hover)}
+body.plan :is(.pl-btn,.choice-tools button,.card-edit):disabled {border-color:var(--disabled-bg,#e6e7e1); background:var(--disabled-bg,#e6e7e1); color:var(--disabled-fg,#576156); cursor:default}
+body.plan .pl-link {min-height:44px; padding:10px 4px; border:0; border-radius:4px; background:none; color:var(--pl-green); font-size:16px; line-height:24px; font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer}
+body.plan .pl-link:hover {color:var(--pl-green-hover)}
+/* 되돌리기·그만두기처럼 조심할 동작: 테두리 없는 회색 밑줄 글자 */
+body.plan .pl-btn.pl-quiet,body.plan .card-actions .restore-original {border-color:transparent; background:transparent; color:var(--pl-muted); font-weight:500; text-decoration:underline; text-underline-offset:4px}
+body.plan .pl-btn.pl-quiet:hover:not(:disabled),body.plan .card-actions .restore-original:hover:not(:disabled) {border-color:transparent; background:transparent; color:var(--pl-ink)}
+
+/* ── 1 올리기 ─────────────────────────────────────────── */
+.upload-box {padding:32px; border:1px dashed var(--pl-control); border-radius:16px; background:var(--pl-surface)}
+.upload-box.drag {padding:31px; border:2px solid var(--pl-green); background:var(--pl-tint)}
+.upload-box h2 {font-size:20px; line-height:28px; font-weight:700}
+.upload-help {max-width:48em; margin-top:8px; font-size:16px; line-height:24px; color:var(--pl-muted)}
+.upload-actions {display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; margin-top:24px}
+.upload-actions .primary {min-width:160px}
+.privacy-line {max-width:52em; margin-top:24px; padding-top:16px; border-top:1px solid var(--pl-line); font-size:14px; line-height:20px; color:var(--pl-muted)}
+
+/* ── 3 확인·고치기: 이미지 목록 ─────────────────────────── */
+#library {margin-top:32px}
+.library-heading {display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px; margin:0 0 12px}
+.library-heading h2 {font-size:20px; line-height:28px; font-weight:700}
+.library-heading p {margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
+/* 화면이 바뀔 때 읽어 주려고 옮긴 초점(누를 수 있는 곳이 아님)에는 테두리를 그리지 않는다 */
+body.plan :is(#stage-text,#library-title):focus-visible {outline:none}
+.heading-actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px}
+.library-tools {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:12px 0; border-top:1px solid var(--pl-line)}
+.choice-tools,.view-tools {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+body.plan .choice-tools button[aria-pressed=true] {border-color:var(--pl-green); background:var(--pl-tint); color:var(--pl-green)}
+.view-tools {font-size:14px; line-height:20px; color:var(--pl-muted)}
+#layout-toggle {display:none}
+.plan-grid {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px}
+.plan-card {position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface); overflow:hidden}
+.plan-card.checked {border-color:var(--pl-green); outline:1px solid var(--pl-green); outline-offset:-2px}
+.card-check {position:absolute; z-index:1; top:0; left:0; display:grid; place-content:center; width:48px; height:48px; cursor:pointer}
+.card-check input {width:24px; height:24px; margin:0; accent-color:var(--pl-green); cursor:pointer}
+body.plan .sheet {display:grid; place-items:center; width:100%; height:clamp(165px,16vw,225px); padding:12px; border:0; border-bottom:1px solid var(--pl-line); border-radius:0; background:var(--pl-well); cursor:zoom-in}
+.sheet img {display:block; max-width:100%; max-height:100%; min-height:0; object-fit:contain; border:1px solid var(--pl-line); background:#fff}
+body.plan .sheet:focus-visible {outline-offset:-4px}
+.card-info {flex:1; padding:12px 16px; cursor:zoom-in}
+.tags {display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; font-size:14px; line-height:20px; color:var(--pl-muted)}
+.tags span + span::before {content:"·"; margin-right:8px}
+.tags .page-no {font-weight:700; color:var(--pl-ink)}
+.tags .rec {font-weight:600; color:var(--pl-green)}
+.card-info strong {display:block; margin:4px 0; font-size:16px; line-height:24px; font-weight:700; overflow-wrap:anywhere}
+.card-info p {font-size:14px; line-height:20px; color:var(--pl-muted)}
+.card-actions {display:flex; flex-wrap:wrap; gap:4px 8px; padding:0 16px 16px}
+.card-actions:empty {display:none}
 .auto-view .choice-tools {display:none}
 .auto-view .plan-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:620px){
-  .library-heading .fix-all {grid-column:1/-1;grid-row:3;justify-self:start;margin-top:8px;font-size:13px}
+body.plan .auto-view .sheet {height:clamp(260px,27vw,430px)}
+@media (min-width:1000px) {
+  .auto-view .plan-grid[data-count="4"] {grid-template-columns:repeat(4,minmax(0,1fr))}
+  body.plan .auto-view .plan-grid[data-count="4"] .sheet {height:clamp(240px,23vw,340px)}
+}
+
+/* ── 4 보내기: 확인 체크 · 내려받기 · 메일(이미지 목록 바로 아래, 넓은 화면에서는 아래쪽에 붙어 따라옴) ── */
+.save-bar {margin-top:24px; border:1px solid var(--pl-line); border-radius:16px; background:var(--pl-surface)}
+.save-inner {padding:16px 24px}
+.save-title {font-size:20px; line-height:28px; font-weight:700}
+.review {display:flex; align-items:center; gap:12px; min-height:44px; font-size:16px; line-height:24px; font-weight:600; cursor:pointer}
+.review input {flex:none; width:24px; height:24px; margin:0; accent-color:var(--pl-green); cursor:pointer}
+.save-actions {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.save-actions strong {margin-right:auto; font-size:16px; line-height:24px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap}
+.save-hint {margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
+@media (min-width:651px) {
+  .save-bar {position:sticky; bottom:12px; z-index:9}
+  .save-inner {display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 16px 12px 24px}
+  .save-title {font-size:16px; line-height:24px}
+  .save-hint {display:none}
+  .save-actions {flex:1 1 560px; justify-content:flex-end}
+  .save-inner > #mail-status {flex-basis:100%; margin-top:0}
+  body.plan main :is(a,button,input,select,summary,[tabindex]):not(#save-bar *) {scroll-margin-bottom:112px}
+}
+
+/* ── 큰 그림·암호·메일 창 ─────────────────────────────── */
+.pl-dialog {box-sizing:border-box; inset:0; width:min(880px,94vw); max-height:92dvh; margin:auto; padding:0; border:1px solid var(--pl-line); border-radius:16px; background:var(--pl-surface); color:var(--pl-ink); font-size:16px; line-height:24px}
+.pl-dialog::backdrop {background:rgb(41 45 41 / 55%)}
+.pl-dialog[open].viewer {display:flex; flex-direction:column}
+.dialog-head {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px 12px 24px; border-bottom:1px solid var(--pl-line)}
+.dialog-head h2 {min-width:0; margin:0; font-size:20px; line-height:28px; font-weight:700; overflow-wrap:anywhere}
+.image-well {overflow:auto; min-height:0; padding:12px; background:var(--pl-well); text-align:center}
+.image-well img {width:auto; max-width:100%; height:auto; vertical-align:top; background:#fff}
+.image-well.native-size {text-align:left}
+.image-well.native-size img {max-width:none}
+.viewer-foot {padding:12px 16px; border-top:1px solid var(--pl-line)}
+.viewer-actions {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.viewer-actions #one {margin-left:auto}
+#view-pos {min-width:3.5em; font-size:14px; line-height:20px; color:var(--pl-muted); text-align:center; font-variant-numeric:tabular-nums}
+.pl-dialog.small {width:min(440px,92vw); padding:24px}
+.small h2 {font-size:20px; line-height:28px; font-weight:700}
+.small p {margin:8px 0 0; overflow-wrap:anywhere}
+.small label {display:block; margin:16px 0 4px; font-size:14px; line-height:20px; font-weight:600}
+.small input {display:block; width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--pl-control); border-radius:8px; font-size:16px}
+.small .action-group {justify-content:flex-end; margin-top:24px}
+
+/* ── 표지·표시 수정 창(그리는 코드 editor.mjs·editor.css는 그대로, 화면의 겉모양만) ── */
+body.plan dialog.plan-editor {border-color:var(--pl-line); border-radius:16px; background:var(--pl-surface); color:var(--pl-ink); box-shadow:none; font-size:16px; line-height:24px}
+body.plan dialog.plan-editor::backdrop {background:rgb(41 45 41 / 55%)}
+body.plan .plan-editor :is(button,input,textarea,select):focus-visible,body.plan .plan-editor canvas:focus-visible {outline:2px solid var(--pl-green); outline-offset:2px}
+body.plan .plan-editor button {min-height:44px; border-color:var(--pl-control); background:var(--pl-surface)}
+body.plan .plan-editor button:hover:not(:disabled) {border-color:var(--pl-green); background:var(--pl-tint)}
+body.plan .plan-editor :is(input:not([type=checkbox]),select,textarea) {min-height:44px; border-color:var(--pl-control); font-size:16px}
+body.plan .plan-editor input[type=checkbox] {width:20px; height:20px; accent-color:var(--pl-green)}
+body.plan .plan-editor :is(.pe-head,.pe-foot) {border-color:var(--pl-line); background:var(--pl-surface)}
+body.plan .plan-editor .pe-head h2 {font-size:20px; line-height:28px; letter-spacing:0; color:var(--pl-ink)}
+body.plan .plan-editor .pe-context {font-size:14px; line-height:20px; font-weight:600; color:var(--pl-muted)}
+body.plan .plan-editor .pe-art {background:var(--pl-well)}
+body.plan .plan-editor .pe-canvas {box-shadow:none; outline:1px solid var(--pl-line)}
+body.plan .plan-editor :is(.pe-art-tip,.pe-hint,.pe-char,.pe-message) {font-size:14px; line-height:20px; color:var(--pl-muted)}
+body.plan .plan-editor .pe-section {border-color:var(--pl-line)}
+body.plan .plan-editor .pe-section h3 {font-size:16px; line-height:24px; letter-spacing:0}
+body.plan .plan-editor .pe-field {gap:4px; font-size:14px; line-height:20px}
+body.plan .plan-editor .pe-toc-check {min-height:44px; font-size:14px}
+body.plan .plan-editor .pe-toc-row {grid-template-columns:72px 1fr}
+body.plan .plan-editor button.pe-suggest {border-color:var(--pl-line); background:var(--pl-bg)}
+body.plan .plan-editor .pe-suggest::before {color:var(--pl-green)}
+body.plan .plan-editor button.pe-color {min-height:44px; font-size:14px}
+body.plan .plan-editor button.pe-color[aria-pressed=true] {border:2px solid var(--pl-green)}
+body.plan .plan-editor button.pe-zoom {min-height:44px; font-size:14px}
+body.plan .plan-editor .pe-verified:not(:empty) {border-radius:8px; background:var(--pl-ok-bg); color:var(--pl-ok); font-size:14px; line-height:20px}
+body.plan .plan-editor .pe-verified.pe-warning {background:var(--pl-wait-bg); color:var(--pl-wait)}
+body.plan .plan-editor button.pe-save {border-color:var(--pl-green); background:var(--pl-green); color:#fff}
+body.plan .plan-editor button.pe-save:hover:not(:disabled) {border-color:var(--pl-green-hover); background:var(--pl-green-hover); color:#fff}
+body.plan .plan-editor button.pe-save:disabled {border-color:var(--disabled-bg,#e6e7e1); background:var(--disabled-bg,#e6e7e1); color:var(--disabled-fg,#576156); opacity:1}
+
+/* ── 좁은 화면 ─────────────────────────────────────── */
+@media (max-width:920px) {.plan-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:650px) {
+  .plan-wrap {width:calc(100% - 32px); padding:8px 0 48px}
+  .plan-heading {display:block; margin-bottom:16px}
+  .plan-heading h1 {font-size:24px; line-height:32px}
+  .plan-heading-side {justify-content:flex-start; margin-top:12px}
+  .plan-heading-side .action-group {width:100%}
+  .plan-heading-side .action-group .pl-btn {flex:1 1 0}
+  .flow {gap:6px; margin-bottom:20px}
+  .flow li {flex-direction:column; align-items:flex-start; gap:4px; font-size:14px; line-height:20px}
+  .gate,#feedback,.notice {padding:16px}
+  .upload-box {padding:24px 20px}
+  .upload-box.drag {padding:23px 19px}
+  .upload-actions {gap:4px 16px}
+  .upload-actions .primary {flex:1 1 100%}
+  .library-heading {display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:0}
+  .heading-actions {justify-content:flex-start}
+  .heading-actions .pl-btn {flex:1 1 auto}
+  .library-tools {display:grid; gap:8px}
+  .view-tools {justify-content:space-between}
+  #layout-toggle {display:inline-flex}
+  .auto-view #layout-toggle {display:none}
+  .plan-grid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 8px}
+  .plan-grid.one-column {grid-template-columns:minmax(0,1fr)}
+  body.plan .sheet {height:clamp(127px,39vw,200px); padding:8px}
+  body.plan .one-column .sheet {height:clamp(220px,75vw,380px)}
+  .card-info {padding:8px 12px}
+  .card-actions {padding:0 12px 12px}
+  .card-actions .card-edit {flex:1 1 100%}
   .auto-view .plan-grid {grid-template-columns:minmax(0,1fr)}
   body.plan .auto-view .sheet {height:clamp(260px,95vw,460px)}
+  .auto-view .card-actions .card-edit {flex:0 1 auto}
+  .save-inner {padding:16px}
+  .save-title {margin-bottom:4px}
+  .save-actions {margin-top:8px}
+  .save-actions strong {flex:1 1 auto}
+  .save-actions > #zip {flex:1 1 100%; order:1}
+  .save-actions > .mail-actions {order:2}
+  .save-actions > #mail-reason {order:3}
+  .pl-dialog .dialog-head {padding:8px 8px 8px 16px}
+  .image-well {padding:4px}
+  .viewer-foot {padding:8px}
+  .viewer-actions #one {flex:1 1 100%; margin-left:0}
 }
-body.plan .auto-view .sheet {height:clamp(260px,27vw,430px)}
-@media(max-width:620px){body.plan .auto-view .sheet {height:clamp(260px,95vw,460px)}}
+@media (prefers-reduced-motion:reduce) {body.plan * {scroll-behavior:auto}}

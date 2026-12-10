@@ -2,11 +2,18 @@ import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
 import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
-  STEPS, ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=5fce50b939';
+  ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=5fce50b939';
 import {hasPurpose, purposeChoices, keyItems, secList, view, listNoteOf, syncListAmounts} from './purpose.mjs?v=0e1ecdf23f';
 
 const $ = id => document.getElementById(id);
 const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
+const startTitleNodes = [...$('page-title').childNodes].map(node => node.cloneNode(true));
+function setTitle(text) {
+  if (text === startTitle) { if ($('page-title').textContent !== startTitle || !$('page-title').children.length) $('page-title').replaceChildren(...startTitleNodes.map(node => node.cloneNode(true))); }
+  else if ($('page-title').textContent !== text) $('page-title').textContent = text;
+}
+// AI 진행 단계(화면 표시용 이름, 2026-12-10). 칸 수·순서는 ai.mjs의 stepOf와 같다: 파일 전달(올리기) → 글자 읽기(대기 포함) → 먼저 확인(빠른 안내) → 전체 분석 → 완성.
+const STEP_NAMES = ['파일 전달','글자 읽기','먼저 확인','전체 분석','완성'];
 const make = (tag, text, cls) => {
   const el = document.createElement(tag);
   if (text !== undefined) el.textContent = text;
@@ -72,10 +79,31 @@ const sleep = (ms, signal) => new Promise(resolve => {
 });
 const sizeText = bytes => bytes < 104858 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
 
-function feedback(text = '') {
+function feedback(text = '', kind = 'info') {
   $('feedback').hidden = !text;
   $('feedback').textContent = text;
+  $('feedback').dataset.kind = kind;
 }
+// AI 없이(이 기기에서) 만든 결과의 까닭: 제목 한 줄 + 까닭과 다음에 할 일
+function setAiNote(text = '') {
+  if (!text) return $('ai-note').replaceChildren();
+  $('ai-note').replaceChildren(make('strong','AI 없이 이 기기에서 만든 요약이에요'),make('span',text));
+}
+// AI에 맡기지 못했거나 AI가 끝내지 못한 까닭을 쉬운 말과 다음 행동으로(모르는 까닭은 받은 문장 그대로)
+const AI_FAIL = {
+  PLAN_LIMIT_DAY:'오늘 AI 요약 50건을 모두 썼어요. 내일 다시 올리면 AI가 요약해요.',
+  PLAN_LIMIT_ACTIVE:'AI 요약은 한 번에 3건까지 맡길 수 있어요. 진행 중인 요약이 끝난 뒤 다시 올리면 AI가 요약해요(‘최근 요약’에서 진행 상황을 볼 수 있어요).',
+  ai_limit:'지금은 AI 사용 한도가 다 찼어요. 잠시 뒤 다시 올리면 AI가 요약해요.',
+  ai_busy:'AI 연결이 잠시 불안정했어요. 조금 뒤 다시 올리면 AI가 요약해요.',
+  timeout:'AI 분석이 15분을 넘겨 멈췄어요. 다시 올리면 처음부터 다시 읽어요.',
+  restart:'회사 Mac이 다시 시작되어 AI 분석이 멈췄어요. 다시 올리면 AI가 요약해요.',
+  upload:'설계서를 AI에 올리지 못했어요. 인터넷 연결을 확인하고 다시 올리면 AI가 요약해요.',
+  network:'연결이 끊겨 설계서를 AI에 올리지 못했어요. 인터넷 연결을 확인하고 다시 올리면 AI가 요약해요.',
+  too_big:'30MB보다 큰 파일은 AI에 올릴 수 없어요.',
+  gone:'올린 지 7일이 지나 AI 결과를 찾지 못했어요. 다시 올리면 AI가 새로 읽어요.',
+  canceled:'취소한 요약이라 AI 결과가 없어요. 다시 올리면 AI가 새로 읽어요.'
+};
+const failText = outcome => AI_FAIL[outcome.code] || outcome.message || 'AI 요약을 맡기지 못했어요.';
 function releaseDesign(design) {
   URL.revokeObjectURL(design.url);
   URL.revokeObjectURL(design.thumbUrl);
@@ -95,16 +123,16 @@ function discardDocument() {
   autoView = false; autoNote = ''; mailWatch++;
   viewList = []; $('view-image').removeAttribute('src'); $('view-image').alt = '';
   for (const id of ['cards','file-name','page-count','summary','view-title','count','brief-facts','brief-items','brief-cautions','brief-issues','brief-cats','purpose-select','missing-list','missing-notes']) $(id).replaceChildren();
-  $('ai-note').hidden = $('brief').hidden = $('todo').hidden = $('purpose-bar').hidden = $('missing-box').hidden = true; $('ai-note').textContent = '';
-  $('missing-box').open = false;
+  $('ai-note').hidden = $('brief').hidden = $('todo').hidden = $('purpose-bar').hidden = $('missing-box').hidden = $('mac-mail').hidden = true; setAiNote(); $('mac-mail').textContent = '';
+  $('missing-box').open = true;   // 이사님 원칙: 정보는 펼친 채로(설계사가 접을 수는 있다)
   $('review').checked = $('single-review').checked = false;
   $('file').value = '';
 }
 function gate(message, href, label) {
   active = false; $('app').hidden = true; $('gate').hidden = false;
   $('file-actions').hidden = $('file-meta').hidden = true;
-  $('guide-link').hidden = true;
-  $('page-title').textContent = startTitle;
+  $('guide-link').hidden = $('flow').hidden = $('next-steps').hidden = true;
+  setTitle(startTitle);
   $('page-intro').textContent = startIntro;
   $('gate').textContent = message + ' ';
   if (href) {
@@ -175,6 +203,7 @@ function syncPanels() {
   $('compare-toggle').hidden = $('library').hidden || !autoView || !wideScreen.matches;
   $('todo').hidden = $('brief').hidden || ($('insurer-pick').hidden && !$('brief-issues').children.length);
   $('ai-note').hidden = $('library').hidden || !$('ai-note').textContent;
+  $('mac-mail').hidden = $('brief').hidden || !$('mac-mail').textContent;
 }
 function showWorkspace() {
   const idle = !doc && !run;
@@ -187,11 +216,48 @@ function showWorkspace() {
   $('save-bar').hidden = $('library').hidden;
   syncPanels();
   if (active) {
-    $('page-title').textContent = $('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택';
-    $('page-intro').textContent = $('library').hidden ? startIntro
-      : autoView ? (ai ? 'AI가 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.' : '자동으로 만든 요약입니다. 숫자를 원문과 한 번 확인한 뒤 내려받으세요.')
-      : '전달할 쪽을 체크하세요. 설명이 필요한 곳에는 표시와 메모를 더할 수 있어요.';
+    setTitle($('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택');
+    $('page-intro').textContent = run ? '설계서를 읽는 동안 진행 상황을 보여 드려요. 다 되면 이 화면에 요약 이미지가 나와요.'
+      : $('library').hidden ? startIntro
+      : autoView ? (ai ? 'AI가 만든 요약입니다. 아래 순서대로 확인한 뒤 보내세요.' : '자동으로 만든 요약입니다. 아래 순서대로 확인한 뒤 보내세요.')
+      : '고객에게 보낼 쪽을 직접 고르는 화면이에요. 아래 순서대로 하면 돼요.';
   }
+  renderFlow();
+}
+// 작업 순서 표시: 1 올리기 → 2 기다리기 → 3 확인·고치기 → 4 보내기(확인 체크를 마쳐 내려받기·메일이 열리면 4)
+function renderFlow() {
+  $('flow').hidden = !active;
+  if (!active) { $('next-steps').hidden = true; return; }
+  const chosen = doc ? selected() : [];
+  const ready = Boolean(doc) && !run && chosen.length > 0 && !syncing && (!chosen.some(isDecorated) || $('review').checked);
+  const now = run ? 2 : doc ? (ready ? 4 : 3) : 1;
+  for (const li of $('flow').children) {
+    const step = Number(li.dataset.step), state = step < now ? 'done' : step === now ? 'now' : 'todo';
+    if (li.dataset.state !== state) li.dataset.state = state;
+    if (state === 'now') li.setAttribute('aria-current','step'); else li.removeAttribute('aria-current');
+    li.querySelector('.flow-done').textContent = state === 'done' ? ' (끝남)' : '';
+  }
+  renderNextSteps();
+}
+// 결과 화면 위: 보내기 전에 할 일(무엇을 확인하고 무엇을 누르는지)
+function renderNextSteps() {
+  const show = active && Boolean(doc) && !run && !$('library').hidden;
+  $('next-steps').hidden = !show;
+  if (!show) return;
+  const todoCount = $('todo').hidden ? 0 : ($('insurer-pick').hidden ? 0 : 1) + $('brief-issues').children.length;
+  const count = selected().length;
+  const lines = autoView ? [
+    todoCount ? '아래 ‘확인 필요’ ' + todoCount + '건부터 원문과 맞춰 보세요.' : '',
+    '요약 이미지 ' + count + '장의 담보명·금액이 원문과 같은지 보세요. ' + (compareOn() ? '왼쪽에 원문 쪽을 나란히 보여 드려요.' : '이미지를 누르면 크게 볼 수 있어요.'),
+    '틀린 곳은 이미지 아래 ‘표지 수정’·‘표시 수정’으로 고치세요.',
+    '아래 ‘보내기’에서 ‘설계서 원문과 숫자를 확인했어요’에 체크하고, 내려받거나 내 메일로 받으세요.'
+  ] : [
+    '고객에게 보낼 쪽을 체크하세요. 체크한 쪽만 내려받기와 메일에 들어가요.',
+    '설명이 필요한 쪽은 ‘표시·메모 추가’로 형광펜과 메모를 넣을 수 있어요.',
+    '아래 ‘보내기’에서 내려받거나 내 메일로 받으세요.'
+  ];
+  const text = lines.filter(Boolean);
+  if ([...$('next-steps').children].map(li => li.textContent).join('\n') !== text.join('\n')) $('next-steps').replaceChildren(...text.map(line => make('li',line)));
 }
 
 // ───────────────────────── 대기 화면 ─────────────────────────
@@ -222,7 +288,7 @@ function resetWaiting(current) {
   $('stage-text').textContent = 'PDF를 열고 있어요.';
   $('eta').textContent = ''; $('progress').removeAttribute('value');
   $('ai-live').hidden = mode !== 'ai'; $('steps').hidden = mode !== 'ai';
-  $('steps').replaceChildren(...STEPS.map(name => make('li',name)));
+  $('steps').replaceChildren(...STEP_NAMES.map(name => make('li',name)));
   $('facts').replaceChildren(); factList($('facts'),{}, {waiting:true});
   $('feed').replaceChildren(); $('roles').replaceChildren(); $('items').replaceChildren();
   $('roles-box').hidden = $('items-box').hidden = true; $('feed-wait').hidden = false;
@@ -280,7 +346,7 @@ function renderWaiting(current) {
   if (!job) return;
   setStep(current, job.status);
   if (ACTIVE.includes(job.status)) {
-    stage(job.status === 'queued' ? 'Mac이 곧 읽기 시작해요.' : job.stage_text || '설계서를 읽고 있어요.');
+    stage(job.status === 'queued' ? '차례를 기다리고 있어요. 회사 Mac이 곧 읽기 시작해요.' : job.stage_text || '설계서를 읽고 있어요.');
     $('go-local').hidden = $('later').hidden = false;
     $('cancel').textContent = '요약 취소';
   }
@@ -299,7 +365,7 @@ function renderWaiting(current) {
   const roles = rolesOf(job), items = itemsOf(job);
   for (const role of roles.slice($('roles').children.length)) {
     const li = make('li'); li.append(make('b',role.p + '쪽'),make('span',role.r || '기타'));
-    if (role.t) li.title = role.t;
+    if (role.t) li.append(make('span',role.t,'role-note'));
     $('roles').append(li);
   }
   $('roles-box').hidden = !roles.length;
@@ -321,7 +387,7 @@ function tick() {
   } else if (job?.status === 'queued') {
     const waited = (now - (current.queuedAt || now)) / 1000;
     $('eta').textContent = '보통 2~3분, 담보가 많으면 5분쯤 걸려요';
-    waitNote(waited > 25 ? 'Mac 처리기가 아직 시작하지 않았어요. 조금 더 기다리거나 ‘AI 없이 바로 만들기’를 눌러 주세요.' : '');
+    waitNote(waited > 25 ? '회사 Mac이 아직 읽기 시작하지 않았어요. 조금 더 기다리거나, ‘AI 없이 바로 만들기’를 누르면 이 기기에서 바로 만들어요(이때 AI 요약은 취소돼요).' : '');
   }
 }
 setInterval(tick,450);
@@ -347,7 +413,7 @@ $('go-local').onclick = () => {
   const current = run;
   if (!current || current.ai.settled) return;
   if (current.jobId) void jobs?.cancel(current.jobId).then(loadRecent);
-  current.ai.resolve({kind:'skipped', message:'AI 없이 이 기기에서 만든 요약입니다.'});
+  current.ai.resolve({kind:'skipped', message:'‘AI 없이 바로 만들기’를 눌러 AI 요약은 취소했어요.'});
 };
 
 // ───────────────────────── 열기: 이 기기의 변환 + Mac의 AI ─────────────────────────
@@ -381,8 +447,8 @@ async function startAi(current) {
   if (current.mode !== 'ai') return current.ai.resolve({kind:'local'});
   if (current.jobId) return watchJob(current);          // 최근 요약에서 연 작업: 올리지 않고 결과·진행만 확인
   if (!current.hasText) return current.ai.resolve({kind:'local'});   // 스캔본: 올리지 않는다(자동 요약 안내는 아래 규칙 방식이 한다)
-  if (file.size > MAX_BYTES) return current.ai.resolve({kind:'skipped', message:'30MB보다 큰 파일은 AI에 맡길 수 없어 이 기기에서 만들었어요.'});
-  if (current.pages > MAX_PAGES) return current.ai.resolve({kind:'skipped', message:'쪽수가 많은 문서(' + current.pages + '쪽)는 AI에 맡길 수 없어 이 기기에서 만들었어요.'});
+  if (file.size > MAX_BYTES) return current.ai.resolve({kind:'skipped', message:'30MB보다 큰 파일은 AI에 맡길 수 없어요.'});
+  if (current.pages > MAX_PAGES) return current.ai.resolve({kind:'skipped', message:MAX_PAGES + '쪽보다 많은 문서(' + current.pages + '쪽)는 AI에 맡길 수 없어요.'});
   try {
     const id = jobs.newId();
     stage('PDF를 올리고 있어요.');
@@ -393,7 +459,7 @@ async function startAi(current) {
     await jobs.create({id, file, pages:current.pages, mailMe:$('mail-me').checked, password:current.password});
     current.jobId = id; current.queuedAt = performance.now();
     if (current.ai.settled) return void jobs.cancel(id);   // 올리는 사이 'AI 없이'를 누른 경우
-    setStep(current,'queued'); stage('Mac이 곧 읽기 시작해요.');
+    setStep(current,'queued'); stage('차례를 기다리고 있어요. 회사 Mac이 곧 읽기 시작해요.');
     void loadRecent();
     await watchJob(current);
   } catch (error) {
@@ -404,7 +470,7 @@ async function startAi(current) {
 }
 async function openFile(file, {mode = 'ai', job = null} = {}) {
   if (!active || !file || run || saving || mail.busy) return;
-  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일을 선택해 주세요.');
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일만 올릴 수 있어요. 설계서를 PDF로 저장한 뒤 다시 골라 주세요.','error');
   const controller = new AbortController();
   const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), password:null, ai:deferred()};
   feedback(); resetWaiting(current); showWorkspace();
@@ -427,7 +493,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
       onPage:page => { if (page.number === 1) showPreview(current,page); },
       onProgress:(done,total) => {
         if (current !== run) return;
-        if (current.mode === 'ai' && !current.ai.settled) $('local-progress').textContent = done < total ? '이 기기에서 쪽 이미지 준비 · ' + done + ' / ' + total + '쪽' : '쪽 이미지 준비 완료';
+        if (current.mode === 'ai' && !current.ai.settled) $('local-progress').textContent = done < total ? '쪽 이미지 준비 중 · ' + done + ' / ' + total + '쪽' : '쪽 이미지 준비 완료';
         else { stage('쪽별 이미지를 만들고 있어요 · ' + done + ' / ' + total + '쪽'); $('progress').max = 1; $('progress').value = total ? done / total : 0; }
       }
     });
@@ -445,15 +511,15 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
     let made = false, note = '';
     if (outcome.kind === 'done') {
       made = await applyAi(outcome.job,controller.signal).catch(error => { if (controller.signal.aborted) throw error; return false; });
-      if (!made) note = 'AI 결과로 이미지를 만들지 못해 기존 자동 방식으로 만들었어요.';
+      if (!made) note = 'AI 결과로 요약 이미지를 만들지 못했어요. 다시 올리면 AI가 새로 읽어요.';
     } else if (outcome.kind === 'failed') {
-      note = outcome.message + (/[.요]$/.test(outcome.message) ? ' ' : '. ') + '기존 자동 방식으로 만들었어요.';
+      note = failText(outcome);
     } else if (outcome.kind === 'skipped') note = outcome.message;
     if (controller.signal.aborted || doc !== result) throw stopped();
     if (!made) {
       made = await autoSummary(controller.signal);
-      if (made && note) $('ai-note').textContent = note;
-      else if (!made && outcome.kind === 'failed' && outcome.code !== 'scan') autoNote = outcome.message + ' ' + autoNote;
+      if (made && note) setAiNote(note);
+      else if (!made && outcome.kind === 'failed' && outcome.code !== 'scan') autoNote = failText(outcome) + ' ' + autoNote;
     }
     if (controller.signal.aborted || !active || doc !== result) throw stopped();
     drawLibrary();
@@ -461,7 +527,8 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
     // 멈추거나 실패하면 만들던 쪽 이미지를 버린다. 결과를 그리기 전에 멈췄다면(그리다 만 화면 대신) 시작 화면으로 돌아간다.
     if (result && doc === result) discardDocument(); else if (result) pdf.releasePdf(result);
     if (active) feedback(current.canceled === 'later' ? '창을 닫아도 Mac이 계속 처리해요. 끝나면 ‘최근 요약’에서 열 수 있어요.'
-      : controller.signal.aborted ? '취소했어요.' : 'PDF를 열지 못했어요. 파일과 암호를 확인해 주세요.');
+      : controller.signal.aborted ? '취소했어요.' : 'PDF를 열지 못했어요. 파일이 손상되지 않았는지, 암호가 맞는지 확인한 뒤 다시 올려 주세요.',
+      current.canceled || controller.signal.aborted ? 'info' : 'error');
   } finally {
     if (run === current) run = null;
     current.ai.resolve({kind:'canceled'});
@@ -515,9 +582,10 @@ async function loadRecent() {
     const title = make('span',undefined,'recent-title');
     const about = [row.quick?.product ? row.file_name : (row.pages ? row.pages + '쪽' : ''), row.quick?.purpose?.name].filter(Boolean).join(' · ');
     title.append(make('strong',row.quick?.product || row.file_name),make('span',about));
+    if (row.status === 'error') title.append(make('span','AI가 끝내지 못했어요. 열면 AI 없이 이 기기에서 만들어요.','recent-hint'));
     const state = make('span',STATUS_TEXT[row.status] || row.status,'recent-state'); state.dataset.state = ACTIVE.includes(row.status) ? 'active' : row.status;
     open.append(title,make('span',whenText(row.created_at),'recent-when'),state);
-    open.setAttribute('aria-label',(row.quick?.product || row.file_name) + ' · ' + whenText(row.created_at) + ' · ' + (STATUS_TEXT[row.status] || '') + ' · 열기');
+    open.setAttribute('aria-label',(row.quick?.product || row.file_name) + ' · ' + whenText(row.created_at) + ' · ' + (STATUS_TEXT[row.status] || '') + (row.status === 'error' ? ' · 열면 AI 없이 이 기기에서 만들어요' : '') + ' · 열기');
     open.onclick = () => openJob(row);
     li.append(open);
     return li;
@@ -532,14 +600,14 @@ async function openJob(row) {
     if (!active || run) return;
     feedback();
     await openFile(file,{mode:'ai', job:row});
-  } catch (error) { if (active) feedback(error.message || '보관된 PDF를 받지 못했어요.'); }
+  } catch (error) { if (active) feedback(error.message || '보관된 PDF를 받지 못했어요.','error'); }
 }
 async function openJobById(id) {
   try {
     const row = await jobs.read(id);
     if (row) await openJob(row);
-    else feedback('메일의 요약을 찾지 못했어요. 올린 지 7일이 지났거나 다른 계정으로 올린 설계서예요.');
-  } catch { feedback('요약을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); }
+    else feedback('메일의 요약을 찾지 못했어요. 올린 지 7일이 지났거나 다른 계정으로 올린 설계서예요. 설계서 PDF를 다시 올려 주세요.','error');
+  } catch { feedback('요약을 불러오지 못했어요. 인터넷 연결을 확인하고 잠시 뒤 다시 열어 주세요.','error'); }
 }
 
 $('layout-toggle').onclick = () => {
@@ -637,7 +705,7 @@ $('purpose-select').onchange = async () => {
     const insurer = designs.get(0)?.state?.insurer || undefined;
     const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
     if (doc !== owner || ai !== current) return;
-    if (!built.pages.length) { feedback('이 목적으로는 요약을 만들지 못했어요.'); return; }
+    if (!built.pages.length) { feedback('이 목적으로는 요약을 만들지 못했어요. 다른 목적을 골라 주세요.','error'); return; }
     adoptBuilt(built,current.built);
     current.built = built; current.purpose = built.purpose;
     autoView = true;
@@ -647,7 +715,7 @@ $('purpose-select').onchange = async () => {
     void jobs?.setPurpose(current.job.id,pick);
     $('review').checked = false; feedback();
     drawLibrary(); showWorkspace();
-  } catch { if (doc === owner) feedback('목적을 바꿔 다시 만들지 못했어요. 다시 시도해 주세요.'); }
+  } catch { if (doc === owner) feedback('목적을 바꿔 다시 만들지 못했어요. 다시 시도해 주세요.','error'); }
   finally {
     editing = false;
     if (ai === current && doc === owner) renderPurpose();
@@ -687,7 +755,7 @@ function renderBrief() {
   $('brief-items-title').textContent = planned ? '핵심 담보 · ' + ai.purpose : '핵심 담보';
   $('brief-items').replaceChildren(...core.map(item => {
     const li = make('li'); li.append(make('span',item.name),make('b',item.display));
-    if (item.why) li.title = item.why;
+    if (item.why && item.why !== item.name) li.append(make('span','원문 이름: ' + item.why,'full-name'));
     return li;
   }));
   $('brief-items-box').hidden = !core.length;
@@ -697,6 +765,8 @@ function renderBrief() {
   $('brief-cautions').replaceChildren(...(result.cautions || []).map(text => make('li',text)));
   $('brief-cautions-box').hidden = !result.cautions?.length;
   $('brief-issues').replaceChildren(...issuesOf(result,built).map(text => make('li',text)));
+  const todoCount = (insurer ? 0 : 1) + $('brief-issues').children.length;
+  $('todo-title').textContent = '확인 필요' + (todoCount ? ' ' + todoCount + '건' : '');
   // 담보별 만기·받는 횟수 표기(이름 옆 작은 표시): 그 담보의 줄에서 확인한 것만 쓴다. 확인하지 못한 것은 표시를 넣지 않을 뿐이라 '확인 필요'에는 올리지 않는다.
   const attrs = check.attrs || 0, attrsPass = check.attrs_pass || 0;
   $('brief-check').textContent = 'AI가 읽어 낸 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
@@ -715,6 +785,7 @@ function renderCats(result) {
     + (count.sum === 'match' ? ' 담보 보험료를 모두 더한 값이 원문 합계(' + count.sum_display + ')와 같아요.' : '');
   const boxes = secList(result,ai.purpose).map(group => {
     const box = make('details',undefined,'cat'), head = make('summary'), name = make('span',undefined,'cat-name');
+    box.open = true;   // 이사님 원칙: 담보·금액은 펼친 채로 보인다(누르면 접을 수 있음)
     name.append(make('b',group.label),make('span',group.list.length + '개'));
     if (group.core) name.append(make('i','핵심'));
     // 보험료가 이 칸에 얼마나 몰렸는지는 막대 길이로만 보여 준다(계산한 숫자는 적지 않는다).
@@ -735,6 +806,7 @@ function renderCats(result) {
   if (services.length) {
     // 금액 없는 서비스 특약: 담보 개수에는 따로 센다(빠진 담보로 치지 않는다).
     const box = make('details',undefined,'cat'), head = make('summary'), name = make('span',undefined,'cat-name'), rows = make('ul',undefined,'cat-rows');
+    box.open = true;
     name.append(make('b','서비스 특약'),make('span',services.length + '개'));
     head.append(name,make('span'));
     for (const s of services) { const li = make('li'); li.append(make('span',s.name),make('b','금액 없음'),make('span',''),make('span',s.page + '쪽')); rows.append(li); }
@@ -769,6 +841,8 @@ function renderMacMail(job) {
   const status = job.mail_status, text = !job.mail_me ? '' : !status ? 'Mac이 가입 메일로 보낼 준비를 하고 있어요.'
     : MAIL_TEXT[status] || '메일을 보내지 못했어요. 아래 ‘내 메일로 받기’를 이용해 주세요.';
   $('mac-mail').hidden = !text; $('mac-mail').textContent = text;
+  $('mac-mail').dataset.state = !status || ['rendering','sending'].includes(status) ? 'progress' : status === 'sent' ? 'sent'
+    : ['sent_partial','sent_text','skip_unverified','skip_member'].includes(status) ? 'wait' : 'error';
   if (!job.mail_me || (status && !['rendering','sending'].includes(status))) return;
   // 메일 발송이 끝날 때까지만 잠깐 더 확인한다.
   const watch = ++mailWatch, owner = ai;
@@ -798,7 +872,7 @@ $('insurer-apply').onclick = async () => {
     editor ||= await import('./editor.mjs?v=ac13b03cc8');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
-    if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.');
+    if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.','error');
     setDesign(0,next); $('review').checked = false; feedback();
     // 전체 보장 목록 장의 머리에도 보험사가 들어간다
     for (const sheet of lists) {
@@ -808,7 +882,7 @@ $('insurer-apply').onclick = async () => {
     }
     drawLibrary();
     $('cards').querySelector('[data-page="0"] [data-action="edit"]')?.focus({preventScroll:true});
-  } catch { if (doc === owner) feedback('표지를 다시 그리지 못했어요. 표지 수정에서 입력해 주세요.'); }
+  } catch { if (doc === owner) feedback('표지를 다시 그리지 못했어요. 표지 수정에서 입력해 주세요.','error'); }
   finally { editing = false; }
 };
 
@@ -947,6 +1021,7 @@ function updateSelection() {
   const chosen = selected();
   const working = Boolean(saving) || syncing > 0;
   $('review-box').hidden = !chosen.some(isDecorated);
+  $('review-hint').hidden = $('review-box').hidden || $('review').checked;
   $('count').textContent = chosen.length + '장 선택';
   $('preview').textContent = '선택한 ' + chosen.length + '장 보기';
   $('preview').disabled = !chosen.length || working;
@@ -963,6 +1038,7 @@ function updateSelection() {
     const checked = choices.has(Number(card.dataset.page));
     card.classList.toggle('checked',checked); card.querySelector('input').checked = checked;
   }
+  renderFlow();
 }
 function selectionChanged() {
   $('review').checked = false; feedback(); updateSelection();
@@ -1047,7 +1123,7 @@ async function edit(p) {
     feedback(synced.length ? '표지에서 고친 금액을 전체 보장 목록에도 같은 값으로 고쳤어요(' + synced.join(', ') + '). 핵심 쪽의 메모는 ‘표시 수정’에서 확인해 주세요.' : '');
     if (!n) await queueNoteSync();
     $('cards').querySelector('[data-page="'+n+'"] [data-action="edit"]')?.focus({preventScroll:true});
-  } catch { if (doc === owner && active) feedback('이미지를 꾸미지 못했어요. 이 쪽에서 다시 시도해 주세요.'); }
+  } catch { if (doc === owner && active) feedback('이미지를 꾸미지 못했어요. 이 쪽에서 다시 시도해 주세요.','error'); }
   finally { editing = false; }
 }
 // 처리기가 설계서 원문과 대조해 준 값들을 한 글로(표지 수정의 숫자 확인이 근거로 쓴다). 쪽 번호·좌표 같은 값은 넣지 않는다.
@@ -1103,6 +1179,7 @@ $('cards').onclick = e => {
     p.excluded = false; p.reason = '설계사가 되살린 원문'; choices.add(n);
   }
   if (action === 'clear') {
+    if (!n && !confirm('표지를 지울까요?\n이 표지에 고친 내용은 되돌릴 수 없습니다.')) return;
     releaseDesign(designs.get(n)); designs.delete(n);
     if (!n) {cover = null; choices.delete(0);}
   }
@@ -1168,7 +1245,7 @@ $('zip').onclick = async () => {
     const blob = await storeZip(imageFiles(chosen),controller.signal);
     if (active && !controller.signal.aborted) download(blob,'설계안_선택이미지.zip');
   } catch (error) {
-    if (active) feedback(error.message || '이미지를 저장하지 못했어요.');
+    if (active) feedback(error.message || '이미지를 저장하지 못했어요. 다시 눌러 주세요.','error');
   } finally {
     if (saving === controller) saving = null;
     if (doc) updateSelection();

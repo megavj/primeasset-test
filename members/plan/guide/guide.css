@@ -1,196 +1,140 @@
+/* 설계안요약 사용안내(/members/plan/guide/) — 2026-12-10 인트라넷 톤으로 정리.
+   설계안요약 화면과 같은 색(초록 #246349 · 바탕 #f5f4f0 · 선 #dcddd7)·글자(14·16·20 + 화면 제목 30/24)·모서리(8·12·16). 그림자·그라데이션·진한 머리 상자 없음.
+   순서는 실제 화면의 4단계(올리기 → 기다리기 → 확인·고치기 → 보내기)와 같다. */
 .plan-guide .guide-wrap {
-  --forest: #204c3c;
-  --deep: #173e30;
-  --pale: #e8efe8;
-  --ink: #252e27;
-  --sub: #4e5b51;
-  --rule: #d1d6cc;
-  width: min(1080px, calc(100% - 36px));
-  margin-inline: auto;
-  padding: 12px 0 48px;
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.7;
+  --g-ink:var(--p7-ink,#292d29); --g-muted:var(--p7-muted,#626760); --g-line:var(--p7-line,#dcddd7);
+  --g-green:var(--p7-green,#246349); --g-green-hover:#194c37; --g-tint:#e7f0e9; --g-well:#efefea; --g-control:#858b82;
+  width:min(1080px,calc(100% - 64px)); margin-inline:auto; padding:16px 0 64px;
+  color:var(--g-ink); font-size:16px; line-height:24px;
 }
-.guide-wrap :where(h1, h2, h3, p, dl, dd, figure, ol) { margin: 0; }
-.guide-wrap img { max-width: 100%; }
-.guide-wrap a { color: var(--forest); }
-.plan-guide .guide-wrap :is(a, summary, [tabindex]):focus-visible {
-  outline: 3px solid #286b50;
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-.guide-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 0 9px; font-size: 13px; color: var(--sub); }
-.guide-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
-.guide-crumb [aria-current] { font-weight: 650; }
-.guide-gate { padding: 16px 20px; background: #fff; border: 1px solid var(--rule); border-radius: 8px; }
+.guide-wrap :where(h1,h2,h3,h4,p,dl,dd,figure,ol) {margin:0}
+.guide-wrap img {max-width:100%}
+.guide-wrap [id] {scroll-margin-top:calc(var(--nav-h,64px) + 24px)}
+.guide-wrap a {color:var(--g-green); text-underline-offset:4px}
+.plan-guide .guide-wrap :is(a,summary,[tabindex]):focus-visible {outline:2px solid var(--g-green); outline-offset:2px; border-radius:4px}
+.plan-guide .guide-wrap :is(h2,nav)[tabindex]:focus-visible {outline:none}
+.guide-crumb {display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; font-size:14px; line-height:20px; color:var(--g-muted)}
+.guide-crumb a {display:inline-flex; align-items:center; min-height:44px; color:var(--g-muted); text-decoration:none}
+.guide-crumb a:hover {color:var(--g-ink); text-decoration:underline}
+.guide-crumb [aria-current] {font-weight:600; color:var(--g-ink)}
+.guide-gate {padding:20px 24px; border:1px solid var(--g-line); border-radius:12px; background:#fff}
+.guide-gate a {display:inline-flex; align-items:center; min-height:44px; margin-top:8px; padding:10px 16px; border-radius:8px; background:var(--g-green); color:#fff; font-weight:600; text-decoration:none}
 
-.guide-intro {
-  display: grid;
-  grid-template: "title sample" auto "desc desc" auto "timing timing" auto "action action" auto / minmax(0, 1fr) 94px;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 20px 18px;
-  border-radius: 12px;
-  color: #fff;
-  background: var(--deep);
-}
-.intro-copy { display: contents; }
-.intro-copy h1 { grid-area: title; font-size: clamp(33px, 4.2vw, 54px); font-weight: 710; letter-spacing: -.055em; line-height: 1.15; }
-.intro-copy h1 span { display: block; }
-.intro-copy p { grid-area: desc; max-width: 36em; color: #edf2eb; font-size: 16px; line-height: 1.65; }
-.intro-copy .intro-timing { grid-area: timing; }
-.guide-wrap .guide-start {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  min-height: 46px;
-  padding: 10px 18px;
-  border-radius: 7px;
-  background: var(--forest);
-  color: #fff;
-  font-weight: 650;
-  line-height: 1.45;
-  text-decoration: none;
-}
-.guide-start span { font-size: 1.15em; line-height: 1; }
-.guide-start:hover { background: var(--deep); }
-.intro-copy .guide-start { grid-area: action; justify-self: start; color: var(--deep); background: #f6f5e9; }
-.intro-copy .guide-start:hover { background: #fff; }
-.plan-guide .guide-intro .guide-start:focus-visible { outline-color: #fff; }
-.intro-sample { grid-area: sample; text-align: center; }
-.intro-sample img { display: block; width: 68px; height: auto; margin-inline: auto; box-shadow: 0 5px 14px #102b2433; }
-.intro-sample figcaption { margin-top: 7px; color: #ecf1e8; font-size: 11px; line-height: 1.4; }
-.guide-facts {
-  grid-area: facts;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px 18px;
-  padding-top: 14px;
-  border-top: 1px solid #50705f;
-  font-variant-numeric: tabular-nums;
-}
-.guide-facts dt { color: #d0ded2; font-size: 12px; }
-.guide-facts dd { font-size: 14px; font-weight: 650; }
+/* ── 머리: 제목 · 한 줄 설명 · 시간·한도·보관 · 시작하기 ── */
+.guide-intro {display:grid; grid-template-columns:minmax(0,1fr) 168px; align-items:start; gap:24px 48px; padding:32px; border:1px solid var(--g-line); border-radius:16px; background:#fff}
+.intro-copy h1 {font-size:30px; line-height:40px; font-weight:700; letter-spacing:-.01em; word-break:keep-all}
+.intro-copy h1 .title-note {font-size:16px; line-height:24px; font-weight:600; letter-spacing:0; color:var(--g-muted); white-space:nowrap}
+.intro-lead {max-width:40em; margin-top:12px; color:var(--g-ink)}
+.intro-copy strong {font-weight:700}
+.intro-facts {display:grid; gap:8px; margin:20px 0 24px; padding:16px 0; border-block:1px solid var(--g-line)}
+.intro-facts div {display:grid; grid-template-columns:112px minmax(0,1fr); gap:4px 16px}
+.intro-facts dt {font-size:14px; line-height:24px; font-weight:600; color:var(--g-muted)}
+.intro-facts dd {font-variant-numeric:tabular-nums}
+.guide-wrap .guide-start {display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:12px 24px; border-radius:8px; background:var(--g-green); color:#fff; font-weight:700; text-decoration:none}
+.guide-wrap .guide-start:hover {background:var(--g-green-hover)}
+.intro-sample {text-align:center}
+.intro-sample img {display:block; width:100%; height:auto; border:1px solid var(--g-line); border-radius:4px}
+.intro-sample figcaption {margin-top:8px; font-size:14px; line-height:20px; color:var(--g-muted)}
 
-.guide-layout { display: grid; align-items: start; gap: 32px; margin-top: 24px; }
-.guide-index { min-width: 0; padding: 14px 16px 6px; background: #fff; border: 1px solid var(--rule); border-radius: 10px; }
-.guide-index h2 { font-size: 17px; line-height: 1.45; }
-.guide-index ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 6px 0; padding: 0; list-style: none; }
-.guide-index a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px; font-size: 15px; color: var(--sub); text-decoration: none; }
-.guide-index a span { color: var(--forest); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.guide-index a:hover, .guide-index a[aria-current] { color: var(--deep); text-decoration: underline; text-underline-offset: 4px; }
-.guide-index a[aria-current] { font-weight: 700; }
-.guide-index .index-faq { border-top: 1px solid var(--rule); }
-.guide-sections { min-width: 0; }
-.guide-section { padding: 30px 0; border-top: 1px solid var(--rule); }
-.guide-section:first-child { padding-top: 0; border-top: 0; }
-.guide-section h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 14px;
-  font-size: clamp(24px, 2.3vw, 32px);
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: -.045em;
-}
-.guide-section h3 { font-size: 18px; font-weight: 650; line-height: 1.45; letter-spacing: -.025em; }
-.guide-section h3 + p { margin-top: 8px; }
-.guide-section .guide-subheading { margin-top: 28px; }
-.step-no { flex: none; color: var(--forest); font-size: .68em; font-weight: 570; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
-.guide-section p, .guide-rows dd { color: var(--sub); }
-.guide-section p + p { margin-top: 10px; }
-.guide-section .save-reminder { margin-top: 12px; }
-.section-back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 13px; }
-.guide-section strong { color: var(--ink); font-weight: 650; }
-.guide-section .guide-rows { margin-top: 18px; padding: 0 18px; background: #fff; border: 1px solid var(--rule); border-radius: 8px; }
-.guide-rows > div { display: grid; gap: 3px 16px; padding: 13px 0; }
-.guide-rows > div + div { border-top: 1px solid var(--rule); }
-.guide-rows dt { color: var(--forest); font-size: 15px; font-weight: 700; }
-.kind-detail { color: var(--sub); font-size: 13px; font-weight: 500; }
-.guide-example { margin-top: 8px; }
-.guide-example summary { width: fit-content; padding: 10px 4px; color: var(--forest); cursor: pointer; font-size: 15px; font-weight: 620; }
-.guide-example summary:hover { text-decoration: underline; }
-.guide-example img { display: block; max-width: 100%; height: auto; margin: 4px 0 12px; }
-.guide-section .guide-figure { margin-top: 20px; }
-.guide-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; background: #fffdf7; }
-.guide-figure figcaption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; color: var(--sub); font-size: 13px; }
-.guide-figure figcaption a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 620; }
-.guide-note { margin-top: 12px; padding: 16px 20px; border-inline-start: 3px solid var(--forest); background: var(--pale); }
-.guide-note h3 { color: var(--forest); }
-.guide-note p { margin-top: 5px; }
-.result-sequence { display: grid; gap: 26px; margin-top: 22px; padding: 0; list-style: none; }
-.result-sequence > li { min-width: 0; }
-.result-sequence h3 span { color: var(--forest); }
-.result-sequence .guide-figure { width: min(100%, 360px); margin: 14px auto 0; }
-.example-more { display: flex; align-items: center; min-height: 44px; width: fit-content; font-size: 13px; }
-.types-pair { display: grid; gap: 4px 26px; align-items: start; }
-.types-pair .guide-figure { width: min(100%, 392px); }
-.mail-figure { max-width: 576px; }
+/* ── 목차(바로가기) ─────────────────────────────────── */
+.guide-layout {display:grid; align-items:start; gap:32px; margin-top:32px}
+.guide-index {min-width:0; padding:16px 20px 12px; border:1px solid var(--g-line); border-radius:12px; background:#fff}
+.guide-index h2 {font-size:16px; line-height:24px; font-weight:700}
+.guide-index ol {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; margin-top:4px; padding:0; list-style:none}
+.guide-index a {display:flex; align-items:center; gap:10px; min-height:44px; padding:4px; color:var(--g-ink); font-size:16px; line-height:24px; text-decoration:none; word-break:keep-all}
+.guide-index .index-no {display:inline-grid; place-items:center; flex:none; width:24px; height:24px; border:1px solid var(--g-control); border-radius:50%; font-size:14px; line-height:1; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums}
+.guide-index a:hover {color:var(--g-green); text-decoration:underline}
+.guide-index a[aria-current] {color:var(--g-green); font-weight:700}
+.guide-index a[aria-current] .index-no {border-color:var(--g-green); background:var(--g-green); color:#fff}
 
-.guide-faq details { background: #fff; border-bottom: 1px solid var(--rule); }
-.guide-faq details:first-of-type { border-top: 2px solid var(--forest); }
-.guide-faq summary { position: relative; padding: 15px 44px 15px 14px; list-style: none; cursor: pointer; font-weight: 650; line-height: 1.5; }
-.guide-faq summary::-webkit-details-marker { display: none; }
-.guide-faq summary::after { content: ""; position: absolute; top: 50%; right: 20px; width: 7px; height: 7px; margin-top: -6px; border: solid var(--forest); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.guide-faq details[open] summary::after { margin-top: -2px; transform: rotate(225deg); }
-.guide-faq summary:hover, .guide-faq details[open] summary { color: var(--forest); }
-.guide-faq details p { margin: 0; padding: 0 16px 15px; }
-.guide-end { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 18px; }
-.guide-end > a:last-child { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+/* ── 단계별 설명 ─────────────────────────────────── */
+.guide-sections {min-width:0}
+.guide-section {padding:32px 0; border-top:1px solid var(--g-line)}
+.guide-section:first-child {padding-top:0; border-top:0}
+.guide-section h2 {display:flex; align-items:center; gap:12px; margin-bottom:12px; font-size:24px; line-height:32px; font-weight:700; letter-spacing:-.01em}
+.step-no {display:inline-grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:var(--g-green); color:#fff; font-size:16px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums}
+.guide-section h3 {font-size:20px; line-height:28px; font-weight:700}
+.guide-section .guide-subheading {margin-top:32px}
+.guide-section h3 + p {margin-top:8px}
+.guide-section p + p {margin-top:12px}
+.guide-section p {max-width:46em}
+.guide-section strong {font-weight:700; color:var(--g-ink)}
+.guide-rows {margin-top:16px; padding:0 20px; border:1px solid var(--g-line); border-radius:12px; background:#fff}
+.guide-rows > div {display:grid; gap:4px 20px; padding:14px 0}
+.guide-rows > div + div {border-top:1px solid var(--g-line)}
+.guide-rows dt {font-weight:700; color:var(--g-green)}
+.guide-rows dd {color:var(--g-ink)}
+.guide-figure {margin-top:20px}
+.guide-figure img {display:block; width:100%; height:auto; border:1px solid var(--g-line); border-radius:8px; background:#fff}
+.guide-figure figcaption {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin-top:4px; font-size:14px; line-height:20px; color:var(--g-muted)}
+.guide-figure figcaption a {display:inline-flex; align-items:center; min-height:44px; font-weight:600}
+.guide-shot {width:min(100%,390px)}
+.mail-shot {width:min(100%,376px)}
+.guide-note {margin-top:24px; padding:16px 20px; border-radius:12px; background:var(--g-tint)}
+.guide-note h3 {font-size:16px; line-height:24px; color:var(--g-green)}
+.guide-note p {margin-top:4px}
+.result-sequence {display:grid; gap:24px; margin-top:20px; padding:0; list-style:none; counter-reset:seq}
+.result-sequence > li {min-width:0; counter-increment:seq}
+.result-sequence h4 {font-size:16px; line-height:24px; font-weight:700}
+.result-sequence h4::before {content:counter(seq) ". "; color:var(--g-green)}
+.result-sequence p {margin-top:4px; font-size:16px}
+.result-sequence .guide-figure {width:min(100%,360px); margin-top:12px}
+.guide-example {margin-top:12px}
+.guide-example summary {display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 4px; color:var(--g-green); font-weight:600; cursor:pointer}
+.guide-example summary:hover {text-decoration:underline; text-underline-offset:4px}
+.guide-example > img {display:block; width:min(100%,390px); height:auto; margin:8px 0 12px; border:1px solid var(--g-line); border-radius:8px}
+.types-pair {display:grid; gap:12px 24px; align-items:start}
+.types-pair .guide-figure {width:min(100%,360px)}
+.save-reminder {margin-top:20px; padding:16px 20px; border-radius:12px; background:var(--g-tint)}
+.section-back {display:inline-flex; align-items:center; min-height:44px; margin-top:12px; font-size:14px; font-weight:600}
 
-@media (min-width: 620px) {
-  .plan-guide .guide-wrap { width: min(1080px, calc(100% - 64px)); }
-  .guide-intro {
-    grid-template: "copy sample" auto / minmax(0, 1fr) 27%;
-    gap: 0 22px;
-    padding: 0;
-    overflow: hidden;
-  }
-  .intro-copy { grid-area: copy; display: block; padding: 30px 0 30px 32px; }
-  .intro-copy h1 span { display: inline; }
-  .intro-copy p { margin: 14px 0 18px; }
-  .intro-sample { align-self: stretch; display: grid; align-content: center; justify-items: center; padding: 20px; background: #e5e8d9; }
-  .intro-sample img { width: min(100%, 152px); box-shadow: 0 5px 14px #213e302b; }
-  .intro-sample figcaption { margin-top: 10px; color: #425349; font-size: 13px; }
-  .guide-facts { align-self: end; margin: 20px 0 22px 32px; gap: 8px 24px; }
-  .guide-index ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .guide-section { padding: 36px 0; }
-  .guide-rows > div { grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; }
-  .types-pair { grid-template-columns: repeat(2, minmax(0, 392px)); }
-}
-@media (min-width: 1100px) {
-  .result-sequence { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-  .result-sequence p { min-height: 5.1em; font-size: 15px; }
-}
-@media (min-width: 900px) {
-  .plan-guide .guide-wrap { padding-top: 16px; }
-  .guide-intro { grid-template-columns: minmax(0, 1fr) 31%; gap: 0 36px; }
-  .intro-copy { padding: 40px 0 40px 40px; }
-  .intro-copy p { max-width: 32em; font-size: 17px; }
-  .intro-sample img { width: 164px; }
-  .guide-facts { margin: 22px 0 24px 40px; gap: 8px 36px; }
-  .guide-layout { grid-template-columns: 188px minmax(0, 1fr); gap: clamp(32px, 4.5vw, 70px); margin-top: 42px; }
-  .guide-index { position: sticky; top: calc(var(--nav-h) + 26px); padding: 4px 0; border: 0; border-radius: 0; background: transparent; }
-  .guide-index h2 { padding: 0 0 12px 12px; border-bottom: 1px solid var(--rule); }
-  .guide-index ol { grid-template-columns: 1fr; }
-  .guide-index a { padding-inline: 12px; }
-  .guide-index a[aria-current] { background: var(--pale); border-radius: 5px; }
-  .section-back { display: none; }
-  .guide-rows > div { grid-template-columns: 148px minmax(0, 1fr); }
-}
-@media (min-width: 620px) and (max-height: 530px) {
-  .guide-index { position: static; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-}
+/* ── 자주 묻는 질문 ───────────────────────────────── */
+.guide-faq details {border-bottom:1px solid var(--g-line); background:#fff}
+.guide-faq details:first-of-type {border-top:1px solid var(--g-line); border-radius:12px 12px 0 0}
+.guide-faq details:last-of-type {border-radius:0 0 12px 12px}
+.guide-faq details {border-inline:1px solid var(--g-line)}
+.guide-faq summary {position:relative; min-height:48px; padding:12px 48px 12px 20px; font-weight:700; list-style:none; cursor:pointer}
+.guide-faq summary::-webkit-details-marker {display:none}
+.guide-faq summary::after {content:""; position:absolute; top:50%; right:22px; width:7px; height:7px; margin-top:-6px; border:solid var(--g-muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg)}
+.guide-faq details[open] summary::after {margin-top:-2px; transform:rotate(225deg)}
+.guide-faq summary:hover,.guide-faq details[open] summary {color:var(--g-green)}
+.guide-faq details p {max-width:none; padding:0 20px 16px}
+.guide-end {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; margin-top:32px}
+.guide-end .section-top {display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:600}
 
-.mail-dialog-figure img{max-width:420px;margin-inline:auto}
-@media (max-width:760px){.mail-figure img{width:100%;height:auto}}
-@media (max-width: 619.98px) { .intro-sample figcaption { display: none; } }
-
-/* 2026-12-08 넓은 예시 그림(PC 나란히 보기·목적 바꾸기) */
-.guide-figure.guide-wide { width: 100%; margin: 18px 0 0; }
+@media (min-width:620px) {
+  .guide-index ol {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .guide-rows > div {grid-template-columns:148px minmax(0,1fr); align-items:baseline}
+  .types-pair {grid-template-columns:repeat(2,minmax(0,360px))}
+}
+@media (min-width:900px) {
+  .guide-layout {grid-template-columns:196px minmax(0,1fr); gap:48px}
+  .guide-index {position:sticky; top:calc(var(--nav-h,64px) + 24px); padding:0; border:0; border-radius:0; background:transparent}
+  .guide-index h2 {padding:0 0 8px 8px; border-bottom:1px solid var(--g-line)}
+  .guide-index ol {grid-template-columns:1fr; margin-top:8px}
+  .guide-index a {padding:4px 8px; border-radius:8px}
+  .guide-index a[aria-current] {background:var(--g-tint)}
+  .section-back {display:none}
+  .result-sequence {grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px}
+  .result-sequence p {min-height:72px}
+}
+@media (max-width:619.98px) {
+  .plan-guide .guide-wrap {width:calc(100% - 32px); padding-top:8px}
+  .guide-intro {grid-template-columns:minmax(0,1fr) 72px; gap:16px; padding:20px 16px}
+  .intro-copy {display:contents}
+  .intro-copy h1 {grid-column:1; grid-row:1; font-size:24px; line-height:32px}
+  .intro-sample {grid-column:2; grid-row:1}
+  .intro-sample figcaption {display:none}
+  .intro-lead,.intro-facts,.intro-copy .guide-start {grid-column:1/-1}
+  .intro-lead {margin-top:0}
+  .intro-facts {margin:0}
+  .intro-facts div {grid-template-columns:minmax(0,1fr); gap:0}
+  .intro-copy .guide-start {width:100%}
+  .guide-layout {margin-top:24px; gap:24px}
+  .guide-section h2 {font-size:20px; line-height:28px}
+  .step-no {width:28px; height:28px; font-size:14px}
+  .guide-rows {padding:0 16px}
+  .guide-end .guide-start {width:100%}
+}
+@media (min-width:620px) and (max-height:530px) {.guide-index {position:static}}
+@media (prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
