@@ -328,6 +328,8 @@ body.art-page .art-topic-act[disabled]{opacity:.55;cursor:default}
 body.art-page .art-guide-btn{gap:7px;border-color:#9fb3c9;background:linear-gradient(180deg,#fff 0%,var(--accent-soft) 100%);color:var(--accent);font-weight:600}
 body.art-page .art-guide-btn:hover{border-color:var(--accent);background:var(--accent-soft)}
 .art-guide-btn svg{flex:none}
+/* 2026-12-10 이사님 지적: 넓은 화면에서 [작성글 노하우]·[내 보관함]이 입력칸보다 위에 떠 있던 것 → 입력칸 줄(제목 20px + 간격 4px 아래)에 맞춤 */
+@media (min-width:641px){body.art-page .art-hero-tools>.g-btn{margin-top:24px}}
 @media (max-width:640px){
   .art-hero-tools{flex-basis:100%;margin:4px 0 8px}
   body.art-on:not(.art-reading) .art-hero-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
