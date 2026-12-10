@@ -1,0 +1,276 @@
+/* 2026-12-10 관리자 '회원 관리' 탭 전용 모양(이사님 승인 '11-1'). admin-members.js와 짝.
+   닿는 곳은 넷뿐: 회원 관리 화면([data-admin-view="members"]), 이 탭이 여는 상세 창(.adm-mm-drawer)과 확인 창(.adm-mm-dialog),
+   회원 관리 화면이 열려 있을 때의 처리 결과 알림(#admin-feedback). 다른 탭·공용 부품에는 닿지 않는다.
+   색은 intranet-tokens.css 변수(녹색 #246349 · 바탕 #f5f4f0 · 선 #dcddd7 · 대기 갈색 · 정지 적색). 그림자·그라데이션·장식 기호 없음.
+   글자 크기는 14(이름표·보조) · 16(본문·버튼) · 20(숫자·창 제목) 세 가지. */
+
+/* ── 상태: 점 + 글자 ─────────────────────────────── */
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot {
+  display:inline-block; flex:none; box-sizing:border-box; width:8px; height:8px; border-radius:50%; background:var(--p7-muted);
+}
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot--active { background:var(--success); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot--pending { background:var(--wait); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot--incomplete { background:var(--info); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot--suspended { background:var(--danger); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer, .adm-mm-dialog) .adm-mm-dot--dormant { background:transparent; border:1.5px solid var(--p7-muted); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-state {
+  display:inline-flex; align-items:center; gap:8px; font-size:16px; line-height:24px; font-weight:500; color:var(--p7-ink); white-space:nowrap;
+}
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-state--pending { color:var(--wait); font-weight:600; }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-state--suspended { color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-state--dormant { font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-icon {
+  width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
+}
+/* 글자형 버튼(선택 해제 · 메뉴 권한 화면에서 보기 · 안내 닫기) */
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-textbtn {
+  min-height:44px; padding:0 4px; border:0; background:none; color:var(--p7-green); font-size:16px; line-height:24px; font-weight:600;
+  text-decoration:underline; text-underline-offset:4px;
+}
+body.g-admin.intranet-light :is([data-admin-view="members"], .adm-mm-drawer) .adm-mm-textbtn:hover { background:none; color:var(--accent-hover); }
+
+/* ── 화면 묶음 ─────────────────────────────────── */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm { gap:16px; }
+
+/* 찾기 · 등급 · 정렬 */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-tools {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,220px) minmax(160px,220px); gap:12px; align-items:end;
+  margin:0; padding:0; border:0; border-radius:0; background:none;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-tools .adm-field { display:grid; gap:4px; margin:0; font-size:14px; line-height:20px; font-weight:600; color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-tools .adm-input { width:100%; min-height:48px; font-size:16px; }
+
+/* 숫자 요약 = 빠른 필터. 앞 다섯 칸(전체·상태 넷)과 뒤 세 칸(추려 보기) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chips {
+  display:flex; gap:0; margin:0; padding:0; border:1px solid var(--p7-line); border-radius:12px; background:#fff; overflow:hidden;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-group { display:flex; flex:5 1 0; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-group + .adm-mm-chip-group { flex:3 1 0; border-left:1px solid var(--p7-line); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip {
+  position:relative; flex:1 1 0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-content:center; justify-content:stretch; justify-items:start; gap:4px; min-height:72px;
+  margin:0; padding:12px 16px; border:0; border-radius:0; background:#fff; color:var(--p7-ink); text-align:left; font-weight:400; white-space:normal; cursor:pointer;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip + .adm-mm-chip { border-left:1px solid var(--p7-line); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-label { font-size:14px; line-height:20px; font-weight:500; color:var(--p7-muted); word-break:keep-all; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-count { display:inline-flex; align-items:center; gap:0; font-size:14px; line-height:28px; font-weight:500; color:var(--p7-muted); white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-count .adm-mm-dot { margin-right:6px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-count strong { margin-right:2px; font-size:20px; font-weight:650; color:var(--p7-ink); font-variant-numeric:tabular-nums; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip:hover { background:var(--p7-bg); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--p7-line); color:var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip[aria-pressed="true"]::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip[aria-pressed="true"] :is(.adm-mm-chip-label, .adm-mm-chip-count, .adm-mm-chip-count strong) { color:var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip[aria-pressed="true"] .adm-mm-chip-label { font-weight:650; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip:focus-visible { outline:2px solid var(--p7-green); outline-offset:-4px; }
+
+/* 결과 줄(몇 명인지 · 조건 지우기 · 엑셀) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-toolrow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; min-height:64px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-resultbox { flex:1 1 320px; min-width:0; display:grid; gap:2px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-result { margin:0; font-size:16px; line-height:24px; font-weight:600; color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-help { margin:0; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-toolrow .adm-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+
+/* 여러 명 선택 막대: 컴퓨터는 결과 줄 자리에 바꿔 끼워(목록이 밀리지 않음) 위에 붙고, 휴대폰은 화면 아래에 붙는다 */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk {
+  position:sticky; top:0; z-index:31; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; box-sizing:border-box; min-height:64px;
+  margin:0; padding:9px 16px; border:1px solid var(--p7-green); border-radius:12px; background:#fff; box-shadow:none;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-head { display:flex; align-items:center; gap:8px; margin-right:auto; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-text { margin:0; font-size:16px; line-height:24px; font-weight:650; color:var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-of { font-size:14px; font-weight:500; color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="members"] :is(.adm-mm-bulk-grade, .adm-mm-bulk-state) { display:flex; align-items:center; gap:8px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk .adm-input { width:auto; min-width:180px; min-height:44px; }
+@media (min-width:801px) {
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm.has-bulk > .adm-mm-toolrow { display:none; }
+}
+
+/* 안내 줄(최근 접속 확인 실패 · 방금 바꾼 등급 되돌리기) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-notice {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin:0; padding:12px 16px;
+  border:1px solid var(--p7-line); border-radius:12px; background:#fff; color:var(--p7-ink); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-notice > p { display:flex; align-items:center; gap:8px; flex:1 1 320px; margin:0; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-notice .adm-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0; }
+
+/* ── 목록 ─────────────────────────────────────── */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-list { display:grid; gap:12px; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table {
+  margin:0; max-height:none; border:1px solid var(--p7-line); border-radius:12px; background:#fff; overflow-x:auto;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table { width:100%; min-width:720px; border-collapse:collapse; border-spacing:0; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table tr { height:auto; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table th {
+  position:static; height:48px; padding:0 12px; border-bottom:1px solid var(--p7-line); background:#fff; color:var(--p7-muted);
+  font-size:14px; line-height:20px; font-weight:600; text-align:left; vertical-align:middle; white-space:nowrap;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table td {
+  padding:8px 12px; border-bottom:1px solid var(--p7-line); color:var(--p7-ink); font-size:16px; line-height:24px; text-align:left; vertical-align:middle;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table tbody tr:last-child td { border-bottom:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table tbody tr:hover { background:none; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-mm-tr { cursor:pointer; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-mm-tr:hover td { background:var(--p7-bg); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-mm-tr.is-selected td { background:var(--accent-soft); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-table :is(th, td).adm-mm-pick { width:56px; min-width:56px; max-width:56px; padding:0 0 0 8px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-mm-branch { max-width:240px; overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table .adm-mm-date { white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-table td .adm-mm-state--dormant { display:flex; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-sub { display:block; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-check { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; margin:0; cursor:pointer; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-check input { width:20px; height:20px; margin:0; }
+
+/* 정렬 머리(누르면 정렬, 현재 정렬은 화살표) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-sort {
+  display:inline-flex; align-items:center; gap:4px; min-width:0; min-height:44px; margin:0; padding:0; border:0; background:none;
+  color:var(--p7-muted); font-size:14px; line-height:20px; font-weight:600; text-decoration:none; cursor:pointer;
+}
+body.g-admin.intranet-light [data-admin-view="members"] th:is([aria-sort="ascending"], [aria-sort="descending"]) .adm-mm-sort { color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-sort:hover { color:var(--p7-green); text-decoration:underline; text-underline-offset:4px; }
+
+/* 이름(누르면 상세 창) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-name {
+  display:grid; gap:0; justify-items:start; align-content:center; min-height:44px; margin:0; padding:2px 0; border:0; background:none;
+  color:var(--p7-ink); font:inherit; text-align:left; cursor:pointer;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-name strong { font-size:16px; line-height:24px; font-weight:650; color:var(--p7-ink); text-decoration:none; overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-name small { font-size:14px; line-height:20px; color:var(--p7-muted); overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-name:hover strong { color:var(--p7-green); text-decoration:underline; text-underline-offset:3px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-me { margin-left:8px; font-size:14px; line-height:20px; font-weight:500; color:var(--p7-muted); }
+
+/* 쪽 넘기기 */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-pager { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-pager .adm-note { margin:0 auto 0 0; font-size:14px; line-height:20px; color:var(--p7-muted); }
+
+/* 빈 목록 · 불러오는 중 */
+body.g-admin.intranet-light [data-admin-view="members"] :is(.adm-mm-list > .adm-empty, #admin-view-loading) {
+  margin:0; padding:32px 24px; border:1px solid var(--p7-line); border-radius:12px; background:#fff; color:var(--p7-muted); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-list > .adm-empty h3 { margin:0 0 4px; font-size:16px; line-height:24px; font-weight:650; color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-list > .adm-empty p { max-width:640px; margin:0 0 16px; font-size:16px; line-height:24px; color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-list > .adm-empty p:last-child { margin-bottom:0; }
+
+/* 휴대폰 카드 목록(표 대신) */
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-panel { border:1px solid var(--p7-line); border-radius:12px; background:#fff; overflow:hidden; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-panel-head { display:flex; align-items:center; padding:0 12px 0 4px; border-bottom:1px solid var(--p7-line); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-panel-head .adm-select-page { display:inline-flex; align-items:center; gap:4px; min-height:48px; margin:0; font-size:16px; line-height:24px; color:var(--p7-ink); cursor:pointer; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-panel-head .adm-select-page input { width:20px; height:20px; margin:0 12px; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-cards { display:block; margin:0; padding:0; list-style:none; background:none; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card {
+  display:grid; grid-template-columns:44px minmax(0,1fr) 16px; gap:0 8px; align-items:start; margin:0; padding:12px 12px 12px 4px;
+  border:0; border-bottom:1px solid var(--p7-line); border-radius:0; background:#fff; cursor:pointer;
+}
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card:last-child { border-bottom:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card.is-selected { background:var(--accent-soft); border-color:var(--p7-line); color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-main { display:grid; gap:2px; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-top .adm-mm-name { flex:1 1 auto; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-top .adm-mm-state { flex:none; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-meta { grid-column:auto; display:block; margin:0; font-size:14px; line-height:20px; color:var(--p7-muted); overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-card-meta .adm-mm-state--dormant { gap:6px; vertical-align:top; }
+body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-go { align-self:center; color:var(--p7-muted); }
+
+/* 좁은 컴퓨터 화면: 숫자 요약을 4칸씩 두 줄로 */
+@media (max-width:1000px) {
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chips { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip-group { display:contents; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip { min-height:64px; padding:8px 12px; gap:2px; border:0; border-right:1px solid var(--p7-line); border-bottom:1px solid var(--p7-line); }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip + .adm-mm-chip { border-left:0; }
+  body.g-admin.intranet-light [data-admin-view="members"] :is(.adm-mm-chip-group:first-child .adm-mm-chip:nth-child(4), .adm-mm-chip-group:last-child .adm-mm-chip:last-child) { border-right:0; }
+  body.g-admin.intranet-light [data-admin-view="members"] :is(.adm-mm-chip-group:first-child .adm-mm-chip:nth-child(5), .adm-mm-chip-group:last-child .adm-mm-chip) { border-bottom:0; }
+}
+
+/* 휴대폰 */
+@media (max-width:800px) {
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm { gap:12px; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-tools { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 12px; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-searchfield { grid-column:1 / -1; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-chip { padding:8px; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-toolrow { min-height:0; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-resultbox { flex:1 1 160px; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk {
+    position:fixed; top:auto; left:0; right:0; bottom:0; z-index:40; display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-height:0;
+    padding:4px 16px calc(12px + env(safe-area-inset-bottom)); border:0; border-top:1px solid var(--p7-green); border-radius:0;
+  }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-head { justify-content:space-between; margin:0; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-grade { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk-state { display:grid; grid-template-columns:1fr 1fr; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-bulk .adm-input { grid-column:auto; width:100%; min-width:0; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm.has-bulk { padding-bottom:176px; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-notice .adm-actions { width:100%; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-pager .adm-note { flex-basis:100%; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-pager .adm-button { flex:1 1 0; }
+  body.g-admin.intranet-light [data-admin-view="members"] .adm-mm-list > .adm-empty { padding:24px 16px; }
+}
+
+/* ── 상세 창(이 탭 전용) ─────────────────────────── */
+body.g-admin.intranet-light .adm-drawer.adm-mm-drawer {
+  width:min(520px, 100vw); max-width:100vw; padding:0 24px 32px; border:0; border-left:1px solid var(--p7-line); border-radius:0;
+  background:#fff; box-shadow:none; color:var(--p7-ink); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-detail-head {
+  position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+  margin:0 -24px; padding:20px 24px 16px; border-bottom:1px solid var(--p7-line); background:#fff;
+}
+body.g-admin.intranet-light .adm-mm-drawer h3 { margin:0 0 4px; font-size:20px; line-height:28px; font-weight:650; overflow-wrap:anywhere; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-detail-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:0; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-detail-sub .adm-mm-state { font-size:14px; line-height:20px; }
+body.g-admin.intranet-light .adm-mm-drawer section { margin:0; padding:16px 0; border-top:1px solid var(--p7-line); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-detail-head + section { border-top:0; }
+body.g-admin.intranet-light .adm-mm-drawer h4 { margin:0 0 8px; font-size:16px; line-height:24px; font-weight:650; color:var(--p7-ink); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-row { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-row .adm-input { flex:1 1 auto; width:auto; min-width:0; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-effect { margin:8px 0 0; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-effect:empty { display:none; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-effect.is-down { color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-state-text { margin:0 0 8px; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-dl { display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px 12px; margin:0; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-dl dt { font-size:14px; line-height:24px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-dl dd { margin:0; overflow-wrap:anywhere; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-note { margin:0 0 8px; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-ai { margin:0 0 8px; font-size:16px; line-height:24px; font-weight:600; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-menus { display:block; margin:0 0 8px; padding:0; list-style:none; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-menus li { display:inline; padding:0; border:0; border-radius:0; background:none; font-size:16px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-menus li:not(:last-child)::after { content:", "; }
+body.g-admin.intranet-light .adm-mm-drawer textarea.adm-input { width:100%; min-height:96px; margin:0; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+body.g-admin.intranet-light .adm-mm-drawer .adm-mm-usage { font-size:16px; line-height:24px; color:var(--p7-ink); }
+@media (max-width:800px) {
+  body.g-admin.intranet-light .adm-drawer.adm-mm-drawer { width:100vw; padding:0 16px 32px; border-left:0; }
+  body.g-admin.intranet-light .adm-mm-drawer .adm-mm-detail-head { margin:0 -16px; padding:12px 16px; }
+}
+
+/* ── 확인 창(이 탭 전용) ─────────────────────────── */
+body.g-admin.intranet-light .adm-dialog.adm-mm-dialog {
+  width:min(600px, calc(100vw - 32px)); padding:24px; border:1px solid var(--p7-line); border-radius:16px; background:#fff; box-shadow:none;
+  color:var(--p7-ink); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light .adm-mm-dialog h3 { margin:0 0 12px; font-size:20px; line-height:28px; font-weight:650; overflow-wrap:anywhere; }
+body.g-admin.intranet-light .adm-mm-dialog p { margin:0 0 12px; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-note { font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-dlg-names { font-weight:600; overflow-wrap:anywhere; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-dlg-list { margin:0 0 12px; padding:0; list-style:none; border-top:1px solid var(--p7-line); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-dlg-list li { display:grid; gap:2px; padding:8px 0; border-bottom:1px solid var(--p7-line); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-effect { font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-effect.is-down { color:var(--danger); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-warn { display:flex; align-items:flex-start; gap:8px; color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-warn .adm-mm-dot { margin-top:8px; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-field { display:grid; gap:4px; margin:0 0 12px; font-size:14px; line-height:20px; font-weight:600; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-field .adm-input { min-height:48px; font-size:16px; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin:24px 0 0; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-hold { margin:8px 0 0; text-align:right; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-privacy { margin:0 0 12px; padding:0 0 0 12px; border:0; border-left:3px solid var(--wait); border-radius:0; background:none; color:var(--p7-ink); font-weight:400; }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-privacy strong { color:var(--wait); }
+body.g-admin.intranet-light .adm-mm-dialog .adm-mm-memo { display:flex; align-items:center; justify-content:flex-start; gap:8px; min-height:44px; margin:0 0 8px; font-size:16px; }
+@media (max-width:800px) {
+  body.g-admin.intranet-light .adm-dialog.adm-mm-dialog[open] {
+    display:flex; flex-direction:column; width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0;
+    padding:20px 16px calc(16px + env(safe-area-inset-bottom)); border:0; border-radius:0;
+  }
+  body.g-admin.intranet-light .adm-mm-dialog .adm-dialog-actions { display:grid; grid-template-columns:1fr 1fr; margin-top:auto; padding-top:16px; }
+  body.g-admin.intranet-light .adm-mm-dialog .adm-mm-hold { text-align:left; }
+}
+
+/* ── 처리 결과 알림(화면 오른쪽 아래에 떠 있는 기존 위치 그대로): 이 탭에서는 그림자 없이 선으로 구분하고 글자를 본문 크기로 ── */
+body.g-admin.intranet-light:has([data-admin-view="members"]) #admin-feedback .adm-feedback {
+  border:1px solid var(--p7-green); border-radius:12px; background:#fff; box-shadow:none; color:var(--p7-ink); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light:has([data-admin-view="members"]) #admin-feedback .adm-feedback--error { border-color:var(--danger); color:var(--danger); }

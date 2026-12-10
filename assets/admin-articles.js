@@ -230,7 +230,7 @@
       box.replaceChildren(el('p', { class: 'adm-note' }, `오늘 ${num(list.filter(x => kstDate(x.claimed_at) === today).length)}개 · 전체 ${num(list.length)}개${list.length >= 50 ? ' (최근 50개만 표시)' : ''}`),
         list.length ? el('ul', { class: 'adm-art-claims' }, ...list.map(x => el('li', {}, el('span', {}, el('strong', {}, x.article_title), el('small', { class: 'adm-note' }, `${fmtTime(x.claimed_at)} · ${x.grade_name || ''}`)),
           alive.has(x.article_id) ? button('원문', () => openViewer(x.article_id)) : badge('지워짐')))) : el('p', { class: 'adm-note' }, '아직 보관한 글이 없습니다.'),
-        list.length ? button('보관 기록에서 보기', () => { document.querySelectorAll('dialog.adm-drawer').forEach(d => { if (d.open) d.close(); d.remove(); }); filters.articles.view = 'log'; filters.articles.member = m.id; ctx.go('articles', { view: 'log', member: m.id }); }) : null);
+        list.length ? button('보관 기록에서 보기', () => { document.querySelectorAll('dialog.adm-drawer').forEach(d => { if (d.open) d.close(); d.remove(); }); filters.articles.view = 'log'; filters.articles.member = m.id; ctx.go('articles', { view: 'log', member: m.id }); }) : ''); // 2026-12-10: null이면 'null' 글자가 찍혀 빈 글자로 바꿈(회원 상세 창 전용)
     }
     window.PA_ADMIN_ARTICLE_CLAIMS = memberClaims;
     return { articles };
