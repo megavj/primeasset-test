@@ -182,42 +182,129 @@
           candidates.length ? null : note("관리자로 추가할 사용 중인 회원이 없습니다.")));
     }
 
+    // 2026-12-10 '등급 관리' 화면 개선(이사님 승인 '추천대로 ㄱ'): 등급마다 볼 수 있는 메뉴·AI 질문을 이미 받아 온 권한표로 함께 보여 주고,
+    //   고친 줄만 '저장 전'으로 표시(그 줄의 [저장]만 녹색으로 채움), 삭제·가입 기본 지정 전에 영향(몇 명·무엇)을 쉬운 말로 보여 준다.
+    //   저장 요청(grades insert/update/delete)·저장 값·검사 순서·확인 창(window.confirm·변경 확인 창)은 그대로이고 글자·배치만 바꿨다.
     function grades() {
-      const name = input("새 등급 이름", "", { maxlength: "100", placeholder: "새 등급 이름" });
-      const rows = S.grades.map((g) => {
+      const name = input("새 등급 이름", "", { maxlength: "100", placeholder: "예: 수습 설계사" });
+      const count = (n) => Number(n || 0).toLocaleString("ko-KR");
+      // 받침에 맞춘 조사(설계사로 · 본부장으로 · 설계사(정규)로): 끝의 괄호·숫자 밖 마지막 한글로 고른다
+      const ro = (word) => { const last = (String(word || "").match(/[가-힣](?=[^가-힣]*$)/) || [""])[0]; const c = last ? last.charCodeAt(0) - 0xac00 : -1; return c >= 0 ? (c % 28 === 0 || c % 28 === 8 ? "로" : "으로") : "(으)로"; };
+      // 메뉴는 회원 화면·메뉴 권한 표와 같은 순서(묶음 순서 → 순서 → 이름)로 적는다
+      const groupAt = (name) => { const i = (S.groups || []).filter((x) => !x.system).findIndex((x) => x.name === name); return i < 0 ? 999 : i; };
+      const tools = S.resources.filter((r) => r.active && r.kind !== "ai")
+        .sort((a, b) => groupAt(a.category) - groupAt(b.category) || (a.sort || 0) - (b.sort || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) || a.id - b.id);
+      const ai = S.resources.find((r) => r.kind === "ai");
+      const scopeOf = (g) => ({ open: tools.filter((r) => S.perms.has(g.id + ":" + r.id)),
+        aiText: ai && ai.active && S.perms.has(g.id + ":" + ai.id) ? `하루 ${count(g.ask_daily_limit ?? 20)}회` : "꺼짐" });
+      const scopeLine = (s) => [el("span", {}, `볼 수 있는 메뉴 ${count(s.open.length)}개 / ${count(tools.length)}개`), el("span", {}, `AI 질문 ${s.aiText}`)];
+      const menuList = (s) => s.open.length ? s.open.map((r) => r.name).join(", ") : "없음";
+      // 저장하면 몇 번째 자리가 되는지(서버 정렬과 같은 순서: 표시 순서 → 번호)
+      const place = (g, sort) => S.grades.map((x) => sameId(x.id, g.id) ? { ...x, sort } : x)
+        .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).findIndex((x) => sameId(x.id, g.id)) + 1;
+      const gradeError = (what, hint, kept) => (e) => {
+        const base = errorText(e);
+        if (/연결을 확인/.test(base)) return `연결이 끊겨 ${what} 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.${kept ? " 입력한 내용은 그대로 있습니다." : ""}`;
+        if (/현재 상태에서는/.test(base)) return `${what} 못했습니다. ${hint} 위 [새로고침]을 눌러 지금 상태를 확인해 주세요.`;
+        if (/처리하지 못했습니다/.test(base)) return `${what} 못했습니다. 잠시 뒤 다시 시도해 주세요. 계속 안 되면 위 [새로고침]을 누른 뒤 시도해 주세요.`;
+        return base;
+      };
+      // 칸 바로 아래에 이유를 적고 그 칸으로 초점(검사 조건·순서·문구는 그대로)
+      const fail = (box, control, message) => { box.textContent = message; box.hidden = false; control.setAttribute("aria-invalid", "true"); control.setAttribute("aria-describedby", box.id); control.focus(); return false; };
+      const clear = (box, ...controls) => { box.hidden = true; box.textContent = ""; controls.forEach((c) => { c.removeAttribute("aria-invalid"); if (c.getAttribute("aria-describedby") === box.id) c.removeAttribute("aria-describedby"); }); };
+      const current = S.grades.find((x) => x.is_default);
+      const rows = S.grades.map((g, index) => {
         const nameInput = input(`${g.name} 등급 이름`, g.name || "", { maxlength: "100" });
-        const sortInput = input(`${g.name} 표시 순서`, String(g.sort ?? 0), { type: "number", step: "1" });
+        const sortInput = input(`${g.name} 표시 순서`, String(g.sort ?? 0), { type: "number", step: "1", class: "adm-input adm-gm-sort" });
         const original = { name: (g.name || "").trim(), sort: Number(g.sort ?? 0) };
         const memberCount = S.members.filter((m) => sameId(m.grade_id, g.id)).length;
-        return el("tr", {}, cell(sortInput), cell(nameInput), cell(String(memberCount) + "명"),
-          cell(g.is_default ? el("span", { class: "adm-badge" }, "가입 기본") : button("기본 등급 지정", async () => {
-            if (!confirmAction(`신규 가입자에게 '${g.name}' 등급을 기본으로 지정할까요? 기존 회원의 등급은 유지됩니다.`)) return;
-            await mutate(() => sb.from("grades").update({ is_default: true }).eq("id", g.id), "가입 기본 등급을 바꿨습니다.");
-          }, "secondary", { "aria-label": `${g.name} 등급을 가입 기본으로 지정` })),
-          cell(actions(button("저장", async () => {
-            const value = nameInput.value.trim(), sort = numberValue(sortInput);
-            const patch = changedFields(original, { name: value, sort });
-            if (!Object.keys(patch).length) return unchanged();
-            if ("name" in patch && !value) return report("등급 이름을 입력해 주세요.", nameInput);
-            if ("sort" in patch && sort === null) return report("표시 순서는 정수로 입력해 주세요.", sortInput);
-            if ("name" in patch && S.grades.some((other) => !sameId(other.id, g.id) && other.name === value)) return report("이미 있는 등급 이름입니다.", nameInput);
-            const labels = { name: "등급 이름", sort: "표시 순서" };
-            if (!await reviewChanges("등급 변경을 확인해 주세요", Object.entries(patch).map(([key, next]) => [labels[key], original[key], next]), `이 등급에 속한 회원 ${memberCount}명에게 변경된 이름이 표시됩니다. 메뉴 권한은 유지됩니다.`)) return;
-            await mutate(() => sb.from("grades").update(patch).eq("id", g.id), "등급 변경을 저장했습니다.");
-          }, "primary", { "aria-label": `${g.name} 등급 변경 저장` }), button("삭제", async () => {
-            if (!confirmAction(`'${g.name}' 등급을 삭제할까요? 이 등급에 지정한 메뉴 권한도 함께 확인해 주세요.`)) return;
-            await mutate(() => sb.from("grades").delete().eq("id", g.id), "등급을 삭제했습니다.");
-          }, "danger", { disabled: memberCount > 0, "aria-label": `${g.name} 등급 삭제` }))));
+        const scope = scopeOf(g), position = index + 1;
+        const id = "adm-gm-g" + String(g.id).replace(/[^A-Za-z0-9_-]/g, "_");
+        const status = el("p", { class: "adm-gm-rowstatus", hidden: "" });
+        const problem = el("p", { class: "adm-gm-error", id: id + "-error", hidden: "" });
+        const why = memberCount > 0 ? `회원 ${count(memberCount)}명이 있어 지울 수 없습니다`
+          : g.is_default ? "가입 기본 등급은 다른 등급을 기본으로 지정한 뒤 지울 수 있습니다" : null;
+        const saveBtn = button("저장", async () => {
+          const value = nameInput.value.trim(), sort = numberValue(sortInput);
+          const patch = changedFields(original, { name: value, sort });
+          if (!Object.keys(patch).length) return unchanged();
+          if ("name" in patch && !value) return fail(problem, nameInput, "등급 이름을 입력해 주세요.");
+          if ("sort" in patch && sort === null) return fail(problem, sortInput, "표시 순서는 정수로 입력해 주세요.");
+          if ("name" in patch && S.grades.some((other) => !sameId(other.id, g.id) && other.name === value)) return fail(problem, nameInput, "이미 있는 등급 이름입니다.");
+          const labels = { name: "등급 이름", sort: "표시 순서" };
+          const to = "sort" in patch ? place(g, sort) : position;
+          const help = ["name" in patch ? `이 등급 회원 ${count(memberCount)}명에게 등급 이름이 '${original.name}'에서 '${value}'${ro(value)} 바뀌어 보입니다.` : "",
+            "sort" in patch ? (to === position ? `표시 순서 숫자만 바뀌고 목록의 자리(${position}번째)는 그대로입니다.` : `등급 목록에서 ${position}번째 → ${to}번째로 옮겨집니다.`) : "",
+            "볼 수 있는 메뉴와 AI 질문 횟수는 그대로입니다."].filter(Boolean).join(" ");
+          if (!await reviewChanges(`'${original.name}' 등급을 이렇게 바꿉니다`, Object.entries(patch).map(([key, next]) => [labels[key], key === "sort" ? `${original.sort} (${position}번째)` : original[key], key === "sort" ? `${next} (${to}번째)` : next]), help)) return;
+          saveBtn.textContent = "저장하는 중…"; // 처리 중엔 실제 동작을 글자로(잠금은 공용 그대로)
+          await mutate(() => sb.from("grades").update(patch).eq("id", g.id), "name" in patch ? `'${original.name}' 등급 이름을 '${value}'${ro(value)} 바꿨습니다.` : `'${original.name}' 등급을 ${to}번째로 옮겼습니다.`, { errorText: gradeError("등급 변경을 저장하지", "다른 창에서 먼저 바뀌었을 수 있습니다.", true) });
+          if (saveBtn.isConnected) saveBtn.textContent = "저장";
+        }, "secondary", { "aria-label": `${g.name} 등급 변경 저장`, class: "adm-button adm-button--secondary adm-gm-save" });
+        const undoBtn = button("되돌리기", () => {
+          nameInput.value = g.name || ""; sortInput.value = String(g.sort ?? 0);
+          [nameInput, sortInput].forEach((c) => c.dispatchEvent(new Event("input", { bubbles: true })));
+          nameInput.focus();
+        }, "secondary", { hidden: "", "aria-label": `${g.name} 등급 고친 내용 되돌리기`, class: "adm-button adm-button--secondary adm-gm-textbtn" });
+        const row = el("tr", { class: "adm-gm-row", "data-grade": String(g.id) });
+        // 고친 줄: '저장 전 · 무엇이 어떻게' + 그 줄의 [저장]만 채운 녹색 + [되돌리기]
+        const refresh = () => {
+          const value = nameInput.value.trim(), sort = numberValue(sortInput);
+          const nameChanged = value !== original.name, sortChanged = sort !== original.sort;
+          const changed = nameChanged || sortChanged;
+          row.classList.toggle("is-dirty", changed);
+          saveBtn.className = "adm-button adm-button--" + (changed ? "primary" : "secondary") + " adm-gm-save";
+          status.hidden = !changed; undoBtn.hidden = !changed;
+          status.textContent = changed ? ["저장 전", nameChanged ? `이름 '${original.name}' → '${value || "(비어 있음)"}'` : "",
+            sortChanged ? (sort === null ? "표시 순서 숫자를 확인해 주세요" : `자리 ${position}번째 → ${place(g, sort)}번째`) : ""].filter(Boolean).join(" · ") : "";
+          clear(problem, nameInput, sortInput);
+        };
+        nameInput.addEventListener("input", refresh); sortInput.addEventListener("input", refresh);
+        const defaultCell = g.is_default ? el("span", { class: "adm-gm-default" }, el("span", { class: "adm-gm-dot adm-gm-dot--success", "aria-hidden": "true" }), "가입 기본")
+          : button("기본으로 지정", async () => {
+            if (!confirmAction([`새로 가입하는 회원의 첫 등급을 '${g.name}'${ro(g.name)} 바꿀까요?`, "", `지금 가입 기본: ${current ? current.name : "없음"} → 바꾼 뒤: ${g.name}`,
+              `새 회원이 처음 볼 수 있는 메뉴: ${menuList(scope)} (${count(scope.open.length)}개 / ${count(tools.length)}개)`, `AI 질문: ${scope.aiText}`, "", "지금 회원들의 등급은 그대로입니다."].join("\n"))) return;
+            const self = row.querySelector(".adm-gm-quiet"); if (self) self.textContent = "지정하는 중…";
+            await mutate(() => sb.from("grades").update({ is_default: true }).eq("id", g.id), `이제 새로 가입하는 회원은 '${g.name}' 등급으로 시작합니다.`, { errorText: gradeError("가입 기본 등급을 바꾸지", "다른 창에서 먼저 바뀌었을 수 있습니다.", false) });
+            if (self?.isConnected) self.textContent = "기본으로 지정";
+          }, "secondary", { "aria-label": `${g.name} 등급을 가입 기본으로 지정`, class: "adm-button adm-button--secondary adm-gm-quiet" });
+        const delBtn = button("삭제", async () => {
+          if (!confirmAction([`'${g.name}' 등급을 삭제할까요?`, "", `이 등급의 회원: ${count(memberCount)}명`, `지금 볼 수 있는 메뉴: ${menuList(scope)} (${count(scope.open.length)}개 / ${count(tools.length)}개)`,
+            `AI 질문: ${scope.aiText}`, "", g.is_default ? "가입 기본 등급입니다. 지우기 전에 다른 등급을 가입 기본으로 지정해 주세요." : null,
+            "삭제하면 되돌릴 수 없습니다. 같은 이름으로 다시 만들어도 볼 수 있는 메뉴와 AI 질문 횟수는 처음부터 다시 정해야 합니다."].filter((x) => x !== null).join("\n"))) return;
+          delBtn.textContent = "삭제하는 중…";
+          await mutate(() => sb.from("grades").delete().eq("id", g.id), `'${g.name}' 등급을 삭제했습니다.`, { errorText: gradeError(`'${g.name}' 등급을 삭제하지`, "가입 기본 등급이거나 회원이 있는 등급은 지울 수 없습니다.", false) });
+          if (delBtn.isConnected) delBtn.textContent = "삭제";
+        }, "danger", { disabled: memberCount > 0, "aria-label": `${g.name} 등급 삭제`, "aria-describedby": why ? id + "-why" : null, class: "adm-button adm-button--danger adm-gm-delete" });
+        row.append(
+          cell(el("span", { class: "adm-gm-k", "aria-hidden": "true" }, "순서"), sortInput, el("span", { class: "adm-gm-pos" }, `${position}번째`)),
+          cell(el("span", { class: "adm-gm-k", "aria-hidden": "true" }, "등급 이름"), nameInput, status, problem),
+          cell(memberCount ? button(`회원 ${count(memberCount)}명`, () => go("members", { grade: String(g.id) }), "secondary", { "aria-label": `${g.name} 등급 회원 ${count(memberCount)}명 보기(회원 관리)`, class: "adm-button adm-button--secondary adm-gm-textbtn adm-gm-members" })
+            : el("span", { class: "adm-gm-members" }, "회원 0명")),
+          cell(el("p", { class: "adm-gm-scope" }, scopeLine(scope)),
+            button("메뉴 권한 바꾸기", () => go("matrix", { q: "", group: "", grade: String(g.id) }), "secondary", { "aria-label": `${g.name} 등급의 볼 수 있는 메뉴·AI 질문 바꾸기(메뉴 권한 화면)`, class: "adm-button adm-button--secondary adm-gm-textbtn" })),
+          cell(defaultCell),
+          cell(actions(undoBtn, saveBtn, delBtn), why ? el("p", { class: "adm-gm-why", id: id + "-why" }, why) : null));
+        return row;
       });
-      return el("div", { class: "adm-stack" },
-        note("이름·순서를 편집한 뒤 해당 행의 저장을 눌러 주세요. 가입 기본 등급은 새 회원에게 적용됩니다. 회원이 있는 등급은 다른 등급으로 옮긴 후 삭제할 수 있습니다."),
-        rows.length ? table(["표시 순서", "등급 이름", "회원 수", "가입 기본", "관리"], rows, "회원 등급 설정") : empty("등록된 등급이 없습니다", "새 등급을 추가해 주세요."),
-        panel(el("h3", {}, "등급 추가"), field("새 등급 이름", name), actions(button("등급 추가", async () => {
-          const value = name.value.trim();
-          if (!value) return report("새 등급 이름을 입력해 주세요.", name);
-          if (S.grades.some((g) => g.name === value)) return report("이미 있는 등급 이름입니다.", name);
-          await mutate(() => sb.from("grades").insert({ name: value, sort: nextSort(S.grades) }), "새 등급을 추가했습니다.");
-        }, "primary"), button("등급별 메뉴 권한 설정", () => go("matrix")))));
+      const addProblem = el("p", { class: "adm-gm-error", id: "adm-gm-add-error", hidden: "" });
+      const addBtn = button("등급 추가", async () => {
+        const value = name.value.trim();
+        if (!value) return fail(addProblem, name, "새 등급 이름을 입력해 주세요.");
+        if (S.grades.some((g) => g.name === value)) return fail(addProblem, name, "이미 있는 등급 이름입니다.");
+        addBtn.textContent = "추가하는 중…";
+        await mutate(() => sb.from("grades").insert({ name: value, sort: nextSort(S.grades) }), `'${value}' 등급을 추가했습니다. 볼 수 있는 메뉴와 AI 질문은 목록의 [메뉴 권한 바꾸기]에서 정해 주세요.`, { errorText: gradeError("등급을 추가하지", "다른 창에서 먼저 바뀌었을 수 있습니다.", true) });
+        if (addBtn.isConnected) addBtn.textContent = "등급 추가";
+      }, "secondary", { class: "adm-button adm-button--secondary adm-gm-add" });
+      name.addEventListener("input", () => { addBtn.className = "adm-button adm-button--" + (name.value.trim() ? "primary" : "secondary") + " adm-gm-add"; clear(addProblem, name); });
+      const list = rows.length ? el("div", { class: "adm-gm-gwrap" }, el("table", { class: "adm-gm-gtable" }, el("caption", { class: "sr" }, `회원 등급 ${rows.length}개`),
+        el("thead", {}, el("tr", {}, ...["순서", "등급 이름", "회원", "볼 수 있는 메뉴 · AI 질문", "가입 기본", "관리"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)))
+        : el("div", { class: "adm-empty adm-gm-empty" }, el("h3", {}, "아직 등급이 없습니다"), el("p", {}, "아래 '등급 추가'에서 첫 등급을 만들어 주세요. 등급이 있어야 회원에게 메뉴를 열어 줄 수 있습니다."));
+      return el("div", { class: "adm-stack adm-gm adm-gm-grades" },
+        el("p", { class: "adm-gm-lead" }, "이름·순서를 고친 줄은 '저장 전'으로 표시되고, 그 줄의 [저장]을 눌러야 적용됩니다. 등급마다 볼 수 있는 메뉴와 AI 질문 횟수는 [메뉴 권한 바꾸기]에서 정합니다. 회원이 있는 등급은 회원 관리에서 다른 등급으로 옮긴 뒤 지울 수 있고, [삭제]는 실수를 막으려고 0.6초 길게 눌러야 실행됩니다."),
+        list,
+        panel(el("h3", {}, "등급 추가"), field("새 등급 이름", name, "새 등급은 목록 맨 뒤에 붙고, 볼 수 있는 메뉴 없이 만들어집니다. 추가한 뒤 [메뉴 권한 바꾸기]로 열어 주세요."), addProblem,
+          actions(addBtn, button("메뉴 권한 화면으로", () => go("matrix"), "secondary", { class: "adm-button adm-button--secondary adm-gm-textbtn" }))));
     }
 
     function branches() {
