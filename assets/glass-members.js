@@ -326,9 +326,15 @@
   const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
   const choRx = (q) => new RegExp([...q].map(c => { const i = CHO.indexOf(c); if (i < 0) return c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); const a = 0xAC00 + i * 588; return `[${c}${String.fromCharCode(a)}-${String.fromCharCode(a + 587)}]`; }).join(""));
   // 가입 정보를 저장한 승인 대기 회원에게만 접수 안내를 표시합니다. 실제 알림 발송 여부는 서버에서 확인합니다.
+  // 2026-12-10 홈 정리: 지금 무엇이 진행 중인지 + 할 수 있는 일(내 정보 화면의 대기 안내와 같은 말). 문의처는 로그인 화면 '가입·승인 문의'와 같은 곳.
+  const ASK_ADMIN = "https://open.kakao.com/o/sFMF26y";
   function pendingCard() {
-    return el("div", { class: "pa-card pa-banner pa-wait" }, el("h2", { class: "pa-h3" }, "가입 승인 대기 중"),
-      el("p", {}, "그동안 인트라넷은 둘러보실 수 있어요."));
+    return el("section", { class: "pa-card pa-banner pa-wait", "aria-labelledby": "pa-wait-title" }, el("h2", { class: "pa-h3", id: "pa-wait-title" }, "가입 승인 대기 중"),
+      el("div", { class: "pa-wait-what" }, "관리자가 가입 정보를 확인하고 있습니다. 승인되면 AI 질문과 잠긴 업무 도구가 열립니다."),
+      el("p", {}, "그동안 인트라넷은 둘러보실 수 있어요."),
+      el("div", { class: "pa-wait-actions" },
+        el("a", { class: "g-btn g-btn--ghost", href: "/members/me/" }, "가입 정보 확인·수정"),
+        el("a", { class: "pa-wait-link", href: ASK_ADMIN, target: "_blank", rel: "noopener" }, "가입·승인 문의 (카카오 오픈채팅)")));
   }
 
   // TASK-MENU(2026-11-09): 메뉴의 묶음·쉬운 설명·주소·순서·새 창 여부는 관리자 화면 '메뉴 관리'에서 정해 DB(my_menu)로 온다.
@@ -422,7 +428,7 @@
     const head = el("header", { class: "pa-home-head" }, el("h2", { class: "pa-home-title" }, "설계사 인트라넷"), who ? el("p", { class: "pa-home-meta" }, who) : null);
     const browse = el("section", { id: "directory", class: "pa-home-block" }, el("div", { class: "pa-section-heading" }, el("h2", { id: "pa-directory-title", tabindex: "-1" }, "업무 도구 ", el("span", { class: "pa-count" }, `${tools.length}개`))),
       tools.length ? directory : N("등록된 업무 도구가 없습니다."));
-    show(el("section", { class: "pa-sec pa-aiqa-home", id: "home" }, head, pending ? pendingCard() : banner, ask.node, browse, noticeBox));
+    show(el("section", { class: "pa-sec pa-aiqa-home", id: "home" }, head, pending ? pendingCard() : banner, ...(pending ? [browse, ask.node] : [ask.node, browse]), noticeBox));
     disposeView = () => { alive = false; ask.dispose(); };
     viewKey = key;
     loadNotice();
@@ -531,13 +537,16 @@
       return;
     }
     clearDraft(storageOwner);
-    if (p.status === "suspended") return show(msg("이용이 정지된 계정입니다", "문의는 관리자에게 해 주세요."), logoutBtn());
+    if (p.status === "suspended") return show(el("section", { class: "pa-card pa-home-stop", "aria-labelledby": "pa-stop-title" },
+      el("h2", { class: "pa-h3", id: "pa-stop-title" }, "이용이 정지된 계정입니다"),
+      el("p", {}, "정지된 동안에는 인트라넷 업무 도구와 AI 질문을 쓸 수 없습니다. 문의는 관리자에게 해 주세요."),
+      el("div", { class: "pa-head-btns" }, el("a", { class: "g-btn g-btn--ghost", href: ASK_ADMIN, target: "_blank", rel: "noopener" }, "관리자에게 문의하기 (카카오 오픈채팅)"), logoutBtn())));
     if (p.status === "active") {
       const returnURL = takeReturnURL();
       if (returnURL) { location.replace(returnURL); return; }
     }
     if (p.status === "pending") return intranetView(p, null, epoch, storageOwner); // 안내·요청 버튼은 intranetView 가 메뉴 목록과 함께 그림(pendingCard)
-    return intranetView(p, /^(게스트|guest)$/i.test(p.grade || "") ? msg("게스트 등급입니다", "잠긴 메뉴는 관리자가 등급에 따라 열어 드립니다") : null, epoch, storageOwner);
+    return intranetView(p, /^(게스트|guest)$/i.test(p.grade || "") ? msg("게스트 등급입니다", "잠긴 메뉴는 관리자가 등급에 따라 열어 드립니다. 자물쇠 표시가 없는 도구는 지금 바로 쓸 수 있어요.") : null, epoch, storageOwner);
   }
   sb.auth.onAuthStateChange((ev, nextSession) => {
     if (!["SIGNED_IN", "SIGNED_OUT", "TOKEN_REFRESHED"].includes(ev)) return;

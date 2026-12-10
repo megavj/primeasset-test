@@ -88,10 +88,15 @@
       const toolsBody = el('div', { class: 'pa-side-items' });
       const pinBody = el('div', { class: 'pa-side-items' });
       // 2026-12-03 p22(이사님 승인): 불러오는 동안 글자 대신 목록 모양의 옅은 자리 표시. 읽어주기 프로그램에는 기존 문구를 그대로 전달.
+      // 2026-12-10: 막대 길이는 style 속성 대신 CSSOM으로 넣는다(style 속성은 CSP style-src 'self'에 막혀 콘솔 오류 18건이 나던 것).
       const skeleton = (count, kind, label) => [
         ...(label ? [el(kind === 'latest' ? 'li' : 'p', { class: 'pa-skel-label' }, label)] : []),
-        ...Array.from({ length: count }, (_, i) => el(kind === 'latest' ? 'li' : 'div', { class: 'pa-skel pa-skel--' + kind, 'aria-hidden': 'true', style: '--pa-skel-w:' + [78, 64, 70][i % 3] + '%' },
-          el('span', { class: 'pa-skel-bar' }), kind === 'latest' ? el('span', { class: 'pa-skel-bar pa-skel-bar--sub' }) : null))];
+        ...Array.from({ length: count }, (_, i) => {
+          const n = el(kind === 'latest' ? 'li' : 'div', { class: 'pa-skel pa-skel--' + kind, 'aria-hidden': 'true' },
+            el('span', { class: 'pa-skel-bar' }), kind === 'latest' ? el('span', { class: 'pa-skel-bar pa-skel-bar--sub' }) : null);
+          n.style.setProperty('--pa-skel-w', [78, 64, 70][i % 3] + '%');
+          return n;
+        })];
       const postBody = el('div', { class: 'pa-side-items' }, ...skeleton(3, 'side', '보험자료를 불러오는 중…'));
       const historyBody = el('div', { class: 'pa-side-items' }, ...skeleton(3, 'side', '질문 내역을 불러오는 중…'));
       function section(id, title, body, link) {
@@ -141,6 +146,31 @@
       const latest = artTool ? el('section', { class: 'pa-home-latest', hidden: '', 'aria-labelledby': 'pa-home-latest-title' },
         el('div', { class: 'pa-latest-head' }, el('h3', { id: 'pa-home-latest-title' }, '새 작성글'),
           el('a', { class: 'pa-latest-all', href: artTool.url }, '전체 보기', el('span', { 'aria-hidden': 'true' }, '→'))), latestList) : null;
+      // 2026-12-10 홈 정리(이사님 승인 '1'): 첫 화면 '바로 가기'. 이 회원이 지금 열 수 있는 도구만(권한·주소가 있는 메뉴, 등급 규칙 그대로)
+      //   사이드바와 같은 주소·같은 창/새 창으로 보여 준다. 순서 = 내가 고정한 도구 → 자주 쓰는 인트라넷 도구 → 메뉴 관리 순서. 바깥 사이트는 고정했을 때만.
+      //   메뉴를 숨기거나 새로 만들지 않는다(전체 목록·잠긴 메뉴는 사이드바 '업무 도구'에 그대로).
+      const OFTEN = ['/members/plan/', '/members/claim/', '/members/it/', '/members/coach/', '/members/articles/'];
+      const quickList = el('ul', { class: 'pa-home-tools-list' });
+      const quickAll = el('button', { type: 'button', class: 'pa-home-tools-all', onclick: () => window.dispatchEvent(new CustomEvent('pa:chat-section', { detail: 'directory' })) },
+        '업무 도구 전체 ' + tools.length + '개');
+      const quickTools = el('section', { class: 'pa-home-tools', 'aria-labelledby': 'pa-home-tools-title', hidden: '' },
+        el('div', { class: 'pa-home-tools-head' }, el('h3', { id: 'pa-home-tools-title' }, '바로 가기'), quickAll), quickList);
+      let quickKey = '';
+      function drawQuick() {
+        const rank = t => { const p = pins.indexOf(t.key); if (p >= 0) return p; const o = OFTEN.indexOf(pathOf(t.url)); return pins.length + (o >= 0 ? o : OFTEN.length); };
+        const list = tools.map((t, i) => ({ t, i })).filter(({ t }) => t.unlocked && t.url && (t.internal || pins.includes(t.key)))
+          .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).slice(0, 8).map(({ t }) => t);
+        const key = list.map(t => t.key).join('|');
+        if (key === quickKey && quickList.childElementCount) return; // 같은 목록이면 다시 그리지 않음(누르던 칸의 초점 유지)
+        quickKey = key;
+        quickList.replaceChildren(...list.map(t => {
+          const [main, sub] = splitName(t.name);
+          const note = sub || t.description || '';
+          return el('li', {}, el('a', { class: 'pa-home-tool', href: t.url, 'data-resource-key': t.key, ...(t.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) },
+            el('b', {}, main), note ? el('span', {}, note) : null, t.newTab ? el('span', { class: 'sr' }, '(새 창)') : null));
+        }));
+        quickTools.hidden = !list.length;
+      }
       const articleStore = 'https://ztypllzgjivutzorhayz.supabase.co/storage/v1/object/public/articles/';
       const displayDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
       function articleCard(row, timestamp) {
@@ -189,8 +219,7 @@
       const sidebar = el('aside', { class: 'pa-chat-sidebar', id: 'pa-chat-sidebar', 'aria-label': '업무 바로가기' },
         quickSection,
         el('div', { class: 'pa-side-top' }, newChat, query),
-        el('div', { class: 'pa-side-scroll' }, searchEmpty, pinSection, toolsSection, postSection, historySection,
-          banner ? el('div', { class: 'pa-side-access' }, banner) : null),
+        el('div', { class: 'pa-side-scroll' }, searchEmpty, pinSection, toolsSection, postSection, historySection),
         el('div', { class: 'pa-side-account' },
           el('div', { class: 'pa-side-me' }, el('a', { href: '/members/me/', title: '내 정보' }, [profile.name, profile.branch].filter(Boolean).join(' · ') || '내 정보'),
             artTool ? el('a', { class: 'pa-side-keep', href: '/members/me/#art-locker' }, '내 보관함') : null),
@@ -237,12 +266,18 @@
           newsLine.dataset.source = item.source;
       }
       const onVisible = () => { if (!document.hidden) renderNotice(); };
-      const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
+      const newChatTop = el('button', { type: 'button', class: 'pa-chat-newtop', onclick: () => {
+        if (!ask.resetChat()) announce.textContent = '답변을 확인한 뒤 새 대화를 시작해 주세요.';
+      } }, icon('plus'), '새 대화');
+      const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener, newChatTop), ask.node);
       ask.node.prepend(newsLine);   // 질문 상자와 같은 폭·왼쪽 선에 맞춤
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
       const hi = ask.node.querySelector('.pa-chat-welcome h2');
       // 12-05 디자인 다듬기: 머리글 로고와 반복되던 인사말 옆 금색 로고 제거
       if (hi) hi.replaceChildren(el('span', {}, profile.name ? profile.name + '님 무엇을 도와드릴까요?' : hi.textContent));
+      // 2026-12-10: 첫 화면 순서 = (등급 안내) → 인사말 → 질문 상자 → 예시 질문 → 바로 가기 → 새 작성글 → 작성글 바로가기
+      if (banner) { banner.classList.add('pa-home-state'); newsLine.after(banner); }
+      ask.node.append(quickTools);
       if (latest) ask.node.append(latest, shortcuts);
       const node = el('section', { class: 'pa-chat-shell', id: 'home', 'aria-label': '설계사 인트라넷' }, backdrop, sidebar, center, announce);
       sidebar.append(moreMenu);
@@ -303,6 +338,7 @@
       function drawPins() {
         const items = pins.map(resolvePin).filter(Boolean);
         pinSection.hidden = !items.length; pinBody.replaceChildren(...items.map(row));
+        drawQuick();
       }
       const searchTerms = () => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(choRx);
       const hits = (text, terms) => { const t = String(text || '').toLowerCase(); return terms.every(rx => rx.test(t) || rx.test(t.replace(/\s/g, ''))); };
@@ -342,7 +378,8 @@
         const works = [...new Set(found.map(t => t.work || '그 밖의 도구'))];
         toolsBody.replaceChildren(...works.map(w => {
           const items = found.filter(t => (t.work || '그 밖의 도구') === w);
-          return el('section', { class: 'pa-side-group', 'aria-label': w }, el('h3', { class: 'pa-side-group-head' }, w),
+          // 2026-12-10: 묶음 이름이 구역 제목('업무 도구')과 같으면 묶음 제목을 화면에서만 숨김(낭독용 이름표는 유지)
+          return el('section', { class: 'pa-side-group', 'aria-label': w }, el('h3', { class: 'pa-side-group-head' + (w === '업무 도구' ? ' sr' : '') }, w),
             ...items.map(t => row(asTool(t), { list: true, cafe: /카페/.test(w) })));
         }));
       }

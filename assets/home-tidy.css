@@ -1,0 +1,200 @@
+/* 2026-12-10 설계사 인트라넷 홈(/members/) 정리 — 이사님 승인 '1'.
+   members/index.html에서만, 다른 CSS 다음 맨 마지막에 불러온다(다른 페이지·시험 화면은 이 파일을 읽지 않음). 모든 규칙은 body.member-home 아래.
+   모양·배치·글자만 바꾼다. 서버 호출·권한·저장 값은 그대로.
+   기준(내 정보·설계안요약과 같은 톤): 초록 #246349 · 바탕 #f5f4f0 · 선 #dcddd7, 그림자·그라데이션·장식 움직임 없음,
+   채운 주행동 버튼은 [질문하기] 하나, 상자 안 상자 없음, 글자 14·16·20 + 인사말 24/30, 누르는 곳 44px 이상.
+   손대지 않음: '새 소식' 줄 꾸밈(notice-fx.js, 12-03·12-07 이사님 결정), 상단 공용 메뉴(site-nav.js).
+   원복: members/index.html에서 이 파일 연결 줄을 지우고, 같은 날 바꾼 홈 전용 JS 4개를 이전 판으로. */
+
+/* 0. 첫 화면 전 표시(html.pa-in)에 공용 입력칸 규칙(glass.css .pa-in: 안쪽 여백·테두리·18px)이 걸려
+      불러오는 동안·이용 정지 화면 전체가 안쪽으로 밀리고 둘레가 다른 색으로 보이던 것 바로잡기 */
+html.pa-in:has(> body.member-home) { width:auto; margin:0; padding:0; border:0; border-radius:0; font-size:100%; background:#f5f4f0; box-shadow:none; }
+
+/* 1. 본문 면: 바탕 무늬(옅은 초록·금색 번짐) 없이 흰 면 */
+body.member-home .pa-chat-center { background:var(--bg-1); }
+
+/* 2. 'AI 업무 질문' 제목은 낭독용으로만(보이는 제목은 인사말), 남은 횟수는 질문 상자 안 [질문하기] 옆 */
+body.member-home .pa-chat-shell .pa-chat .pa-ask-heading { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-heading h2::before { content:none; box-shadow:none; }
+
+/* 3. 인사말 */
+body.member-home .pa-chat-shell .pa-chat-welcome h2 { font-size:30px; line-height:40px; font-weight:700; letter-spacing:-.01em; }
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-chat-welcome { margin:8px 0 16px; }
+
+/* 4. 질문 상자: 1px 선, 그림자 없음. 입력칸(48px 이상) / 남은 횟수 · [질문하기] */
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:8px 12px; padding:8px 8px 8px 16px; border:1px solid var(--control-border); border-radius:12px; background:var(--bg-1); box-shadow:none; transition:none; animation:none; }
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-form { padding:8px 8px 8px 16px; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form:focus-within { border-color:var(--control-border); box-shadow:none; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form > * { grid-column:1 / -1; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form > .pa-ask-quota { grid-column:1; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form > .pa-ask-controls { grid-column:2; margin:0; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form #pa-q,
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-ask-form #pa-q { min-height:48px; padding:12px 0 4px; font:400 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-ask-form .pa-ask-quota { margin:0; padding:0; border:0; border-radius:0; background:none; color:var(--text-3); font:400 14px/20px var(--font); font-variant-numeric:tabular-nums; }
+body.member-home .pa-chat-shell .pa-ask-form .pa-ask-quota.is-empty { color:var(--text); font-weight:600; }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form .pa-ask-controls > .g-btn { min-width:104px; min-height:48px; padding:0 20px; border-radius:8px; font:600 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-form .pa-ask-controls > .g-btn[type="submit"]::after { content:none; }
+/* 대화 중: 입력칸과 [질문하기] 한 줄, 남은 횟수는 그 아래 */
+body.member-home .pa-chat-shell .pa-chat.has-turn .pa-ask-form { padding:8px 8px 8px 12px; }
+body.member-home .pa-chat-shell .pa-chat.has-turn .pa-ask-form #pa-q { grid-column:1; grid-row:1; min-height:48px; padding:12px 0; }
+body.member-home .pa-chat-shell .pa-chat.has-turn .pa-ask-form > .pa-ask-controls { grid-column:2; grid-row:1; }
+body.member-home .pa-chat-shell .pa-chat.has-turn .pa-ask-form > .pa-ask-quota { grid-column:1 / -1; order:10; }
+/* 안내·오류: 상자 안 색 상자 대신 점 + 글자(본문 크기). 한도는 '대기' 색(오류 빨강이 아님) */
+body.member-home .pa-ask .pa-ask-message:not(:empty) { width:100%; padding:0; border-radius:0; background:none; font:500 16px/24px var(--font); }
+body.member-home .pa-ask .pa-ask-message:not(:empty) { align-items:flex-start; }
+body.member-home .pa-ask .pa-ask-message:not(:empty)::before { flex:0 0 8px; height:8px; margin-top:8px; }
+body.member-home .pa-ask .pa-ask-message.is-note:not(:empty) { color:var(--wait); background:none; }
+body.member-home .pa-chat .pa-ask-form > button.g-btn { justify-self:start; width:auto; min-height:48px; padding:0 20px; }
+body.member-home .pa-chat .pa-ask-form > .pa-ask-help { margin:0; color:var(--text-3); font:400 14px/20px var(--font); }
+/* 도구 이름 제안: 상자 안 회색 상자 대신 위 선 하나 */
+body.member-home .pa-chat .pa-ask-form .pa-ask-suggestions { gap:0; margin:0; padding:4px 0 0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; }
+
+/* 5. 예시 질문: 보이는 이름 + 글자만 있는 테두리 버튼(아이콘·알약·튀는 움직임 없음) */
+body.member-home .pa-chat-shell .pa-chat-examples { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; margin:12px auto 0; }
+body.member-home .pa-chat-shell .pa-chat-examples-title { margin-right:4px; color:var(--text-3); font:400 14px/20px var(--font); }
+body.member-home .pa-chat-shell .pa-chat-examples button { display:inline-flex; flex-direction:row; align-items:center; gap:0; min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-1); color:var(--text); font:500 16px/24px var(--font); text-align:left; animation:none; }
+body.member-home .pa-chat-shell .pa-chat-examples button:hover { border-color:var(--accent); background:var(--bg-1); color:var(--accent); }
+body.member-home .pa-chat-shell .pa-chat-examples .pa-ex-ico { display:none; }
+
+/* 6. 바로 가기: 지금 열 수 있는 업무 도구(사이드바와 같은 주소) */
+body.member-home .pa-chat-shell .pa-home-tools { width:100%; max-width:800px; margin:32px auto 0; }
+body.member-home .pa-chat-shell .pa-chat.has-turn .pa-home-tools { display:none; }
+body.member-home .pa-home-tools-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin:0 0 8px; }
+body.member-home .pa-home-tools-head h3 { margin:0; color:var(--text); font:600 20px/28px var(--font); }
+body.member-home .pa-chat-shell .pa-home-tools-all { min-height:44px; padding:0 4px; border:0; border-radius:8px; background:none; color:var(--accent); font:600 16px/24px var(--font); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+body.member-home .pa-chat-shell .pa-home-tools-all:hover { background:var(--accent-soft); }
+body.member-home .pa-home-tools-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+body.member-home .pa-chat-shell .pa-home-tool { display:flex; flex-direction:column; justify-content:center; gap:2px; height:100%; min-height:64px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg-1); color:var(--text); text-decoration:none; }
+body.member-home .pa-chat-shell .pa-home-tool b { font:600 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-home-tool span:not(.sr) { color:var(--text-3); font:400 14px/20px var(--font); }
+body.member-home .pa-chat-shell .pa-home-tool:hover { border-color:var(--accent); background:var(--bg-0); }
+
+/* 7. 새 작성글: 줄과 선만(왼쪽 초록 막대·떠 있는 그림자·들어올 때 움직임 없음) */
+body.member-home .pa-chat-shell .pa-home-latest { margin-top:32px; }
+body.member-home .pa-chat-shell .pa-home-latest .pa-latest-head h3 { font:600 20px/28px var(--font); }
+body.member-home .pa-chat-shell .pa-home-latest .pa-latest-title,
+body.member-home .pa-latest-wrap .pa-latest-title { font:600 16px/24px var(--font); }
+body.member-home .pa-latest-wrap .pa-latest-card::before { content:none; }
+/* 글 제목을 '바로 가기'·'새 작성글' 제목과 같은 왼쪽 선에(누르는 면은 그대로 넓게) */
+body.member-home .pa-chat-shell .pa-latest-wrap .pa-latest-card { margin-inline:-12px; padding:12px; border-radius:8px; }
+body.member-home .pa-latest-wrap .pa-latest-list > li + li::before { left:0; right:0; }
+body.member-home .pa-latest-wrap .pa-latest-card[aria-current="true"] { border-color:transparent; background:var(--bg-0); box-shadow:none; }
+body.member-home .pa-latest-list > li.is-arrived { animation:none; }
+body.member-home .pa-latest-preview { border-radius:12px; box-shadow:none; }
+body.member-home .pa-latest-preview__date { font-size:14px; }
+body.member-home .pa-latest-preview__body { font-size:16px; line-height:24px; }
+body.member-home .pa-latest-go { min-height:44px; padding:0; border-radius:0; background:none; color:var(--accent); font-size:16px; text-decoration:underline; text-underline-offset:4px; }
+body.member-home .pa-latest-go:hover { background:none; color:var(--accent-hover); }
+/* 작성글 바로가기 두 개는 목록 아래 글자 링크로 */
+body.member-home .pa-chat-shell .pa-home-short { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:0 24px; margin:8px auto 0; }
+body.member-home .pa-chat-shell .pa-home-short-item { min-height:44px; padding:0; border:0; border-radius:0; background:none; color:var(--accent); font:600 16px/24px var(--font); text-decoration:underline; text-underline-offset:4px; }
+body.member-home .pa-chat-shell .pa-home-short-item:hover { border:0; background:none; color:var(--accent-hover); }
+body.member-home .pa-chat-shell .pa-home-short-item svg { display:none; }
+/* '작성글모음'은 바로 가기 칸과 '새 작성글 · 전체 보기'에 이미 있어 여기서는 '내 보관함'만 보임(링크 주소는 그대로) */
+body.member-home .pa-chat-shell .pa-home-short-item:first-child { display:none; }
+
+/* 8. 첫 화면 내용이 길면 본문만 스크롤(대화 중에는 기존처럼 대화 목록만 스크롤) */
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) { overflow-y:auto; overscroll-behavior:contain; }
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) > * { flex-shrink:0; }
+body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-chat-body { flex:0 0 auto; }
+
+/* 9. 등급·권한 안내(게스트 등): 본문 맨 위, 바탕색 차이로만 구분 */
+body.member-home .pa-chat-shell .pa-home-state { width:100%; max-width:800px; margin:8px auto 16px; padding:16px; border:0; border-radius:12px; background:var(--bg-0); box-shadow:none; }
+body.member-home .pa-chat-shell .pa-home-state .pa-h3 { margin:0 0 4px; color:var(--text); font:600 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-home-state p { margin:0; color:var(--text); font:400 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-chat .pa-ask-lock { margin:0 auto; padding:16px; border:0; border-radius:12px; background:var(--bg-0); }
+body.member-home .pa-chat-shell .pa-ask-lock .pa-ask-lock-title { font:600 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-ask-lock .pa-ask-help { color:var(--text); font:400 16px/24px var(--font); }
+
+/* 10. 대화 중 '새 대화'(휴대폰, PC에서 사이드바를 접었을 때) — 사이드바의 '새 대화'와 같은 동작 */
+body.member-home .pa-chat-shell .pa-chat-newtop { display:none; align-items:center; gap:8px; min-height:44px; margin-left:auto; padding:0 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg-1); color:var(--text); font:600 16px/24px var(--font); }
+body.member-home .pa-chat-shell .pa-chat-newtop svg { width:18px; height:18px; color:var(--text-3); }
+body.member-home .pa-chat-shell .pa-chat-newtop:hover { background:var(--bg-0); }
+@media (max-width:760px) { body.member-home .pa-chat-shell:has(.pa-chat.has-turn) .pa-chat-newtop { display:inline-flex; } }
+@media (min-width:761px) { body.member-home .pa-chat-shell.is-collapsed:has(.pa-chat.has-turn) .pa-chat-newtop { display:inline-flex; } }
+
+/* 11. 진행 중 지나온 단계: 체크 기호 대신 작은 점 */
+body.member-home .pa-ask-live-log li::before { content:''; display:inline-block; width:4px; height:4px; margin:0 8px 3px 0; border-radius:50%; background:currentColor; vertical-align:middle; }
+/* 보낸 질문이 떠오르는 움직임은 뺌 */
+body.member-home .pa-chat-thread > .pa-chat-turn:last-child .pa-chat-question { animation:none; }
+/* 답변의 관련 이미지 제목: 본문 크기 */
+body.member-home .pa-ask-answer .pa-ask-images h4 { font:600 16px/24px var(--font); }
+
+/* 12. 사이드바: 글자 크기 정리(15→16, 13→14), 줄에 생기던 왼쪽 초록 막대 움직임 없음, 질문 권한이 없으면 '새 대화' 숨김 */
+body.member-home .pa-chat-shell .pa-side-quicktop .pa-side-link { font-size:16px; }
+body.member-home .pa-chat-shell .pa-side-label2 small { font-size:14px; line-height:20px; }
+body.member-home .pa-chat-shell .pa-side-row::before { content:none; }
+/* 사이드바 찾기 칸의 초점 표시: 그림자 1px 대신 다른 조작부와 같은 2px 초점 테두리(공용 입력칸 규칙보다 구체적으로) */
+body.member-home.intranet-light .pa-chat-shell input.pa-side-search.pa-in:focus { box-shadow:none; outline:2px solid var(--accent); outline-offset:2px; }
+body.member-home .pa-chat-shell:has(.pa-chat.is-locked) .pa-side-new { display:none; }
+
+/* 13. 손생보 연락망·원수사 전산접속 창: 그림자 없이(뒤 화면은 어둡게 가림), 보험사 이름 16px */
+body.member-home .pa-qp { box-shadow:none; }
+body.member-home .pa-qp .pa-qp-card h3 { font-size:16px; line-height:24px; }
+/* 첨부 이미지 크게 보기 창의 설명 13px → 14px */
+body.member-home .pa-ask-image-dialog > p { font-size:14px; line-height:20px; }
+/* 목록을 불러오는 동안 낭독용 '불러오는 중' 글이 메뉴 스크롤 밖으로 빠져 문서 높이를 늘리던 것(사이드바 안에 가둠) */
+body.member-home .pa-chat-shell .pa-side-scroll { position:relative; }
+
+/* 14. 승인 대기(목록형 홈): 무엇이 진행 중인지 · 할 수 있는 일, 쓸 수 없는 질문 상자는 한 줄 높이 */
+body.member-home .pa-aiqa-home .pa-wait { padding:24px; }
+body.member-home .pa-aiqa-home .pa-wait .pa-wait-what { margin:12px 0 4px; color:var(--text); font:400 16px/24px var(--font); }
+body.member-home .pa-aiqa-home .pa-wait p { margin:0; color:var(--text); font:400 16px/24px var(--font); }
+body.member-home .pa-wait-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; margin-top:16px; }
+body.member-home .pa-wait-actions .g-btn { min-height:44px; }
+body.member-home .pa-wait-link { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:4px; }
+body.member-home .pa-aiqa-home .pa-ask .pa-ask-input { height:48px; min-height:48px; resize:none; }
+body.member-home .pa-aiqa-home .pa-home-title { font-size:30px; line-height:40px; font-weight:700; }
+body.member-home .pa-aiqa-home .pa-home-meta { font-size:14px; }
+body.member-home .pa-aiqa-home .pa-ask .pa-ask-quota { padding:0; border:0; border-radius:0; background:none; color:var(--text-3); font:400 14px/20px var(--font); }
+
+/* 15. 이용 정지: 같은 흰 면 + 1px 선, 문의와 로그아웃 */
+body.member-home .pa-home-stop { max-width:720px; padding:24px; border:1px solid var(--line); border-radius:12px; background:var(--bg-1); box-shadow:none; }
+body.member-home .pa-home-stop .pa-h3 { margin:0 0 8px; font:600 20px/28px var(--font); }
+body.member-home .pa-home-stop p { margin:0; font:400 16px/24px var(--font); }
+body.member-home .pa-home-stop .pa-head-btns { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; margin-top:16px; }
+body.member-home .pa-home-stop .pa-head-btns > * { margin:0; min-height:44px; }
+
+/* 16. 불러오는 동안의 틀: 실제 홈과 같은 자리(PC 왼쪽 메뉴 + 인사말·질문 상자·바로 가기), 번쩍이는 무늬 없이 */
+html.pa-in body.member-home .pa-sk-in { display:grid; grid-template-columns:288px minmax(0, 1fr); min-height:calc(100vh - 120px); background:var(--bg-1); }
+body.member-home .pa-sk .sk { background:#ebebe6; animation:none; }
+body.member-home .pa-sk-side { padding:24px 16px; border-right:1px solid var(--line); background:var(--bg-0); }
+body.member-home .pa-sk-side .sk { height:20px; margin:0 0 20px; }
+body.member-home .pa-sk-side .sk-input { height:44px; margin:8px 0 28px; }
+body.member-home .pa-sk-main { width:100%; max-width:864px; margin:0 auto; padding:24px 32px; }
+body.member-home .pa-sk-main .sk-h { width:46%; height:32px; margin:8px 0 16px; }
+body.member-home .pa-sk-main .sk-box { height:104px; margin:0 0 12px; border-radius:12px; }
+body.member-home .pa-sk-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin-top:32px; }
+body.member-home .pa-sk-tiles .sk { height:64px; margin:0; border-radius:10px; }
+@media (max-width:760px) {
+  html.pa-in body.member-home .pa-sk-in { grid-template-columns:minmax(0, 1fr); background:transparent; }
+  body.member-home .pa-sk-side { display:none; }
+  body.member-home .pa-sk-main { padding:16px 0; }
+  body.member-home .pa-sk-main .sk-h { width:70%; }
+}
+
+/* 17. 로그인 전 화면: 글자 크기를 같은 단계로(화면 제목 30/24, 카드 제목 20). 문구·순서·동작은 그대로 */
+body.member-home .pa-login .pa-pitch { font-size:30px; line-height:40px; font-weight:700; }
+
+/* 휴대폰 */
+@media (max-width:760px) {
+  body.member-home .pa-login .pa-pitch { font-size:24px; line-height:32px; }
+  body.member-home .pa-login .pa-card h2,
+  body.member-home .pa-login .pa-signup-guide h2 { font-size:20px; line-height:28px; }
+  /* 새 작성글 요약 펼침(휴대폰): 본문 16px, '글 열기' 누르는 곳 44px, 제목과 같은 왼쪽 선 */
+  body.member-home .pa-latest-inline p { padding:0; font-size:16px; line-height:24px; }
+  body.member-home .pa-latest-inline a { min-height:44px; margin:0 0 8px; font-size:16px; }
+  body.member-home .pa-chat-shell .pa-chat-welcome h2 { font-size:24px; line-height:32px; }
+  body.member-home .pa-chat-shell .pa-chat:not(.has-turn) .pa-chat-welcome { margin:4px 0 12px; }
+  body.member-home .pa-chat-shell .pa-chat-examples { display:flex; }
+  body.member-home .pa-chat-shell .pa-chat-examples-title { flex-basis:100%; }
+  body.member-home .pa-aiqa-home .pa-home-title { font-size:24px; line-height:32px; }
+  body.member-home .pa-chat-shell .pa-chat-examples button { padding:8px 12px; font-size:16px; line-height:24px; }
+  body.member-home .pa-chat-shell .pa-home-tools { margin-top:24px; }
+  body.member-home .pa-chat-shell .pa-home-latest { margin-top:24px; }
+  body.member-home .pa-chat-shell .pa-home-short { display:flex; }
+  body.member-home .pa-chat-shell .pa-chat-toolbar { gap:8px; }
+  body.member-home .pa-chat-shell .pa-side-open { min-height:44px; padding:0 14px 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg-1); }
+  body.member-home .pa-aiqa-home .pa-wait { padding:20px 16px; }
+  body.member-home .pa-home-stop { padding:20px 16px; }
+}

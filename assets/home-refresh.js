@@ -1,5 +1,6 @@
 /* 2026-12-03 p23(이사님 승인 '추천대로 진행'): 회원 홈 새 디자인의 화면 동작.
    members-chat.js·ask-home.js가 만든 화면에 모양·움직임만 더한다. 서버 호출·저장·보내기 동작은 바꾸지 않는다.
+   2026-12-10 홈 정리: 장식 아이콘·들어올 때 움직임을 빼고 새 작성글 미리보기만 남김.
    원복: members/index.html에서 이 파일과 home-refresh.css 연결 제거. */
 (function () {
   'use strict';
@@ -13,36 +14,10 @@
     kids.forEach(k => k != null && n.append(k));
     return n;
   };
-  const NS = 'http://www.w3.org/2000/svg';
-  const ICONS = [
-    ['M7 3h7l5 5v13H7z', 'M14 3v5h5M10 13h6M10 17h4'],
-    ['M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'M9 12l2 2 4-4'],
-    ['M8 6h6a4 4 0 0 1 0 8h-4a4 4 0 0 0 0 8h6', 'M4 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0']
-  ];
-  const icon = paths => {
-    const s = document.createElementNS(NS, 'svg');
-    [['class', 'pa-ex-ico'], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.7'],
-      ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true'], ['focusable', 'false']].forEach(([k, v]) => s.setAttribute(k, v));
-    paths.forEach(d => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); });
-    return s;
-  };
-
   function mount(shell) {
     const cleanup = [];
-    const form = shell.querySelector('.pa-ask-form');
-    const q = shell.querySelector('#pa-q');
 
-    // 4. 추천 질문 아이콘 + 고를 때 반응(채우기 동작은 기존 그대로)
-    shell.querySelectorAll('.pa-chat-examples button').forEach((b, i) => {
-      if (!b.querySelector('.pa-ex-ico')) b.prepend(icon(ICONS[i % ICONS.length]));
-      b.addEventListener('click', () => {
-        shell.querySelectorAll('.pa-chat-examples button').forEach(x => x.classList.remove('is-picked'));
-        void b.offsetWidth; b.classList.add('is-picked');
-        if (form) { form.classList.remove('is-filled'); void form.offsetWidth; form.classList.add('is-filled'); }
-      });
-    });
-    if (form) form.addEventListener('submit', () => shell.querySelectorAll('.pa-chat-examples button').forEach(x => x.classList.remove('is-picked')));
-    if (q) q.addEventListener('input', () => { if (!q.value) shell.querySelectorAll('.pa-chat-examples button').forEach(x => x.classList.remove('is-picked')); });
+    // 2026-12-10 홈 정리: 추천 질문 아이콘·누를 때 튀는 반응·질문 상자 빛남은 뺌(장식 움직임 금지). 채우기 동작은 ask-home.js 그대로.
 
     // 5. 새 작성글 미리보기
     const list = shell.querySelector('.pa-home-latest .pa-latest-list');
@@ -110,24 +85,10 @@
       decorate();
     }
 
-    // 들어올 때 움직임: 이번 접속 첫 홈 = 차례로, 그 뒤 = 조용히
-    const dispose = () => cleanup.forEach(fn => fn());
-    if (reduce.matches) return dispose;
-    let seen = false;
-    try { seen = sessionStorage.getItem('pa-home-seen') === '1'; sessionStorage.setItem('pa-home-seen', '1'); } catch (_) {}
-    body.dataset.paMotion = seen ? 'quiet' : 'seq';
-    const order = [shell.querySelector('.pa-ask-heading'), shell.querySelector('.pa-chat-welcome'), form,
-      ...shell.querySelectorAll('.pa-chat-examples button'), shell.querySelector('.pa-home-latest'), shell.querySelector('.pa-home-short')].filter(Boolean);
-    order.forEach((n, i) => { n.classList.add('pa-rise'); n.style.setProperty('--pa-i', String(i)); });
-    body.classList.add('pa-enter');
-    let frame, timer;
-    const reset = () => { body.classList.remove('pa-enter', 'pa-enter-go'); order.forEach(n => n.classList.remove('pa-rise')); };
-    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
-      body.classList.add('pa-enter-go'); body.classList.remove('pa-enter');
-      timer = setTimeout(reset, 1600);
-    }); });
-    cleanup.push(() => { cancelAnimationFrame(frame); clearTimeout(timer); reset(); });
-    return dispose;
+    // 2026-12-10 홈 정리: 들어올 때 차례로 떠오르는 움직임은 뺌(움직임은 진행 상태처럼 목적이 있는 곳에만).
+    //   저장 값은 그대로: '이번 접속에서 홈을 봤음' 표시(sessionStorage pa-home-seen)는 전과 같은 조건으로 남긴다.
+    if (!reduce.matches) { try { sessionStorage.setItem('pa-home-seen', '1'); } catch (_) {} }
+    return () => cleanup.forEach(fn => fn());
   }
   window.PA_HOME_REFRESH = Object.freeze({ mount });
 })();

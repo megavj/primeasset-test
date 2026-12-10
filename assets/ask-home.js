@@ -81,7 +81,8 @@
         form, lockBox, progress, answer);
       const thread = el('div', { class: 'pa-chat-thread', role: 'region', 'aria-label': '업무 질문 대화', tabindex: '0' });
       const welcome = el('div', { class: 'pa-chat-welcome' }, el('h2', {}, '무엇을 도와드릴까요?'));
-      const examples = el('div', { class: 'pa-chat-examples', 'aria-label': '예시 질문' },
+      const examples = el('div', { class: 'pa-chat-examples', role: 'group', 'aria-labelledby': 'pa-examples-title' },
+        el('span', { class: 'pa-chat-examples-title', id: 'pa-examples-title' }, '예시 질문'),
         ...[
           ['실손 청구 서류', '실손의료비 청구에 필요한 서류는 무엇인가요?'],
           ['계약 전 알릴 의무', '계약 전 알릴 의무를 설명해 주세요.'],
@@ -106,10 +107,14 @@
         node.classList.add('pa-chat');
         q.rows = 1;
         q.placeholder = '질문이나 도구 이름을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
-        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문'), quota), body, lockBox, form, historyMatch, examples);
+        // 2026-12-10 홈 정리: 남은 횟수를 질문 상자 안 [질문하기] 옆으로(낭독 상태 알림 role=status 그대로)
+        form.insertBefore(quota, form.querySelector('.pa-ask-controls'));
+        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문')), body, lockBox, form, historyMatch, examples);
       }
+      const firstPlaceholder = q.placeholder;
       function beginTurn(question) {
         node.classList.add('has-turn'); welcome.hidden = true; examples.hidden = true;
+        q.placeholder = '이어서 질문하세요';
         resizeInput();
         progress = makeProgress();
         answer = makeAnswer();
@@ -123,14 +128,14 @@
         thread.replaceChildren(); answer = makeAnswer(); q.value = ''; out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch(); syncRetryPriority();
-        node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; resizeInput(); q.focus();
+        node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; q.placeholder = firstPlaceholder; resizeInput(); q.focus();
         return true;
       }
       async function openHistory(item) {
         if (!chat || busy || !alive) return false;
         const generation = ++answerGeneration;
         const available = () => alive && answerGeneration === generation;
-        busy = true; controls(); out.textContent = ''; suggestions.hidden = true;
+        busy = true; busyLabel = '불러오는 중…'; controls(); out.textContent = ''; suggestions.hidden = true;
         retry.hidden = true; retryNote.hidden = true; retryKind = ''; updateHistoryMatch();
         clearTimeout(deepTimer); thread.replaceChildren();
         try {
@@ -204,8 +209,10 @@
         const error = new Error(window.PA_ASK.maskResidentId(response.message || '답변을 완성하지 못했습니다. 다시 질문해 주세요.'));
         error.code = 'answer_failed'; return error;
       }
+      let busyLabel = '';
       function controls() {
         submit.disabled = busy || !approved || remaining === 0 || access === 'denied';
+        submit.textContent = busy && busyLabel ? busyLabel : '질문하기';
         q.disabled = busy || !approved;
         retry.disabled = busy;
         syncRetryPriority();
@@ -230,9 +237,10 @@
         }
         quotaKnown = true;
         remaining = Math.max(0, Math.floor(parsed));
-        quota.textContent = limit ? (remaining > 0 ? `오늘 ${limit}회 중 ${remaining}회 남음` : `오늘 질문을 모두 썼습니다 · ${limit}회 중 0회 남음`) : `오늘 ${remaining}회 남음`; quota.classList.toggle('is-empty', remaining <= 0);   // 2026-12-03 p21: 뜻이 바로 읽히게   // 2026-11-17 UX: '한국시간 자정 초기화'는 늘 붙어 있을 필요가 없어 뺌(내 정보에는 남김)
-        if (remaining === 0) out.textContent = `오늘 질문 한도${limit ? `(${limit}회)` : ''}를 모두 쓰셨습니다. 업무 도구와 저장된 답변은 계속 이용할 수 있습니다.`;
-        else if (out.textContent.startsWith('오늘 질문 한도')) out.textContent = '';
+        // 2026-12-10: 0회일 때도 같은 형식(자세한 안내는 질문 상자 안 문장). 2026-12-03 p21: 뜻이 바로 읽히게. 2026-11-17 UX: '한국시간 자정 초기화'는 늘 붙어 있을 필요가 없어 뺌(내 정보에는 남김)
+        quota.textContent = limit ? `오늘 ${limit}회 중 ${remaining}회 남음` : `오늘 ${remaining}회 남음`; quota.classList.toggle('is-empty', remaining <= 0);
+        if (remaining === 0) { out.textContent = `오늘 질문${limit ? ` ${limit}회` : ''}를 모두 쓰셨습니다. 밤 12시(자정)가 지나면 다시 질문할 수 있습니다. 지난 답변과 업무 도구는 지금도 쓸 수 있습니다.`; out.classList.add('is-note'); }
+        else if (out.classList.contains('is-note')) { out.textContent = ''; out.classList.remove('is-note'); }
         controls();
       }
       async function loadQuota() {
@@ -452,7 +460,7 @@
         if (fresh && last && retryKind === 'resume' && !retry.hidden && last.question === question) fresh = false;
         if (fresh) last = { question, requestId: uuid(), id: null };
         if (!last) return;
-        busy = true; controls(); out.textContent = ''; retry.hidden = true; retryNote.hidden = true;
+        busy = true; busyLabel = '답변 받는 중…'; controls(); out.textContent = ''; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch();
         if (fresh) { answerGeneration++; clearTimeout(deepTimer); if (chat) beginTurn(last.question); else { const previous = progress; progress = makeProgress(); previous.replaceWith(progress); answer.hidden = true; answer.replaceChildren(); } }
         stage(last.id ? 'searching' : 'queued');
@@ -489,10 +497,10 @@
           if (e.code === 'ask_forbidden') { out.textContent = ''; lock(); return; }
           out.textContent = e.message;
           if (e.quota) setQuota(e.quota);
-          if (e.code === 'daily_limit') { remaining = 0; quota.textContent = limit ? `오늘 질문을 모두 썼습니다 · ${limit}회 중 0회 남음` : '오늘 질문을 모두 썼습니다'; quota.classList.add('is-empty'); }
+          if (e.code === 'daily_limit') { remaining = 0; quota.textContent = limit ? `오늘 ${limit}회 중 0회 남음` : '오늘 질문을 모두 썼습니다'; quota.classList.add('is-empty'); }
           retryKind = ['answer_failed', 'not_found', 'invalid_question'].includes(e.code) ? 'new' : 'resume';
-          retry.textContent = retryKind === 'new' ? '새 질문으로 접수' : last.id ? '기존 결과 확인' : '접수·결과 다시 확인';
-          retryNote.textContent = retryKind === 'new' ? '새 질문으로 접수하며 하루 질문 횟수를 사용합니다.' : last.id ? '새 질문 횟수 차감 없음. 기존 질문의 진행 상태와 결과를 확인합니다.' : '같은 접수 번호로 확인합니다. 이미 접수된 질문은 횟수를 다시 차감하지 않습니다.';
+          retry.textContent = retryKind === 'new' ? '새 질문으로 다시 보내기' : last.id ? '기존 결과 확인' : '다시 보내기';
+          retryNote.textContent = retryKind === 'new' ? '새 질문으로 보내며 오늘 질문 1회를 씁니다.' : last.id ? '횟수 차감 없음 · 보낸 질문의 답변을 이어서 확인합니다.' : '이미 접수된 질문이면 횟수는 다시 차감되지 않습니다.';
           retry.hidden = ['daily_limit', 'unauthorized', 'forbidden', 'stale_session'].includes(e.code);
           retryNote.hidden = retry.hidden;
         } finally { busy = false; if (alive) { controls(); loadQuota(); } }
