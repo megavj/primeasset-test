@@ -842,3 +842,218 @@ body.g-admin.intranet-light:has([data-admin-view="matrix"] .adm-gm-savebar:not([
 @media (prefers-reduced-motion:reduce) {
   body.g-admin.intranet-light :is([data-admin-view="grades"], [data-admin-view="matrix"]) * { transition:none; }
 }
+
+/* ═══ 2026-12-10 관리자 '본부 관리'·'관리자 관리' 탭 전용 모양(이사님 승인 '11-5,11-6 ㄱ'). admin-settings.js의 branches · admins와 짝. ═══
+   닿는 곳은 넷뿐: 본부 관리 화면([data-admin-view="branches"]), 관리자 관리 화면([data-admin-view="admins"]),
+   본부 관리가 여는 변경 확인 창(본부 관리 화면이 열려 있을 때의 .adm-review), 두 화면이 열려 있을 때의 처리 결과 알림(#admin-feedback).
+   다른 탭·공용 부품에는 닿지 않는다. 회원 관리·가입 승인·등급 관리와 같은 색·선·글자 크기(14 · 16 · 20), 그림자·그라데이션·장식 기호 없음.
+   보임·숨김은 색만이 아니라 모양(체크·채운 점/빈 점)과 글자(보임/숨김)로, 저장 전은 갈색 바탕 + '저장 전' 글자로, 줄어드는 영향은 적색 글자로 구분한다. */
+:is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-dot {
+  display:inline-block; flex:none; box-sizing:border-box; width:8px; height:8px; border-radius:50%; background:var(--p7-muted);
+}
+:is([data-admin-view="branches"], [data-admin-view="admins"]) :is(.adm-ba-dot--on, .adm-ba-dot--success) { background:var(--success); }
+:is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-dot--off { background:transparent; border:1.5px solid var(--p7-muted); }
+:is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-dot--wait { background:var(--wait); }
+:is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-dot--danger { background:var(--danger); }
+:is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-dot--info { background:var(--info); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba { gap:16px; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-lead { margin:0; max-width:880px; font-size:16px; line-height:24px; color:var(--p7-ink); }
+/* 몇 개·몇 명인지 한 줄 + 가입 신청서에 보이는 순서 */
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-summary { display:grid; gap:2px; margin:0; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-total { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; margin:0; font-size:16px; line-height:28px; font-weight:600; color:var(--p7-ink); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-total strong { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-split { display:inline-flex; align-items:center; gap:8px; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-order { margin:0; font-size:14px; line-height:20px; color:var(--p7-muted); overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-total .adm-ba-jump { margin-left:auto; }
+/* 글자형 버튼(회원 N명 · 되돌리기 · 가입 승인 화면으로) */
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-textbtn {
+  min-height:44px; min-width:44px; padding:0 4px; border:0; border-radius:6px; background:none; color:var(--p7-green);
+  font-size:16px; line-height:24px; font-weight:600; text-decoration:underline; text-underline-offset:4px; white-space:normal; text-align:left;
+}
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-textbtn:hover { background:none; color:var(--accent-hover); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-textbtn:disabled { background:none; color:var(--disabled-fg); text-decoration:none; cursor:default; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) :is(.adm-button, input, select):focus-visible { outline:2px solid var(--p7-green); outline-offset:2px; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-empty { display:grid; justify-items:start; gap:8px; margin:0; padding:24px; border:1px solid var(--p7-line); border-radius:12px; background:#fff; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-empty h3 { margin:0; font-size:20px; line-height:28px; font-weight:650; color:var(--p7-ink); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-empty p { margin:0; max-width:720px; font-size:16px; line-height:24px; color:var(--p7-muted); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) #admin-view-loading { padding:24px; border:1px solid var(--p7-line); border-radius:12px; background:#fff; font-size:16px; color:var(--p7-ink); }
+/* 저장 전 안내(공용 #admin-draft-note): 본부 관리는 등급 관리와 같은 갈색 글자로, 관리자 관리는 '관리자 추가' 칸이 같은 일을 하므로 겹쳐 보이지 않게 */
+body.g-admin.intranet-light [data-admin-view="branches"] #admin-draft-note { margin:0 0 16px; padding:8px 0 8px 12px; border:0; border-left:3px solid var(--wait); border-radius:0; background:none; color:var(--wait); font-size:16px; line-height:24px; font-weight:600; }
+body.g-admin.intranet-light [data-admin-view="admins"] #admin-draft-note { display:none; }
+
+/* ── 목록 표(두 화면 같은 모양) ─────────────────────────── */
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-wrap { border:1px solid var(--p7-line); border-radius:12px; background:#fff; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table { width:100%; border-collapse:separate; border-spacing:0; font-size:16px; line-height:24px; color:var(--p7-ink); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table :is(th, td) { padding:12px 16px; border:0; border-bottom:1px solid var(--p7-line); background:none; text-align:left; vertical-align:top; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table thead th { font-size:14px; line-height:20px; font-weight:600; color:var(--p7-muted); white-space:nowrap; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table tbody tr:last-child > * { border-bottom:0; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-k { display:none; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-input { width:100%; min-width:0; min-height:44px; font-size:16px; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-sub { display:block; font-size:14px; line-height:20px; color:var(--p7-muted); overflow-wrap:anywhere; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-sub.is-wait { color:var(--wait); font-weight:600; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-button { min-height:44px; padding:9px 14px; font-size:16px; white-space:nowrap; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-ba-textbtn { padding:0 4px; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-button--danger { color:var(--danger); background:#fff; border-color:var(--p7-line); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-button--danger:hover { background:var(--danger-soft); border-color:var(--danger); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table .adm-button--danger:disabled { color:var(--disabled-fg); background:var(--disabled-bg); border-color:var(--p7-line); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-why { margin:4px 0 0; max-width:280px; font-size:14px; line-height:20px; color:var(--p7-muted); }
+
+/* ── 본부 관리: 본부 · 보이기 · 연결 주소 · 순서 · 소속 회원 · 관리 ── */
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr.is-dirty > td { background:var(--wait-soft); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr > td:first-child { position:relative; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr.is-dirty > td:first-child::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--wait); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(1) { width:96px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(2) { width:104px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(4) { width:156px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(5) { width:132px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(6) { width:288px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-no { display:block; font-size:16px; line-height:44px; font-weight:650; color:var(--p7-ink); white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="branches"] tr.is-hidden .adm-ba-no { color:var(--p7-muted); font-weight:500; }
+/* 보이기: 체크(모양) + 보임/숨김(글자) */
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-vis { display:inline-flex; align-items:center; gap:8px; min-height:44px; min-width:44px; margin:0; padding:0 8px 0 0; font-size:16px; line-height:24px; cursor:pointer; white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-vis input { width:22px; height:22px; margin:0; accent-color:var(--p7-green); cursor:pointer; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-vis-text { font-weight:500; color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-vis.is-on .adm-ba-vis-text { font-weight:650; color:var(--p7-green); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-sortline { display:flex; align-items:center; gap:8px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table .adm-ba-sort { flex:none; width:80px; text-align:right; font-variant-numeric:tabular-nums; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-pos { font-size:14px; line-height:20px; color:var(--p7-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-members { display:inline-block; font-size:16px; line-height:44px; white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-members.adm-ba-textbtn { min-height:44px; padding:0; line-height:24px; font-weight:600; }
+body.g-admin.intranet-light [data-admin-view="branches"] :is(.adm-ba-full, .adm-ba-rowstatus, .adm-ba-impact, .adm-ba-error) { margin:4px 0 0; font-size:14px; line-height:20px; overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-full { color:var(--p7-muted); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-rowstatus { margin-top:8px; font-weight:600; color:var(--wait); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-impact { display:grid; gap:2px; color:var(--p7-ink); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-line.is-down { color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-error { font-weight:600; color:var(--danger); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-multi { margin:0; max-width:880px; font-size:16px; line-height:24px; font-weight:600; color:var(--wait); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-multi[hidden] { display:none; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) :is(.adm-ba-full, .adm-ba-rowstatus, .adm-ba-impact, .adm-ba-error, .adm-ba-preview)[hidden] { display:none; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) :is(.adm-input, select)[aria-invalid="true"] { border-color:var(--danger); }
+
+/* ── 관리자 관리: 관리자 · 본부·등급 · 상태 · 관리 ── */
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable :is(th, td):nth-child(2) { width:180px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable :is(th, td):nth-child(3) { width:220px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable :is(th, td):nth-child(4) { width:260px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-name { font-size:16px; line-height:24px; font-weight:650; color:var(--p7-ink); overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-me { margin-left:8px; font-size:14px; line-height:20px; font-weight:500; color:var(--p7-muted); white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-main { display:block; font-size:16px; line-height:24px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-state { display:inline-flex; align-items:center; gap:8px; font-size:16px; line-height:24px; font-weight:500; color:var(--p7-ink); white-space:nowrap; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-state--danger { color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-state--wait { color:var(--wait); font-weight:600; }
+
+/* ── 추가 칸(본부 추가 · 관리자 추가) ── */
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel { gap:8px; padding:20px 24px; border:1px solid var(--p7-line); border-radius:12px; background:#fff; box-shadow:none; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel h3 { margin:0 0 4px; font-size:20px; line-height:28px; font-weight:650; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-field { display:grid; gap:4px; max-width:520px; margin:0; font-size:14px; line-height:20px; font-weight:600; color:var(--p7-ink); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-field .adm-input { width:100%; min-height:48px; font-size:16px; font-weight:400; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-field .adm-note,
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel > .adm-note { margin:0; font-size:14px; line-height:20px; font-weight:400; color:var(--p7-muted); }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:8px 0 0; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-button { min-height:44px; font-size:16px; }
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel .adm-ba-error { margin:0; font-size:14px; line-height:20px; font-weight:600; color:var(--danger); }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-addgrid { display:grid; grid-template-columns:minmax(0, 200px) minmax(0, 1fr); gap:12px 16px; align-items:start; max-width:880px; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-addgrid .adm-field { max-width:none; }
+body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-addurl { display:grid; gap:4px; min-width:0; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba > .adm-panel .adm-field { max-width:640px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-preview { display:grid; gap:4px; max-width:880px; margin:4px 0 0; padding:8px 0 8px 12px; border:0; border-left:3px solid var(--wait); border-radius:0; background:none; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-preview p { margin:0; font-size:16px; line-height:24px; color:var(--p7-ink); overflow-wrap:anywhere; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-preview .adm-ba-preview-state { display:flex; align-items:center; gap:8px; font-weight:600; color:var(--wait); }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-none { display:grid; justify-items:start; gap:4px; }
+body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-none p { margin:0; font-size:16px; line-height:24px; color:var(--p7-ink); }
+
+/* 본부 관리가 여는 변경 확인 창(공용 .adm-review — 본부 관리 화면이 열려 있을 때만, 등급 관리와 같은 모양) */
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review { width:min(600px, calc(100vw - 32px)); padding:24px; border:1px solid var(--p7-line); border-radius:16px; background:#fff; box-shadow:none; color:var(--p7-ink); font-size:16px; line-height:24px; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review h3 { margin:0 0 8px; font-size:20px; line-height:28px; font-weight:650; overflow-wrap:anywhere; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-note { display:grid; gap:4px; margin:0 0 12px; font-size:16px; line-height:24px; color:var(--p7-ink); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-note:last-of-type { display:block; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-ba-line { display:block; overflow-wrap:anywhere; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-ba-line.is-down { color:var(--danger); font-weight:600; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-list { display:grid; gap:0; margin:0 0 12px; border-top:1px solid var(--p7-line); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row { display:grid; grid-template-columns:120px minmax(0, 1fr) minmax(0, 1fr); gap:4px 16px; padding:8px 0; border:0; border-bottom:1px solid var(--p7-line); border-radius:0; background:none; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row strong { font-size:14px; line-height:24px; font-weight:600; color:var(--p7-muted); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row p { margin:0; font-size:16px; line-height:24px; overflow-wrap:anywhere; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row p span { display:block; font-size:14px; line-height:20px; color:var(--p7-muted); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row .before { color:var(--p7-ink); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row .after { font-weight:600; color:var(--p7-green); }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row .after span { font-weight:400; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin:24px 0 0; }
+body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-button { min-height:44px; font-size:16px; }
+
+/* 처리 결과 알림(위치는 기존 그대로): 두 화면에서도 회원 관리·가입 승인·등급 관리와 같은 모양 */
+body.g-admin.intranet-light:has(:is([data-admin-view="branches"], [data-admin-view="admins"])) #admin-feedback .adm-feedback {
+  border:1px solid var(--p7-green); border-radius:12px; background:#fff; box-shadow:none; color:var(--p7-ink); font-size:16px; line-height:24px;
+}
+body.g-admin.intranet-light:has(:is([data-admin-view="branches"], [data-admin-view="admins"])) #admin-feedback .adm-feedback--error { border-color:var(--danger); color:var(--danger); }
+
+/* ── 좁은 칸: 표 → 한 본부·한 관리자 = 한 칸(표 머리 대신 칸마다 작은 이름표) ──
+   목록 칸 자체의 너비로 정한다(왼쪽 메뉴가 생기는 1001px 전후·태블릿도 같은 기준). 본부 관리는 960px, 관리자 관리는 880px보다 좁으면 칸. */
+body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba { container-type:inline-size; }
+@container (max-width:1099px) {
+  body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba-table :is(th, td) { padding-left:12px; padding-right:12px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable :is(th, td):nth-child(6) { width:232px; }
+}
+@container (max-width:959px) {
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-wrap { border:0; border-radius:0; background:none; }
+  body.g-admin.intranet-light [data-admin-view="branches"] :is(.adm-ba-table, .adm-ba-table tbody) { display:block; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table thead { display:none; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table tbody tr {
+    display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px 12px; margin:0 0 12px; padding:16px; border:1px solid var(--p7-line); border-radius:12px; background:#fff;
+  }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table tbody tr:last-child { margin-bottom:0; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table tbody td { display:block; width:auto; min-width:0; padding:0; border:0; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-table tbody td:nth-child(n) { width:auto; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-k { display:block; margin:0 0 4px; font-size:14px; line-height:20px; font-weight:600; color:var(--p7-ink); }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-why { max-width:none; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr.is-dirty { background:var(--wait-soft); border-color:var(--wait); border-left-width:4px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr.is-dirty > td { background:none; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr > td:first-child { position:static; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody tr.is-dirty > td:first-child::before { content:none; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(1) { grid-column:1; grid-row:1; align-self:center; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(2) { grid-column:2; grid-row:1; justify-self:end; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(3) { grid-column:1 / -1; grid-row:2; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(4) { grid-column:1; grid-row:3; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(5) { grid-column:2; grid-row:3; min-width:128px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-btable tbody td:nth-child(6) { grid-column:1 / -1; grid-row:4; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-no { font-size:20px; line-height:28px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-members { line-height:24px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-members:not(.adm-ba-textbtn) { line-height:44px; }
+}
+@container (max-width:879px) {
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-wrap { border:0; border-radius:0; background:none; }
+  body.g-admin.intranet-light [data-admin-view="admins"] :is(.adm-ba-table, .adm-ba-table tbody) { display:block; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-table thead { display:none; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-table tbody tr {
+    display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px 12px; margin:0 0 12px; padding:16px; border:1px solid var(--p7-line); border-radius:12px; background:#fff;
+  }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-table tbody tr:last-child { margin-bottom:0; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-table tbody td { display:block; width:auto; min-width:0; padding:0; border:0; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-table tbody td:nth-child(n) { width:auto; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-k { display:block; margin:0 0 4px; font-size:14px; line-height:20px; font-weight:600; color:var(--p7-ink); }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-why { max-width:none; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(1) { grid-column:1 / -1; grid-row:1; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(2) { grid-column:1; grid-row:2; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(3) { grid-column:2; grid-row:2; justify-self:end; text-align:right; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(4) { grid-column:1 / -1; grid-row:3; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable .adm-ba-k { display:none; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(2) :is(.adm-ba-main, .adm-ba-sub) { display:inline; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(2) .adm-ba-sub::before { content:" · "; }
+  body.g-admin.intranet-light [data-admin-view="admins"] .adm-ba-atable tbody td:nth-child(2) .adm-ba-sub { font-size:16px; color:var(--p7-ink); }
+}
+@container (max-width:599px) {
+  body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) .adm-ba > .adm-panel { padding:16px; }
+  body.g-admin.intranet-light [data-admin-view="branches"] .adm-ba-addgrid { grid-template-columns:minmax(0, 1fr); }
+}
+/* 본부 관리 변경 확인 창: 휴대폰에서는 화면 전체(버튼은 엄지 닿는 아래) */
+@media (max-width:800px) {
+  body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review[open] {
+    display:flex; flex-direction:column; width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0;
+    padding:20px 16px calc(16px + env(safe-area-inset-bottom)); border:0; border-radius:0;
+  }
+  body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+  body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-review-row strong { grid-column:1 / -1; }
+  body.g-admin.intranet-light:has([data-admin-view="branches"]) dialog.adm-review .adm-actions { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); margin-top:auto; padding-top:16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.g-admin.intranet-light :is([data-admin-view="branches"], [data-admin-view="admins"]) * { transition:none; }
+}

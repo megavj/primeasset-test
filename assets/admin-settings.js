@@ -156,30 +156,119 @@
       return view;
     }
 
+    // ── 2026-12-10 '본부 관리'·'관리자 관리' 화면 개선(이사님 승인 '11-5,11-6 ㄱ')의 표시 도구: 글자·배치만 만든다(서버 요청·저장 값 없음). ──
+    const baCount = (n) => Number(n || 0).toLocaleString("ko-KR");
+    const baDot = (kind) => el("span", { class: "adm-ba-dot adm-ba-dot--" + kind, "aria-hidden": "true" });
+    const baKey = (prefix, value) => prefix + String(value).replace(/[^A-Za-z0-9_-]/g, "_");
+    // 칸 바로 아래에 이유를 적고 그 칸으로 초점(검사 조건·순서·문구는 그대로, 보여 주는 곳만 알림 → 칸 아래)
+    const baFail = (box, control, message) => { box.textContent = message; box.hidden = false; control.setAttribute("aria-invalid", "true"); control.setAttribute("aria-describedby", box.id); control.focus(); return false; };
+    const baClear = (box, ...controls) => { box.hidden = true; box.textContent = ""; controls.forEach((c) => { c.removeAttribute("aria-invalid"); if (c.getAttribute("aria-describedby") === box.id) c.removeAttribute("aria-describedby"); }); };
+    // 저장이 안 됐을 때: 무엇이 안 됐는지 + 다음에 할 일(판정은 공용 errorText 그대로)
+    const baError = (what, hint, kept) => (e) => {
+      const base = errorText(e), keep = kept ? " 입력한 내용은 그대로 있습니다." : "";
+      if (/연결을 확인/.test(base)) return `연결이 끊겨 ${what} 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.${keep}`;
+      if (/현재 상태에서는|이미 등록된/.test(base)) return `${what} 못했습니다. ${hint} 위 [새로고침]을 눌러 지금 상태를 확인해 주세요.`;
+      if (/처리하지 못했습니다/.test(base)) return `${what} 못했습니다. 잠시 뒤 다시 시도해 주세요. 계속 안 되면 위 [새로고침]을 누른 뒤 시도해 주세요.${keep}`;
+      return base;
+    };
+    const baHold = (id, what) => el("p", { id, class: "sr" }, `${what}는 실수를 막으려고 마우스나 손가락으로는 0.6초 길게 눌러야 실행됩니다. 키보드로는 바로 실행되고, 실행 전에 확인 창이 뜹니다.`);
+    const BA_STATES = { active: ["사용 중", "success"], pending: ["승인 대기", "wait"], suspended: ["정지", "danger"], incomplete: ["정보 미입력", "info"] };
+    // 관리자가 이 화면에서 할 수 있는 일(탭 목록 그대로) — 지정·해제 전에 쉬운 말로 보여 준다
+    const BA_POWERS = "가입 승인, 회원 등급·이용 정지, 메뉴·메뉴 권한·등급·본부 설정, 새 소식, 작성글 정리, AI 질문·비용 보기, 변경 기록, 회원 CSV(개인정보) 내려받기";
+
+    // 2026-12-10 '관리자 관리' 화면 개선(이사님 승인 '11-5,11-6 ㄱ'): 관리자마다 본부·등급·상태(점+글자)를 한 줄로, 내 계정·마지막 관리자를 글자로 구분하고,
+    //   지정·해제 전에 무엇을 할 수 있게/못 하게 되는지 쉬운 말로 보여 준다(이미 받아 온 회원 자료로만).
+    //   저장 요청(members.update({is_admin}).eq(id))·대상 목록·확인 창(window.confirm)·해제 단추가 꺼지는 조건(관리자 1명 이하)·검사 문구는 그대로이고 글자·배치·순서만 바꿨다.
     function admins() {
       const list = S.members.filter((m) => m.is_admin);
       const candidates = S.members.filter((m) => !m.is_admin && m.status === "active");
-      const pick = select("추가할 관리자", [["", "회원을 선택하세요"], ...candidates.map((m) => [m.id, `${m.name || "이름 없음"} · ${m.email || "이메일 없음"}`])], "");
+      const who = (m) => m.name || m.email || "이름 없는 회원";
+      const mine = (m) => !!(m.email && m.email === S.profile.email);
+      const branchOf = (m) => String(m.branch || "").trim() || "본부 없음";
+      const stateOf = (m) => BA_STATES[m.status] || [m.status || "상태 없음", "muted"];
+      const line = (m) => `${branchOf(m)} · ${gname(m.grade_id)} · ${m.email || "이메일 없음"}`;
+      const names = (rows) => rows.slice(0, 4).map(who).join(", ") + (rows.length > 4 ? ` 외 ${baCount(rows.length - 4)}명` : "");
+      // 보는 순서: 내 계정 → 사용 중(이름순) → 정지·대기 등(이름순)
+      const rank = (m) => mine(m) ? 0 : m.status === "active" ? 1 : 2;
+      const shown = list.slice().sort((a, b) => rank(a) - rank(b) || who(a).localeCompare(who(b), "ko-KR"));
+      const working = list.filter((m) => m.status === "active");
+      const grantText = (m) => [`${who(m)} 님을 관리자로 지정할까요?`, "", line(m), "",
+        `지정하면 이 관리자 화면의 모든 일을 할 수 있습니다: ${BA_POWERS}.`,
+        "회원의 이름·휴대폰·이메일 같은 개인정보도 보고 내려받을 수 있으니 믿을 수 있는 분만 지정해 주세요.",
+        `회원 등급(${gname(m.grade_id)})과 볼 수 있는 메뉴는 그대로이고, 관리자는 ${baCount(list.length + 1)}명이 됩니다.`].join("\n");
+      const revokeText = (m) => {
+        const rest = shown.filter((x) => x !== m), restWorking = rest.filter((x) => x.status === "active"); // 남는 관리자는 화면과 같은 순서로
+        return [mine(m) ? `내 계정(${who(m)})의 관리자 권한을 해제할까요?` : `${who(m)} 님의 관리자 권한을 해제할까요?`, "", line(m), "",
+          mine(m) ? "해제를 저장하면 바로 이 관리자 화면에서 나가게 되고, 다시 들어오려면 다른 관리자가 관리자로 다시 지정해 주어야 합니다."
+            : "해제하면 이 관리자 화면에 들어올 수 없어 아래 일을 더 이상 할 수 없습니다.",
+          `할 수 없게 되는 일: ${BA_POWERS}`,
+          `회원 등급(${gname(m.grade_id)})과 볼 수 있는 메뉴는 그대로입니다.`, "",
+          `해제 뒤 남는 관리자: ${baCount(rest.length)}명${rest.length ? `(${names(rest)})` : ""}${restWorking.length !== rest.length ? ` · 그중 관리자 화면을 쓸 수 있는 '사용 중' 관리자 ${baCount(restWorking.length)}명` : ""}`,
+          restWorking.length ? null : "주의: 해제하면 관리자 화면을 쓸 수 있는 '사용 중' 관리자가 한 명도 남지 않습니다."].filter((x) => x !== null).join("\n");
+      };
+      const rows = shown.map((m) => {
+        const own = mine(m), [stateText, stateKind] = stateOf(m), key = baKey("adm-ba-a", m.id);
+        const why = list.length <= 1 ? "마지막 관리자라 해제할 수 없습니다. 다른 회원을 먼저 관리자로 지정해 주세요."
+          : own ? "내 계정입니다. 해제하면 바로 이 관리자 화면에서 나가게 됩니다." : null;
+        const off = button("관리자 해제", async () => {
+          if (!confirmAction(revokeText(m))) return;
+          off.textContent = "해제하는 중…"; // 처리 중엔 실제 동작을 글자로(잠금은 공용 그대로)
+          await mutate(() => sb.from("members").update({ is_admin: false }).eq("id", m.id),
+            own ? "내 계정의 관리자 권한을 해제했습니다. 다시 관리자 화면을 쓰려면 다른 관리자에게 지정을 부탁해 주세요." : `${who(m)} 님의 관리자 권한을 해제했습니다. 회원 등급과 메뉴는 그대로입니다.`,
+            { errorText: baError(`${who(m)} 님의 관리자 권한을 해제하지`, "관리자는 1명 이상 남아 있어야 합니다.", false) });
+          if (off.isConnected) off.textContent = "관리자 해제";
+        }, "danger", { disabled: list.length <= 1, "aria-label": `${m.name || m.email} 관리자 권한 해제`, "aria-describedby": [why ? key + "-why" : null, "adm-ba-revoke-note"].filter(Boolean).join(" "),
+          class: "adm-button adm-button--danger adm-ba-revoke" });
+        return el("tr", { class: "adm-ba-arow" + (own ? " is-me" : "") },
+          cell(el("strong", { class: "adm-ba-name" }, m.name || "이름 없음"), own ? el("span", { class: "adm-ba-me" }, "내 계정") : null, el("span", { class: "adm-ba-sub" }, m.email || "이메일 없음")),
+          cell(el("span", { class: "adm-ba-k", "aria-hidden": "true" }, "본부 · 등급"), el("span", { class: "adm-ba-main" }, branchOf(m)), el("span", { class: "adm-ba-sub" }, gname(m.grade_id))),
+          cell(el("span", { class: "adm-ba-state adm-ba-state--" + stateKind }, baDot(stateKind), stateText),
+            m.status === "active" ? null : el("span", { class: "adm-ba-sub" }, "관리자 화면에 들어올 수 없음")),
+          cell(off, why ? el("p", { class: "adm-ba-why", id: key + "-why" }, why) : null));
+      });
+      // 관리자 지정: 회원을 고르면 무엇을 할 수 있게 되는지 바로 보여 주고, [관리자 추가]만 녹색으로
+      const sorted = candidates.slice().sort((a, b) => who(a).localeCompare(who(b), "ko-KR"));
+      const pick = select("관리자로 지정할 회원", [["", candidates.length ? `회원 고르기 (사용 중 ${baCount(candidates.length)}명, 이름순)` : "고를 수 있는 회원 없음"],
+        ...sorted.map((m) => [m.id, `${m.name || "이름 없음"} · ${branchOf(m)} · ${m.email || "이메일 없음"}`])], "");
+      const problem = el("p", { class: "adm-ba-error", id: "adm-ba-pick-error", hidden: "" });
+      const preview = el("div", { class: "adm-ba-preview", role: "status", hidden: "" });
       const add = button("관리자 추가", async () => {
         const member = candidates.find((m) => sameId(m.id, pick.value));
-        if (!member) return report("추가할 회원을 선택해 주세요.", pick);
-        if (!confirmAction(`${member.name || member.email} 회원에게 관리자 권한을 부여할까요? 회원·등급·메뉴 설정을 관리할 수 있습니다.`)) return;
-        await mutate(() => sb.from("members").update({ is_admin: true }).eq("id", member.id), "관리자로 지정했습니다.");
-      }, "primary", { disabled: !candidates.length });
+        if (!member) return baFail(problem, pick, "추가할 회원을 선택해 주세요.");
+        if (!confirmAction(grantText(member))) return;
+        add.textContent = "추가하는 중…";
+        await mutate(() => sb.from("members").update({ is_admin: true }).eq("id", member.id), `${who(member)} 님을 관리자로 지정했습니다. 이제 관리자 화면의 모든 일을 할 수 있습니다.`,
+          { errorText: baError(`${who(member)} 님을 관리자로 지정하지`, "회원 상태가 바뀌었을 수 있습니다.", false) });
+        if (add.isConnected) add.textContent = "관리자 추가";
+      }, "secondary", { disabled: !candidates.length, class: "adm-button adm-button--secondary adm-ba-grant" });
       pick.disabled = !candidates.length;
-      return el("div", { class: "adm-stack" },
-        note(`관리자 ${list.length}명`),
-        note("관리자 권한은 등급과 별개입니다. 등급을 바꿔도 유지되며, 마지막 관리자 1명은 해제할 수 없습니다."),
-        list.length ? table(["이름", "이메일", "등급", "관리"], list.map((m) => el("tr", {},
-          cell(m.name || "이름 없음", m.email && m.email === S.profile.email ? el("span", { class: "adm-badge" }, "내 계정") : null), cell(m.email || "—"), cell(gname(m.grade_id)),
-          cell(button("관리자 해제", async () => {
-            const own = m.email && m.email === S.profile.email;
-            if (!confirmAction(`${m.name || m.email} 회원의 관리자 권한을 해제할까요?${own ? " 내 계정의 관리자 화면 접근도 종료됩니다." : ""}`)) return;
-            await mutate(() => sb.from("members").update({ is_admin: false }).eq("id", m.id), "관리자 권한을 해제했습니다.");
-          }, "danger", { disabled: list.length <= 1, "aria-label": `${m.name || m.email} 관리자 권한 해제` }))
-        )), "관리자 목록") : empty("등록된 관리자가 없습니다", "새로고침해 현재 상태를 확인해 주세요."),
-        panel(el("h3", {}, "관리자 추가"), field("사용 중인 회원", pick), actions(add),
-          candidates.length ? null : note("관리자로 추가할 사용 중인 회원이 없습니다.")));
+      pick.addEventListener("change", () => {
+        const chosen = candidates.find((m) => sameId(m.id, pick.value)); // 미리 보기만(저장은 위 [관리자 추가]의 같은 찾기 그대로)
+        add.className = "adm-button adm-button--" + (chosen ? "primary" : "secondary") + " adm-ba-grant";
+        baClear(problem, pick);
+        preview.hidden = !chosen;
+        preview.replaceChildren(...(chosen ? [el("p", { class: "adm-ba-preview-state" }, baDot("wait"), "아직 지정 전 — [관리자 추가]를 눌러야 적용됩니다."),
+          el("p", {}, el("strong", {}, who(chosen)), ` · ${line(chosen)}`),
+          el("p", {}, `지정하면 할 수 있는 일: ${BA_POWERS}. 회원 등급(${gname(chosen.grade_id)})은 그대로입니다.`)] : []));
+      });
+      const stopped = list.filter((m) => m.status === "suspended").length, others = list.length - working.length - stopped;
+      const split = (kind, text) => el("span", { class: "adm-ba-split" }, baDot(kind), text);
+      const total = el("p", { class: "adm-ba-total" }, el("span", {}, "관리자 ", el("strong", {}, baCount(list.length)), "명"),
+        working.length ? split("success", `사용 중 ${baCount(working.length)}명`) : null,
+        stopped ? split("danger", `정지 ${baCount(stopped)}명`) : null,
+        others ? split("wait", `승인 대기 등 ${baCount(others)}명`) : null);
+      const listBox = list.length ? el("div", { class: "adm-ba-wrap" }, el("table", { class: "adm-ba-table adm-ba-atable" }, el("caption", { class: "sr" }, `관리자 ${baCount(list.length)}명`),
+        el("thead", {}, el("tr", {}, ...["관리자", "본부 · 등급", "상태", "관리"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)))
+        : el("div", { class: "adm-empty adm-ba-empty" }, el("h3", {}, "등록된 관리자가 없습니다"), el("p", {}, "위 [새로고침]을 눌러 현재 상태를 확인해 주세요."));
+      return el("div", { class: "adm-stack adm-ba adm-ba-admins" },
+        el("p", { class: "adm-ba-lead" }, "관리자는 이 관리자 화면의 모든 일(가입 승인, 회원 등급·정지, 메뉴·등급·본부 설정, 회원 CSV 내려받기 등)을 할 수 있습니다. 관리자 권한은 회원 등급과 따로라 등급을 바꿔도 유지됩니다. 마지막 남은 관리자는 해제할 수 없고, [관리자 해제]는 실수를 막으려고 0.6초 길게 눌러야 실행됩니다."),
+        el("div", { class: "adm-ba-summary" }, total, list.length > working.length ? el("p", { class: "adm-ba-order" }, "정지·승인 대기 상태인 관리자는 관리자 권한이 있어도 관리자 화면에 들어올 수 없습니다.") : null),
+        listBox, baHold("adm-ba-revoke-note", "[관리자 해제]"),
+        panel(el("h3", {}, "관리자 추가"),
+          field("관리자로 지정할 회원", pick, candidates.length ? "가입 승인을 마친 '사용 중' 회원만 고를 수 있습니다. 이름 · 본부 · 이메일로 확인하세요." : null),
+          problem, preview, actions(add),
+          candidates.length ? null : el("div", { class: "adm-ba-none" }, el("p", {}, "지금 관리자로 지정할 수 있는 '사용 중' 회원이 없습니다. 가입 승인을 마친 회원만 관리자로 지정할 수 있습니다."),
+            button("가입 승인 화면으로", () => go("pending"), "secondary", { class: "adm-button adm-button--secondary adm-ba-textbtn" }))));
     }
 
     // 2026-12-10 '등급 관리' 화면 개선(이사님 승인 '추천대로 ㄱ'): 등급마다 볼 수 있는 메뉴·AI 질문을 이미 받아 온 권한표로 함께 보여 주고,
@@ -307,40 +396,188 @@
           actions(addBtn, button("메뉴 권한 화면으로", () => go("matrix"), "secondary", { class: "adm-button adm-button--secondary adm-gm-textbtn" }))));
     }
 
+    // 2026-12-10 '본부 관리' 화면 개선(이사님 승인 '11-5,11-6 ㄱ'): 본부마다 보임·숨김을 모양(체크)과 글자로, 소속 회원 수·자리(N번째)를 함께 보여 주고,
+    //   고친 줄만 '저장 전'으로 표시(그 줄의 [저장]만 녹색으로 채움), 숨김·삭제 전에 이미 받아 온 회원·본부 자료로 영향(몇 명 · 어느 목록에서 빠지는지)을 쉬운 말로 보여 준다.
+    //   저장 요청(branches update·delete·upsert)·저장 값·검사 조건·순서·문구·확인 창(변경 확인 창 · window.confirm)은 그대로이고 글자·배치만 바꿨다.
     function branches() {
       const no = input("추가할 본부 번호", "", { inputmode: "numeric", maxlength: "20", placeholder: "예: 227" });
       const url = input("추가할 본부 주소", "", { placeholder: "https://…", inputmode: "url" });
       const list = S.branches || [];
-      return el("div", { class: "adm-stack" },
-        note("메인 '함께하는 본부'에는 번호만 표시됩니다. 주소를 비우면 '연결 준비 중'으로 보입니다. 이름·전화번호는 입력하지 않습니다."),
-        list.length ? table(["본부", "연결 주소", "표시 순서", "메인 표시", "관리"], list.map((branch) => {
-          const link = input(`${branch.no}본부 연결 주소`, branch.url || "", { placeholder: "연결 준비 중", inputmode: "url" });
-          const sort = input(`${branch.no}본부 표시 순서`, String(branch.sort ?? 0), { type: "number", step: "1" });
-          const visible = check(`${branch.no}본부 메인 표시`, branch.visible);
-          const original = { url: (branch.url || "").trim() || null, sort: Number(branch.sort ?? 0), visible: !!branch.visible };
-          return el("tr", {}, cell(`${branch.no}본부`), cell(link), cell(sort), cell(field("표시", visible)),
-            cell(actions(button("저장", async () => {
-              const address = link.value.trim(), order = numberValue(sort);
-              const patch = changedFields(original, { url: address || null, sort: order, visible: visible.checked });
-              if (!Object.keys(patch).length) return unchanged();
-              if ("url" in patch && !validUrl(address)) return report("주소는 https:// 또는 http://로 시작하거나 /로 시작하는 사이트 경로를 입력해 주세요.", link);
-              if ("sort" in patch && order === null) return report("표시 순서는 정수로 입력해 주세요.", sort);
-              const labels = { url: "연결 주소", sort: "표시 순서", visible: "메인 표시" };
-              if (!await reviewChanges(`${branch.no}본부 설정 변경`, Object.entries(patch).map(([key, next]) => [labels[key], original[key], next]), "저장하면 '함께하는 본부' 화면에 바로 적용됩니다.")) return;
-              await mutate(() => sb.from("branches").update({ ...patch, updated_at: new Date().toISOString() }).eq("no", branch.no), "본부 설정을 저장했습니다.");
-            }, "primary", { "aria-label": `${branch.no}본부 설정 저장` }), button("삭제", async () => {
-              if (!confirmAction(`${branch.no}본부를 목록에서 삭제할까요?`)) return;
-              await mutate(() => sb.from("branches").delete().eq("no", branch.no), "본부를 삭제했습니다.");
-            }, "danger", { "aria-label": `${branch.no}본부 삭제` }))));
-        }), "본부 표시 설정") : empty("등록된 본부가 없습니다", "아래에서 본부 번호와 연결 주소를 추가해 주세요."),
-        panel(el("h3", {}, "본부 추가"), el("div", { class: "adm-form-grid" }, field("본부 번호", no), field("연결 주소", url, "비워 두면 연결 준비 중으로 표시됩니다.")),
-          actions(button("본부 추가", async () => {
-            const number = no.value.trim(), address = url.value.trim();
-            if (!/^\d+$/.test(number)) return report("본부 번호는 숫자로 입력해 주세요.", no);
-            if (list.some((branch) => String(branch.no) === number)) return report("이미 있는 본부입니다. 위 목록에서 수정해 주세요.", no);
-            if (!validUrl(address)) return report("올바른 본부 페이지 주소를 입력해 주세요.", url);
-            await mutate(() => sb.from("branches").upsert({ no: number, url: address || null, sort: nextSort(list) }), "본부를 추가했습니다.");
-          }, "primary"))));
+      const nameOf = (value) => `${value}본부`;
+      const people = new Map();
+      S.members.forEach((m) => { const key = String(m.branch || "").trim(); if (key) people.set(key, (people.get(key) || []).concat(m)); });
+      const membersOf = (b) => people.get(nameOf(b.no)) || [];
+      const waitingOf = (b) => membersOf(b).filter((m) => m.status === "pending");
+      const breakdown = (rows) => Object.entries(BA_STATES).map(([k, [t]]) => [t, rows.filter((m) => m.status === k).length]).filter(([, n]) => n).map(([t, n]) => `${t} ${baCount(n)}`).join(" · ");
+      const shownNow = list.filter((b) => b.visible);
+      // 저장하면 몇 번째 자리가 되는지(서버 정렬과 같은 순서: 표시 순서 → 번호)
+      const place = (b, sort) => list.map((x) => x === b ? { ...x, sort } : x)
+        .sort((x, y) => (Number(x.sort) || 0) - (Number(y.sort) || 0) || (String(x.no) < String(y.no) ? -1 : String(x.no) > String(y.no) ? 1 : 0)).findIndex((x) => x.no === b.no) + 1;
+      // 숨기면 무엇이 바뀌는지(이미 받아 온 회원·본부 자료로만 계산). down = 줄어드는 영향(적색) · brief = 줄 안에 짧게(확인 창에는 자세히)
+      const hideImpact = (b, brief) => {
+        const rows = membersOf(b), waiting = waitingOf(b).length, active = rows.filter((m) => m.status === "active").length;
+        return [{ down: true, text: brief ? "숨기면 메인과 가입 신청서 목록에서 빠집니다." : `숨기면 메인 '함께하는 본부'와 가입 신청서 '소속 본부' 목록에서 ${nameOf(b.no)}가 빠집니다.` },
+          waiting ? { down: true, text: brief ? `승인 대기 ${baCount(waiting)}명은 본부를 다시 고르기 전에는 승인할 수 없게 됩니다. 먼저 가입 승인에서 처리해 주세요.`
+            : `이 본부로 신청해 승인을 기다리는 ${baCount(waiting)}명은 소속 본부가 목록에 없어 '정보 미입력'으로 옮겨지고, 본부를 다시 고르기 전에는 승인할 수 없습니다. 먼저 가입 승인에서 처리해 주세요.` } : null,
+          active ? { text: brief ? `사용 중 ${baCount(active)}명은 그대로 이용합니다.` : `사용 중인 회원 ${baCount(active)}명은 소속이 그대로이고 계속 이용합니다.` } : rows.length ? null : { text: "이 본부에 소속된 회원은 없습니다." },
+          shownNow.some((x) => x !== b) ? null : { down: true, text: brief ? "보이는 본부가 하나도 남지 않습니다." : "보이는 본부가 하나도 남지 않습니다. 메인에는 '함께하는 0개 본부'로 나오고, 가입 신청서에는 예전 기본 본부 목록이 대신 나옵니다." }].filter(Boolean);
+      };
+      const showImpact = (b, brief) => [{ text: brief ? "보이게 하면 메인과 가입 신청서 목록에 다시 나옵니다." : `보이게 하면 메인 '함께하는 본부'와 가입 신청서 '소속 본부' 목록에 ${nameOf(b.no)}가 다시 나옵니다.` }];
+      const lines = (items) => items.map((x) => el("span", { class: "adm-ba-line" + (x.down ? " is-down" : "") }, x.text));
+      // 칸에 다 안 보이는 주소는 칸 아래에 글자로 모두 보여 준다(실제 너비로 판단 · 입력할 때와 화면 폭이 바뀔 때 다시 잼)
+      const fulls = [];
+      const fitFull = (control, line) => { const v = control.value.trim(), over = !!v && control.isConnected && control.scrollWidth > control.clientWidth + 1; line.hidden = !over; line.textContent = over ? "전체 주소: " + v : ""; };
+      const fitAll = () => fulls.forEach(([control, line]) => fitFull(control, line));
+      const deleteText = (b, position) => {
+        const rows = membersOf(b), waiting = waitingOf(b).length, detail = breakdown(rows);
+        return [`${nameOf(b.no)}를 목록에서 삭제할까요?`, "",
+          `지금: ${b.visible ? "보임" : "숨김"} · ${position}번째 · 주소 ${b.url || "없음(연결 준비 중)"}`,
+          `이 본부 회원: ${baCount(rows.length)}명${detail ? ` (${detail})` : ""}`, "",
+          b.visible ? "삭제하면 메인 '함께하는 본부'와 가입 신청서 '소속 본부' 목록에서 빠집니다." : "지금도 숨김이라 메인과 가입 신청서에는 보이지 않습니다.",
+          waiting && b.visible ? `이 본부로 신청해 승인을 기다리는 ${baCount(waiting)}명은 소속 본부가 목록에 없어 '정보 미입력'으로 옮겨지고, 본부를 다시 고르기 전에는 승인할 수 없습니다. 먼저 가입 승인에서 처리해 주세요.` : null,
+          rows.length ? `회원 ${baCount(rows.length)}명의 소속(${nameOf(b.no)}) 글자는 회원 정보에 그대로 남습니다.` : null,
+          "삭제하면 주소·순서 기록이 지워집니다. 같은 번호로 다시 추가할 수는 있지만 주소와 순서를 새로 넣어야 합니다.",
+          b.visible ? "잠시 빼 두려면 삭제 대신 '보이기'를 끄고 저장해 숨겨 주세요." : null].filter((x) => x !== null).join("\n");
+      };
+      // 여러 줄을 고쳤을 때: 줄마다 따로 저장되고, 한 줄을 저장하면 다른 줄의 고친 내용은 저장되지 않는다(공용 저장 규칙 그대로 — 그 전에 확인 창이 뜸)
+      const edited = new Set();
+      const multi = el("p", { class: "adm-ba-multi", role: "status", hidden: "" });
+      const syncMulti = () => {
+        const names = list.filter((b) => edited.has(b.no)).map((b) => nameOf(b.no));
+        multi.hidden = names.length < 2;
+        multi.textContent = names.length < 2 ? "" : `고친 줄 ${baCount(names.length)}개(${names.join(" · ")})는 줄마다 [저장]을 따로 눌러야 합니다. 한 줄을 저장하면 다른 줄의 고친 내용은 저장되지 않으니 한 줄씩 저장해 주세요.`;
+      };
+      const rows = list.map((branch, index) => {
+        const label = nameOf(branch.no), key = baKey("adm-ba-b", branch.no), position = index + 1;
+        const link = input(`${label} 연결 주소`, branch.url || "", { placeholder: "주소 없음 · 연결 준비 중", inputmode: "url" });
+        const sort = input(`${label} 표시 순서`, String(branch.sort ?? 0), { type: "number", step: "1", class: "adm-input adm-ba-sort" });
+        const visible = check(`${label} 보이기`, branch.visible);
+        const original = { url: (branch.url || "").trim() || null, sort: Number(branch.sort ?? 0), visible: !!branch.visible };
+        const all = membersOf(branch), waiting = waitingOf(branch).length;
+        const stateText = el("span", { class: "adm-ba-vis-text" });
+        const toggle = el("label", { class: "adm-ba-vis" }, visible, stateText);
+        const status = el("p", { class: "adm-ba-rowstatus", id: key + "-status", hidden: "" });
+        const impact = el("p", { class: "adm-ba-impact", hidden: "" });
+        const problem = el("p", { class: "adm-ba-error", id: key + "-error", hidden: "" });
+        const full = el("p", { class: "adm-ba-full", hidden: "" });
+        const pos = el("span", { class: "adm-ba-pos" }, `${position}번째`);
+        const row = el("tr", { class: "adm-ba-brow", "data-branch": String(branch.no) });
+        const saveBtn = button("저장", async () => {
+          const address = link.value.trim(), order = numberValue(sort);
+          const patch = changedFields(original, { url: address || null, sort: order, visible: visible.checked });
+          if (!Object.keys(patch).length) return unchanged();
+          if ("url" in patch && !validUrl(address)) return baFail(problem, link, "주소는 https:// 또는 http://로 시작하거나 /로 시작하는 사이트 경로를 입력해 주세요.");
+          if ("sort" in patch && order === null) return baFail(problem, sort, "표시 순서는 정수로 입력해 주세요.");
+          const labels = { url: "연결 주소", sort: "표시 순서", visible: "보이기" };
+          const to = "sort" in patch ? place(branch, order) : position;
+          const shownAs = (k, v, at) => k === "visible" ? (v ? "보임" : "숨김") : k === "sort" ? `${v} (${at}번째)` : v || "없음(연결 준비 중)";
+          const willShow = "visible" in patch ? patch.visible : original.visible;
+          const help = ["visible" in patch ? (patch.visible ? showImpact(branch) : hideImpact(branch)) : [],
+            "sort" in patch ? [{ text: to === position ? `표시 순서 숫자만 바뀌고 목록의 자리(${position}번째)는 그대로입니다.` : `목록에서 ${position}번째 → ${to}번째로 옮겨집니다.${willShow ? " 가입 신청서 목록에서도 이 순서로 보입니다." : ""}` }] : [],
+            "url" in patch ? [{ text: address ? `메인 '함께하는 본부'의 ${label} 연결 주소가 바뀝니다.${willShow ? "" : " (숨김인 동안은 보이지 않습니다.)"}` : `주소를 비우면 메인에서 ${label}가 '연결 준비 중'으로 보입니다.` }] : [],
+            [{ text: "저장하면 바로 적용됩니다." }]].flat();
+          if (!await reviewChanges(`${label}를 이렇게 바꿉니다`, Object.entries(patch).map(([k, next]) => [labels[k], shownAs(k, original[k], position), shownAs(k, next, to)]), lines(help))) return;
+          const parts = ["visible" in patch ? (patch.visible ? "보임" : "숨김") : null, "sort" in patch ? `${to}번째` : null, "url" in patch ? (address ? "주소 바꿈" : "주소 비움") : null].filter(Boolean);
+          const done = parts.length > 1 ? `${label} 설정을 저장했습니다(${parts.join(" · ")}).`
+            : "visible" in patch ? (patch.visible ? `${label}를 다시 보이게 했습니다. 메인과 가입 신청서 목록에 나옵니다.` : `${label}를 숨겼습니다. 메인과 가입 신청서 목록에서 빠졌습니다.`)
+            : "sort" in patch ? `${label}를 ${to}번째로 옮겼습니다.` : address ? `${label} 연결 주소를 저장했습니다.` : `${label} 연결 주소를 비웠습니다. 메인에서 '연결 준비 중'으로 보입니다.`;
+          saveBtn.textContent = "저장하는 중…"; // 처리 중엔 실제 동작을 글자로(잠금은 공용 그대로)
+          await mutate(() => sb.from("branches").update({ ...patch, updated_at: new Date().toISOString() }).eq("no", branch.no), done,
+            { errorText: baError(`${label} 설정을 저장하지`, "다른 창에서 먼저 바뀌었을 수 있습니다.", true) });
+          if (saveBtn.isConnected) saveBtn.textContent = "저장";
+        }, "secondary", { "aria-label": `${label} 설정 저장`, class: "adm-button adm-button--secondary adm-ba-save" });
+        const undoBtn = button("되돌리기", () => {
+          link.value = branch.url || ""; sort.value = String(branch.sort ?? 0); visible.checked = !!branch.visible;
+          [link, sort, visible].forEach((c) => { c.dispatchEvent(new Event("input", { bubbles: true })); c.dispatchEvent(new Event("change", { bubbles: true })); });
+          link.focus();
+        }, "secondary", { hidden: "", "aria-label": `${label} 고친 내용 되돌리기`, class: "adm-button adm-button--secondary adm-ba-textbtn" });
+        const delBtn = button("삭제", async () => {
+          if (!confirmAction(deleteText(branch, position))) return;
+          delBtn.textContent = "삭제하는 중…";
+          await mutate(() => sb.from("branches").delete().eq("no", branch.no), `${label}를 삭제했습니다.${branch.visible ? " 메인과 가입 신청서 목록에서 빠졌습니다." : ""}`,
+            { errorText: baError(`${label}를 삭제하지`, "다른 창에서 먼저 바뀌었을 수 있습니다.", false) });
+          if (delBtn.isConnected) delBtn.textContent = "삭제";
+        }, "danger", { "aria-label": `${label} 삭제`, "aria-describedby": "adm-ba-delete-note", class: "adm-button adm-button--danger adm-ba-delete" });
+        // 고친 줄: '저장 전 · 무엇이 어떻게' + 숨기려는 줄은 영향 + 그 줄의 [저장]만 채운 녹색 + [되돌리기]
+        const refresh = () => {
+          const address = link.value.trim(), order = numberValue(sort), on = visible.checked;
+          const urlChanged = (address || null) !== original.url, sortChanged = order !== original.sort, visChanged = on !== original.visible;
+          const changed = urlChanged || sortChanged || visChanged;
+          row.classList.toggle("is-dirty", changed); row.classList.toggle("is-hidden", !on); toggle.classList.toggle("is-on", on);
+          if (changed) edited.add(branch.no); else edited.delete(branch.no);
+          syncMulti();
+          stateText.textContent = on ? "보임" : "숨김";
+          saveBtn.className = "adm-button adm-button--" + (changed ? "primary" : "secondary") + " adm-ba-save";
+          if (changed) saveBtn.setAttribute("aria-describedby", status.id); else saveBtn.removeAttribute("aria-describedby");
+          status.hidden = !changed; undoBtn.hidden = !changed;
+          status.textContent = changed ? ["저장 전", visChanged ? (on ? "숨김 → 보임" : "보임 → 숨김") : "",
+            sortChanged ? (order === null ? "표시 순서 숫자를 확인해 주세요" : `자리 ${position}번째 → ${place(branch, order)}번째`) : "", urlChanged ? (address ? "주소 바꿈" : "주소 비움") : ""].filter(Boolean).join(" · ") : "";
+          const effect = visChanged ? (on ? showImpact(branch, true) : hideImpact(branch, true)) : [];
+          impact.replaceChildren(...lines(effect)); impact.hidden = !effect.length;
+          fitFull(link, full);
+          baClear(problem, link, sort);
+        };
+        [link, sort, visible].forEach((c) => { c.addEventListener("input", refresh); c.addEventListener("change", refresh); });
+        fulls.push([link, full]);
+        const k = (text) => el("span", { class: "adm-ba-k", "aria-hidden": "true" }, text);
+        row.append(
+          cell(el("strong", { class: "adm-ba-no" }, label)),
+          cell(toggle),
+          cell(k("연결 주소"), link, full, status, impact, problem),
+          cell(k("순서"), el("div", { class: "adm-ba-sortline" }, sort, pos)),
+          cell(k("소속 회원"), all.length ? button(`회원 ${baCount(all.length)}명`, () => go("members", { q: label }), "secondary", { "aria-label": `${label} 회원 ${baCount(all.length)}명 보기(회원 관리)`, class: "adm-button adm-button--secondary adm-ba-textbtn adm-ba-members" })
+            : el("span", { class: "adm-ba-members" }, "회원 0명"), waiting ? el("span", { class: "adm-ba-sub is-wait" }, `승인 대기 ${baCount(waiting)}명`) : null),
+          cell(actions(undoBtn, saveBtn, delBtn)));
+        refresh();
+        return row;
+      });
+      const addProblem = el("p", { class: "adm-ba-error", id: "adm-ba-add-error", hidden: "" });
+      const addBtn = button("본부 추가", async () => {
+        const number = no.value.trim(), address = url.value.trim();
+        if (!/^\d+$/.test(number)) return baFail(addProblem, no, "본부 번호는 숫자로 입력해 주세요.");
+        if (list.some((branch) => String(branch.no) === number)) return baFail(addProblem, no, "이미 있는 본부입니다. 위 목록에서 수정해 주세요.");
+        if (!validUrl(address)) return baFail(addProblem, url, "올바른 본부 페이지 주소를 입력해 주세요.");
+        addBtn.textContent = "추가하는 중…";
+        await mutate(() => sb.from("branches").upsert({ no: number, url: address || null, sort: nextSort(list) }), `${nameOf(number)}를 추가했습니다. 목록 맨 아래에서 보임·숨김과 순서를 확인해 주세요.`,
+          { errorText: baError(`${nameOf(number)}를 추가하지`, "같은 번호가 이미 있을 수 있습니다.", true) });
+        if (addBtn.isConnected) addBtn.textContent = "본부 추가";
+      }, "secondary", { class: "adm-button adm-button--secondary adm-ba-add" });
+      const addFull = el("p", { class: "adm-ba-full", hidden: "" });
+      no.addEventListener("input", () => { addBtn.className = "adm-button adm-button--" + (no.value.trim() ? "primary" : "secondary") + " adm-ba-add"; baClear(addProblem, no, url); });
+      url.addEventListener("input", () => { fitFull(url, addFull); baClear(addProblem, no, url); });
+      fulls.push([url, addFull]);
+      const hidden = list.length - shownNow.length;
+      const summary = list.length ? el("div", { class: "adm-ba-summary" },
+        el("p", { class: "adm-ba-total" }, el("span", {}, "본부 ", el("strong", {}, baCount(list.length)), "개"),
+          el("span", { class: "adm-ba-split" }, baDot("on"), `보임 ${baCount(shownNow.length)}개`), el("span", { class: "adm-ba-split" }, baDot("off"), `숨김 ${baCount(hidden)}개`),
+          // 목록이 길어도 한 번에 추가 칸으로(아래 '본부 추가'의 번호 칸으로 초점만 옮김)
+          button("새 본부 추가", () => { no.scrollIntoView({ block: "center" }); no.focus({ preventScroll: true }); }, "secondary", { class: "adm-button adm-button--secondary adm-ba-textbtn adm-ba-jump" })),
+        el("p", { class: "adm-ba-order" }, shownNow.length ? `가입 신청서 '소속 본부' 목록(이 순서): ${shownNow.map((b) => nameOf(b.no)).join(" · ")}`
+          : "지금 보이는 본부가 없습니다. 메인에는 '함께하는 0개 본부'로 나오고, 가입 신청서에는 예전 기본 본부 목록이 대신 나옵니다.")) : null;
+      const listBox = rows.length ? el("div", { class: "adm-ba-wrap" }, el("table", { class: "adm-ba-table adm-ba-btable" }, el("caption", { class: "sr" }, `본부 ${baCount(rows.length)}개 · 보임 ${baCount(shownNow.length)}개 · 숨김 ${baCount(hidden)}개`),
+        el("thead", {}, el("tr", {}, ...["본부", "보이기", "연결 주소", "순서", "소속 회원", "관리"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)))
+        : el("div", { class: "adm-empty adm-ba-empty" }, el("h3", {}, "아직 본부가 없습니다"),
+          el("p", {}, "아래 '본부 추가'에 본부 번호를 넣어 첫 본부를 만들어 주세요. 보이는 본부가 하나도 없으면 가입 신청서에는 예전 기본 본부 목록이 대신 나오고, 메인에는 '함께하는 0개 본부'로 보입니다."));
+      const view = el("div", { class: "adm-stack adm-ba adm-ba-branches" },
+        el("p", { class: "adm-ba-lead" }, "'보임'인 본부만 메인 '함께하는 본부'와 가입 신청서의 '소속 본부' 목록에 나옵니다. 고친 줄은 '저장 전'으로 표시되고 그 줄의 [저장]을 눌러야 적용됩니다. 번호와 주소만 공개되며(이름·전화번호는 넣지 않음), [삭제]는 실수를 막으려고 0.6초 길게 눌러야 실행됩니다."),
+        summary, multi, listBox, baHold("adm-ba-delete-note", "[삭제]"),
+        panel(el("h3", {}, "본부 추가"),
+          el("div", { class: "adm-ba-addgrid" }, field("본부 번호", no, "숫자만 넣어 주세요."), el("div", { class: "adm-ba-addurl" }, field("연결 주소 (선택)", url, "https://로 시작하는 본부 홈페이지 주소. 비워 두면 메인에서 '연결 준비 중'으로 보입니다."), addFull)),
+          addProblem,
+          actions(addBtn),
+          note(list.length ? `새 본부는 목록 맨 아래(${baCount(list.length + 1)}번째)에 붙습니다. 추가한 뒤 목록에서 보임·숨김을 확인해 주세요.` : "추가한 뒤 목록에서 보임·숨김을 확인해 주세요.")));
+      // 화면에 붙은 뒤 한 번 재고, 목록 칸 너비가 바뀌면 다시 잰다(다른 탭으로 가면 멈춤)
+      requestAnimationFrame(fitAll);
+      if (typeof ResizeObserver === "function") {
+        let width = -1;
+        const watch = new ResizeObserver((entries) => {
+          if (!view.isConnected) { watch.disconnect(); return; }
+          const next = Math.round(entries[0].contentRect.width);
+          if (next !== width) { width = next; requestAnimationFrame(fitAll); } // 너비가 바뀔 때만(높이 변화로 다시 부르지 않음)
+        });
+        watch.observe(view);
+      }
+      return view;
     }
 
     // TASK-MENU(2026-11-09): 예전 '페이지·도구' 편집 목록은 새 '메뉴 관리'(admin-menus.js)로 바뀌었습니다.
