@@ -3,7 +3,9 @@
    2026-11-17 UX: 하루 3개씩 쌓이므로 — 보관한 글 찾기(6개부터), 10개씩 [더 보기], 빈 보관함 안내, 보관 취소 결과 표시.
    서버 함수·인자는 그대로이며 찾기·더 보기는 이미 받은 목록으로 화면에서만 처리한다.
    2026-11-27 이사님: 보관한 글이 늘어도 헷갈리지 않게 [올릴 글]·[올린 글] 두 칸. 글마다 [업로드 완료]·[완료 취소], 올린 주소는 적어도 되고 안 적어도 된다.
-   서버 art_my_uploads·art_set_uploaded(새 함수). 새 함수가 없으면(되돌린 경우) 예전처럼 한 줄 목록으로 보인다. */
+   서버 art_my_uploads·art_set_uploaded(새 함수). 새 함수가 없으면(되돌린 경우) 예전처럼 한 줄 목록으로 보인다.
+   2026-12-10 내 정보 화면 정리: 서버 호출·인자는 그대로. [올릴 글]·[올린 글]을 방향키로도 고르고, 칸 이름에 개수가 있으면
+   같은 개수 줄은 검색할 때만 보인다. 불러오기·오류 문구를 쉬운 말로, 업로드 완료 버튼의 ✓ 글자는 뺐다. */
 (function () {
   'use strict';
   const K = window.PA_ART_CORE, U = window.PA_ASK_ACCOUNT;
@@ -13,7 +15,7 @@
   const norm = s => String(s || '').toLocaleLowerCase('ko-KR').replace(/\s/g, '');
   function mount(ctx) {
     ctxRef = ctx;
-    const body = el('div', { class: 'art-locker-wrap' }, U.note('보관한 글을 불러오는 중…'));
+    const body = el('div', { class: 'art-locker-wrap' }, el('p', { class: 'ask-account-note me-loading' }, '보관한 글을 불러오고 있습니다…'));
     const node = U.card('내 보관함', body);
     node.id = 'art-locker';
     let flash = '';   // 보관 취소 뒤 한 번 보여 줄 결과
@@ -44,7 +46,7 @@
         // 찾기 · 더 보기
         let shownCount = PAGE, query = '';
         const hay = new Map(items.map(x => { const t = x.tags || {}; return [x.id, norm([x.title, t.insurance, t.format, K.channelOf(t), ...(K.hashtags(t) || [])].join(' '))]; }));
-        const ol = el('ol', { class: 'art-locker' });
+        const ol = el('ol', { class: 'art-locker', id: 'art-locker-list' });
         const count = el('p', { class: 'art-count', role: 'status', 'aria-live': 'polite' });
         const more = el('button', { type: 'button', class: 'g-btn g-btn--ghost art-more', hidden: true, onclick: () => { const from = shownCount; shownCount += PAGE; draw(from); } });
         const search = items.length >= SEARCH_FROM ? el('input', { type: 'search', class: 'ask-account-input art-locker-search', placeholder: '보관한 글 찾기 (제목·보험 종류)', 'aria-label': '보관한 글 찾기', enterkeyhint: 'search', autocomplete: 'off' }) : null;
@@ -52,8 +54,15 @@
         const nodes = new Map();   // 글마다 한 번만 만든다(받아 둔 본문·복사 결과 표시가 검색 중에도 남게). 올림 표시가 바뀌면 그 글만 다시 만든다
         const nodeOf = x => nodes.get(x.id) || (nodes.set(x.id, item(x, canMark ? moved : null)), nodes.get(x.id));
         const inTab = x => !canMark || (tab === 'done') === up.has(x.id);
-        const tabBtn = (id, label) => el('button', { type: 'button', role: 'tab', class: 'art-locker-tab', 'data-tab': id, onclick: () => { tab = id; shownCount = PAGE; draw(0); } }, label);
-        const tabs = canMark ? el('div', { class: 'art-locker-tabs', role: 'tablist', 'aria-label': '보관한 글 나눠 보기' }, tabBtn('todo', '올릴 글'), tabBtn('done', '올린 글')) : null;
+        const tabBtn = (id, label) => el('button', { type: 'button', role: 'tab', class: 'art-locker-tab', id: 'art-locker-tab-' + id, 'data-tab': id, 'aria-controls': 'art-locker-list', onclick: () => { tab = id; shownCount = PAGE; draw(0); } }, label);
+        const tabs = canMark ? el('div', { class: 'art-locker-tabs', role: 'tablist', 'aria-label': '보관한 글 나눠 보기', onkeydown: ev => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(ev.key)) return;
+          const list = [...tabs.children], i = list.indexOf(document.activeElement);
+          if (i < 0) return;
+          ev.preventDefault();
+          const next = list[ev.key === 'Home' ? 0 : ev.key === 'End' ? list.length - 1 : (i + (ev.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+          next.focus(); next.click();
+        } }, tabBtn('todo', '올릴 글'), tabBtn('done', '올린 글')) : null;
         function moved(x, msg) {   // 업로드 완료·완료 취소 뒤: 그 글을 다시 만들고 지금 칸을 다시 그린다
           nodes.delete(x.id); flashLine.textContent = msg; flashLine.hidden = false; draw(0);
         }
@@ -65,12 +74,12 @@
             const nDone = items.filter(x => up.has(x.id)).length;
             for (const b of tabs.children) {
               const on = b.dataset.tab === tab, n = b.dataset.tab === 'done' ? nDone : items.length - nDone;
-              b.setAttribute('aria-selected', String(on)); b.classList.toggle('is-on', on);
+              b.setAttribute('aria-selected', String(on)); b.classList.toggle('is-on', on); b.tabIndex = on ? 0 : -1;
               b.replaceChildren(b.dataset.tab === 'done' ? '올린 글 ' : '올릴 글 ', el('b', {}, String(n)));
             }
           }
           const label = !canMark ? '보관한 글' : tab === 'done' ? '올린 글' : '올릴 글';
-          count.textContent = terms.length ? `${label} 중 ${found.length}개 찾음` : `${label} ${found.length}개`;
+          count.textContent = terms.length ? `${label} 중 ${found.length}개 찾음` : tabs ? '' : `${label} ${found.length}개`;
           const page = found.slice(from, shownCount).map(nodeOf);
           if (!found.length) ol.replaceChildren(el('li', { class: 'art-locker-none' }, terms.length ? '찾는 글이 없습니다. 검색어를 바꿔 보세요.'
             : tab === 'done' ? '아직 올린 글이 없습니다. 블로그에 올린 뒤 [올릴 글] 칸에서 [업로드 완료]를 눌러 주세요.' : '보관한 글을 모두 올렸습니다.'));
@@ -90,7 +99,8 @@
       } catch (e) {
         if (e && e.code === 'stale_session') return;
         console.debug('[art locker]', e);
-        body.replaceChildren(U.note('보관한 글을 불러오지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.'), U.button('다시 불러오기', load));
+        body.replaceChildren(el('div', { class: 'me-state', 'data-kind': 'error' }, el('p', { class: 'me-state-title' }, '보관한 글을 불러오지 못했습니다'),
+          U.note('인터넷 연결을 확인한 뒤 [다시 불러오기]를 눌러 주세요.'), el('div', { class: 'ask-account-actions' }, U.button('다시 불러오기', load))));
       }
     }
     function item(x, moved) {
@@ -139,7 +149,7 @@
           upRef.set(x.id, { article_id: x.id, uploaded_at: row.uploaded_at, upload_url: row.upload_url });
           moved(x, `「${x.title}」 글을 [올린 글] 칸으로 옮겼습니다. 올린 주소는 [올린 글] 칸에서 적을 수 있습니다(선택).`);
         } catch (e) { if (e && e.code === 'stale_session') return; console.debug('[art upload]', e); say('표시하지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; }
-      } }, '✓ 업로드 완료');
+      } }, '업로드 완료');
     }
     const input = el('input', { type: 'url', class: 'ask-account-input art-upload-url', placeholder: '올린 글 주소 (선택)', 'aria-label': '올린 글 주소 (선택)', value: u.upload_url || '', autocomplete: 'off', inputmode: 'url', maxlength: '500' });
     const save = el('button', { type: 'button', class: 'g-btn g-btn--ghost art-act art-upload-save', onclick: async ev => {
