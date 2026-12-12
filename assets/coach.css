@@ -4,7 +4,6 @@
 .coach-eyebrow{margin:0 0 8px;color:var(--gold);font-size:var(--fs-cap)}
 .coach-eyebrow a{color:inherit}
 .coach-hero h1{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em}
-.coach-lead{margin:12px 0 0;color:var(--text-2)}
 .coach-gate p{margin:0;color:var(--text-2)}
 .coach-gate a,.coach-legacy a{color:var(--gold-hi)}
 .coach-legacy{font-size:var(--fs-cap);margin:24px 0}
@@ -14,7 +13,6 @@
 .coach-status-row{display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--text-2)}
 #coach-status{color:var(--gold)}
 #coach-status.is-ready{color:var(--success)}
-.coach-app .credit{padding:8px 16px;font-size:14px;color:var(--text-3)}
 .coach-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 16px 16px;border-bottom:1px solid var(--line)}
 .g-coach button,.g-coach input,.g-coach textarea,.g-coach select{font-family:inherit}
 .coach-app button,.g-coach .overlay button{cursor:pointer;font-size:14px;line-height:1.4}
@@ -166,3 +164,13 @@
 .coach-eyebrow a{text-decoration:none}
 .coach-eyebrow a:hover{text-decoration:underline}
 #coach-status.is-ready{display:none}
+
+/* 2026-12-12 우선개선 2번(이사님 승인): 첫 안내 왼쪽 정렬 16px/24px, 첨부 아이콘 20px 단색 선, 전송 16px·600·48px,
+   결과가 없을 때 분석·코칭 칸의 빈 여백 16px. 이 화면 전용. */
+body.g-coach .coach-app #send{font-size:16px;font-weight:600;min-height:48px}
+.coach-app:has(#mCoach.act) .kchat > .sys:first-child{align-self:flex-start;text-align:left;font-size:16px;line-height:24px}
+@media(min-width:761px){.coach-app:has(#mCoach.act) .kchat > .sys:only-child{padding:4px}}
+.coach-app .iconbtn svg{display:block;margin:auto}
+.coach-app .cicon{flex:none;vertical-align:middle}
+.coach-app .rwrap:empty{padding-block:8px}
+@media(max-width:760px){.coach-app .hint-drag{display:none}}

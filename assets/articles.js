@@ -79,8 +79,8 @@
   const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 더 보관할 수 있어요 (하루 ${q.daily_limit}개)` : `오늘은 ${q.daily_limit}개를 모두 보관했어요. 자정이 지나면 다시 보관할 수 있어요.`;
   function quotaBar() {
     const q = S.quota;
+    // 2026-12-12 우선개선 4번: 같은 정보를 되풀이하던 장식 점 3개는 빼고 남은 횟수 문장만 둔다
     return el('div', { class: 'art-quota' + (q && q.remaining === 0 ? ' is-full' : ''), role: 'status' },
-      el('span', { class: 'art-quota-dots', 'aria-hidden': 'true' }, ...Array.from({ length: q ? q.daily_limit : 0 }, (_, i) => el('i', { class: i < q.used ? 'is-used' : '' }))),
       el('span', { class: 'art-quota-text' }, ...K.quotaLine(q)));
   }
 
@@ -88,7 +88,7 @@
   async function claim(item, after) {
     const q = S.quota, epoch = S.epoch;
     if (q && q.remaining <= 0) { toast(quotaText(q), true); return; }
-    if (!window.confirm(`이 글을 보관할까요?\n\n「${item.title}」\n\n보관하면 내 정보의 보관함으로 옮겨지고 다른 설계사 목록에서는 사라집니다.\n오늘 보관할 수 있는 수: ${q ? q.remaining : '?'}개 → ${q ? Math.max(0, q.remaining - 1) : '?'}개`)) return;
+    if (!window.confirm(`이 글을 보관할까요?\n\n「${item.title}」\n\n보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.\n오늘 보관할 수 있는 수: ${q ? q.remaining : '?'}개 → ${q ? Math.max(0, q.remaining - 1) : '?'}개`)) return;
     try {
       const r = await S.sb.rpc('art_claim', { p_id: item.id });
       if (epoch !== S.epoch) return;

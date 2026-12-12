@@ -98,3 +98,12 @@
   .ag,.ag::backdrop,.ag-meter i,.ag .ag-close,.ag .ag-nav button{transition:none}
 }
 @media print{.ag{display:none}}
+
+/* 2026-12-12 우선개선 4번(이사님 승인): 작성글 목록 상단 — 머리 영역 아래 24→12px, 보관 한도 행 48→32px(남은 횟수 16px/600),
+   '조건 지우기'가 없을 때 글 개수 행 44→28px, 심의 안내 16px/24px(글자 #923a35·바탕 #fcece9·왼쪽 선 3px는 그대로). 검색창 높이는 그대로.
+   이 화면에만 닿도록 body.art-page를 붙여 member-records.css·intranet-workspace.css 공통 규칙보다 앞세운다. 글 읽기 화면(art-reading)의 머리 여백은 그대로. */
+body.art-page:not(.art-reading) .art-hero{margin-bottom:12px}
+body.art-page .art-hero .geumso{font-size:16px;line-height:24px}
+body.art-page .art-find .art-quota{min-height:32px}
+body.art-page .art-find .art-quota-text{font-size:16px;line-height:24px;font-weight:600}
+body.art-page .art-listbar:has(.art-reset[hidden]){min-height:28px}

@@ -135,3 +135,9 @@
 .it-eyebrow,.it-eyebrow a{color:var(--text-2);letter-spacing:0}
 .it-status li:not(.is-warn):not(.is-bad){display:none}
 .it-status:not(:has(li.is-warn,li.is-bad)){display:none}
+
+/* 2026-12-12 우선개선 5번(이사님 승인): '전산 업무 질문' 한 줄이 입력칸 이름(20px/28px 유지).
+   입력칸 아래 안내는 16px/24px, 입력칸과의 간격 8px(입력칸을 block으로 두어 줄 상자 틈을 없앰, 최소 높이 160px는 그대로).
+   intranet-light.css 공통 규칙보다 앞서도록 이 화면 body 클래스(g-it)와 id로만 지정한다. */
+body.g-it #it-q{display:block;margin-bottom:0}
+body.g-it #it-q-limit{margin-top:8px;font-size:16px;line-height:24px}

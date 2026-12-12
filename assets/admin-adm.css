@@ -159,3 +159,8 @@
   .g-admin .adm-mm-bulk .adm-input{width:100%;grid-column:1/-1}
   .g-admin .adm-drawer{width:100vw;border-radius:0;border:0;padding:18px 16px 32px}
 }
+
+/* 2026-12-12 우선개선 1번(이사님 승인): 작성글모음 '지우기' 확인 창만 — 선택한 제목 전체를 16px/24px로(최대 높이 220px 스크롤은 그대로), 버튼 사이 12px.
+   .adm-art-names(지울 글 제목 목록)가 든 대화창에만 닿는다. */
+body.g-admin.intranet-light .adm-art-names{font-size:16px;line-height:24px}
+body.g-admin.intranet-light .adm-dialog:has(.adm-art-names) .adm-dialog-actions{gap:12px}

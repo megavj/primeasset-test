@@ -9,6 +9,14 @@
       diagform=document.getElementById('diagform');
 
   var MODE='coach', drafts={}, draft;
+  // 2026-12-12 우선개선 2번: 첨부 표시의 컬러 이모지(클립·문서·그림·메모) 대신 20px 단색 선 아이콘(글자색 currentColor)
+  var ICONS={
+    clip:'<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15.7 6.7"/>',
+    pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-10 9"/>',
+    text:'<path d="M4 6h16M4 12h16M4 18h10"/>'
+  };
+  function icon(name,label){ return '<svg class="cicon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '+(label?'role="img" aria-label="'+label+'"':'aria-hidden="true"')+' focusable="false">'+ICONS[name]+'</svg>'; }
   var SB=null, ME=null, guard=null;
   function newSid(){ return 'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
@@ -123,8 +131,9 @@
     document.querySelector('.inwrap').style.display=d?'none':'block';
     diagform.style.display=d?'block':'none';
     rhead.textContent=c?'분석 · 코칭':(r?'상담 피드백':'영업역량 진단결과');
-    input.placeholder=c?'상황을 질문하거나 상담 내용을 붙여넣거나 파일을 첨부하세요':(r?'고객 카톡에 답할 내용을 입력하세요':'번호별 답변을 입력하세요');
-    document.getElementById('hint').textContent=c?'Enter 전송 · Shift+Enter 줄바꿈 · 파일 드래그 첨부':'Enter 전송 · Shift+Enter 줄바꿈'; }
+    input.placeholder=c?'질문 또는 상담 내용':(r?'고객 카톡에 답할 내용을 입력하세요':'번호별 답변을 입력하세요');
+    var hint=document.getElementById('hint'); hint.textContent='Enter 전송 · Shift+Enter 줄바꿈';
+    if(c){ var dragHint=document.createElement('span'); dragHint.className='hint-drag'; dragHint.textContent=' · 파일 드래그 첨부'; hint.appendChild(dragHint); } }
 
   var POOL=['비싸다고 거절할 때','자료만 달라고 할 때','배우자랑 상의한다고 할 때','다른 곳도 알아본다고 할 때','나중에 한다고 할 때','소개 요청하는 법','잠수 고객 깨우기','첫 인사 멘트','확신 주는 클로징','상담 흐름 분석','실비만 가입한다고 할 때','암보험 필요하냐고 물을 때','인터넷이 더 싸다고 할 때','병력 있어 가입 걱정할 때','전화상담으로 유도하기','가족력으로 보장 확장','상령일 임박 안내','유병자보험 권유 화법'];
   function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
@@ -162,8 +171,8 @@
   function reset(){
     draft=drafts[MODE]={messages:[], files:[], filePending:0, busy:false, sessionId:newSid()};
     input.value=''; input.style.removeProperty('height'); renderAttach(); updateControls(); kchat.replaceChildren();
-    if(MODE==='coach'){ addBubble('sys','상황을 질문하거나 실제 상담 내용(PDF·이미지·텍스트)을 첨부하세요.\n추천 멘트는 대화창에서, 자세한 피드백은 ‘분석 · 코칭’에서 확인하세요.');
-      rwrap.innerHTML='<div class="rempty">질문하면 분석·코칭이 여기에 표시됩니다.</div>'; }
+    if(MODE==='coach'){ addBubble('sys','질문하거나 PDF·이미지·텍스트를 첨부하세요.\n추천 멘트는 대화창에, 피드백은 ‘분석 · 코칭’에 나옵니다.');
+      rwrap.innerHTML=''; }
     else if(MODE==='roleplay'){ document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다'; addBubble('sys','상담연습 모드\n위 "상담시작"을 누르면 무작위 고객이 카톡을 보냅니다.\n설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
       rwrap.innerHTML='<div class="rempty">답변하면 점수·피드백·모범 카톡화법이 여기에 표시됩니다.</div>'; }
     else{ clearDiagnostic(); document.getElementById('diagSubmit').textContent='진단 결과 보기';
@@ -171,7 +180,7 @@
   }
 
   // 버블
-  function addReq(text,fileCount){ var d=document.createElement('div'); d.className='req'; d.textContent='요청 · '+text.slice(0,50)+(text.length>50?'…':'')+(fileCount?'  📎 '+fileCount+'개':''); kchat.appendChild(d); down(); }
+  function addReq(text,fileCount){ var d=document.createElement('div'); d.className='req'; d.textContent='요청 · '+text.slice(0,50)+(text.length>50?'…':''); if(fileCount)d.insertAdjacentHTML('beforeend','  '+icon('clip','첨부')+' '+Number(fileCount)+'개'); kchat.appendChild(d); down(); }
   function addBubble(kind,text){
     if(kind==='you'){ lab('고객'); } if(kind==='ai'){ lab('AI 추천'); }
     var b=document.createElement('div'); b.className='kb '+kind; var sp=document.createElement('span'); sp.textContent=text; b.appendChild(sp);
@@ -356,7 +365,7 @@
     var a=document.getElementById('attach'), attachedFiles=draft.files;
     if(!attachedFiles.length){ a.classList.remove('on'); a.innerHTML=''; return; }
     a.classList.add('on');
-    a.innerHTML=attachedFiles.map(function(f,i){ var ic=f.kind==='pdf'?'📄':f.kind==='image'?'🖼️':'📝'; return '<span class="achip"><span class="nm">'+ic+' '+esc(f.name)+'</span><button type="button" class="x" aria-label="'+esc(f.name)+' 첨부 제거" data-i="'+i+'">✕</button></span>'; }).join('');
+    a.innerHTML=attachedFiles.map(function(f,i){ var ic=icon(f.kind==='pdf'?'pdf':f.kind==='image'?'image':'text'); return '<span class="achip">'+ic+'<span class="nm">'+esc(f.name)+'</span><button type="button" class="x" aria-label="'+esc(f.name)+' 첨부 제거" data-i="'+i+'">✕</button></span>'; }).join('');
     Array.prototype.forEach.call(a.querySelectorAll('.x'),function(b){ b.onclick=function(){ if(draft.busy)return;attachedFiles.splice(+b.getAttribute('data-i'),1); renderAttach(); }; });
   }
   // 2026-11-25: AI는 사진 한 장 5MB·8000px를 넘으면 거절합니다. 휴대폰 원본 사진은 보내기 전에 긴 변 2000px JPG로 줄입니다.

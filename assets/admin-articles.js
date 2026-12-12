@@ -86,12 +86,14 @@
     async function remove(list, after) {
       if (!list.length) return;
       const claimed = list.filter(a => a.status === 'claimed');
-      const names = list.map(a => `· ${a.title}`).slice(0, 12).join('\n') + (list.length > 12 ? `\n· 외 ${list.length - 12}개` : '');
-      const { d, close } = dialog(`글 ${num(list.length)}개를 지울까요?`,
+      // 2026-12-12 우선개선 1번: 실제로 지우는 글 전체의 제목을 확인 목록(최대 높이 220px 스크롤)에 모두 보인다(예전에는 12개까지만).
+      const names = list.map(a => `· ${a.title}`).join('\n');
+      const cancel = button('취소', () => close());
+      const { close } = dialog(`글 ${num(list.length)}개를 지울까요?`,
         el('p', {}, '지우면 글과 그림 파일이 함께 사라지고 되돌릴 수 없습니다. 보관 기록과 지운 글의 제목은 남습니다.'),
         claimed.length ? el('p', { class: 'adm-callout' }, `이 중 ${num(claimed.length)}개는 회원이 이미 보관한 글입니다. 그 회원의 보관함에서도 사라지고, 회원이 블로그에 올린 그림이 보이지 않게 될 수 있습니다.`) : null,
         el('pre', { class: 'adm-art-names' }, names),
-        el('div', { class: 'adm-actions adm-dialog-actions' }, button('취소', () => close()), button(`${num(list.length)}개 지우기`, async () => {
+        el('div', { class: 'adm-actions adm-dialog-actions' }, cancel, button(`${num(list.length)}개 지우기`, async () => {
           close();
           try {
             const r = await sb.rpc('art_admin_delete', { p_ids: list.map(a => a.id) }); if (r.error) throw r.error;
@@ -99,7 +101,7 @@
           } catch (e) { toast(ctx.errorText(e), true); }
           await load(true); after();
         }, 'danger')));
-      d.querySelector('.adm-button--danger')?.focus();
+      cancel.focus();   // 2026-12-12: 첫 초점은 '취소'(예전에는 '지우기'에 바로 초점이 가서 Enter 한 번으로 실행될 위험)
     }
 
     function csv(list) {

@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <link rel="stylesheet" href="/assets/glass.css?v=1d89f77906">
-<link rel="stylesheet" href="/assets/it.css?v=faf6d64492">
+<link rel="stylesheet" href="/assets/it.css?v=f87a418dec">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
@@ -47,11 +47,10 @@
     </ul>
 
     <form id="it-form" class="pa-card it-form" novalidate>
-      <h2 class="pa-h3">전산 업무 질문</h2>
-      <label class="it-q-label" for="it-q">막힌 내용</label>
+      <h2 class="pa-h3"><label for="it-q">전산 업무 질문</label></h2>
       <p class="it-hint" id="it-q-hint">고객 이름·주민번호·연락처와 비밀번호는 적지 마세요.</p>
-      <textarea id="it-q" class="pa-in it-q" rows="5" maxlength="800" aria-describedby="it-q-hint it-q-limit" placeholder="예) 삼성화재 가입설계를 저장했는데 모바일청약으로 보내는 메뉴를 찾지 못하겠습니다. 처리 순서를 알려 주세요."></textarea>
-      <p class="it-hint" id="it-q-limit">최대 800자 · Enter로 질문, Shift+Enter로 줄바꿈</p>
+      <textarea id="it-q" class="pa-in it-q" rows="5" maxlength="800" aria-describedby="it-q-hint it-q-limit" placeholder="예) 삼성화재 가입설계를 모바일청약으로 보내려면 어떻게 하나요?"></textarea>
+      <p class="it-hint" id="it-q-limit">최대 800자 · Enter 질문 · Shift+Enter 줄바꿈</p>
       <div class="it-actions">
         <button type="submit" id="it-ask" class="g-btn g-btn--pri">답변 받기</button>
         <button type="button" id="it-clear" class="g-btn g-btn--ghost">새 질문</button>

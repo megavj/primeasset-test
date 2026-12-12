@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <link rel="stylesheet" href="/assets/glass.css?v=1d89f77906">
-<link rel="stylesheet" href="/assets/coach.css?v=b4d15e940b">
+<link rel="stylesheet" href="/assets/coach.css?v=55e81529ec">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=819410997f">
@@ -30,7 +30,6 @@
   <header class="coach-hero">
     <p class="coach-eyebrow"><a href="/members/#home">← 설계사 인트라넷</a></p>
     <h1>프리미엄 실전상담 통합코치</h1>
-    <p class="coach-lead">프라임에셋 · 프리미엄사업부 전용</p>
   </header>
   <section id="coach-gate" class="pa-card coach-gate" aria-live="polite"><p id="coach-gate-msg">로그인 상태를 확인하는 중…</p></section>
   <noscript><p class="pa-card">자바스크립트를 켜고 설계사 로그인 후 사용할 수 있습니다. <a href="/members/#login">로그인하기</a></p></noscript>
@@ -38,7 +37,6 @@
   <div class="app coach-app" id="app" hidden>
     <div class="coach-status-row"><span id="coach-status" role="status">연결 확인 중</span><span id="coach-limit">회원별 1시간 30회</span></div>
     <p class="coach-data-note">입력 내용과 첨부 자료는 답변 작성을 위해 외부 AI 서비스로 전송됩니다. 고객 이름·주민번호·연락처는 제외해 주세요.</p>
-    <div class="credit">제작 · <b>프라임에셋 이사 김상현</b> · 010-8714-9262</div>
     <header class="coach-toolbar">
       <div class="seg" role="group" aria-label="코치 모드"><button id="mCoach" class="act" aria-pressed="true">화법도우미</button><button id="mRole" aria-pressed="false">상담연습</button><button id="mDiag" aria-pressed="false">영업능력 진단</button></div>
       <div class="acts">
@@ -75,7 +73,7 @@
         <div class="inwrap">
           <div class="attach" id="attach"></div>
           <div class="box">
-            <button class="iconbtn" id="fileBtn" title="파일 첨부 · 텍스트 파일당 20만 자까지" aria-label="파일 첨부 (텍스트 파일당 20만 자까지)">📎</button>
+            <button class="iconbtn" id="fileBtn" title="파일 첨부 · 텍스트 파일당 20만 자까지" aria-label="파일 첨부 (텍스트 파일당 20만 자까지)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15.7 6.7"/></svg></button>
             <label class="sr-only" for="input">상담 내용</label><textarea id="input" rows="1" aria-describedby="hint"></textarea>
             <button id="send">전송</button>
           </div>
@@ -85,7 +83,7 @@
       </div>
       <div class="right" id="right">
         <h2 class="rhead" id="rhead">분석 · 코칭</h2>
-        <div class="rwrap" id="rwrap" role="region" aria-labelledby="rhead" aria-live="polite" tabindex="-1"><div class="rempty">질문하면 분석·코칭이 여기에 표시됩니다.</div></div>
+        <div class="rwrap" id="rwrap" role="region" aria-labelledby="rhead" aria-live="polite" tabindex="-1"></div>
       </div>
     </div>
   </div>
@@ -102,6 +100,6 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
 <script src="/assets/tool-session.js?v=8d8cda22e8" defer></script>
-<script src="/assets/coach.js?v=569da1697f" defer></script>
+<script src="/assets/coach.js?v=1c9b619978" defer></script>
 </body>
 </html>

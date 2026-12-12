@@ -18,7 +18,7 @@
 .cl-form .pa-h3 label{cursor:pointer}
 .cl-hint{margin:4px 0 8px;font-size:15px;color:var(--text-3)}
 .cl-q{min-height:140px;resize:vertical;line-height:1.6;font-size:17px}
-.cl-examples{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.cl-examples{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .cl-chip{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--text-2);font-size:15px;cursor:pointer}
 .cl-chip:hover{border-color:var(--accent);color:var(--text)}
 .cl-upload{margin:0 0 18px}
@@ -32,7 +32,7 @@
 .cl-files li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r-tile);background:var(--bg-2)}
 .cl-files li span{min-width:0;color:var(--text-2);font-size:15px}
 .cl-files li b{color:var(--text);font-weight:600}
-.cl-actions{display:flex;flex-wrap:wrap;gap:10px}
+.cl-actions{display:flex;flex-wrap:wrap;gap:8px}
 .cl-form-msg{margin:10px 0 0;color:var(--danger);font-size:15px}
 .cl-form-msg:empty{display:none}
 .cl-btn-sm{min-height:40px;padding:8px 16px;font-size:15px}
@@ -106,3 +106,13 @@
 .cl-eyebrow,.cl-eyebrow a{color:var(--text-2);letter-spacing:0}
 .cl-status li:not(.is-warn):not(.is-bad){display:none}
 .cl-status:not(:has(li.is-warn,li.is-bad)){display:none}
+
+/* 2026-12-12 우선개선 3번(이사님 승인): 휴대폰(390×844) 첫 화면에 '답변 받기'가 보이도록 안내 단축과 세로 간격 정리.
+   개인정보 문장 16px/24px, 파일 규격 14px/20px(한도는 '파일당 40MB'·'최대 10개(총 120MB)' 단위로만 줄바꿈), 첨부 묶음 아래 16px.
+   intranet-light.css·member-tools.css의 공통 규칙보다 앞서도록 이 화면 body 클래스(g-claim)와 id로만 지정한다.
+   입력칸을 block으로 두어 입력칸 아래 줄 상자 틈(약 9px)을 없앤다(입력칸 최소 높이 160px는 그대로). */
+body.g-claim #cl-q{display:block}
+body.g-claim #cl-q-hint,body.g-claim #cl-file-types + .cl-hint{font-size:16px;line-height:24px}
+body.g-claim #cl-file-types{font-size:14px;line-height:20px}
+body.g-claim #cl-file-types span{white-space:nowrap}
+body.g-claim.intranet-light .cl-upload{margin-bottom:16px}
