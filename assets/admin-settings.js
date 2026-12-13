@@ -681,7 +681,7 @@
       target.addEventListener("change", draw);
       period.addEventListener("change", () => read());
       const view = el("div", { class: "adm-stack" }, el("div", { class: "adm-toolbar" }, field("기간", period), field("기록 검색", search), field("변경 대상", target), reload), count,
-        el("p", { class: "adm-note" }, "빨간 줄은 삭제·거절, 회색 줄은 자동 처리입니다. 대상 이름을 누르면 그 대상의 기록만 봅니다."), body);
+        el("p", { class: "adm-note" }, "대상 이름을 누르면 그 대상의 기록만 봅니다."), body);
       read();
       return view;
     }

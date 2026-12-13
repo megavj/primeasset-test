@@ -3,10 +3,11 @@ body.intranet-light :is(.cl-hero,.it-hero,.coach-hero) h1 {
   /* 제목 활자만 줄이고 그 아래 첫 질문의 시작선은 보존한다. */
   --title-slot:calc(clamp(26px,3vw,34px) * 1.35);
   min-height:var(--title-slot);
-  font-size:28px;
-  line-height:min(36px,var(--title-slot));
-  font-weight:600;
-  letter-spacing:-.02em;
+  /* 2026-12-12: 크기·굵기는 공용 토큰(홈·내 정보와 같은 30px/700, 휴대폰 24px)을 쓴다. */
+  font-size:var(--title-size);
+  line-height:min(var(--title-line),var(--title-slot));
+  font-weight:var(--title-weight);
+  letter-spacing:var(--title-track);
 }
 
 body.intranet-light :is(.cl-status,.it-status) {
@@ -291,12 +292,6 @@ body.g-coach .coach-app .copyall, body.g-coach .coach-app .startbtn {
 }
 body.g-coach .coach-app :is(.ghost,.chip,.copyall,.startbtn):hover { background:var(--p7-bg); }
 body.g-coach .coach-app :is(#send,.diagsubmit):hover { background:var(--accent-hover); }
-@media (max-width:720px) {
-  body.intranet-light :is(.cl-hero,.it-hero,.coach-hero) h1 {
-    font-size:24px;
-    line-height:32px;
-  }
-}
 
 /* 12-04 디자인 점검: 도구 연결·확인 실패 안내 — 상태 문장을 또렷하게, 다시 시도 버튼 */
 .pa-gate--error>p:first-child{font-weight:600;color:var(--text,#1f2937)}
@@ -304,3 +299,73 @@ body.g-coach .coach-app :is(#send,.diagsubmit):hover { background:var(--accent-h
 
 /* 2026-12-07 디자인 규칙: 'AI 답변 준비됨'은 평소 늘 같은 상태라 숨기고, 문제 있을 때만 표시 */
 body.g-coach #coach-status.is-ready{display:none}
+
+/* ── 2026-12-12 점검 반영 ─────────────────────────────────────────────── */
+/* 예시 질문: 홈의 예시 질문과 같은 가벼운 모양(16px/500, 옅은 선). '서류 첨부'·'답변 받기' 같은 실제 조작과 구별된다.
+   답변 안의 보험사 선택·이어서 묻기·바로가기(.it-chip을 함께 쓰는 곳)는 건드리지 않는다. */
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.cl-examples,.it-examples) :is(.cl-chip,.it-chip),
+body.g-coach .coach-app .chip {
+  min-height:44px;
+  padding:8px 12px;
+  border-color:var(--p7-line);
+  font-size:16px;
+  line-height:24px;
+  font-weight:500;
+}
+body.intranet-light :is(.cl-wrap,.it-wrap) :is(.cl-examples,.it-examples) :is(.cl-chip,.it-chip):hover,
+body.g-coach .coach-app .chip:hover { border-color:var(--control-border); }
+
+/* 결과 요약 알약: 누르는 것이 아니므로 테두리를 빼고 '점 + 글자'로 둔다(다른 화면의 상태 표시와 같은 모양). */
+body.intranet-light :is(.cl-badge,.it-badge):not([hidden]) {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:2px 8px;
+  border:0;
+  font:600 14px/20px var(--font);
+}
+body.intranet-light :is(.cl-badge,.it-badge)::before {
+  content:"";
+  flex:none;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+}
+body.intranet-light :is(.cl-badge,.it-badge):empty { display:none; }
+
+/* 이전 도구 링크: 세 화면 모두 왼쪽, 같은 글자색과 밑줄. */
+body.intranet-light :is(.cl-legacy,.it-legacy,.coach-legacy) { margin:24px 0 0; text-align:left; font-size:14px; line-height:20px; }
+body.intranet-light :is(.cl-legacy,.it-legacy,.coach-legacy) a { color:var(--p7-muted); text-decoration:underline; text-underline-offset:4px; }
+body.intranet-light :is(.cl-legacy,.it-legacy,.coach-legacy) a:hover { color:var(--p7-ink); }
+
+/* 전산: 접어 둔 두 선택지(직접 선택·질문 예시)를 각각 48px 행과 1px 선으로 나눈다. 펼침 표시는 오른쪽 꺾쇠 하나로 통일. */
+body.g-it .it-form :is(.it-options,.it-examples-box) { margin:0; border-top:1px solid var(--p7-line); }
+body.g-it .it-form .it-options { margin-top:16px; }
+body.g-it .it-form :is(.it-options,.it-examples-box) > summary {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:48px;
+  padding:0 4px;
+  color:var(--p7-green);
+  font-weight:600;
+  list-style:none;
+}
+body.g-it .it-form :is(.it-options,.it-examples-box) > summary::-webkit-details-marker { display:none; }
+body.g-it .it-form :is(.it-options,.it-examples-box) > summary::after {
+  content:"";
+  flex:none;
+  width:8px;
+  height:8px;
+  margin-left:auto;
+  margin-right:4px;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+  transition:transform .15s ease-out;
+}
+body.g-it .it-form :is(.it-options,.it-examples-box)[open] > summary::after { transform:translateY(2px) rotate(225deg); }
+body.g-it .it-form :is(.it-options,.it-examples-box)[open] { padding-bottom:16px; }
+body.g-it .it-form .it-examples-box { margin-bottom:-8px; }
+body.g-it #it-selected:not(:empty) { margin-left:0; color:var(--p7-muted); font-size:14px; font-weight:400; }

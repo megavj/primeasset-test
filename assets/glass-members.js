@@ -231,7 +231,7 @@
         mailBox,
         out),
       signup.guide(),
-      el("div", { class: "pa-card" }, el("h2", { class: "pa-h3" }, "연락처"), N("가입·승인 문의"),
+      el("div", { class: "pa-card" }, el("h2", { class: "pa-h3" }, "가입·승인 문의"),
         el("p", {}, "프라임에셋 이사 김상현 · 전화 ", el("a", { href: "tel:010-8714-9262" }, "010-8714-9262"), " · ",
           el("a", { href: "https://open.kakao.com/o/sFMF26y", target: "_blank", rel: "noopener" }, "카카오 오픈채팅")))));
     viewKey = "login";
@@ -330,8 +330,7 @@
   const ASK_ADMIN = "https://open.kakao.com/o/sFMF26y";
   function pendingCard() {
     return el("section", { class: "pa-card pa-banner pa-wait", "aria-labelledby": "pa-wait-title" }, el("h2", { class: "pa-h3", id: "pa-wait-title" }, "가입 승인 대기 중"),
-      el("div", { class: "pa-wait-what" }, "관리자가 가입 정보를 확인하고 있습니다. 승인되면 AI 질문과 잠긴 업무 도구가 열립니다."),
-      el("p", {}, "그동안 인트라넷은 둘러보실 수 있어요."),
+      el("div", { class: "pa-wait-what" }, "관리자가 가입 정보를 확인하고 있습니다."),
       el("div", { class: "pa-wait-actions" },
         el("a", { class: "g-btn g-btn--ghost", href: "/members/me/" }, "가입 정보 확인·수정"),
         el("a", { class: "pa-wait-link", href: ASK_ADMIN, target: "_blank", rel: "noopener" }, "가입·승인 문의 (카카오 오픈채팅)")));
@@ -375,10 +374,10 @@
     const tile = r => el("article", { class: "pa-work-card" + (!r.unlocked ? " is-locked" : ""), "data-resource-key": r.key },
       available(r) ? el("a", { class: "pa-work-link", href: r.url, title: r.description || r.name, ...(r.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {}) }, el("b", {}, r.name)) : el("b", { class: "pa-locked-name" }, r.name),
       r.description ? el("p", { class: "pa-tool-purpose" }, r.description) : null,
-      !r.unlocked ? el("div", { class: "pa-lock-state" }, lockIcon(), el("span", {}, pending ? "승인 후 열림" : "잠김")) : !r.url ? N("주소 준비 중입니다.") : null);
+      !r.unlocked ? el("div", { class: "pa-lock-state" }, lockIcon(), el("span", {}, pending ? "승인 필요" : "잠김")) : !r.url ? N("주소 준비 중입니다.") : null);
     const directory = el("div", { id: "pa-directory" }, ...works.map(w => {
       const items = tools.filter(r => r.work === w);
-      return el("section", { class: "pa-work-group", "aria-label": w }, el("h3", {}, w), el("div", { class: "pa-work-grid" }, ...items.map(tile)), items.length ? null : N("등록된 도구가 없습니다."));
+      return el("section", { class: "pa-work-group", "aria-label": w }, el("h3", w === "업무 도구" ? { class: "pa-work-same" } : {}, w), el("div", { class: "pa-work-grid" }, ...items.map(tile)), items.length ? null : N("등록된 도구가 없습니다."));
     }));
     let chatLayout = null;
     const useChat = p.status === "active" && window.PA_MEMBERS_CHAT && window.PA_ASK_HOME && window.PA_ASK;

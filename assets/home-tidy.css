@@ -198,3 +198,33 @@ body.member-home .pa-login .pa-pitch { font-size:30px; line-height:40px; font-we
   body.member-home .pa-aiqa-home .pa-wait { padding:20px 16px; }
   body.member-home .pa-home-stop { padding:20px 16px; }
 }
+
+/* ── 2026-12-12 점검 반영 ─────────────────────────────────────────────── */
+/* 18. 전화번호가 '010-0000-' / '0000'으로 갈라지지 않게 한 단위로 줄바꿈. 가입 동의의 '개인정보처리방침 보기'도 낱말 중간에서 끊지 않는다. */
+body.member-home .pa-login a[href^="tel:"] { white-space:nowrap; }
+/* '가입·승인 문의'의 전화·오픈채팅 링크도 손가락으로 누르기 쉽게 높이 44px. */
+body.member-home .pa-login .pa-card > p > a { display:inline-flex; align-items:center; min-height:44px; }
+body.member-home .pa-login .pa-consent a { flex:none; white-space:nowrap; }
+body.member-home .pa-login .pa-consent { align-items:baseline; } /* 체크칸·동의 문구·링크를 같은 글줄에 맞춘다 */
+@media (max-width:420px) {
+  body.member-home .pa-login .pa-consent { flex-wrap:wrap; }
+  body.member-home .pa-login .pa-consent a { margin-left:28px; }
+}
+/* 19. 승인 대기 홈(휴대폰): '업무 도구 N개' 바로 아래 같은 이름의 묶음 제목은 화면에서만 숨긴다. PC는 왼쪽 이름표 자리라 그대로 둔다. */
+@media (max-width:700px) {
+  .g-members .pa-aiqa-home .pa-work-group > h3.pa-work-same {
+    position:absolute; width:1px; height:1px; min-height:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+}
+/* 20. 긴 안내문 마지막 줄에 한 낱말만 남지 않게(지원하지 않는 브라우저는 지금과 같다). */
+body.member-home :is(p,li,dd,label,summary) { text-wrap:pretty; }
+/* 21. 화면 넘김: 다른 업무 화면과 같이 짧게(160ms) 겹쳐 바꾸고 8px 밀려 올라오는 움직임은 뺀다. '움직임 줄이기'에서는 전환 없음(glass.css). */
+@media (prefers-reduced-motion:no-preference) {
+  html:has(> body.member-home)::view-transition-old(root) { animation:home-vt-out .16s ease-out both; }
+  html:has(> body.member-home)::view-transition-new(root) { animation:home-vt-in .16s ease-out both; }
+  html:has(> body.member-home)::view-transition-group(g-nav) { animation-duration:.16s; }
+}
+@keyframes home-vt-out { to { opacity:0; } }
+@keyframes home-vt-in { from { opacity:0; } }
+/* 22. 대화상자·메뉴 뒤의 어두운 막: 남색 기운을 빼고 본문 글자색 계열로(다른 업무 화면과 같은 값). */
+body.member-home { --dialog-backdrop:rgb(41 45 41 / 45%); }

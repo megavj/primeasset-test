@@ -54,7 +54,7 @@
       }); nav.append(section);
     });
     const search = make('button', null, 'admin-command-trigger'); search.type = 'button'; search.dataset.adminCommand = '';
-    search.append(make('span', '메뉴 빠르게 찾기'), make('kbd', '⌘ / Ctrl K'));
+    search.append(make('span', '메뉴 찾기'), make('kbd', '⌘ / Ctrl K'));
     search.setAttribute('aria-haspopup', 'dialog');
     nav.append(search); wrap.append(nav);
     /* p26: AI 질문·비용 화면은 PC에서도 메뉴판을 한 줄로 접어 둠 */
@@ -68,7 +68,7 @@
     const origin = document.activeElement;
     let restoreFocus = true;
     const dialog = make('dialog', null, 'admin-command'); dialog.setAttribute('aria-labelledby', 'admin-command-title');
-    const head = make('div', null, 'admin-command-head'), title = make('h2', '메뉴 빠르게 찾기'); title.id = 'admin-command-title';
+    const head = make('div', null, 'admin-command-head'), title = make('h2', '메뉴 찾기'); title.id = 'admin-command-title';
     const close = make('button', '닫기 Esc', 'admin-command-close'); close.type = 'button'; close.addEventListener('click', () => dialog.close());
     head.append(title, close);
     const query = make('input'); query.type = 'search'; query.placeholder = '메뉴 이름으로 검색'; query.setAttribute('aria-label', '관리자 메뉴 검색'); query.autocomplete = 'off';

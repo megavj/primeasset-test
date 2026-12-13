@@ -72,7 +72,7 @@
       // TASK-ADM: 등급에 'AI 질문' 권한이 없으면 질문창 대신 짧은 안내만 보여 줍니다(요청 버튼 없음 — 권한은 관리자가 등급으로 정함). 서버도 같은 기준으로 막습니다.
       const lockBox = el('div', { class: 'pa-ask-lock', hidden: '', role: 'note' },
         el('p', { class: 'pa-ask-lock-title' }, lockIcon(), '현재 등급에서는 AI 질문을 이용할 수 없습니다'),
-        el('p', { class: 'pa-ask-help' }, '이용 범위는 관리자가 등급에 따라 정합니다. 업무 도구와 보험자료는 그대로 이용할 수 있습니다.'));
+        el('p', { class: 'pa-ask-help' }, '업무 도구와 보험자료는 그대로 이용할 수 있습니다.'));
       const form = el('form', { class: 'pa-ask-form', onsubmit: event => { event.preventDefault(); run(true); } },
           q, out, suggestions,
           el('div', { class: 'pa-ask-controls' }, submit), retry, retryNote);

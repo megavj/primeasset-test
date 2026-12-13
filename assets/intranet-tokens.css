@@ -36,6 +36,17 @@ body.intranet-light {
   --r-tile:8px;
   --shadow-1:none;
   --shadow-2:0 8px 24px rgb(41 45 41 / 14%);
+  /* 2026-12-12 화면 사이 통일: 화면 제목과 돌아가기 링크는 이 값을 함께 쓴다(홈·내 정보 기준). */
+  --title-size:30px;
+  --title-line:40px;
+  --title-weight:700;
+  --title-track:-.01em;
+  --back-color:var(--p7-muted);
+  /* 대화상자 뒤의 어두운 막: 남색 기운(rgba(17,35,56,.45))을 빼고 본문 글자색 계열로 */
+  --dialog-backdrop:rgb(41 45 41 / 45%);
+}
+@media (max-width:720px) {
+  body.intranet-light { --title-size:24px; --title-line:32px; }
 }
 body.intranet-light ::selection { color:var(--text); background:var(--accent-soft); }
 body.intranet-light :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible {
@@ -49,12 +60,32 @@ body.intranet-light :is(button,input,textarea,select):disabled {
   opacity:1;
   cursor:default;
 }
+/* 상단 바는 홈과 같이 화면 폭 전체의 흰 띠와 아래 1px 선으로 둔다.
+   떠 있던 띠의 위·옆 틈으로 스크롤한 본문이 비치지 않는다. 메뉴 항목과 순서는 그대로다. */
+body.intranet-light .g-nav.pa-site-nav {
+  top:0;
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0;
+  background:var(--bg-1);
+  border-bottom:1px solid var(--line);
+}
 body.intranet-light .g-nav.pa-site-nav .g-bar {
-  border-color:transparent;
-  border-bottom-color:var(--line);
+  max-width:1200px;
+  margin:0 auto;
+  padding:8px 16px;
+  border:0;
   border-radius:0;
   box-shadow:none;
   background:var(--bg-1);
+}
+/* 관리자 화면은 본문이 화면 폭을 거의 다 쓰므로 상단 바 안쪽도 본문 시작선(28px)에 맞춘다. */
+@media (min-width:801px) {
+  body.g-admin.intranet-light .g-nav.pa-site-nav .g-bar { max-width:1480px; padding-inline:28px; }
+}
+@media (max-width:720px) {
+  body.intranet-light .g-nav.pa-site-nav .g-bar { min-height:56px; padding-block:4px; }
 }
 body.intranet-light .pa-site-nav :is(#pa-nav-menu > a,#pa-nav-menu > button,#pa-nav-toggle) {
   min-width:44px;
@@ -62,11 +93,13 @@ body.intranet-light .pa-site-nav :is(#pa-nav-menu > a,#pa-nav-menu > button,#pa-
   font-size:1rem;
   line-height:1.5;
 }
+/* 휴대폰 하단 메뉴: 78px → 58px(항목 48px + 안쪽 4px). 본문을 덜 가린다. 아래 8px 간격과 안전 영역은 그대로다. */
 body.intranet-light .g-tabbar.pa-site-tabs .g-bar {
+  padding:4px;
   border-radius:8px;
   box-shadow:none;
 }
-body.intranet-light .g-tabbar.pa-site-tabs a { min-width:44px; }
+body.intranet-light .g-tabbar.pa-site-tabs a { min-width:44px; min-height:48px; }
 body.intranet-light #pa-nav-toggle svg { stroke-width:1.5; }
 
 /* 상단·하단 메뉴에 별도 항목이 없는 업무는 기존 인트라넷 링크로 소속을 표시한다. */
@@ -83,3 +116,34 @@ body.intranet-light :is(input:not([type="checkbox"]):not([type="radio"]):not([ty
   outline-offset:2px;
   box-shadow:none;
 }
+
+/* ── 2026-12-12 화면 사이 통일 ─────────────────────────────────────────── */
+/* 돌아가기 링크: 어느 업무 화면에서나 같은 크기·색. 가리키거나 초점이 가면 밑줄. 누르는 높이 44px은 각 화면 규칙 그대로. */
+body.intranet-light :is(.cl-eyebrow,.it-eyebrow,.coach-eyebrow,.art-eyebrow,.intranet-back,.qa-eyebrow) a {
+  color:var(--back-color);
+  font-size:14px;
+  line-height:20px;
+  font-weight:400;
+  text-decoration:none;
+}
+body.intranet-light :is(.cl-eyebrow,.it-eyebrow,.coach-eyebrow,.art-eyebrow,.intranet-back,.qa-eyebrow) a:is(:hover,:focus-visible) {
+  color:var(--text);
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+
+/* 긴 안내문·목록의 마지막 줄에 한 낱말만 남지 않게 한다(지원하지 않는 브라우저는 지금과 같다). */
+body.intranet-light :is(p,li,dd,figcaption,blockquote,label,summary) { text-wrap:pretty; }
+
+/* PC에서 내용이 길어져 세로 스크롤 막대가 생길 때 화면이 옆으로 밀리지 않게 자리를 미리 둔다. */
+html:has(> body.intranet-light) { scrollbar-gutter:stable; }
+
+/* 화면 넘김: 업무 화면끼리는 짧게(160ms) 겹쳐 바꾸고, 8px 밀려 올라오는 움직임은 뺀다.
+   '움직임 줄이기' 설정에서는 glass.css 규칙대로 전환 없이 바로 바뀐다. */
+@media (prefers-reduced-motion:no-preference) {
+  html:has(> body.intranet-light)::view-transition-old(root) { animation:p7-vt-out .16s ease-out both; }
+  html:has(> body.intranet-light)::view-transition-new(root) { animation:p7-vt-in .16s ease-out both; }
+  html:has(> body.intranet-light)::view-transition-group(g-nav) { animation-duration:.16s; }
+}
+@keyframes p7-vt-out { to { opacity:0; } }
+@keyframes p7-vt-in { from { opacity:0; } }

@@ -9,7 +9,7 @@ body.g-admin.intranet-light {
 }
 body.g-admin.intranet-light .g-sec--app { padding-top: 16px; }
 body.g-admin.intranet-light .g-admin-head { margin-bottom: 24px; gap: 16px; }
-body.g-admin.intranet-light .g-admin-head h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
+body.g-admin.intranet-light .g-admin-head h1 { font-size: var(--title-size); line-height: var(--title-line); font-weight: var(--title-weight); letter-spacing: var(--title-track); }
 body.g-admin.intranet-light .intranet-back { margin-bottom: 4px; }
 body.g-admin.intranet-light .intranet-back a { display: inline-flex; align-items: center; min-height: 44px; }
 body.g-admin.intranet-light .adm-section-head { margin-bottom: 16px; }
@@ -114,7 +114,6 @@ body.g-admin.intranet-light :focus-visible { outline: 2px solid var(--p7-green);
 @media (max-width: 800px) {
   body.g-admin.intranet-light .g-sec--app { padding: 16px 16px 32px; }
   body.g-admin.intranet-light .g-admin-head { margin-bottom: 16px; gap: 12px; }
-  body.g-admin.intranet-light .g-admin-head h1 { font-size: 24px; line-height: 32px; }
   body.g-admin.intranet-light :is(.adm-panel,.adm-task-panel) { padding: 16px; }
   body.g-admin.intranet-light .adm-shell { gap: 16px; }
   body.g-admin.intranet-light .adm-mm-cards { background: #fff; gap: 0; }

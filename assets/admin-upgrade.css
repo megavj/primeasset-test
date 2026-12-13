@@ -237,3 +237,49 @@ body.g-admin .adm-hit-wd b{font-weight:600;color:var(--text);font-variant-numeri
 .adm-notice-when{color:#4a5a6d;font-variant-numeric:tabular-nums}
 .adm-notice-text{min-width:0;overflow-wrap:anywhere}
 @media (max-width:760px){.adm-notice-day{grid-template-columns:auto 1fr;}.adm-notice-text{grid-column:1/-1}}
+
+/* ── 2026-12-12 점검 반영: 남아 있던 푸른 계열·작은 글씨·그림자를 공용 색(녹색·따뜻한 회색)으로 맞춘다 ───── */
+/* 안내 띠 */
+body.g-admin.intranet-light .adm-callout{font-size:14px;line-height:22px;background:var(--accent-soft);color:var(--p7-ink)}
+body.g-admin.intranet-light .adm-draft-note{border:0;background:var(--wait-soft);color:var(--wait);font-size:14px;line-height:22px}
+/* 저장·오류 알림: 그림자 없이 1px 선, 본문 크기 */
+body.g-admin.intranet-light .adm-feedback{border:1px solid var(--control-border);border-radius:8px;box-shadow:none;font-size:16px;line-height:24px}
+body.g-admin.intranet-light .adm-feedback--error{border-color:var(--danger);background:var(--danger-soft);color:var(--danger)}
+body.g-admin.intranet-light .adm-feedback .adm-button{min-height:44px;padding:8px 12px;font-size:14px}
+/* 작성글모음 탭: 고른 탭은 채우지 않고 녹색 글자 + 아래 2px 선(다른 관리자 탭과 같은 모양) */
+body.g-admin.intranet-light .adm-art-tabs{gap:4px;padding-bottom:0}
+body.g-admin.intranet-light .adm-art-tab{min-height:44px;padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--p7-muted);font-size:16px;font-weight:600}
+body.g-admin.intranet-light .adm-art-tab:hover{color:var(--p7-ink)}
+body.g-admin.intranet-light .adm-art-tab[aria-selected="true"]{background:none;border-bottom-color:currentColor;color:var(--p7-green)}
+/* 변경 기록: 줄 전체를 붉게·회색으로 칠하지 않는다. 삭제·거절은 작업 이름만 붉은 굵은 글자, 자동 처리는 보조 글자색 */
+body.g-admin.intranet-light .adm-table tr.adm-audit--danger td{background:transparent}
+body.g-admin.intranet-light .adm-table tr.adm-audit--danger .adm-audit-action{color:var(--danger);font-weight:600}
+body.g-admin.intranet-light .adm-table tr.adm-audit--auto td{background:transparent;color:var(--p7-muted)}
+body.g-admin.intranet-light .adm-audit-sum{font-size:16px;line-height:24px}
+body.g-admin.intranet-light .adm-audit-detail{overflow-wrap:anywhere}
+/* 방문 합계: 요일 막대와 증감 색도 공용 색으로 */
+body.g-admin.intranet-light .adm-hit-wd-bar{background:var(--p7-green)}
+body.g-admin.intranet-light .adm-hit-delta.is-up{color:var(--success)}
+body.g-admin.intranet-light .adm-hit-delta.is-down{color:var(--danger)}
+/* 새 소식: 설명 글씨 13px → 16px, 흐린 푸른 글자 → 보조 글자색(흰 바탕 5.8:1). 꺼진 항목도 글자는 흐리게 하지 않는다 */
+body.g-admin.intranet-light .adm-notice-state:empty{display:none} /* 불러오지 못해 내용이 없을 때 빈 띠만 남지 않게 */
+body.g-admin.intranet-light .adm-notice-state{border-radius:0 8px 8px 0;background:var(--accent-soft);border-left-color:var(--p7-green);color:var(--p7-ink)}
+body.g-admin.intranet-light .adm-notice-kind{border-color:var(--p7-line);border-radius:8px}
+body.g-admin.intranet-light .adm-notice-kind small{color:var(--p7-muted);font-size:16px;line-height:24px}
+body.g-admin.intranet-light .adm-notice-kind:has(input:disabled){opacity:1;background:var(--p7-bg)}
+body.g-admin.intranet-light .adm-notice-master{background:var(--accent-soft);border-color:transparent}
+body.g-admin.intranet-light .adm-notice-day{min-height:48px;padding:12px 8px;border-bottom:1px solid var(--p7-line);border-radius:0;font-size:16px;line-height:24px}
+body.g-admin.intranet-light .adm-notice-day:nth-child(odd){background:transparent}
+body.g-admin.intranet-light .adm-notice-day:last-child{border-bottom:0}
+body.g-admin.intranet-light .adm-notice-day .adm-badge{padding:0;border:0;border-radius:0;background:none;color:var(--p7-muted);font-size:14px;line-height:24px;font-weight:400;text-align:left}
+body.g-admin.intranet-light .adm-notice-day.is-manual .adm-badge{background:none;color:var(--p7-green);font-weight:600}
+body.g-admin.intranet-light .adm-notice-day.is-none{color:var(--p7-muted)}
+body.g-admin.intranet-light .adm-notice-when{color:var(--p7-muted);font-size:14px}
+/* 메뉴 찾기 창: 푸른 회색·그림자 대신 공용 색과 1px 선(AI 질문·비용 화면의 같은 창과 같은 모양) */
+body.g-admin.intranet-light .admin-command{border-color:var(--p7-line);border-radius:12px;color:var(--p7-ink);background:var(--p7-surface);box-shadow:none}
+body.g-admin.intranet-light .admin-command::backdrop{background:var(--dialog-backdrop)}
+body.g-admin.intranet-light .admin-command-close{background:var(--p7-bg);color:var(--p7-ink)}
+body.g-admin.intranet-light .admin-command input{border-color:var(--control-border);color:var(--p7-ink);background:var(--p7-surface)}
+body.g-admin.intranet-light :is(.admin-command-help,.admin-command-result small){color:var(--p7-muted)}
+body.g-admin.intranet-light .admin-command-result{background:var(--p7-surface);color:var(--p7-ink)}
+body.g-admin.intranet-light .admin-command-result:is(:hover,:focus){background:var(--accent-soft)}

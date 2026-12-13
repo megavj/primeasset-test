@@ -174,3 +174,17 @@ body.g-coach .coach-app #send{font-size:16px;font-weight:600;min-height:48px}
 .coach-app .cicon{flex:none;vertical-align:middle}
 .coach-app .rwrap:empty{padding-block:8px}
 @media(max-width:760px){.coach-app .hint-drag{display:none}}
+
+/* ── 2026-12-12 점검 반영 ─────────────────────────────────────────────── */
+/* 추천 질문: 마우스를 쓰는 넓은 화면에서는 잘리지 않게 줄을 바꿔 모두 보인다. 휴대폰은 옆으로 밀되 질문 단위로 멈춘다. */
+.coach-app .chips{scroll-snap-type:x proximity;scroll-padding-inline:16px;overscroll-behavior-inline:contain}
+.coach-app .chip{scroll-snap-align:start}
+@media (hover:hover) and (pointer:fine) and (min-width:761px){.coach-app .chips{flex-wrap:wrap;overflow-x:visible}}
+/* 상담연습 입력칸도 화법도우미와 같이 입력칸·전송을 한 줄에 둔다(전송이 다음 줄로 떨어지지 않게). */
+@media(max-width:760px){
+  .coach-app:has(#mRole.act) .box #input{flex-basis:9em;padding:8px;line-height:1.5}
+  .coach-app:has(#mRole.act) .box #send{min-width:64px;height:auto}
+  /* 휴대폰 폭에서는 한 열 배치만 가능해 '데스크탑' 전환이 아무것도 바꾸지 못한다. 눌러도 변화 없는 버튼은 숨긴다. */
+  .coach-app #modeBtn{display:none}
+}
+.coach-app .kb{text-wrap:pretty}
