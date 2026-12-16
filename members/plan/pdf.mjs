@@ -301,7 +301,7 @@ async function probeText(doc, signal) {
   }
 }
 
-export async function convertPdf(file, {onReady, onProgress, onPassword, onPage, signal} = {}) {
+export async function convertPdf(file, {onReady, onProgress, onPassword, onPage, signal, inspectOnly = false, sourcePage} = {}) {
   const data = await file.arrayBuffer();
   signal?.throwIfAborted();
   const task = getDocument({
@@ -327,6 +327,14 @@ export async function convertPdf(file, {onReady, onProgress, onPassword, onPage,
   };
   try {
     const doc = await Promise.race([task.promise,aborted]);
+    // 여러 파일은 접수 전에 글자층과 쪽 수만 보고, 원문을 열 때에만 해당 쪽을 그린다.
+    if (inspectOnly) return {pages:doc.numPages, hasText:await probeText(doc,signal)};
+    if (sourcePage !== undefined) {
+      if (!Number.isInteger(sourcePage) || sourcePage < 1 || sourcePage > doc.numPages) throw new RangeError('원문 쪽을 찾지 못했어요.');
+      const page = await doc.getPage(sourcePage);
+      pages.push(await convertPage(page,sourcePage,new Map(),signal));
+      return {pages};
+    }
     if (onReady) await Promise.race([Promise.resolve(probeText(doc,signal)).then(hasText => onReady(doc.numPages,{hasText})),aborted]);
     signal?.throwIfAborted();
     const fingerprints = new Map();

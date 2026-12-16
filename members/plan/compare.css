@@ -1,0 +1,90 @@
+/* 최근 요약에서 파일을 여는 버튼과 비교 체크칸의 누름 영역을 분리한다. */
+.recent-tools,.batch-head {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px}
+.recent-tools {padding-block:12px; border-bottom:1px solid var(--pl-line)}
+.recent-tools p,.estimate-help,#batch-status,#image-progress,.estimate-empty {color:var(--pl-muted); font-size:16px; line-height:24px}
+.recent-item {display:grid; grid-template-columns:48px minmax(0,1fr); border-bottom:1px solid var(--pl-line)}
+body.plan .recent-item .recent-open {grid-column:2; border-bottom:0}
+.recent-check {display:grid; align-items:center; justify-items:center; min-height:48px; cursor:pointer}
+.recent-check input {margin:0; width:24px; height:24px; accent-color:var(--pl-accent); cursor:pointer}
+.recent-check:has(:checked) {background:var(--pl-tint)}
+.recent-check:has(:disabled),.recent-check input:disabled {cursor:default}
+
+/* 접수·완료와 모드 선택 */
+#batch {font-size:16px; line-height:24px; overflow-wrap:anywhere}
+#batch h2 {font-size:20px; line-height:28px; font-weight:700; letter-spacing:-.015em}
+#batch-list {list-style:none; padding:0; margin-top:8px; border-top:1px solid var(--pl-ink)}
+#batch-list li {display:grid; grid-template-columns:48px minmax(0,1fr) minmax(0,1fr); gap:4px 16px; padding:16px 8px; border-bottom:1px solid var(--pl-line)}
+#batch-list strong {font-weight:700}
+.batch-state {text-align:right; color:var(--pl-muted)}
+.batch-state[data-status=done] {color:var(--pl-accent)}
+.batch-state[data-status=error],.source-error {color:var(--pl-danger)}
+#batch-status {margin-top:12px}
+#mode-choice,#estimate {margin-top:32px}
+.batch-modes {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:12px}
+body.plan .batch-modes button {display:grid; gap:4px; padding:16px 24px; border:1px solid var(--pl-control); border-radius:6px;
+  background:var(--pl-surface); text-align:left; color:inherit; font:inherit; cursor:pointer}
+.batch-modes strong {font-size:20px; font-weight:700; line-height:28px}
+.batch-modes span {color:var(--pl-muted); font-size:16px; line-height:24px}
+body.plan .batch-modes button:hover,body.plan .batch-modes button[aria-pressed=true] {color:var(--pl-accent); border-color:var(--pl-accent)}
+body.plan .batch-modes button[aria-pressed=true] {outline:1px solid var(--pl-accent); outline-offset:-2px; background:var(--pl-tint)}
+body.plan .batch-modes button:focus-visible {outline:3px solid var(--pl-accent); outline-offset:3px}
+#total-premium {display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 16px; font-weight:600}
+#total-premium strong {color:var(--pl-accent); font-size:20px; line-height:28px}
+#estimate-warnings {list-style:disc; padding-left:22px; margin-top:12px}
+#estimate-warnings:empty,#image-progress:empty {display:none}
+#estimate-warnings li::marker {color:var(--pl-accent)}
+.estimate-help,#image-progress,.estimate-empty,#image-retry {margin-top:12px}
+
+/* 원문 확인과 합산에 쓰는 표. 셀의 이름과 금액은 말줄임 없이 표시한다. */
+.estimate-grid {width:100%; margin-top:16px; table-layout:fixed; border-collapse:collapse; border-top:1px solid var(--pl-ink);
+  background:var(--pl-surface); font-size:16px; font-variant-numeric:tabular-nums; text-align:right}
+.estimate-grid th,.estimate-grid td {padding:12px; border-bottom:1px solid var(--pl-line); vertical-align:top; text-align:inherit; word-break:keep-all}
+.estimate-grid th {font-weight:700}
+.estimate-grid th:first-child {width:23%; text-align:left}
+.estimate-grid th[scope=rowgroup] {background:var(--pl-well); border-top:1px solid var(--pl-control)}
+.estimate-grid .is-different {background:var(--pl-tint)}
+.estimate-grid td :is(.estimate-value,strong) {font-weight:600}
+.estimate-grid [scope=row],.estimate-grid td {overflow-wrap:anywhere}
+.estimate-grid .mobile-label {display:none}
+.estimate-grid .estimate-absent,.estimate-note,.estimate-caution,.estimate-fact,.source-error {display:block; font-size:14px; line-height:20px}
+.estimate-note,.estimate-caution,.estimate-fact {margin-top:4px}
+.estimate-note,.estimate-absent {font-weight:400; color:var(--pl-muted)}
+.estimate-caution {font-weight:600; color:var(--pl-wait)}
+.estimate-fact,.estimate-total {font-weight:700; color:var(--pl-accent)}
+.estimate-total {border-left:1px solid var(--pl-line)}
+.estimate-refs {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 4px}
+body.plan .estimate-refs .pl-link {font-size:14px; line-height:20px; white-space:nowrap}
+#total-premium .estimate-refs {max-width:100%}
+#jump-images,#jump-mode {margin-top:8px}
+@media (min-width:901px) {
+  .estimate-grid thead {position:sticky; top:72px; background:var(--pl-surface); z-index:1}
+  .estimate-grid thead th {border-block:1px solid var(--pl-control)}
+  #batch .estimate-grid button {scroll-margin-top:144px}
+}
+body.plan .estimate-grid .pl-link {min-width:44px; padding:8px 4px; font-size:14px; line-height:20px}
+@media (max-width:900px) {
+  .estimate-grid,.estimate-grid tbody,.estimate-grid tr,.estimate-grid th,.estimate-grid td {display:block}
+  .estimate-grid thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .estimate-grid th:first-child {width:auto}
+  .estimate-grid th[scope=rowgroup] {padding-block:12px}
+  .estimate-grid th[scope=row] {padding-bottom:8px; border:0}
+  .estimate-grid .estimate-fact {display:inline-block; margin:0 0 0 8px}
+  .estimate-grid td {display:grid; grid-template-columns:44px minmax(0,1fr) auto; text-align:right; align-items:center;
+    gap:4px 8px; min-height:44px; padding:0 12px; border:0}
+  .estimate-grid td + td {border-top:1px solid var(--pl-line)}
+  .estimate-grid tr {border-bottom:1px solid var(--pl-control)}
+  .estimate-grid td > div,.estimate-grid td > strong {padding-block:8px}
+  .estimate-grid .mobile-label {display:block; font-size:14px; font-weight:600; text-align:left}
+  .estimate-grid .source-error,.estimate-total .estimate-refs {grid-column:1/-1; margin:0; padding-bottom:8px}
+  .estimate-grid td:not(:has(button)) > div,.estimate-total strong {grid-column:2/-1}
+  .estimate-grid .estimate-total {background:var(--pl-tint)}
+  .estimate-grid .estimate-value .estimate-fact {display:block}
+}
+@media (max-width:650px) {
+  .recent-tools .action-group {width:100%; justify-content:space-between}
+  .batch-modes {grid-template-columns:1fr; gap:8px}
+  body.plan .batch-modes button {padding:12px 16px}
+  #batch-list li {grid-template-columns:40px minmax(0,1fr); padding:12px 0; column-gap:8px}
+  .batch-state {grid-column:2; text-align:left; font-size:14px; line-height:20px}
+  #total-premium {width:100%; justify-content:space-between}
+}

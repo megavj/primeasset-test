@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f5f4f0">
+<meta name="theme-color" content="#fcfbf8">
 <title>설계안요약(미완성) · 설계사 인트라넷</title>
 <link rel="icon" href="/assets/favicon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -15,10 +15,11 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./plan.css?v=c1864f3b77">
+<link rel="stylesheet" href="./plan.css?v=f87b74ec7e">
 <link rel="stylesheet" href="./editor.css?v=358beddb3c">
 <link rel="stylesheet" href="./mail.css?v=a86b013e9c">
-<link rel="stylesheet" href="./ai.css?v=8350816545">
+<link rel="stylesheet" href="./ai.css?v=c30b2c1e09">
+<link rel="stylesheet" href="./compare.css?v=ba21adb662">
 </head>
 <body class="g-members intranet-light plan">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -29,7 +30,7 @@
     <div class="plan-heading-main">
       <p id="file-meta" class="file-meta" hidden><strong id="file-name"></strong><span id="page-count"></span></p>
       <h1 id="page-title">설계안요약 <span class="title-note">(미완성 · 시험 중)</span></h1>
-      <p id="page-intro">설계서 PDF를 올리면 고객에게 보낼 요약 이미지를 만들어 드려요. 요약 이미지는 원본 설계서와 함께 전달하세요.</p>
+      <p id="page-intro">설계서 한 개는 요약 이미지로, 여러 개는 견적비교나 조합견적으로 정리하세요. 고객에게는 원본 설계서도 함께 보내세요.</p>
     </div>
     <div class="plan-heading-side">
       <a id="guide-link" class="pl-btn" href="/members/plan/guide/" hidden>사용안내</a>
@@ -48,14 +49,50 @@
     <p id="feedback" role="status" hidden></p>
     <section id="drop" class="upload-box" aria-labelledby="upload-title">
       <h2 id="upload-title">설계서 PDF 올리기</h2>
-      <p class="upload-help">PDF를 이 칸에 끌어다 놓거나 ‘PDF 선택’을 누르세요. 고르면 바로 AI가 읽기 시작하고, 보통 2~5분 걸려요.</p>
+      <p class="upload-help">PDF 1~4개를 선택하거나 여기에 끌어다 놓으세요. 동시에 3건까지 접수하며 한 건에 보통 2~5분 걸려요.</p>
       <div class="upload-actions"><button id="pick" class="pl-btn primary" type="button">PDF 선택</button><button id="pick-local" class="pl-link" type="button">AI 없이 직접 고르기</button></div>
-      <p id="privacy" class="privacy-line">올린 설계서는 요약을 위해 회사 Mac의 AI가 원문 그대로 읽고, 7일 뒤 자동으로 지워집니다. ‘AI 없이 직접 고르기’는 이 기기 안에서만 처리합니다.</p>
+      <p id="privacy" class="privacy-line">회사 Mac에서 외부 AI가 설계서 원문을 그대로 읽습니다. 올린 PDF와 요약은 7일 뒤 자동 삭제됩니다. ‘AI 없이 직접 고르기’는 PDF 한 개를 이 기기에서만 처리합니다.</p>
     </section>
-    <input id="file" type="file" accept="application/pdf,.pdf" hidden aria-label="설계서 PDF 선택">
+    <input id="file" type="file" multiple accept="application/pdf,.pdf" hidden aria-label="설계서 PDF 선택">
     <section id="recent" class="recent" aria-labelledby="recent-title" hidden>
-      <div class="recent-head"><h2 id="recent-title">최근 요약</h2><p>올린 날부터 7일 동안 다시 열 수 있어요. 다시 열어도 AI가 새로 읽지 않아요.</p></div>
+      <div class="recent-head"><h2 id="recent-title">최근 요약</h2><p>올린 날부터 7일 동안 다시 열 수 있어요. 다시 열면 저장된 결과를 사용해요.</p></div>
+      <div class="recent-tools">
+        <p id="recent-count" role="status">완료된 설계안을 2~4개 선택하세요.</p>
+        <div class="action-group">
+          <button type="button" class="pl-link" id="recent-refresh">새로고침</button>
+          <button type="button" class="pl-btn" id="recent-compare" disabled>비교·조합 열기</button>
+        </div>
+      </div>
       <ul id="recent-list" class="recent-list"></ul>
+    </section>
+    <section id="batch" aria-labelledby="batch-title" hidden>
+      <div class="batch-head">
+        <h2 id="batch-title" tabindex="-1">설계안별 진행 상황</h2>
+        <button id="batch-close" type="button" class="pl-link">목록으로 돌아가기</button>
+      </div>
+      <ol id="batch-list"></ol>
+      <p id="batch-status" role="status"></p>
+      <section id="mode-choice" aria-labelledby="mode-title" hidden>
+        <h2 id="mode-title" tabindex="-1">어떻게 정리할까요?</h2>
+        <div class="batch-modes">
+          <button type="button" data-mode="compare" aria-pressed="false" aria-controls="estimate"><strong>견적비교</strong><span>보험료와 보장 차이를 나란히 봅니다.</span></button>
+          <button type="button" data-mode="combine" aria-pressed="false" aria-controls="estimate"><strong>조합견적</strong><span>함께 가입할 때의 보험료와 보장을 더합니다.</span></button>
+        </div>
+      </section>
+      <section id="estimate" aria-labelledby="estimate-title" hidden>
+        <div class="batch-head">
+          <h2 id="estimate-title" tabindex="-1"></h2>
+          <label class="review" id="diff-label"><input type="checkbox" id="diff-only" aria-controls="estimate-table">차이만 보기</label>
+          <p id="total-premium"></p>
+        </div>
+        <ul id="estimate-warnings"></ul>
+        <button id="jump-images" type="button" class="pl-link" hidden>고객용 이미지로 이동</button>
+        <p class="estimate-help">같은 줄에 모은 보장은 금액 아래에 원래 담보명을 표시해요. 쪽 번호를 눌러 원문에서 지급 조건을 확인하세요. ‘미기재’는 요약에 같은 항목이 없다는 뜻입니다.</p>
+        <div id="estimate-table"></div>
+        <button id="jump-mode" type="button" class="pl-link">견적 선택으로 돌아가기</button>
+        <p id="image-progress" role="status"></p>
+        <button id="image-retry" type="button" class="pl-btn" hidden>이미지 다시 만들기</button>
+      </section>
     </section>
     <section id="waiting" class="waiting" aria-labelledby="stage-text" hidden>
       <div class="wait-preview">
@@ -73,7 +110,7 @@
         <p id="wait-note" class="wait-note" role="status" hidden></p>
         <div id="ai-live" class="ai-live" hidden>
           <dl id="facts" class="facts" aria-label="지금까지 확인한 값"></dl>
-          <p id="live-purpose" class="live-purpose" hidden><span>자동으로 본 목적</span><strong id="live-purpose-name"></strong><span id="live-kind"></span></p>
+          <p id="live-purpose" class="live-purpose" hidden><span>설계 목적</span><strong id="live-purpose-name"></strong><span id="live-kind"></span></p>
           <p id="tally" class="tally" hidden></p>
           <section class="found" aria-labelledby="found-title">
             <h3 id="found-title">지금 파악한 내용</h3>
@@ -96,7 +133,7 @@
     <ol id="next-steps" class="next-steps" aria-label="보내기 전에 할 일" hidden></ol>
     <section id="purpose-bar" class="purpose-bar" aria-labelledby="purpose-title" hidden>
       <div class="purpose-main">
-        <h2 id="purpose-title"><span class="purpose-eyebrow">자동으로 본 목적</span><strong id="purpose-ai"></strong></h2>
+        <h2 id="purpose-title"><span class="purpose-eyebrow">설계 목적</span><strong id="purpose-ai"></strong></h2>
         <p id="purpose-reason"></p>
         <p id="purpose-kind" class="purpose-fine" hidden></p>
       </div>
@@ -147,7 +184,7 @@
       <p id="mail-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </div></section>
     <section id="brief" class="brief" aria-labelledby="brief-title" hidden>
-      <div class="brief-head"><h2 id="brief-title">AI가 파악한 내용</h2><p id="brief-sub"></p></div>
+      <div class="brief-head"><h2 id="brief-title">설계서 주요 내용</h2><p id="brief-sub"></p></div>
       <dl id="brief-facts" class="facts"></dl>
       <div class="brief-cols">
         <section aria-labelledby="brief-items-title" id="brief-items-box"><h3 id="brief-items-title">핵심 담보</h3><ul id="brief-items" class="items"></ul></section>
@@ -188,6 +225,6 @@
 <script defer src="/assets/vendor/supabase-2.118.0.js"></script>
 <script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
 <script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
-<script type="module" src="./plan.mjs?v=f3b5fabfb8"></script>
+<script type="module" src="./plan.mjs?v=a1ac33f400"></script>
 </body>
 </html>

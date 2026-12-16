@@ -1,5 +1,5 @@
 import { COLORS, WIDTH, HEIGHT, clamp, coverScale, coverFactsCut, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=c7421c884c';
-import { verifyNumbers } from './pdf.mjs?v=393348fe82';
+import { verifyNumbers } from './pdf.mjs?v=779deaaafb';
 import { coverState, coverMost, coverLeast, groupsToText, textToGroups, stepsToText, textToSteps } from './purpose.mjs?v=0e1ecdf23f';
 
 const TYPES = {

@@ -1,31 +1,28 @@
-/* 설계안요약 AI 흐름: 최근 요약 · 2 기다리기(대기 화면) · 3 확인·고치기(목적 · 확인 필요 · 설계사 전용 점검 · AI가 파악한 내용 · PC 나란히 보기)
-   2026-12-10 인트라넷 톤으로 정리: 글자 14·16·20, 상태색은 대기(갈색)·조치(적색)·완료(초록)에만, 그림자·그라데이션 없음.
-   이사님 원칙 "아무것도 가리지 마라": 전체 담보 분류·없는 대표 보장은 펼친 채로, 휴대폰에서도 보험료·쪽 칸을 숨기지 않고, 이름은 말줄임 없이 줄바꿈. */
+/* 최근 요약 · 기다리기 · 확인 및 수정. 휴대폰에서도 전체 담보·보험료·원문 쪽을 감추지 않는다. */
 
 /* ── 최근 요약 ──────────────────────────────────────── */
-.recent {margin-top:32px}
-.recent-head {display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; padding-bottom:12px; border-bottom:1px solid var(--pl-line)}
+.recent {margin-top:40px}
+.recent-head {display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; padding-bottom:12px; border-bottom:1px solid var(--pl-ink)}
 .recent-head h2 {font-size:20px; line-height:28px; font-weight:700}
 .recent-head p {font-size:14px; line-height:20px; color:var(--pl-muted)}
 .recent-list {margin:0; padding:0; list-style:none}
 body.plan .recent-open {display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:4px 16px; width:100%; min-height:64px; padding:12px 8px;
   border:0; border-bottom:1px solid var(--pl-line); border-radius:0; background:none; color:inherit; font:inherit; font-weight:400; text-align:left; cursor:pointer}
-body.plan .recent-open:hover {background:var(--pl-surface)}
+body.plan .recent-open:is(:hover,:focus-visible) {background:var(--pl-tint)}
 .recent-title {display:grid; gap:2px; min-width:0}
 .recent-title strong {font-size:16px; line-height:24px; font-weight:700; overflow-wrap:anywhere}
 .recent-title span {font-size:14px; line-height:20px; color:var(--pl-muted); overflow-wrap:anywhere}
 .recent-title .recent-hint {color:var(--pl-ink)}
-.recent-when {font-size:14px; line-height:20px; color:var(--pl-muted); white-space:nowrap; font-variant-numeric:tabular-nums}
-.recent-state {display:inline-flex; align-items:center; gap:6px; justify-self:start; padding:2px 10px; border-radius:999px; background:var(--pl-well); color:var(--pl-ink); font-size:14px; line-height:20px; font-weight:600; white-space:nowrap}
-.recent-state::before {content:""; flex:none; width:8px; height:8px; border-radius:50%; background:currentColor}
-.recent-state[data-state=done] {background:var(--pl-ok-bg); color:var(--pl-ok)}
-.recent-state[data-state=active] {background:var(--pl-wait-bg); color:var(--pl-wait)}
-.recent-state[data-state=error] {background:var(--pl-danger-bg); color:var(--pl-danger)}
+.recent-when {font-size:14px; line-height:20px; color:var(--pl-muted); word-break:keep-all; font-variant-numeric:tabular-nums}
+.recent-state {font-size:14px; line-height:20px; font-weight:600; text-align:right; color:var(--pl-muted)}
+.recent-state[data-state=done] {color:var(--pl-ok)}
+.recent-state[data-state=active] {color:var(--pl-wait)}
+.recent-state[data-state=error] {color:var(--pl-danger)}
 
 /* ── 2 기다리기 ─────────────────────────────────────── */
-.waiting {display:grid; grid-template-columns:minmax(0,240px) minmax(0,1fr); align-items:start; gap:24px 48px; padding:32px; border:1px solid var(--pl-line); border-radius:16px; background:var(--pl-surface)}
+.waiting {display:grid; grid-template-columns:minmax(0,240px) minmax(0,1fr); align-items:start; gap:24px 48px; padding-top:8px}
 .wait-preview {position:sticky; top:96px}
-.wait-sheet {display:grid; place-items:center; aspect-ratio:210/297; padding:12px; border-radius:8px; background:var(--pl-well); overflow:hidden}
+.wait-sheet {display:grid; place-items:center; aspect-ratio:210/297; padding:12px; border-radius:6px; background:var(--pl-well); overflow:hidden}
 .wait-sheet img {max-width:100%; max-height:100%; object-fit:contain; border:1px solid var(--pl-line); background:#fff}
 .wait-blank {display:grid; align-content:start; gap:12px; width:74%; height:82%; padding:16% 12% 0; border:1px solid var(--pl-line); background:#fff}
 .wait-blank i {height:8px; border-radius:2px; background:var(--pl-well)}
@@ -35,37 +32,34 @@ body.plan .recent-open:hover {background:var(--pl-surface)}
 .wait-file #wait-meta {color:var(--pl-muted); white-space:nowrap; font-variant-numeric:tabular-nums}
 .wait-local {min-height:20px; margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-muted); font-variant-numeric:tabular-nums}
 .wait-main {min-width:0}
-/* AI 진행 단계(5칸): 지금 단계만 초록 굵은 글자 */
+/* 파일 처리 단계 */
 .steps {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin:0 0 20px; padding:0; list-style:none; font-size:14px; line-height:20px; color:var(--pl-muted)}
-.steps li {padding-top:10px; border-top:3px solid var(--pl-line); text-align:center; word-break:keep-all}
-.steps li[data-state=done] {border-top-color:var(--pl-green); color:var(--pl-ink)}
-.steps li[data-state=now] {border-top-color:var(--pl-green); color:var(--pl-green); font-weight:700}
+.steps li {padding-block:8px; border-bottom:1px solid var(--pl-line); text-align:center; word-break:keep-all}
+.steps li[data-state=done] {border-color:var(--pl-control); color:var(--pl-ink)}
+.steps li[data-state=now] {border-color:var(--pl-accent); color:var(--pl-accent); font-weight:700}
 .wait-status h2 {font-size:20px; line-height:28px; font-weight:700; word-break:keep-all}
 .eta {min-height:24px; margin-top:4px; font-size:16px; line-height:24px; color:var(--pl-muted); font-variant-numeric:tabular-nums}
 .wait-status progress {display:block; width:100%; height:6px; margin-top:12px; border:0; border-radius:3px; background:var(--pl-well); overflow:hidden; appearance:none; -webkit-appearance:none}
 .wait-status progress::-webkit-progress-bar {background:var(--pl-well)}
-.wait-status progress::-webkit-progress-value {background:var(--pl-green); border-radius:3px; transition:width .9s ease}
-.wait-status progress::-moz-progress-bar {background:var(--pl-green); border-radius:3px}
-/* 값이 없을 때(파일을 여는 중 등): 막대 전체가 옅어졌다 짙어진다(그라데이션 없음) */
-.wait-status progress:indeterminate {background:#c9d6cd; animation:wait-pulse 1.6s ease-in-out infinite alternate}
+.wait-status progress::-webkit-progress-value {background:var(--pl-accent); border-radius:3px; transition:width .18s ease}
+.wait-status progress::-moz-progress-bar {background:var(--pl-accent); border-radius:3px}
+.wait-status progress:indeterminate {background:var(--pl-line)}
 .wait-status progress:indeterminate::-webkit-progress-bar {background:transparent}
 .wait-status progress:indeterminate::-moz-progress-bar {background:transparent}
-.wait-note {margin-top:16px; padding:12px 16px; border-radius:12px; background:var(--pl-wait-bg); color:var(--pl-ink); font-size:16px; line-height:24px}
+.wait-note {margin-top:16px; padding:12px 16px; border-radius:8px; background:var(--pl-wait-bg); color:var(--pl-ink); font-size:16px; line-height:24px}
 .wait-actions {justify-content:flex-start; margin-top:24px; padding-top:16px; border-top:1px solid var(--pl-line)}
 .wait-actions .pl-quiet {margin-left:auto}
 
-/* 대기 중에 먼저 확인한 값(보험사·상품·보험료·납입·만기) — 결과 화면의 'AI가 파악한 내용'도 같은 표 */
-.facts {display:grid; grid-template-columns:1.25fr 2fr 1.3fr .85fr .9fr; gap:1px; margin-top:24px; border-block:1px solid var(--pl-line); background:var(--pl-line)}
+/* 대기 중에 먼저 확인한 값(보험사·상품·보험료·납입·만기) — 결과 화면의 '설계서 주요 내용'도 같은 표 */
+.facts {display:grid; grid-template-columns:1.25fr 2fr 1.3fr 1fr 1fr; gap:1px; margin-top:24px; border-block:1px solid var(--pl-line); background:var(--pl-line)}
 .fact {min-width:0; padding:12px 16px; background:var(--pl-surface)}
-.fact:first-child {padding-left:4px}
 .fact dt {margin-bottom:4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
 .fact dd {min-height:24px; font-size:16px; line-height:24px; font-weight:600; word-break:keep-all; overflow-wrap:anywhere}
 .fact[data-state=wait] dd::before {content:""; display:block; width:68%; height:12px; margin-top:6px; border-radius:3px; background:var(--pl-well)}
 .fact[data-state=check] dd {color:var(--pl-wait)}
-.fact[data-state=filled] dd {animation:line-in .5s ease both}
-.fact.wide {display:flex; grid-column:1/-1; gap:16px; padding:10px 4px}
+.fact.wide {display:flex; grid-column:1/-1; gap:16px; padding:12px 16px}
 .fact.wide dt {flex:none; width:3em; margin:2px 0 0}
-.fact.wide dd {font-weight:400; color:var(--pl-ink); animation:none}
+.fact.wide dd {min-width:0; font-weight:400; color:var(--pl-ink)}
 .live-purpose {display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-top:16px; font-size:16px; line-height:24px}
 .live-purpose span {font-size:14px; line-height:20px; color:var(--pl-muted)}
 .live-purpose strong {font-size:16px; font-weight:700}
@@ -75,38 +69,38 @@ body.plan .recent-open:hover {background:var(--pl-surface)}
 .found {margin-top:24px}
 .found h3,.brief-cols h3,.brief-cats h3 {margin-bottom:8px; font-size:16px; line-height:24px; font-weight:700; color:var(--pl-ink)}
 .feed,.items,.roles {margin:0; padding:0; list-style:none}
-.feed-line {position:relative; padding:8px 0 8px 20px; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px; animation:line-in .5s ease both}
+.feed-line {position:relative; padding:8px 0 8px 20px; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px}
 .feed-line::before {content:""; position:absolute; top:17px; left:4px; width:6px; height:6px; border-radius:50%; background:var(--pl-line)}
-.feed-line:last-child::before {background:var(--pl-green)}
+.feed-line:last-child::before {background:var(--pl-accent)}
 .feed-line[data-kind=note] {color:var(--pl-muted)}
 .feed-wait {font-size:16px; line-height:24px; color:var(--pl-muted)}
-.items {display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:0 24px}
-.items li {display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; padding:8px 0; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px; animation:line-in .5s ease both}
-.items li b {font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums}
+.items {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); gap:0 24px}
+.items li {display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; padding:8px 0; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px}
+.items li b {font-weight:700; overflow-wrap:anywhere; font-variant-numeric:tabular-nums}
 .items li .full-name {flex-basis:100%; font-size:14px; line-height:20px; color:var(--pl-muted)}
-.roles {display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:0 24px}
-.roles li {display:flex; flex-wrap:wrap; gap:0 8px; padding:8px 0; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px; animation:line-in .45s ease both}
+.roles {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:0 24px}
+.roles li {display:flex; flex-wrap:wrap; gap:0 8px; padding:8px 0; border-bottom:1px solid var(--pl-line); font-size:16px; line-height:24px}
 .roles li b {font-weight:700; font-variant-numeric:tabular-nums}
 .roles li .role-note {flex-basis:100%; font-size:14px; line-height:20px; color:var(--pl-muted)}
 /* 끝나면 메일로 받기 · 창을 닫아도 계속 */
 .wait-mail {margin-top:24px; padding-top:16px; border-top:1px solid var(--pl-line)}
 .switch {position:relative; display:flex; align-items:center; gap:12px; min-height:44px; font-size:16px; line-height:24px; font-weight:600; cursor:pointer; overflow-wrap:anywhere}
 .switch input {position:absolute; top:50%; left:0; width:48px; height:28px; margin:-14px 0 0; opacity:0; cursor:pointer}
-.switch-track {position:relative; flex:none; width:48px; height:28px; border-radius:999px; background:#c9cbc4; transition:background-color .2s ease}
+.switch-track {position:relative; flex:none; width:48px; height:28px; border-radius:14px; background:var(--pl-control); transition:background-color .2s ease}
 .switch-track::after {content:""; position:absolute; top:4px; left:4px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s ease}
-.switch input:checked + .switch-track {background:var(--pl-green)}
+.switch input:checked + .switch-track {background:var(--pl-accent)}
 .switch input:checked + .switch-track::after {transform:translateX(20px)}
-.switch input:focus-visible + .switch-track {outline:2px solid var(--pl-green); outline-offset:2px}
+.switch input:focus-visible + .switch-track {outline:2px solid var(--pl-accent); outline-offset:2px}
 .switch input:disabled {cursor:default}.switch input:disabled + .switch-track {opacity:.45}
 .wait-fine {margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
 
 /* ── 3 확인·고치기: 완료 메일 상태 · 목적 · 확인 필요 · 설계사 전용 점검 ── */
-.mac-mail {display:flex; align-items:baseline; margin:0 0 16px; padding:12px 16px; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface); font-size:16px; line-height:24px}
+.mac-mail {display:flex; align-items:baseline; margin:0 0 16px; padding:12px 16px; border:1px solid var(--pl-line); border-radius:8px; background:var(--pl-surface); font-size:16px; line-height:24px}
 .mac-mail::before {background:var(--pl-muted)}
 .mac-mail[data-state=sent]::before {background:var(--pl-ok)}
 .mac-mail[data-state=wait]::before {background:var(--pl-wait)}
 .mac-mail[data-state=error]::before {background:var(--pl-danger)}
-.purpose-bar {display:flex; align-items:flex-start; justify-content:space-between; gap:16px 32px; margin:0 0 16px; padding:20px 24px; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface)}
+.purpose-bar {display:flex; align-items:flex-start; justify-content:space-between; gap:16px 32px; margin:0 0 24px; padding:20px 0; border-block:1px solid var(--pl-line); border-top-color:var(--pl-ink)}
 .purpose-main {min-width:0}
 .purpose-bar h2 {display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:inherit; letter-spacing:0}
 .purpose-eyebrow {font-size:14px; line-height:20px; font-weight:500; color:var(--pl-muted)}
@@ -114,10 +108,10 @@ body.plan .recent-open:hover {background:var(--pl-surface)}
 .purpose-bar #purpose-reason {max-width:44em; margin-top:4px; font-size:16px; line-height:24px}
 .purpose-pick {flex:none; width:min(300px,100%)}
 .purpose-pick label {display:block; margin-bottom:4px; font-size:14px; line-height:20px; font-weight:600; color:var(--pl-ink)}
-body.plan .purpose-pick select {width:100%; min-height:44px; padding:8px 12px; border:1px solid var(--pl-control); border-radius:8px; background:var(--pl-surface); color:var(--pl-ink); font-size:16px; font-weight:600}
+body.plan .purpose-pick select {width:100%; min-height:44px; padding:8px 12px; border:1px solid var(--pl-control); border-radius:6px; background:var(--pl-surface); color:var(--pl-ink); font-size:16px; font-weight:600}
 .purpose-fine {margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-muted)}
 .purpose-bar #purpose-kind {max-width:44em; margin-top:8px}
-.todo {margin:0 0 16px; padding:20px 24px; border-radius:12px; background:var(--pl-wait-bg)}
+.todo {margin:0 0 16px; padding:20px 24px; border-radius:8px; background:var(--pl-wait-bg)}
 .todo h2 {display:flex; align-items:center; gap:8px; font-size:20px; line-height:28px; font-weight:700; color:var(--pl-wait)}
 .todo h2::before {content:""; flex:none; width:8px; height:8px; border-radius:50%; background:currentColor}
 .todo-lead {margin-top:4px; font-size:14px; line-height:20px; color:var(--pl-ink)}
@@ -128,17 +122,17 @@ body.plan .purpose-pick select {width:100%; min-height:44px; padding:8px 12px; b
 .insurer-pick:not([hidden]) + ul:not(:empty) {padding-top:12px; border-top:1px solid #ecd9ae}
 .insurer-pick label {display:block; margin-bottom:8px; font-size:16px; line-height:24px; font-weight:600}
 .insurer-row {display:flex; flex-wrap:wrap; gap:8px}
-body.plan .insurer-row :is(select,input) {flex:1 1 200px; min-width:0; max-width:340px; min-height:44px; padding:8px 12px; border:1px solid var(--pl-control); border-radius:8px; background:var(--pl-surface); color:var(--pl-ink); font-size:16px}
+body.plan .insurer-row :is(select,input) {flex:1 1 200px; min-width:0; max-width:340px; min-height:44px; padding:8px 12px; border:1px solid var(--pl-control); border-radius:6px; background:var(--pl-surface); color:var(--pl-ink); font-size:16px}
 .todo-fine {margin-top:8px; font-size:14px; line-height:20px}
-.missing-box {margin:0 0 16px; border:1px solid var(--pl-line); border-radius:12px; background:var(--pl-surface)}
-.missing-box summary {display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:56px; padding:12px 24px; font-size:16px; line-height:24px; list-style:none; cursor:pointer}
+.missing-box {margin:0 0 24px; border-block:1px solid var(--pl-line)}
+.missing-box summary {display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:56px; padding:12px 4px; font-size:16px; line-height:24px; list-style:none; cursor:pointer}
 .missing-box summary::-webkit-details-marker {display:none}
 .missing-box summary::before,.cat-name::before {content:""; flex:none; align-self:center; width:7px; height:7px; border-right:1.5px solid var(--pl-muted); border-bottom:1.5px solid var(--pl-muted); transform:rotate(-45deg); transition:transform .18s ease}
 .missing-box[open] summary::before,.cat[open] .cat-name::before {transform:rotate(45deg)}
 .missing-title {font-weight:700}
 .missing-box summary strong {font-weight:700; font-variant-numeric:tabular-nums}
 .missing-tag {margin-left:auto; font-size:14px; line-height:20px; font-weight:600; color:var(--pl-muted)}
-.missing-body {padding:0 24px 20px 43px}
+.missing-body {padding:0 4px 20px 24px}
 .missing-body p {max-width:48em; font-size:16px; line-height:24px}
 .missing-list,.missing-notes {margin:8px 0 0; padding:0; list-style:none}
 .missing-list li {display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 12px; padding:8px 0; border-top:1px solid var(--pl-line); font-size:16px; line-height:24px}
@@ -149,17 +143,15 @@ body.plan .insurer-row :is(select,input) {flex:1 1 200px; min-width:0; max-width
 .missing-list:empty,.missing-notes:empty {display:none}
 .missing-body .missing-fine {margin-top:8px; font-size:14px; line-height:20px; color:var(--pl-muted)}
 
-/* ── AI가 파악한 내용(이미지 아래) ─────────────────────── */
-.brief {margin-top:32px; padding:24px 32px 28px; border:1px solid var(--pl-line); border-radius:16px; background:var(--pl-surface)}
+/* ── 설계서 주요 내용(이미지 아래) ─────────────────────── */
+.brief {margin-top:40px}
 .brief-head {display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px}
 .brief-head h2 {font-size:20px; line-height:28px; font-weight:700}
 .brief-head p {font-size:14px; line-height:20px; color:var(--pl-muted)}
-.brief .facts {margin-top:16px}
-.brief .fact[data-state=filled] dd {animation:none}
+.brief .facts {margin-top:12px; border-top-color:var(--pl-ink)}
 .brief-cols {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 48px}
 .brief-cols section {margin-top:24px}
 .brief-cols .items {grid-template-columns:minmax(0,1fr)}
-.brief-cols .items li {animation:none}
 .cautions {padding-left:20px; font-size:16px; line-height:24px}
 .cautions li + li {margin-top:8px}
 .brief > .wait-fine {margin-top:16px}
@@ -167,30 +159,31 @@ body.plan .insurer-row :is(select,input) {flex:1 1 200px; min-width:0; max-width
 .brief-cats > .wait-fine {margin:0 0 8px}
 /* 전체 담보 분류: 칸마다 펼친 채로(누르면 접을 수 있음). 줄 = 담보 이름·작은 표시 / 가입금액 / 보험료 / 쪽 */
 .cat {border-bottom:1px solid var(--pl-line)}
-.cat:first-child {border-top:1px solid var(--pl-line)}
+.cat:first-child {border-top:1px solid var(--pl-ink)}
 .cat summary {display:grid; grid-template-columns:minmax(0,18em) minmax(60px,1fr); align-items:center; gap:16px; min-height:48px; padding:8px 4px; list-style:none; cursor:pointer}
 .cat summary::-webkit-details-marker {display:none}
 .cat-name {display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; font-size:16px; line-height:24px}
 .cat-name b {font-weight:700}
 .cat-name span {font-size:14px; line-height:20px; color:var(--pl-muted); font-variant-numeric:tabular-nums}
-.cat-name i {padding:0 8px; border-radius:4px; background:var(--pl-tint); color:var(--pl-green); font-size:14px; line-height:20px; font-style:normal; font-weight:700}
+.cat-name i {color:var(--pl-accent); font-size:14px; line-height:20px; font-style:normal; font-weight:700}
 .cat-bar {height:6px; border-radius:3px; background:var(--pl-well); overflow:hidden}
-.cat-bar span {display:block; height:100%; min-width:2px; border-radius:3px; background:#8fa597}
+.cat-bar span {display:block; height:100%; min-width:2px; border-radius:3px; background:var(--pl-accent)}
 .cat-rows {margin:0 0 12px; padding:0 0 0 20px; list-style:none}
-.cat-rows li {display:grid; grid-template-columns:minmax(0,1fr) auto 9em 3.5em; align-items:baseline; gap:4px 16px; padding:8px 4px; border-top:1px solid var(--pl-line); font-size:16px; line-height:24px}
+.cat-rows li {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,22%) minmax(0,9em) minmax(0,3.5em); align-items:baseline; gap:4px 16px; padding:8px 4px; border-top:1px solid var(--pl-line); font-size:16px; line-height:24px}
 .cat-rows li > span:first-child {min-width:0; overflow-wrap:anywhere}
-.cat-rows li b {font-weight:700; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums}
-.cat-rows li em {display:inline-block; margin-left:4px; padding:0 6px; border-radius:4px; background:var(--pl-well); color:var(--pl-ink); font-size:14px; line-height:20px; font-style:normal; font-weight:500; vertical-align:1px}
-.cat-rows li > span:nth-child(3),.cat-rows li > span:nth-child(4) {font-size:14px; line-height:20px; color:var(--pl-muted); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+.cat-rows li b {font-weight:700; word-break:keep-all; text-align:right; font-variant-numeric:tabular-nums}
+.cat-rows li em {display:inline-block; margin-left:8px; max-width:calc(100% - 8px); color:var(--pl-muted); font-size:14px; line-height:20px; font-style:normal; font-weight:500; vertical-align:1px}
+.cat-rows li > span:nth-child(3),.cat-rows li > span:nth-child(4) {font-size:14px; line-height:20px; color:var(--pl-muted); text-align:right; word-break:keep-all; font-variant-numeric:tabular-nums}
 .cat-rows li > span:nth-child(3):not(:empty)::before {content:"보험료 "}
 
 /* ── PC 전용(폭 1024px 이상): 완성 이미지를 원문 쪽과 나란히 ── */
 .seg {display:none}
 @media (min-width:1024px) {
-  .seg:not([hidden]) {display:inline-flex; border:1px solid var(--pl-control); border-radius:8px; background:var(--pl-surface); overflow:hidden}
-  body.plan .seg button {min-height:42px; padding:8px 16px; border:0; border-radius:0; background:none; color:var(--pl-ink); font-size:14px; line-height:20px; font-weight:600; cursor:pointer}
+  .seg:not([hidden]) {display:inline-flex; border:1px solid var(--pl-control); border-radius:6px; background:var(--pl-surface); overflow:hidden}
+  body.plan .seg button {min-height:44px; padding:8px 16px; border:0; border-radius:0; background:none; color:var(--pl-ink); font-size:14px; line-height:20px; font-weight:600; cursor:pointer}
+  body.plan .seg button:focus-visible {outline:2px solid currentColor; outline-offset:-4px}
   body.plan .seg button + button {border-left:1px solid var(--pl-control)}
-  body.plan .seg button[aria-pressed=true] {background:var(--pl-green); color:#fff}
+  body.plan .seg button[aria-pressed=true] {background:var(--pl-accent); color:#fff}
   body.plan .auto-view .plan-grid.compare {grid-template-columns:minmax(0,1fr); gap:24px}
   .plan-card.compare {display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"info actions" "panes panes"}
   .plan-card.compare .card-info {grid-area:info; padding:16px 16px 16px 56px; cursor:default}
@@ -204,50 +197,51 @@ body.plan .insurer-row :is(select,input) {flex:1 1 200px; min-width:0; max-width
   .pane :is(.sheet,.source-sheet) img {display:block; max-width:100%; max-height:100%; min-height:0; object-fit:contain; border:1px solid var(--pl-line); background:#fff}
   body.plan .pane .source-sheet:focus-visible {outline-offset:-4px}
   .pane-pager {display:inline-flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums}
-  body.plan .pane-pager button {width:44px; min-height:44px; padding:0; border:1px solid var(--pl-control); border-radius:8px; background:var(--pl-surface); color:var(--pl-ink); font-size:20px; line-height:1; cursor:pointer}
-  body.plan .pane-pager button:hover {border-color:var(--pl-green); background:var(--pl-tint)}
+  body.plan .pane-pager button {width:44px; min-height:44px; padding:0; border:1px solid var(--pl-control); border-radius:6px; background:var(--pl-surface); color:var(--pl-ink); font-size:20px; line-height:1; cursor:pointer}
+  body.plan .pane-pager button:hover {border-color:var(--pl-accent); background:var(--pl-tint)}
 }
 
 /* ── 좁은 화면 ─────────────────────────────────────── */
+@media (min-width:761px) and (max-width:1023px) {
+  .waiting {grid-template-columns:22% minmax(0,1fr); gap:24px}
+  .waiting .facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .waiting .fact[data-key=product] {grid-column:1/-1; order:-1}
+}
 @media (max-width:760px) {
-  .waiting {grid-template-columns:minmax(0,1fr); gap:16px; padding:16px}
+  .recent {margin-top:28px}
+  .waiting {grid-template-columns:minmax(0,1fr); gap:16px; padding-top:0}
   .wait-preview {position:static; display:grid; grid-template-columns:72px minmax(0,1fr); align-items:center; gap:2px 12px}
   .wait-sheet {grid-row:1/3; padding:4px; border-radius:4px}
   .wait-file {align-self:end; margin:0}.wait-local {align-self:start; margin:0}
   .steps {margin-bottom:16px; gap:2px}
-  .steps li {padding-top:8px}
   .facts {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .fact,.fact:first-child {padding:10px 12px}
+  .fact,.fact.wide {padding:10px 12px}
   .fact[data-key=product] {grid-column:1/-1; order:-1}
-  .fact.wide {padding:10px 12px}
   .items {grid-template-columns:minmax(0,1fr)}
   .wait-actions .pl-btn {flex:1 1 40%}
   .wait-actions .pl-quiet {flex:1 1 100%; margin-left:0}
-  .purpose-bar {flex-direction:column; gap:12px; padding:16px}
+  .purpose-bar {flex-direction:column; gap:12px; padding:16px 0}
   .purpose-pick {width:100%}
   .todo {padding:16px}
   body.plan .insurer-row :is(select,input) {max-width:none}
   .insurer-row .pl-btn {flex:1 1 100%}
-  .missing-box summary {padding:12px 16px}
-  .missing-body {padding:0 16px 16px}
+  .missing-body {padding:0 0 16px}
   .missing-list li {flex-direction:column; gap:2px}
-  .brief {padding:16px}
+  .brief {margin-top:32px}
   .brief-cols {grid-template-columns:minmax(0,1fr)}
   .cat summary {grid-template-columns:minmax(0,1fr) 72px}
-  .cat-rows {padding-left:8px}
-  .cat-rows li {grid-template-columns:auto auto minmax(0,1fr); gap:2px 12px}
+  .cat-rows {padding-left:0}
+  .cat-rows li {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:4px 8px; padding:12px 4px}
   .cat-rows li > span:first-child {grid-column:1/-1}
   .cat-rows li b {text-align:left}
   .cat-rows li > span:nth-child(3),.cat-rows li > span:nth-child(4) {text-align:left}
   .cat-rows li > span:nth-child(4) {justify-self:end}
   body.plan .recent-open {grid-template-columns:minmax(0,1fr) auto; gap:4px 12px}
   .recent-when {grid-column:1; grid-row:2}
-  .recent-state {grid-column:2; grid-row:1/3}
+  .recent-state {grid-column:2; grid-row:1/3; max-width:6em; word-break:keep-all}
 }
 
-@keyframes line-in {from {opacity:0; transform:translateY(6px)} to {opacity:1; transform:none}}
-@keyframes wait-pulse {from {opacity:.35} to {opacity:1}}
 @media (prefers-reduced-motion:reduce) {
-  .feed-line,.items li,.roles li,.fact dd,.wait-status progress:indeterminate {animation:none !important}
-  .cat-name::before,.missing-box summary::before,.switch-track,.switch-track::after,.wait-status progress::-webkit-progress-value {transition:none}
+  .cat-name::before,.missing-box summary::before,.switch-track,.switch-track::after {transition:none}
+  .wait-status progress::-webkit-progress-value {transition:none}
 }

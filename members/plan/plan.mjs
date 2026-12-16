@@ -1,3 +1,4 @@
+import {createComparison} from './compare-view.mjs?v=6a7f177760';
 import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
@@ -25,7 +26,7 @@ let pdf, editor, doc, original, cover, saving, jobs;
 let lists = [];
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
 // run: 지금 열고 있는 설계서(이 기기의 쪽 이미지 변환 + Mac의 AI 작업). 끝나면 null.
-let run = null;
+let run = null, batch = null;
 // autoView: 완성된 요약(표지 + 핵심 쪽)만 보여 준다. '모든 쪽 보며 고치기'로 전체 쪽을 연다.
 let autoView = false, autoNote = '';
 // ai: 결과 화면에 보여 줄 AI 판단({job, result, built, purpose}). 규칙 방식이나 직접 고르기면 null.
@@ -50,7 +51,7 @@ function rememberPick(id, name) {
 const choices = new Set(), designs = new Map();
 // noteSync: 표지의 '전체 목록 N장' 안내를 지금 고른 장에 맞춰 다시 그리는 일(차례로 하나씩). syncing: 그 일이 끝나지 않은 수(끝날 때까지 내려받기·메일·보기를 잠깐 막는다).
 let noteSync = Promise.resolve(), syncing = 0;
-const pages = () => doc ? [...(cover ? [cover] : []), ...lists, ...doc.pages] : [];
+const pages = () => batch ? lists : doc ? [...(cover ? [cover] : []), ...lists, ...doc.pages] : [];
 // 카드·보기 창에 쓰는 이름: 원문 쪽은 'N쪽', 표지는 '요약 표지', 목록 장은 제목 그대로
 const sheetName = p => p.number > 0 ? p.number + '쪽' : p.number ? p.title : '요약 표지';
 const selected = () => pages().filter(p => choices.has(p.number));
@@ -63,6 +64,7 @@ function imageFiles(list) {
   });
 }
 const mail = createPlanMail({getSelection() {
+  if (batch) return {images:[], reviewed:false};
   const chosen = selected();
   return {images:imageFiles(chosen), pdf:original, reviewed:!syncing && (!chosen.some(isDecorated) || $('review').checked)};
 }});
@@ -91,19 +93,19 @@ function setAiNote(text = '') {
 }
 // AI에 맡기지 못했거나 AI가 끝내지 못한 까닭을 쉬운 말과 다음 행동으로(모르는 까닭은 받은 문장 그대로)
 const AI_FAIL = {
-  PLAN_LIMIT_DAY:'오늘 AI 요약 50건을 모두 썼어요. 내일 다시 올리면 AI가 요약해요.',
-  PLAN_LIMIT_ACTIVE:'AI 요약은 한 번에 3건까지 맡길 수 있어요. 진행 중인 요약이 끝난 뒤 다시 올리면 AI가 요약해요(‘최근 요약’에서 진행 상황을 볼 수 있어요).',
-  ai_limit:'지금은 AI 사용 한도가 다 찼어요. 잠시 뒤 다시 올리면 AI가 요약해요.',
-  ai_busy:'AI 연결이 잠시 불안정했어요. 조금 뒤 다시 올리면 AI가 요약해요.',
-  timeout:'AI 분석이 15분을 넘겨 멈췄어요. 다시 올리면 처음부터 다시 읽어요.',
-  restart:'회사 Mac이 다시 시작되어 AI 분석이 멈췄어요. 다시 올리면 AI가 요약해요.',
-  upload:'설계서를 AI에 올리지 못했어요. 인터넷 연결을 확인하고 다시 올리면 AI가 요약해요.',
-  network:'연결이 끊겨 설계서를 AI에 올리지 못했어요. 인터넷 연결을 확인하고 다시 올리면 AI가 요약해요.',
-  too_big:'30MB보다 큰 파일은 AI에 올릴 수 없어요.',
-  gone:'올린 지 7일이 지나 AI 결과를 찾지 못했어요. 다시 올리면 AI가 새로 읽어요.',
-  canceled:'취소한 요약이라 AI 결과가 없어요. 다시 올리면 AI가 새로 읽어요.'
+  PLAN_LIMIT_DAY:'오늘 요약 50건을 모두 썼어요. 내일 다시 올려 주세요.',
+  PLAN_LIMIT_ACTIVE:'한 번에 3건까지 맡길 수 있어요. 최근 요약에서 진행 중인 작업이 끝나면 다시 올려 주세요.',
+  ai_limit:'지금은 AI 사용 한도에 도달했어요. 잠시 뒤 다시 올리면 요약을 새로 받을 수 있어요.',
+  ai_busy:'요약 서비스 연결이 불안정해요. 잠시 뒤 다시 올려 주세요.',
+  timeout:'분석이 15분을 넘겨 멈췄어요. 다시 올리면 처음부터 읽어요.',
+  restart:'회사 Mac이 다시 시작되어 분석이 멈췄어요. 다시 올려 주세요.',
+  upload:'설계서를 올리지 못했어요. 인터넷 연결을 확인하고 다시 올려 주세요.',
+  network:'인터넷 연결이 끊겼어요. 연결을 확인하고 다시 올려 주세요.',
+  too_big:'30MB보다 큰 파일은 맡길 수 없어요. 한 개씩 직접 열어 주세요.',
+  gone:'보관 기간이 지나 결과를 찾지 못했어요. 다시 올려 주세요.',
+  canceled:'취소한 요약입니다. 필요하면 다시 올려 주세요.'
 };
-const failText = outcome => AI_FAIL[outcome.code] || outcome.message || 'AI 요약을 맡기지 못했어요.';
+const failText = outcome => AI_FAIL[outcome.code] || outcome.message || '요약을 맡기지 못했어요.';
 function releaseDesign(design) {
   URL.revokeObjectURL(design.url);
   URL.revokeObjectURL(design.thumbUrl);
@@ -114,6 +116,10 @@ function setDesign(n, result) {
   if (old) releaseDesign(old);
 }
 function discardDocument() {
+  batch?.destroy();
+  batch = null;
+  $('batch').hidden = true;
+  $('recommended').hidden = $('cover').hidden = false;
   saving?.abort(); saving = null;
   mail.reset();
   for (const design of designs.values()) releaseDesign(design);
@@ -146,7 +152,7 @@ function lock() {
   run?.controller.abort(); run = null; jobs = null;
   mail.setSession(null,null);
   for (const dlg of document.querySelectorAll('dialog[open]')) dlg.close();
-  discardDocument(); feedback(); $('recent-list').replaceChildren(); $('recent').hidden = true;
+  discardDocument(); feedback(); $('recent-compare').onclick = null; $('recent-list').replaceChildren(); $('recent').hidden = true;
   gate('로그인 정보가 바뀌어 이 설계서를 닫았어요.',location.pathname,'다시 열기');
 }
 async function boot() {
@@ -176,15 +182,15 @@ async function boot() {
     gate('회원 정보를 확인하지 못했어요.',location.pathname,'다시 시도');
   }
 }
-function askPassword(incorrect, controller) {
+function askPassword(incorrect, controller, name) {
   if (controller.signal.aborted || !active) return null;
-  $('pass-help').textContent = incorrect ? '암호가 맞지 않아요. 다시 입력해 주세요.' : '암호로 보호된 설계서입니다.';
+  $('pass-help').textContent = (name ? name + ' · ' : '') + (incorrect ? '암호가 맞지 않아요. 다시 입력해 주세요.' : '암호로 보호된 설계서입니다.');
   $('password').value = ''; $('pass-dialog').showModal(); $('password').focus();
   return new Promise(resolve => { passwordReply = resolve; });
 }
 function answerPassword(value) {
   const reply = passwordReply; passwordReply = null;
-  $('password').value = '';
+  $('password').value = ''; $('pass-help').textContent = '';
   if ($('pass-dialog').open) $('pass-dialog').close();
   reply?.(value);
 }
@@ -206,20 +212,22 @@ function syncPanels() {
   $('mac-mail').hidden = $('brief').hidden || !$('mac-mail').textContent;
 }
 function showWorkspace() {
-  const idle = !doc && !run;
+  const idle = !batch && !doc && !run;
+  $('batch').hidden = !batch;
   $('waiting').hidden = !run;
   $('drop').hidden = $('privacy').hidden = !idle;
   $('recent').hidden = !idle || !$('recent-list').children.length;
   $('guide-link').hidden = !idle || !active;
-  $('library').hidden = !doc || Boolean(run);
-  $('file-actions').hidden = $('file-meta').hidden = $('library').hidden || !active;
+  $('library').hidden = batch ? !lists.length : !doc || Boolean(run);
+  $('file-actions').hidden = $('file-meta').hidden = Boolean(batch) || $('library').hidden || !active;
   $('save-bar').hidden = $('library').hidden;
   syncPanels();
   if (active) {
-    setTitle($('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택');
-    $('page-intro').textContent = run ? '설계서를 읽는 동안 진행 상황을 보여 드려요. 다 되면 이 화면에 요약 이미지가 나와요.'
+    setTitle(batch || $('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택');
+    $('page-intro').textContent = batch ? '설계서별로 원문을 확인한 뒤 고객에게 보낼 이미지를 내려받으세요.'
+      : run ? '설계서를 읽는 동안 진행 상황을 보여 드려요. 다 되면 이 화면에 요약 이미지가 나와요.'
       : $('library').hidden ? startIntro
-      : autoView ? (ai ? 'AI가 만든 요약입니다. 아래 순서대로 확인한 뒤 보내세요.' : '자동으로 만든 요약입니다. 아래 순서대로 확인한 뒤 보내세요.')
+      : autoView ? '아래 순서대로 요약과 원문을 확인한 뒤 보내세요.'
       : '고객에게 보낼 쪽을 직접 고르는 화면이에요. 아래 순서대로 하면 돼요.';
   }
   renderFlow();
@@ -228,9 +236,10 @@ function showWorkspace() {
 function renderFlow() {
   $('flow').hidden = !active;
   if (!active) { $('next-steps').hidden = true; return; }
-  const chosen = doc ? selected() : [];
-  const ready = Boolean(doc) && !run && chosen.length > 0 && !syncing && (!chosen.some(isDecorated) || $('review').checked);
-  const now = run ? 2 : doc ? (ready ? 4 : 3) : 1;
+  const chosen = doc || batch ? selected() : [];
+  const ready = Boolean(doc || batch) && !run && chosen.length > 0 && !syncing && (!chosen.some(isDecorated) || $('review').checked);
+  const waiting = run || (batch && !batch.ready);
+  const now = waiting ? 2 : ready ? 4 : (doc || batch) ? 3 : 1;
   for (const li of $('flow').children) {
     const step = Number(li.dataset.step), state = step < now ? 'done' : step === now ? 'now' : 'todo';
     if (li.dataset.state !== state) li.dataset.state = state;
@@ -356,9 +365,6 @@ function renderWaiting(current) {
   $('tally').hidden = !tally;
   if ($('tally').textContent !== tally) $('tally').textContent = tally;
   $('live-purpose').hidden = !purposeNow;
-  // 지금 처리기는 목적을 프로그램 규칙으로 정한다(예전 처리기의 작업은 AI가 판단했다).
-  const purposeLabel = job.quick?.purpose?.by === 'rule' ? '자동으로 본 목적' : 'AI가 본 목적';
-  if ($('live-purpose').firstElementChild.textContent !== purposeLabel) $('live-purpose').firstElementChild.textContent = purposeLabel;
   if ($('live-purpose-name').textContent !== purposeNow) $('live-purpose-name').textContent = purposeNow;
   const kindNow = liveKindOf(job) ? '보종 ' + liveKindOf(job) : '';
   if ($('live-kind').textContent !== kindNow) $('live-kind').textContent = kindNow;
@@ -434,10 +440,10 @@ async function watchJob(current) {
       current.job = job;
       renderWaiting(current);
       if (job.status === 'done') return current.ai.resolve({kind:'done', job});
-      if (job.status === 'error') return current.ai.resolve({kind:'failed', code:job.quick?.error, message:job.error_text || 'AI 분석을 마치지 못했어요.'});
+      if (job.status === 'error') return current.ai.resolve({kind:'failed', code:job.quick?.error, message:job.error_text || '분석을 마치지 못했어요.'});
       if (job.status === 'canceled') return current.ai.resolve({kind:'failed', code:'canceled', message:'취소한 요약이에요.'});
     } else if (job === null) {
-      return current.ai.resolve({kind:'failed', code:'gone', message:'보관 기간이 지나 AI 결과를 찾지 못했어요.'});
+      return current.ai.resolve({kind:'failed', code:'gone', message:'보관 기간이 지나 결과를 찾지 못했어요.'});
     }
     await sleep(document.hidden ? 5000 : 2000, signal);
   }
@@ -447,8 +453,8 @@ async function startAi(current) {
   if (current.mode !== 'ai') return current.ai.resolve({kind:'local'});
   if (current.jobId) return watchJob(current);          // 최근 요약에서 연 작업: 올리지 않고 결과·진행만 확인
   if (!current.hasText) return current.ai.resolve({kind:'local'});   // 스캔본: 올리지 않는다(자동 요약 안내는 아래 규칙 방식이 한다)
-  if (file.size > MAX_BYTES) return current.ai.resolve({kind:'skipped', message:'30MB보다 큰 파일은 AI에 맡길 수 없어요.'});
-  if (current.pages > MAX_PAGES) return current.ai.resolve({kind:'skipped', message:MAX_PAGES + '쪽보다 많은 문서(' + current.pages + '쪽)는 AI에 맡길 수 없어요.'});
+  if (file.size > MAX_BYTES) return current.ai.resolve({kind:'skipped', message:'30MB보다 큰 파일은 맡길 수 없어요.'});
+  if (current.pages > MAX_PAGES) return current.ai.resolve({kind:'skipped', message:MAX_PAGES + '쪽보다 많은 문서(' + current.pages + '쪽)는 맡길 수 없어요.'});
   try {
     const id = jobs.newId();
     stage('PDF를 올리고 있어요.');
@@ -465,11 +471,11 @@ async function startAi(current) {
   } catch (error) {
     if (signal.aborted) return;
     // 우리가 만든 안내(code 있음)만 그대로 보여 주고, 그 밖의 오류는 쉬운 말로 바꾼다.
-    current.ai.resolve({kind:'failed', code:error.code, message:error.code && error.message || 'AI 요약을 맡기지 못했어요.'});
+    current.ai.resolve({kind:'failed', code:error.code, message:error.code && error.message || '요약을 맡기지 못했어요.'});
   }
 }
 async function openFile(file, {mode = 'ai', job = null} = {}) {
-  if (!active || !file || run || saving || mail.busy) return;
+  if (!active || !file || run || batch || saving || mail.busy) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일만 올릴 수 있어요. 설계서를 PDF로 저장한 뒤 다시 골라 주세요.','error');
   const controller = new AbortController();
   const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), password:null, ai:deferred()};
@@ -480,7 +486,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
   const stopped = () => new DOMException('멈췄습니다.','AbortError');
   let result = null;
   try {
-    pdf ||= await import('./pdf.mjs?v=393348fe82');
+    pdf ||= await import('./pdf.mjs?v=779deaaafb');
     controller.signal.throwIfAborted();
     result = await pdf.convertPdf(file, {
       signal:controller.signal,
@@ -511,7 +517,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
     let made = false, note = '';
     if (outcome.kind === 'done') {
       made = await applyAi(outcome.job,controller.signal).catch(error => { if (controller.signal.aborted) throw error; return false; });
-      if (!made) note = 'AI 결과로 요약 이미지를 만들지 못했어요. 다시 올리면 AI가 새로 읽어요.';
+      if (!made) note = '요약 이미지를 만들지 못했어요. 다시 올리면 처음부터 읽어요.';
     } else if (outcome.kind === 'failed') {
       note = failText(outcome);
     } else if (outcome.kind === 'skipped') note = outcome.message;
@@ -541,13 +547,14 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
 $('pick').onclick = $('replace').onclick = $('pick-local').onclick = e => {
   if (mail.busy) return feedback('메일 전송이 끝나면 다른 파일을 열 수 있어요.');
   $('file').dataset.mode = e.currentTarget.id === 'pick-local' ? 'local' : 'ai';
+  $('file').multiple = $('file').dataset.mode !== 'local';
   $('file').value = ''; $('file').click();
 };
 $('file').onchange = () => {
   // 고른 파일을 받으면 입력칸은 바로 비운다(취소한 뒤 같은 파일을 다시 골라도 열리도록).
-  const file = $('file').files[0], mode = $('file').dataset.mode === 'local' ? 'local' : 'ai';
+  const files = [...$('file').files], mode = $('file').dataset.mode === 'local' ? 'local' : 'ai';
   $('file').value = '';
-  openFile(file,{mode});
+  openFiles(files,mode);
 };
 // In protected drag mode only the type is visible. On drop Safari can supply
 // a file even when the types list is empty.
@@ -556,13 +563,86 @@ for (const event of ['dragover','drop']) document.addEventListener(event, e => {
   if (!transfer || (!transfer.files?.length && !Array.from(transfer.types || []).includes('Files'))) return;
   e.preventDefault();
   if (event === 'dragover') {
-    if (!doc && active) $('drop').classList.add('drag');
+    if (!doc && !run && !batch && active) $('drop').classList.add('drag');
   } else {
     $('drop').classList.remove('drag');
-    if (!document.querySelector('dialog[open]') && !doc) openFile(transfer.files[0]);
+    if (!document.querySelector('dialog[open]') && !doc) openFiles([...transfer.files]);
   }
 });
 $('drop').ondragleave = () => $('drop').classList.remove('drag');
+
+function openFiles(files, mode = 'ai') {
+  if (!files.length || !active || run || batch || saving || mail.busy) return;
+  if (files.length === 1) return openFile(files[0], {mode});
+  if (mode === 'local') return feedback('직접 고르기는 한 번에 PDF 한 개만 열 수 있어요.','error');
+  if (files.length > 4) return feedback('설계서는 한 번에 최대 4개까지 선택할 수 있어요.','error');
+  if (files.some(file => !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
+    return feedback('PDF가 아닌 파일이 있어요. 설계서 PDF만 골라 주세요.','error');
+  }
+  startComparison(files.map(file => ({file})));
+}
+
+async function inspectBatchFile(file, controller) {
+  pdf ||= await import('./pdf.mjs?v=779deaaafb');
+  controller.signal.throwIfAborted();
+  let password = null;
+  const info = await pdf.convertPdf(file, {
+    signal:controller.signal, inspectOnly:true,
+    onPassword:async incorrect => (password = await askPassword(incorrect,controller,file.name))
+  });
+  return {...info,password};
+}
+async function showBatchSource(file, sourcePage, label, controller) {
+  pdf ||= await import('./pdf.mjs?v=779deaaafb');
+  controller.signal.throwIfAborted();
+  const result = await pdf.convertPdf(file, {
+    signal:controller.signal, sourcePage,
+    onPassword:incorrect => askPassword(incorrect,controller,file.name)
+  });
+  if (controller.signal.aborted || $('viewer').open) return pdf.releasePdf(result);
+  const page = result.pages[0];
+  page.sourceLabel = label;
+  $('viewer').addEventListener('close', () => pdf.releasePdf(result), {once:true});
+  openView([page],page,{raw:true});
+}
+
+// 비교 이미지는 기존 목록 장과 같은 음수 번호로 관리한다.
+// 공용 선택·확인·한 장 저장·ZIP 흐름을 그대로 쓰고, 편집과 메일은 열지 않는다.
+function showBatchImages(sheets) {
+  for (const design of designs.values()) releaseDesign(design);
+  designs.clear(); choices.clear(); $('review').checked = false;
+  lists = sheets.map((sheet,i) => {
+    const number = -(i + 1);
+    setDesign(number,sheet); choices.add(number);
+    return {number, title:sheet.title, reason:(i + 1) + ' / ' + sheets.length + '장'};
+  });
+  $('cards').classList.remove('compare');
+  $('library').classList.remove('auto-view');
+  $('cards').replaceChildren(...lists.map(makeCard));
+  $('recommended').hidden = $('fix-all').hidden = $('cover').hidden = true;
+  $('library-title').textContent = '고객용 이미지 ' + lists.length + '장';
+  $('summary').textContent = (batch.mode === 'compare' ? '‘차이만 보기’와 관계없이 전체 항목이 담깁니다. ' : '')
+    + '보낼 장을 고르고 원문과 숫자를 확인한 뒤 내려받으세요.';
+  showWorkspace();
+  updateSelection();
+}
+function startComparison(entries) {
+  if (!active || !jobs || run || batch || saving || editing || syncing || mail.busy || entries.length < 2 || entries.length > 4) return;
+  discardDocument(); feedback();
+  batch = createComparison(entries, {
+    jobs, inspect:inspectBatchFile, source:showBatchSource, failText,
+    onImages:showBatchImages, onState:renderFlow,
+    onClose() {
+      if (saving) return;
+      discardDocument(); feedback(); showWorkspace();
+      $('pick').focus();
+      void loadRecent(true);
+    }
+  });
+  $('batch').inert = false;
+  showWorkspace();
+  void batch.start();
+}
 
 // ───────────────────────── 최근 요약(7일) ─────────────────────────
 const STATUS_TEXT = {queued:'대기 중', reading:'읽는 중', quick:'분석 중', analyzing:'분석 중', done:'완료', error:'완료하지 못함', canceled:'취소함'};
@@ -571,33 +651,60 @@ function whenText(iso) {
   const time = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
   return (d.toDateString() === today.toDateString() ? '오늘 ' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ') + time;
 }
-async function loadRecent() {
+function recentSelection() {
+  return [...$('recent-list').querySelectorAll('input:checked')].map(input => input.value);
+}
+function recentChanged() {
+  const count = recentSelection().length;
+  $('recent-count').textContent = count ? count + '개 선택 (최대 4개)' + (count < 2 ? ' · 한 개 더 골라 주세요.' : '') : '완료된 설계안을 2~4개 선택하세요.';
+  $('recent-compare').disabled = count < 2 || count > 4;
+  for (const input of $('recent-list').querySelectorAll('input')) input.disabled = !input.checked && count >= 4;
+}
+$('recent-list').onchange = recentChanged;
+$('recent-refresh').onclick = () => loadRecent(true);
+let recentVersion = 0;
+async function loadRecent(manual = false) {
   if (!jobs || !active) return;
+  const version = ++recentVersion;
   let rows;
-  try { rows = await jobs.recent(); } catch { return; }
-  if (!jobs || !active) return;
+  try { rows = await jobs.recent(); }
+  catch { if (manual && active) feedback('최근 요약을 읽지 못했어요. 잠시 뒤 새로고침을 눌러 주세요.','error'); return; }
+  if (!jobs || !active || version !== recentVersion) return;
+  if (manual && !run && !batch && !doc) feedback();
+  const picked = new Set(recentSelection());
   $('recent-list').replaceChildren(...rows.filter(row => row.status !== 'canceled').map(row => {
     const li = make('li',undefined,'recent-item'), open = make('button',undefined,'recent-open');
     open.type = 'button'; open.dataset.id = row.id;
     const title = make('span',undefined,'recent-title');
     const about = [row.quick?.product ? row.file_name : (row.pages ? row.pages + '쪽' : ''), row.quick?.purpose?.name].filter(Boolean).join(' · ');
     title.append(make('strong',row.quick?.product || row.file_name),make('span',about));
-    if (row.status === 'error') title.append(make('span','AI가 끝내지 못했어요. 열면 AI 없이 이 기기에서 만들어요.','recent-hint'));
+    if (row.status === 'error') title.append(make('span','열면 이 기기에서 직접 만들 수 있어요.','recent-hint'));
     const state = make('span',STATUS_TEXT[row.status] || row.status,'recent-state'); state.dataset.state = ACTIVE.includes(row.status) ? 'active' : row.status;
     open.append(title,make('span',whenText(row.created_at),'recent-when'),state);
-    open.setAttribute('aria-label',(row.quick?.product || row.file_name) + ' · ' + whenText(row.created_at) + ' · ' + (STATUS_TEXT[row.status] || '') + (row.status === 'error' ? ' · 열면 AI 없이 이 기기에서 만들어요' : '') + ' · 열기');
+    open.setAttribute('aria-label',(row.quick?.product || row.file_name) + ' · ' + whenText(row.created_at) + ' · ' + (STATUS_TEXT[row.status] || '') + (row.status === 'error' ? ' · 열면 이 기기에서 직접 만들 수 있어요' : '') + ' · 열기');
     open.onclick = () => openJob(row);
+    if (row.status === 'done') {
+      const label = make('label',undefined,'recent-check'), input = make('input');
+      input.type = 'checkbox'; input.value = row.id; input.checked = picked.has(row.id);
+      input.setAttribute('aria-label', [row.quick?.product,row.file_name,whenText(row.created_at),'비교·조합 선택'].filter(Boolean).join(' · '));
+      label.append(input); li.append(label);
+    }
     li.append(open);
     return li;
   }));
+  recentChanged();
+  $('recent-compare').onclick = () => {
+    const ids = new Set(recentSelection());
+    startComparison(rows.filter(row => row.status === 'done' && ids.has(row.id)));
+  };
   showWorkspace();
 }
 async function openJob(row) {
-  if (!active || run || saving || mail.busy || !jobs) return;
+  if (!active || run || batch || saving || mail.busy || !jobs) return;
   feedback('보관된 PDF를 받고 있어요.');
   try {
     const file = await jobs.download(row);
-    if (!active || run) return;
+    if (!active || run || batch) return;
     feedback();
     await openFile(file,{mode:'ai', job:row});
   } catch (error) { if (active) feedback(error.message || '보관된 PDF를 받지 못했어요.','error'); }
@@ -640,13 +747,13 @@ function adoptBuilt(built, previous = null) {
     const page = doc.pages[p.number - 1];
     page.plainReason ??= page.reason;
     // AI가 고른 쪽이면 그 이유를, 목적에 맞춰 이 기기에서 고른 쪽이면 그 까닭을 적는다.
-    page.reason = !p.picked ? (p.reason || '이 목적의 핵심 담보가 적힌 쪽') : p.reason ? 'AI가 고른 이유 · ' + p.reason : 'AI가 고른 핵심 쪽';
+    page.reason = !p.picked ? (p.reason || '이 목적의 핵심 담보가 적힌 쪽') : p.reason ? '선정 이유 · ' + p.reason : '핵심 쪽';
     page.byPurpose = !p.picked;
     page.excluded = false;
   }
   if (built.cover) {
     setDesign(0,built.cover);
-    cover = {number:0,title:'요약 표지',reason:'AI가 원문에서 확인한 값으로 만든 표지'};
+    cover = {number:0,title:'요약 표지',reason:'원문에서 확인한 값으로 만든 표지'};
   }
   choices.clear();
   if (built.cover) choices.add(0);
@@ -656,7 +763,7 @@ function adoptBuilt(built, previous = null) {
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=ac13b03cc8');
+  editor ||= await import('./editor.mjs?v=7fc5f22247');
   // 설계사가 전에 고른 목적이 있으면 그 목적으로 만든다(DB의 저장 칸 → 이 기기의 기억 순).
   const picked = hasPurpose(result) ? (await jobs?.readPurpose(job.id)) || localPicks()[job.id]?.[0] || null : null;
   signal?.throwIfAborted();
@@ -671,10 +778,6 @@ async function applyAi(job, signal) {
 function renderPurpose() {
   if (!ai || !hasPurpose(ai.result)) return;
   const judged = ai.result.purpose;
-  // AI가 적은 목적을 알아보지 못했으면 처리기가 보험료가 많이 들어간 분류로 정한다(그때는 그렇게 적는다).
-  // 지금 처리기는 목적을 프로그램 규칙(보종과 보험료가 몰린 칸)으로 정한다. AI가 목적을 판단하던 예전 결과는 그대로 'AI가 본 목적'이라고 적는다.
-  const byRule = judged.by === 'rule';
-  $('purpose-title').firstElementChild.textContent = byRule ? '자동으로 본 목적' : judged.ai ? 'AI가 본 목적' : '보험료가 몰린 분류로 본 목적';
   $('purpose-ai').textContent = judged.name;
   $('purpose-reason').textContent = judged.reason || '';
   $('purpose-reason').hidden = !judged.reason;
@@ -683,13 +786,13 @@ function renderPurpose() {
   $('purpose-kind').hidden = !kind?.name;
   $('purpose-kind').textContent = kind?.name ? '보종 ' + kind.name + (kind.reason ? ' — ' + kind.reason : '') : '';
   $('purpose-select').replaceChildren(...purposeChoices(ai.result).map(choice => {
-    const option = new Option(choice.name + (choice.name === judged.name ? (byRule ? ' (자동 판단)' : ' (AI 판단)') : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
+    const option = new Option(choice.name + (choice.name === judged.name ? ' (기본)' : choice.available ? '' : ' · 해당 담보 없음'), choice.name);
     option.disabled = !choice.available;
     return option;
   }));
   $('purpose-select').value = ai.purpose;
   $('purpose-select').disabled = false;
-  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 표지·전체 보장 목록·핵심 쪽을 바로 다시 만들어요. AI를 다시 부르지 않아요.'
+  $('purpose-note').textContent = ai.purpose === judged.name ? '바꾸면 이 기기에서 표지·전체 보장 목록·핵심 쪽을 다시 만들어요.'
     : '지금 요약은 ‘' + ai.purpose + '’ 기준으로 다시 만든 것이에요.';
 }
 $('purpose-select').onchange = async () => {
@@ -700,7 +803,7 @@ $('purpose-select').onchange = async () => {
   $('purpose-select').disabled = true;
   $('purpose-note').textContent = '‘' + name + '’ 기준으로 표지와 핵심 쪽을 다시 만들고 있어요.';
   try {
-    editor ||= await import('./editor.mjs?v=ac13b03cc8');
+    editor ||= await import('./editor.mjs?v=7fc5f22247');
     // 설계사가 고른 보험사는 그대로 둔다. AI를 다시 부르지 않고, 이미 받은 '전체 담보 분류'로 이 기기에서 다시 만든다.
     const insurer = designs.get(0)?.state?.insurer || undefined;
     const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
@@ -726,7 +829,7 @@ function renderBrief() {
   if (!ai) return;
   const {result, built, job} = ai, coverInfo = result.cover || {}, premium = coverInfo.premium, check = result.check || {};
   const insurer = designs.get(0)?.state?.insurer || coverInfo.insurer || '';
-  $('brief-sub').textContent = 'Claude Opus가 ' + result.pages + '쪽을 읽고 고른 값을 원문과 대조했어요.';
+  $('brief-sub').textContent = '설계서 ' + result.pages + '쪽에서 확인한 내용입니다.';
   $('brief-facts').replaceChildren();
   const steps = coverInfo.premium_steps || [];
   factList($('brief-facts'),{insurer, product:coverInfo.product || '',
@@ -769,7 +872,7 @@ function renderBrief() {
   $('todo-title').textContent = '확인 필요' + (todoCount ? ' ' + todoCount + '건' : '');
   // 담보별 만기·받는 횟수 표기(이름 옆 작은 표시): 그 담보의 줄에서 확인한 것만 쓴다. 확인하지 못한 것은 표시를 넣지 않을 뿐이라 '확인 필요'에는 올리지 않는다.
   const attrs = check.attrs || 0, attrsPass = check.attrs_pass || 0;
-  $('brief-check').textContent = 'AI가 읽어 낸 숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
+  $('brief-check').textContent = '숫자 ' + (check.total || 0) + '개 중 ' + (check.pass || 0) + '개를 그 쪽 원문에서 그대로 확인했어요.'
     + (check.total > check.pass ? ' 확인하지 못한 ' + (check.total - check.pass) + '개는 쓰지 않았어요.' : '')
     + (attrs ? ' 담보별 만기·받는 횟수 표기는 ' + attrs + '개 중 ' + attrsPass + '개를 확인했' + (attrs > attrsPass ? '고, 나머지 ' + (attrs - attrsPass) + '개는 표시하지 않았어요.' : '어요.') : '');
   renderMacMail(job);
@@ -869,7 +972,7 @@ $('insurer-apply').onclick = async () => {
   if (!design || !doc || editing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=ac13b03cc8');
+    editor ||= await import('./editor.mjs?v=7fc5f22247');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.','error');
@@ -901,7 +1004,7 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=ac13b03cc8');
+    editor ||= await import('./editor.mjs?v=7fc5f22247');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
@@ -940,9 +1043,10 @@ function makeCard(p) {
   sheet.append(img); el.append(sheet);
   const info = make('div',undefined,'card-info'), tags = make('div',undefined,'tags');
   tags.append(make('span', p.number > 0 ? p.number + '쪽' : p.number ? '목록' : '표지','page-no'),make('span',p.excluded ? '제외됨' : design ? '꾸민 요약' : '원문',design ? 'styled':''));
-  if (ai && autoView && p.number > 0 && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : 'AI 선택','rec'));
+  if (ai && autoView && p.number > 0 && design?.auto) tags.append(make('span',p.byPurpose ? '목적 기준' : '핵심 쪽','rec'));
   else if (p.recommended) tags.append(make('span','추천','rec'));
-  info.append(tags,make('strong',design?.title || p.title),make('p',p.reason)); el.append(info);
+  if (!batch) info.append(tags);
+  info.append(make('strong',design?.title || p.title),make('p',p.reason)); el.append(info);
   if (design && compareOn()) compareCard(el,p,design,sheet,img);
   const actions = make('div',undefined,'card-actions');
   if (p.excluded) actions.append(button('이 쪽 되살리기','restore'));
@@ -1029,7 +1133,11 @@ function updateSelection() {
   $('zip').textContent = saving ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
   $('review').disabled = Boolean(saving);
   $('library').inert = Boolean(saving); $('file-actions').inert = Boolean(saving); $('todo').inert = Boolean(saving);
-  mail.update();
+  $('batch').inert = Boolean(saving);
+  $('review-hint').textContent = batch ? '원문과 숫자를 확인한 뒤 체크하면 이미지를 내려받을 수 있어요.'
+    : '원문과 숫자를 확인한 뒤 체크하면 내려받기와 메일 받기를 누를 수 있어요.';
+  if (batch) $('mail-actions').hidden = $('mail-reason').hidden = true;
+  else mail.update();
   const available = pages().filter(p=>!p.excluded);
   $('all').setAttribute('aria-pressed',String(chosen.length > 0 && chosen.length === available.length));
   $('recommended').setAttribute('aria-pressed',String(chosen.length > 0 && available.every(p=>Boolean(p.recommended) === choices.has(p.number))));
@@ -1054,7 +1162,7 @@ async function syncCoverNote() {
   if (!doc || !state || state.layout !== 'purpose' || !choices.has(0) || !lists.length) return false;
   const now = state.listNote || '', want = listNoteOf(lists.filter(sheet => choices.has(sheet.number)).length);
   if (now === want || !AUTO_NOTE.test(now)) return false;
-  editor ||= await import('./editor.mjs?v=ac13b03cc8');
+  editor ||= await import('./editor.mjs?v=7fc5f22247');
   const next = await editor.redrawCover({...state, listNote:want});
   if (!next || designs.get(0) !== design) return false;
   setDesign(0,{...next, auto:design.auto});
@@ -1098,7 +1206,7 @@ async function edit(p) {
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=ac13b03cc8');
+    editor ||= await import('./editor.mjs?v=7fc5f22247');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number < 0) return;      // 전체 보장 목록 장은 손으로 고치지 않는다
@@ -1198,7 +1306,7 @@ $('zoom').onclick = () => setZoom($('zoom').getAttribute('aria-pressed') !== 'tr
 function viewPage() {
   // viewRaw: 나란히 보기에서 연 원문 쪽(꾸미기 전 원본 그대로)
   const p = viewList[viewIndex], out = viewRaw ? p : output(p), decorated = !viewRaw && isDecorated(p);
-  const title = viewRaw ? '원문 ' + p.number + '쪽' : (p.number > 0 ? p.number + '쪽 · ' : '') + out.title;
+  const title = viewRaw ? (p.sourceLabel ? p.sourceLabel + ' · ' : '') + '원문 ' + p.number + '쪽' : (p.number > 0 ? p.number + '쪽 · ' : '') + out.title;
   $('view-title').textContent = title; $('view-image').alt = title; $('view-image').src = out.url;
   $('view-pos').textContent = (viewIndex+1) + ' / ' + viewList.length;
   $('prev').disabled = !viewIndex; $('next').disabled = viewIndex === viewList.length - 1;
@@ -1207,7 +1315,7 @@ function viewPage() {
   setZoom(false);
 }
 function openView(list,page=list[0],{raw = false} = {}) {
-  if (!list.length) return;
+  if (!list.length || $('viewer').open) return;
   viewRaw = raw;
   viewList = list; viewIndex = Math.max(0,list.indexOf(page)); viewPage(); $('viewer').showModal();
 }
@@ -1243,12 +1351,12 @@ $('zip').onclick = async () => {
     await noteSync;                 // 표지의 목록 안내를 고른 장에 맞춘 뒤의 이미지를 담는다
     const chosen = selected();
     const blob = await storeZip(imageFiles(chosen),controller.signal);
-    if (active && !controller.signal.aborted) download(blob,'설계안_선택이미지.zip');
+    if (active && !controller.signal.aborted) download(blob,batch ? (batch.mode === 'combine' ? '조합견적.zip' : '견적비교.zip') : '설계안_선택이미지.zip');
   } catch (error) {
     if (active) feedback(error.message || '이미지를 저장하지 못했어요. 다시 눌러 주세요.','error');
   } finally {
     if (saving === controller) saving = null;
-    if (doc) updateSelection();
+    if (doc || batch) updateSelection();
   }
 };
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
