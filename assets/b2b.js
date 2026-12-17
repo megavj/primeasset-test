@@ -1,4 +1,4 @@
-/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 2차 개선)
+/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 3차 개선)
    - 공고·조건표: Supabase b2b_notices(RLS: 승인 회원만 읽기). Mac 수집기가 기업마당에서 하루 2번 갱신.
    - 기업 정보: 서버로 보내지 않고 이 기기(localStorage)에만 저장. 판정은 브라우저에서 한다.
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
@@ -26,7 +26,7 @@
   const CERTS = ['벤처기업', '이노비즈', '메인비즈', '기업부설연구소', '여성기업', '장애인기업', '사회적기업', '수출실적'];
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
   const LS = 'pa-b2b-company-v1';
-  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'ok', shown: 0, PAGE: 30,
+  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 30,
     loaded: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   const daysLeft = (d) => d ? Math.round((Date.parse(d + 'T00:00:00+09:00') - Date.parse(today() + 'T00:00:00+09:00')) / 86400000) : null;
@@ -40,7 +40,7 @@
   function syncStars() {
     document.querySelectorAll('[data-star]').forEach((b) => {
       const on = S.saved.has(b.dataset.star);
-      b.textContent = on ? '관심 해제' : '관심 저장'; b.disabled = !S.savedReady || S.saving.has(b.dataset.star);
+      b.innerHTML = `<span aria-hidden="true">${on ? '★' : '☆'}</span>`; b.disabled = !S.savedReady || S.saving.has(b.dataset.star);
       b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', '관심 공고 ' + (on ? '해제' : '저장'));
     });
     $('b2-saved-n').textContent = S.saved.size ? String(S.saved.size) : '';
@@ -86,9 +86,16 @@
     $('b2-more').addEventListener('click', () => renderList(true));
     $('b2-print').addEventListener('click', printReport);
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((b) => b.addEventListener('click', () => {
-      S.bucket = b.dataset.bucket; S.shown = 0;
+      S.bucket = b.dataset.bucket; S.shown = 0; syncCheckGroups();
       document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderList();
+    }));
+    document.querySelectorAll('[data-check-group]').forEach((b) => b.addEventListener('click', () => { S.checkGroup = b.dataset.checkGroup; syncCheckGroups(); renderList(); }));
+    document.querySelectorAll('.b2-list').forEach((list) => list.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-fill]'); if (!button) return;
+      $('b2-tab-find').click();
+      const field = $(button.dataset.fill), target = field.matches('fieldset') ? field.querySelector('input') : field;
+      target.focus(); target.scrollIntoView({ block: 'center', behavior: 'auto' });
     }));
     buildCatalog(); buildPrep();
     if (window.paB2BTools) window.paB2BTools.init();
@@ -146,16 +153,86 @@
     const [y, m] = est.split('-').map(Number); const d = new Date();
     return Math.max(0, (d.getFullYear() - y) + (d.getMonth() + 1 - m) / 12);
   }
+  const REGION_ALIASES = { 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시', 광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시', 경기: '경기도', 강원: '강원특별자치도|강원도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도|전라북도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도|제주도' };
+  function regionNames(value) {
+    const text = String(value || '');
+    return REGIONS.filter((r) => !(r === '광주' && /경기도?\s*광주시/.test(text) && !/광주광역시/.test(text)) && new RegExp(r + '|' + REGION_ALIASES[r]).test(text));
+  }
+  function regionRule(n) {
+    const d = n.data || {}, k = d.cond || {};
+    const tagged = regionNames((d.regions || []).join(' ')), extracted = regionNames((k.regions || []).join(' '));
+    const heading = regionNames((d.title.match(/^\[([^\]]+)\]/) || [])[1]);
+    const operator = regionNames([d.executor, d.agency].join(' '));
+    const quotes = (k.evidence || []).filter((e) => /^(regions|region_detail)$/.test(e.field) && !/tags:|태그|메타데이터|본문.*(없|미확인)/i.test(e.quote)).map((e) => e.quote);
+    const detail = k.region_detail || '', text = quotes.join(' ');
+    // 지원 장소·기관 소재지와 신청 기업의 소재지를 혼동하지 않는다.
+    const open = /전국.{0,20}(기업|업체|사업자|여행)|(?:소재지|지역)\s*(?:제한\s*없|무관)|(?:지역|관|도)\s*내[·ㆍ⋅.\s]*외|이외\s*지역도\s*지원\s*가능/.test(text + ' ' + detail);
+    const conditional = /(?:이전|입주|신설).{0,12}(?:예정|계획|확약|의향|희망)|(?:예정|계획|확약|의향|희망).{0,12}(?:이전|입주)|조건부|권역.{0,30}(?:명시 없음|미확인)|프리미엄|베이직|소재지.{0,12}무관.{0,15}선정 후|신설\s*시\s*지원|이전\s*시\s*(?:지원|신청)\s*가능/.test((detail + ' ' + text).replace(/기술\s*이전/g, '기술양도'));
+    const applicant = '(?:기업|업체|사업자)(?=\\s|[,.)·ㆍ]|$|으로|만|을|에\\s|이\\s)';
+    const locationClaim = new RegExp('(?:소재|관내|본사|사업장|등록).{0,30}' + applicant + '|' + applicant + '.{0,30}(?:소재|본사|사업장)');
+    const negative = quotes.some((q) => /소재\s*(?:기업|업체|사업자)(?:은|는|을|를)?\s*제외|(?:관내|도내|지역)(?:은|는|을|를)?\s*제외|다른\s*지역/.test(q));
+    const residence = quotes.filter((q) => !/센터|진흥원|설명회|개최|접수처|문의처|관광지|촬영|숙박|제외|외\s*지역|다른\s*지역/.test(q) && locationClaim.test(q));
+    const evidenceRegions = regionNames(residence.join(' '));
+    // data.regions는 수집기가 cond에서 복사하므로 독립 근거가 아니다. 제목/기관은 소재지 원문 보조 단서일 뿐이다.
+    const corroborated = evidenceRegions.length && evidenceRegions.every((r) => [...tagged, ...extracted, ...heading, ...operator].includes(r));
+    const claims = [tagged, extracted, heading].filter((a) => a.length);
+    const conflict = negative || claims.some((a) => claims.some((b) => !a.some((r) => b.includes(r)))) || (tagged.length > 0 && (k.regions || []).includes('전국')) || (extracted.length > 0 && (d.regions || []).includes('전국'));
+    let regions = tagged.length ? tagged : extracted;
+    let issue = Array.isArray(k.regions) && !k.regions.length ? '대상 지역을 원문에서 확인' : '';
+    if (open || conditional) {
+      if (conditional) issue = '지역별 세부 조건 — ' + (detail || text);
+      if (open) regions = []; // 전국 또는 권역 밖도 허용: 지역 불일치로 단정하지 않음
+    } else if (corroborated) {
+      const declared = [...new Set([...tagged, ...extracted])];
+      if (declared.some((r) => !evidenceRegions.includes(r))) {
+        regions = declared; issue = '복수 소재지 조건 — ' + (detail || '본사·사업장별 지역 조건을 원문에서 확인');
+      } else regions = evidenceRegions;
+      if (conflict) issue = '지역 정보가 서로 다름 — 원문 신청자 소재지 확인';
+    } else if (conflict) issue = '지역 정보가 서로 다름 — 원문 신청자 소재지 확인';
+    else if (!regions.length && heading.length) issue = '신청자 소재지 제한 확인 — 제목 지역 ' + heading.join('·');
+    else if (!regions.length && !(d.regions || []).includes('전국')) issue = '대상 지역을 원문에서 확인';
+    return { regions, issue, detail, open, conditional, evidence: residence, conflict };
+  }
+  function provinceOnly(detail, region, rule) {
+    if (!detail || !region || rule.conditional || rule.conflict || !rule.evidence.length) return false;
+    let rest = detail.replace(new RegExp('(?:' + REGION_ALIASES[region] + '|' + region + ')', 'g'), '');
+    // 시·군·구, 이전, 거주지, 비율 등 추가 조건이 조금이라도 남으면 원문 확인 유지.
+    rest = rest.replace(/중소기업|소상공인|사업자|기업|사업장|본사|공장|소재지|소재|관내|지역|등록|위치|주된|내|에|의|및|또는|둔|있는|한|등|\s|[()·ㆍ,]/g, '');
+    return !rest && regionNames(rule.evidence.join(' ')).includes(region);
+  }
+  function reviewGroup(j, k) {
+    return j.bucket === 'check' && j.ask.length === 1 && k && k.confidence !== 'low' && !/불확실|정리하지|기관·전문가|정보가 서로|원문에서 확인/.test(j.ask[0]) ? 'near' : 'source';
+  }
+  function inputFor(ask) {
+    if (/^소재지\(/.test(ask)) return ['f-region', '소재지 입력'];
+    if (/^설립일\(/.test(ask)) return ['f-est', '설립일 입력'];
+    if (/^상시 근로자 수|^소상공인 해당 여부/.test(ask)) return ['f-emp', '근로자 수 입력'];
+    if (/^연매출\(/.test(ask)) return ['f-rev', '매출 입력'];
+    if (/^대표자 나이\(/.test(ask)) return ['f-ceo', '대표자 나이 입력'];
+    if (/^업종\(/.test(ask)) return ['f-ind', '업종 입력'];
+    if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 확인'];
+    return null;
+  }
+
   function judge(n, c) {
     const d = n.data || {}, k = d.cond;
     const pass = [], fail = [], ask = [];
-    // 지역
-    const regs = d.regions || ['전국'];
-    if (regs.includes('전국')) pass.push('지역: 전국 대상');
+    // 지역: 전국 태그보다 명시적인 신청자 소재지 근거를 확인한다.
+    const rr = regionRule(n), regs = rr.regions;
+    if (rr.issue) ask.push(rr.issue);
+    if (!regs.length) { if (!rr.issue) pass.push('지역: 전국 대상'); }
     else if (!c.region) ask.push('소재지(대상 지역: ' + regs.join('·') + ')');
-    else if (regs.includes(c.region)) { pass.push('지역: ' + c.region); if (k && k.region_detail) ask.push('세부 지역 — ' + k.region_detail); }
-    else fail.push('지역: ' + regs.join('·') + ' 기업 대상');
-    if (!k) { ask.push('공고 조건을 아직 정리하지 못했습니다. 원문을 확인하세요.'); return { pass, fail, ask, bucket: fail.length ? 'no' : 'check' }; }
+    else if (regs.includes(c.region)) {
+      pass.push('지역: ' + c.region);
+      if (rr.detail && !rr.issue) {
+        if (k && k.confidence !== 'low' && provinceOnly(rr.detail, c.region, rr)) {
+          // 시도 조건은 입력으로 해결해도, 남은 신청 자격을 통과로 간주하지 않는다.
+          (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+        } else ask.push('세부 지역 — ' + rr.detail);
+      }
+    } else if (!rr.conflict && !rr.conditional) fail.push('지역: ' + regs.join('·') + ' 기업 대상');
+    else if (!rr.issue) ask.push('신청자 소재지 조건을 원문에서 확인');
+    if (!k) { ask.push('공고 조건을 아직 정리하지 못했습니다. 원문을 확인하세요.'); return { pass, fail, ask, bucket: fail.length ? 'no' : 'check', checkGroup: 'source' }; }
     // 대상 유형
     const t = k.targets || [];
     const biz = ['중소기업', '소상공인', '중견기업', '창업기업', '사회적경제기업'];
@@ -214,13 +291,22 @@
       else {
         /* 넓은 업종(예: '제조업')과 맞을 때만 통과. 세부 품목·기술 조건은 설계사가 확인하도록 '확인 필요'로 둔다. */
         const broad = (k.industries_include || []).filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
-        if (broad.length) pass.push('업종: ' + broad.join('·'));
+        const exact = { '제조업': '제조업', '건설업': '건설업', '도소매업': '도·소매업', '도·소매업': '도·소매업', '정보통신업': '정보통신(IT·SW)', '운수업': '운수·물류', '교육서비스업': '교육서비스' };
+        const onlyBroad = k.industries_include.map((x) => exact[String(x).trim()]);
+        if (c.ind && onlyBroad.length && onlyBroad.every(Boolean) && !onlyBroad.includes(c.ind)) fail.push('업종: ' + k.industries_include.join('·') + ' 대상');
+        else if (broad.length) pass.push('업종: ' + broad.join('·'));
         else ask.push('업종 해당 여부 — 대상: ' + k.industries_include.slice(0, 4).join('·'));
       }
     }
     if (/(운영|수행|전문|주관|멘토|협력|위탁|보육)\s*기관|기관\s*모집|(심사|평가|자문)\s*위원|(멘토|강사|전문가|컨설턴트)\s*(모집|풀|위촉)/.test(d.title || '')) ask.push('기관·전문가를 모집하는 공고일 수 있음 — 일반 기업 지원인지 원문 확인');
+    const formClauses = [...(k.other_required || []), ...(k.evidence || []).filter((e) => e.field === 'targets').map((e) => e.quote)]
+      .filter((x) => /(?:지원|신청|모집)\s*대상|대상\s*[:：]|만\s*(?:신청|지원|모집)|(?:지원|신청)\s*(?:불가|가능|자격)|사업자(?:이어야|여야)/.test(x)
+        && !/모바일|온라인|방문|접수|서류|제출|등기부|등록증|인증서|협회|협·단체|협ㆍ단체|단체|비영리|우대|가점|컨소시엄|전환|예정|또는|법인.{0,20}(?:및|[·ㆍ,/]).{0,20}개인|개인.{0,20}(?:및|[·ㆍ,/]).{0,20}법인/.test(x));
+    if (c.type === '법인' && formClauses.some((x) => /개인사업자(?:만|에 한함|에 한정)/.test(x))) fail.push('사업자 형태: 개인사업자만 신청');
+    if (c.type === '개인' && formClauses.some((x) => /법인(?:사업자|기업)?(?:만|에 한함|에 한정)|국내\s*법인사업자|개인사업자.{0,8}지원\s*불가/.test(x))) fail.push('사업자 형태: 법인만 신청');
     if (k.confidence === 'low') ask.push('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.');
-    return { pass, fail, ask, bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
+    const result = { pass, fail, ask: [...new Set(ask)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
+    result.checkGroup = reviewGroup(result, k); return result;
   }
   function run(scroll) {
     const c = company();
@@ -234,12 +320,17 @@
       return { n, j, score, types };
     });
     const dd = (x) => x.n.deadline || '9999-12-31';
-    res.sort((a, b) => b.score - a.score || dd(a).localeCompare(dd(b)));
+    const rank = (r) => r.j.bucket === 'ok' ? 0 : r.j.bucket === 'no' ? 3 : r.j.checkGroup === 'near' ? 1 : 2;
+    res.sort((a, b) => rank(a) - rank(b) || dd(a).localeCompare(dd(b)) || b.score - a.score);
     S.res = res; S.company = c; S.shown = 0;
     const cnt = { ok: 0, check: 0, no: 0 }; res.forEach((r) => { cnt[r.j.bucket]++; });
     ['ok', 'check', 'no'].forEach((b) => { $('n-' + b).textContent = cnt[b].toLocaleString(); });
     $('b2-summary').textContent = `${c.name ? c.name + ' · ' : ''}${c.region || '지역 미입력'} · ${c.ind || '업종 미입력'} · 공고 ${res.length.toLocaleString()}건`;
-    S.bucket = cnt.ok ? 'ok' : 'check';
+    const near = res.filter((r) => r.j.bucket === 'check' && r.j.checkGroup === 'near').length;
+    $('n-near').textContent = near.toLocaleString(); $('n-source').textContent = (cnt.check - near).toLocaleString();
+    $('b2-summary').textContent += ` · 확인 필요 ${cnt.check}건 중 기본조건 1개 확인 ${near}건 / 원문 확인 필요 ${cnt.check - near}건`;
+    S.bucket = 'all'; S.checkGroup = near ? 'near' : 'source';
+    syncCheckGroups();
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
     $('b2-result').hidden = false; renderList(); renderCatalog();
     if (scroll) $('b2-result-title').focus();
@@ -272,6 +363,14 @@
     if (days === 0) return `<time datetime="${esc(n.deadline)}">오늘 마감</time>`;
     return `<span class="qa-sr">마감 </span><time datetime="${esc(n.deadline)}">${esc(date)}</time><span>${dday(n.deadline)}</span>`;
   }
+  function shortCheck(text) {
+    const short = text.replace('업종 해당 여부 — 대상:', '업종:').replace('세부 지역 —', '지역:').replace('지역별 세부 조건 —', '지역 추가 조건:').replace('필수 인증 —', '인증:').replace('추가 신청 자격 —', '추가 자격:').replace('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.', '추출 근거 재확인');
+    return short.length > 56 ? short.slice(0, 56) + '…' : short;
+  }
+  function checkpoints(j) {
+    const points = j.ask.slice(0, 2).map(shortCheck), input = j.ask.map(inputFor).find(Boolean);
+    return `<div class="b2-checkpoints"><span title="${esc(j.ask.join(' · '))}">확인할 점: ${esc(points.join(' · '))}${j.ask.length > 2 ? ' 외 ' + (j.ask.length - 2) + '개' : ''}</span>${input ? `<button type="button" data-fill="${input[0]}" aria-label="${input[1]}">입력</button>` : ''}</div>`;
+  }
   function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
     const saved = S.saved.has(n.id), days = daysLeft(n.deadline), closed = n.active === false || (days != null && days < 0);
@@ -283,13 +382,14 @@
         <h3 class="b2-title">${link(d.url, d.title) || esc(d.title)}</h3>
         <p class="b2-deadline${days != null && days >= 0 && days <= 7 ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
         <p class="b2-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p>
-        <div class="b2-row-context">${j ? `<span class="b2-verdict is-${j.bucket}">우리 고객 기준: ${({ ok: '해당', check: '확인 필요', no: '해당 없음' })[j.bucket]}</span>` : ''}
+        <div class="b2-row-context">${j ? `<span class="b2-verdict is-${j.bucket}" title="자동 비교한 기본 조건 기준 · 추가 신청 자격은 자세히에서 확인"><span class="b2-verdict-prefix">우리 고객 기준: </span>${j.bucket === 'check' ? (j.checkGroup === 'near' ? '기본조건 1개 확인' : '원문 확인 필요') : j.bucket === 'ok' ? '해당' : '해당 없음'}</span>` : ''}
           ${closed ? '<span class="b2-closed">마감·종료된 공고</span>' : ''}
-          ${typesOf(n).slice(0, 3).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}
+          ${j && j.bucket === 'check' ? checkpoints(j) : ''}
         </div>
-        <div class="b2-save-action"><button type="button" class="b2-star" data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${saved ? '관심 해제' : '관심 저장'}</button></div>
+        <div class="b2-save-action"><button type="button" class="b2-star" data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}><span aria-hidden="true">${saved ? '★' : '☆'}</span></button></div>
       </div>
       <details class="b2-more-info"><summary>자세히<span class="qa-sr"> · ${esc(d.title)}</span></summary>
+        <h4 class="b2-full-title">${esc(d.title)}</h4><p class="b2-detail-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p><p class="b2-facts">${typesOf(n).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}</p>
         <p class="b2-sub">지원 규모</p><p>${esc(k.support_amount || '원문 확인')}</p>
         ${k.deadline_note ? `<p class="b2-sub">접수 마감 안내</p><p>${esc(k.deadline_note)}</p>` : ''}
         ${reasons ? `<p class="b2-sub">기업 정보 기준 사전 검토</p><ul class="b2-reasons">${reasons}</ul>` : ''}
@@ -306,9 +406,13 @@
   function fieldName(f) {
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
+  function syncCheckGroups() {
+    $('b2-check-groups').hidden = S.bucket !== 'check';
+    document.querySelectorAll('[data-check-group]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.checkGroup === S.checkGroup)));
+  }
   function filtered() {
     const q = $('b2-q').value.trim().toLocaleLowerCase();
-    return (S.res || []).filter((r) => r.j.bucket === S.bucket && (!q || r.n.search.includes(q)));
+    return (S.res || []).filter((r) => (S.bucket === 'all' || r.j.bucket === S.bucket) && (S.bucket !== 'check' || S.checkGroup === 'all' || r.j.checkGroup === S.checkGroup) && (!q || r.n.search.includes(q)));
   }
   function paintPage(id, rows, start, memo) {
     const html = rows.slice(start, start + S.PAGE).map((r) => card(r, { memo })).join('');
@@ -531,8 +635,9 @@
     };
     const revealTab = (tab) => {
       const left = tab.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
-      if (left < rail.scrollLeft + 12) rail.scrollLeft = Math.max(0, left - 12);
-      else if (left + tab.offsetWidth > rail.scrollLeft + rail.clientWidth - 12) rail.scrollLeft = left + tab.offsetWidth - rail.clientWidth + 12;
+      if (rail.scrollWidth <= rail.clientWidth) rail.scrollLeft = 0;
+      else if (left < rail.scrollLeft) rail.scrollLeft = left;
+      else if (left + tab.offsetWidth > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = left + tab.offsetWidth - rail.clientWidth;
       scrollHint();
     };
     rail.addEventListener('scroll', scrollHint, { passive: true });
