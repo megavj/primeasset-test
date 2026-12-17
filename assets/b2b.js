@@ -1,4 +1,4 @@
-/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 3차 개선)
+/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 4차 개선)
    - 공고·조건표: Supabase b2b_notices(RLS: 승인 회원만 읽기). Mac 수집기가 기업마당에서 하루 2번 갱신.
    - 기업 정보: 서버로 보내지 않고 이 기기(localStorage)에만 저장. 판정은 브라우저에서 한다.
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
@@ -24,6 +24,23 @@
     '기타 서비스': ['서비스']
   };
   const CERTS = ['벤처기업', '이노비즈', '메인비즈', '기업부설연구소', '여성기업', '장애인기업', '사회적기업', '수출실적'];
+  // 제품 60개 → 상위 분야. 역방향·형제 제품 확장은 하지 않는다.
+  const PRODUCT_FAMILIES = [
+    [['김치', '소스', '장류', '된장', '고추장', '간장', '두부', '반찬', '과자', '빵', '떡', '면류', '음료', '제과'], ['식품', '가공식품']],
+    [['한식당', '중식당', '일식당', '양식당', '분식점', '식당'], ['음식점', '외식업']],
+    [['앱개발', '모바일앱개발', '웹개발', '웹사이트개발', '쇼핑몰솔루션', '업무솔루션', '소프트웨어', 'SaaS'], ['소프트웨어', 'SW']],
+    [['웹툰', '애니메이션', '영상제작', '영화제작', '방송제작', '게임개발', '음원제작'], ['콘텐츠', '문화콘텐츠']],
+    [['자동차부품', '차량용센서', '자동차브레이크', '자동차전장부품', '전기차부품'], ['자동차부품', '모빌리티']],
+    [['주조', '금형', '용접', '열처리', '소성가공', '표면처리'], ['뿌리산업']],
+    [['반도체', '반도체설계', '반도체장비'], ['반도체']],
+    [['디스플레이'], ['디스플레이']],
+    [['의료기기'], ['의료기기', '바이오헬스']],
+    [['의약품', '제약'], ['의약품', '제약', '바이오헬스']],
+    [['화장품'], ['화장품', '뷰티']],
+    [['산업용로봇', '서비스로봇'], ['로봇']],
+    [['이차전지'], ['이차전지']],
+    [['태양광', '풍력', '수소연료전지'], ['에너지']]
+  ];
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
   const LS = 'pa-b2b-company-v1';
   const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 30,
@@ -106,7 +123,7 @@
     const v = (id) => $(id).value.trim();
     const num = (id) => (v(id) === '' ? null : Number(v(id)));
     return {
-      name: v('f-name'), region: v('f-region'), ind: v('f-ind'), type: v('f-type'), est: v('f-est'),
+      name: v('f-name'), region: v('f-region'), ind: v('f-ind'), products: v('f-products').slice(0, 200), type: v('f-type'), est: v('f-est'),
       emp: num('f-emp'), rev: num('f-rev'), ceo: num('f-ceo'), female: $('f-female').checked,
       certs: [...$('f-certs').querySelectorAll('input:checked')].map((x) => x.value),
       want: [...$('f-want').querySelectorAll('input:checked')].map((x) => x.value)
@@ -117,6 +134,7 @@
       const c = JSON.parse(localStorage.getItem(LS) || 'null'); if (!c) return;
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
       set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || '법인'); set('f-est', c.est);
+      set('f-products', typeof c.products === 'string' ? c.products.slice(0, 200) : '');
       set('f-emp', c.emp); set('f-rev', c.rev); set('f-ceo', c.ceo); $('f-female').checked = !!c.female;
       $('f-certs').querySelectorAll('input').forEach((x) => { x.checked = (c.certs || []).includes(x.value); });
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
@@ -204,6 +222,7 @@
     return j.bucket === 'check' && j.ask.length === 1 && k && k.confidence !== 'low' && !/불확실|정리하지|기관·전문가|정보가 서로|원문에서 확인/.test(j.ask[0]) ? 'near' : 'source';
   }
   function inputFor(ask) {
+    if (/주요 제품·서비스 입력 시 판정 가능/.test(ask)) return ['f-products', '주요 제품·서비스 입력'];
     if (/^소재지\(/.test(ask)) return ['f-region', '소재지 입력'];
     if (/^설립일\(/.test(ask)) return ['f-est', '설립일 입력'];
     if (/^상시 근로자 수|^소상공인 해당 여부/.test(ask)) return ['f-emp', '근로자 수 입력'];
@@ -212,6 +231,81 @@
     if (/^업종\(/.test(ask)) return ['f-ind', '업종 입력'];
     if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 확인'];
     return null;
+  }
+
+  const productText = (s) => String(s || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s-]+/g, '');
+  const productList = (c) => typeof c.products === 'string' ? c.products.slice(0, 200).split(/[,，\n]/).map((x) => x.trim()).filter(Boolean) : [];
+  const PRODUCT_GENERIC = /^(?:제품|서비스|기술|개발|제조|생산|판매|유통|운영|부품|소재|장비|플랫폼|솔루션|기업|업체|사업)$/;
+  function productCore(s) {
+    return productText(s).replace(/(?:제조|생산|가공|개발|제작|운영|판매)$/, '');
+  }
+  function productClause(raw, c) {
+    let target = productText(raw).replace(/소프트웨어\(sw\)/g, '소프트웨어');
+    // 숫자 코드·괄호·조건문·전문 수식어를 잘라서 넓은 업종으로 만들지 않는다.
+    if (!target || /[()\d]|및|동시|모두|제외|아닌|비대상|단,|기반|활용|인증|등록|보유|관련|전문|특화|해당|위주/.test(target)) return null;
+    const broadWord = (INDS[c.ind] || [])[0];
+    if (broadWord && new RegExp('^' + productText(broadWord) + '(업|기업|업체|분야|업종)?$').test(target)) return { target: raw, product: c.ind };
+    const manufacturing = /제조|생산|가공/.test(target) || target === '뿌리산업';
+    target = target.replace(/(?:기업|업체|업종|분야)$/, '').replace(/(?:제조가공업|제조업|가공업|제조|생산|가공)$/, '');
+    if (PRODUCT_GENERIC.test(target) || !target) return null;
+    const vocabulary = PRODUCT_FAMILIES.flatMap(([terms, parents]) => [...terms, ...parents]).map(productText);
+    if (!vocabulary.includes(target) && vocabulary.includes(target.replace(/(?:산업|업)$/, ''))) target = target.replace(/(?:산업|업)$/, '');
+    const known = vocabulary.includes(target);
+    for (const product of productList(c)) {
+      const text = productText(product), core = productCore(product);
+      if (manufacturing && (c.ind !== '제조업' && !/제조|생산|가공/.test(text))) continue;
+      if (manufacturing && /판매|유통|쇼핑몰|소매|도매/.test(text) && !/제조|생산|가공/.test(text)) continue;
+      if (manufacturing && /장비|설계/.test(text) && !/장비|설계/.test(target)) continue;
+      const expanded = [text, core];
+      PRODUCT_FAMILIES.forEach(([terms, parents]) => {
+        if (parents.includes('식품') && !['제조업', '농림·어업·식품', '음식·숙박업', '도·소매업'].includes(c.ind)) return;
+        if (parents.includes('음식점') && c.ind !== '음식·숙박업') return;
+        if (parents.includes('소프트웨어') && c.ind !== '정보통신(IT·SW)' && !/개발|솔루션|saas/.test(text)) return;
+        if (terms.some((x) => [text, core].includes(productText(x)))) expanded.push(...parents.map(productText));
+      });
+      // 사전 밖은 단어 경계가 있는 전체 표현만 비교한다. 고객 분야를 SW 제공자의 업종으로 읽지 않는다.
+      const serviceRole = /소프트웨어|솔루션|플랫폼|시스템|앱|웹|예약|관리|교육|컨설팅|디자인|설계/;
+      const roleConflict = serviceRole.test(text) && !serviceRole.test(target);
+      const escaped = [...target].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+      const literal = !known && !roleConflict && target.length >= 2 && !PRODUCT_GENERIC.test(core)
+        && new RegExp('(?:^|\\s)' + escaped + '(?:$|\\s|(?:제조|생산|가공|개발|제작|운영|판매)(?:$|\\s))').test(String(product).normalize('NFKC').toLocaleLowerCase());
+      if (expanded.includes(target) || literal) return { target: raw, product };
+    }
+    return null;
+  }
+  function industryEvidenceExtra(k, field) {
+    const clauses = (k[field] || []).flatMap((x) => String(x).split(/[,·ㆍ/]|또는|혹은/)).map(productText).filter(Boolean).sort((a, b) => b.length - a.length);
+    return (k.evidence || []).filter((e) => e.field === field && e.quote).map((e) => String(e.quote)).filter((quote) => {
+      let rest = productText(quote);
+      clauses.forEach((x) => { rest = rest.split(x).join(''); });
+      rest = rest.replace(/지원대상|신청대상|모집대상|중소기업|중견기업|소상공인|예비창업자|창업기업|기업|업체|업종|분야|산업|국내|전국|대상|관련|영위|제조|생산|개발|하는|하고|있는|참여|가능|해당|또는|혹은|중하나|중어느하나|인경우|포함|등|및|의|을|를|은|는|에|한함|지원/g, '');
+      return /[가-힣a-z0-9]/.test(rest);
+    });
+  }
+  function productIndustry(k, c, field) {
+    const raw = k[field] || [];
+    const unresolved = [];
+    const matches = raw.flatMap((x) => {
+      // '/·' 뒤의 한정 조건을 버리고 앞 업종만 제외하지 않는다.
+      if (/[()\d]|및|동시|모두|제외|아닌|기반|활용|인증|등록|보유|관련|전문|특화|해당|위주|한정|조건|경우|휴업|폐업|중\s/.test(String(x).replace(/소프트웨어\s*\(SW\)/gi, '소프트웨어'))) { unresolved.push(String(x)); return [null]; }
+      return String(x).split(/[,·ㆍ/]|또는|혹은/).map((p) => p.trim()).filter(Boolean).map((p) => productClause(p, c));
+    });
+    const evidence = (k.evidence || []).filter((e) => e.field === field).map((e) => e.quote).join(' ');
+    const explicitOr = /또는|혹은|중\s*(?:하나|어느\s*하나|1개)/.test(raw.join(' ') + ' ' + evidence) && !/및|모두|동시|각각|필수/.test(raw.join(' ') + ' ' + evidence);
+    // include 배열을 임의의 OR로 간주하지 않는다. exclude는 명시된 제외 항목의 일치만 본다.
+    const matched = matches.some(Boolean) && (field === 'industries_exclude' || matches.every(Boolean) || explicitOr);
+    const proofs = matches.filter(Boolean);
+    // 목록 끝 또는 근거에만 적힌 제조/개발 역할도 앞쪽 선택 항목에 적용될 수 있다.
+    [...raw, evidence].filter(Boolean).forEach((scope) => {
+      const manufacturing = /제조|생산|가공/.test(scope), software = /개발/.test(scope) && /소프트웨어|SW|앱|프로그램/i.test(scope);
+      if (proofs.some(({ product }) => {
+        const p = productText(product), selling = /판매|유통|쇼핑몰운영|소매|도매/.test(p);
+        if (manufacturing && /장비|설계/.test(p) && !/장비|설계/.test(scope)) return true;
+        if (manufacturing && ((c.ind !== '제조업' || selling) && !/제조|생산|가공/.test(p))) return true;
+        return software && ((c.ind !== '정보통신(IT·SW)' || selling) && !/개발|솔루션|saas/.test(p));
+      })) unresolved.push(String(scope));
+    });
+    return { matched, proofs, extra: [...new Set([...unresolved, ...industryEvidenceExtra(k, field)])] };
   }
 
   function judge(n, c) {
@@ -285,7 +379,18 @@
     // 업종
     const words = INDS[c.ind] || [];
     const hit = (arr) => (arr || []).filter((x) => words.some((w) => String(x).includes(w)));
-    if ((k.industries_exclude || []).length && c.ind && hit(k.industries_exclude).length) fail.push('제외 업종: ' + hit(k.industries_exclude).join('·'));
+    const products = productList(c);
+    const oldExcluded = c.ind ? hit(k.industries_exclude) : [];
+    if (!products.length && oldExcluded.length) fail.push('제외 업종: ' + oldExcluded.join('·'));
+    if (products.length && (k.industries_exclude || []).length) {
+      const excluded = productIndustry(k, c, 'industries_exclude');
+      const broadExcluded = oldExcluded.filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
+      if (broadExcluded.length) fail.push('제외 업종: ' + broadExcluded.join('·'));
+      if (excluded.matched) {
+        if (excluded.extra.length) ask.push('제외 업종의 세부 범위 확인 — ' + excluded.extra.join(' / '));
+        else fail.push('제외 업종: ' + excluded.proofs.map((p) => p.target + ' ↔ ' + p.product).join(' · '));
+      } else if (oldExcluded.length && !broadExcluded.length) ask.push('제외 업종의 실제 영위 여부 — ' + oldExcluded.join('·'));
+    }
     if ((k.industries_include || []).length) {
       if (!c.ind) ask.push('업종(대상: ' + k.industries_include.slice(0, 4).join('·') + ')');
       else {
@@ -294,8 +399,15 @@
         const exact = { '제조업': '제조업', '건설업': '건설업', '도소매업': '도·소매업', '도·소매업': '도·소매업', '정보통신업': '정보통신(IT·SW)', '운수업': '운수·물류', '교육서비스업': '교육서비스' };
         const onlyBroad = k.industries_include.map((x) => exact[String(x).trim()]);
         if (c.ind && onlyBroad.length && onlyBroad.every(Boolean) && !onlyBroad.includes(c.ind)) fail.push('업종: ' + k.industries_include.join('·') + ' 대상');
-        else if (broad.length) pass.push('업종: ' + broad.join('·'));
-        else ask.push('업종 해당 여부 — 대상: ' + k.industries_include.slice(0, 4).join('·'));
+        else if (broad.length && (!products.length || broad.length === k.industries_include.length)) pass.push('업종: ' + broad.join('·'));
+        else {
+          const detail = products.length ? productIndustry(k, c, 'industries_include') : null;
+          if (detail && detail.matched) {
+            pass.push('업종: ' + detail.proofs.map((p) => p.target + ' ↔ ' + p.product).join(' · '));
+            detail.extra.forEach((x) => ask.push('업종 근거의 추가 조건 — ' + x));
+            (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+          } else ask.push('업종 해당 여부 — 대상: ' + k.industries_include.slice(0, 4).join('·') + (products.length ? '' : ' · 주요 제품·서비스 입력 시 판정 가능'));
+        }
       }
     }
     if (/(운영|수행|전문|주관|멘토|협력|위탁|보육)\s*기관|기관\s*모집|(심사|평가|자문)\s*위원|(멘토|강사|전문가|컨설턴트)\s*(모집|풀|위촉)/.test(d.title || '')) ask.push('기관·전문가를 모집하는 공고일 수 있음 — 일반 기업 지원인지 원문 확인');
@@ -355,7 +467,7 @@
     return rows.length ? `<dl class="b2-qualification">${rows.map(([title, value]) => `<dt>${esc(title)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>` : '<p class="b2-hint">신청 자격은 공고 원문에서 확인하세요.</p>';
   }
   function hasCompany(c) {
-    return !!(c && (c.region || c.ind || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female || (c.certs || []).length));
+    return !!(c && (c.region || c.ind || productList(c).length || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female || (c.certs || []).length));
   }
   function deadlineLabel(n) {
     if (!n.deadline) return esc((n.data.cond || {}).deadline_note || n.data.period || '마감일 원문 확인');
@@ -364,6 +476,7 @@
     return `<span class="qa-sr">마감 </span><time datetime="${esc(n.deadline)}">${esc(date)}</time><span>${dday(n.deadline)}</span>`;
   }
   function shortCheck(text) {
+    if (text.includes('주요 제품·서비스 입력 시 판정 가능')) return '주요 제품·서비스 입력 시 판정 가능';
     const short = text.replace('업종 해당 여부 — 대상:', '업종:').replace('세부 지역 —', '지역:').replace('지역별 세부 조건 —', '지역 추가 조건:').replace('필수 인증 —', '인증:').replace('추가 신청 자격 —', '추가 자격:').replace('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.', '추출 근거 재확인');
     return short.length > 56 ? short.slice(0, 56) + '…' : short;
   }
@@ -734,7 +847,7 @@
     const row = (r) => `<tr><td>${esc(r.n.data.title)}</td><td>${esc(r.n.data.executor || r.n.data.agency || '')}</td><td>${esc(r.n.deadline || (r.n.data.cond && r.n.data.cond.deadline_note) || '')}</td><td>${esc((r.n.data.cond && r.n.data.cond.support_amount) || '')}</td><td class="b2-url">${esc(r.n.data.url)}</td></tr>`;
     $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
       <p>작성일 ${new Date().toLocaleDateString('ko-KR')} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
-      <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
+      <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
       <h2>해당 가능성이 높은 공고 (${ok.length})</h2><table><thead><tr><th>공고</th><th>수행기관</th><th>마감</th><th>지원</th><th>원문</th></tr></thead><tbody>${ok.map(row).join('') || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>
       <h2>확인하면 판정할 수 있는 공고 (${ck.length})</h2><table><thead><tr><th>공고</th><th>수행기관</th><th>마감</th><th>지원</th><th>원문</th></tr></thead><tbody>${ck.map(row).join('') || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>
       <h2>대표자에게 확인할 것</h2><ul>${Object.entries(asks).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>

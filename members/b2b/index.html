@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261217-4">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261217-5">
 </head>
 <body class="g-members g-b2b intranet-light">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -59,6 +59,11 @@
           <label class="b2-f"><span>소재지(시·도)</span><select id="f-region" class="pa-in"><option value="">선택</option></select></label>
           <label class="b2-f"><span>업종</span><select id="f-ind" class="pa-in"><option value="">선택</option></select></label>
           <label class="b2-f"><span>사업자 형태</span><select id="f-type" class="pa-in"><option value="법인">법인</option><option value="개인">개인사업자</option><option value="예비">예비창업자(사업자 없음)</option></select></label>
+          <div class="b2-f b2-f--wide">
+            <label for="f-products">주요 제품·서비스(선택)</label>
+            <input id="f-products" class="pa-in" type="text" maxlength="200" placeholder="김치, 자동차 부품, 쇼핑몰 운영" aria-describedby="f-products-hint">
+            <span id="f-products-hint" class="b2-hint">여러 개는 쉼표로 구분</span>
+          </div>
           <label class="b2-f"><span>설립일(개업일)</span><input id="f-est" class="pa-in" type="month"></label>
           <label class="b2-f"><span>상시 근로자 수(명)</span><input id="f-emp" class="pa-in" type="number" min="0" max="100000" inputmode="numeric" placeholder="예) 12"></label>
           <label class="b2-f"><span>연매출(억 원)</span><input id="f-rev" class="pa-in" type="number" min="0" step="0.1" inputmode="decimal" placeholder="예) 35"></label>
@@ -169,8 +174,8 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
-<script src="/assets/b2b-content.js?v=20261217-4" defer></script>
-<script src="/assets/b2b-tools.js?v=20261217-4" defer></script>
-<script src="/assets/b2b.js?v=20261217-4" defer></script>
+<script src="/assets/b2b-content.js?v=20261217-5" defer></script>
+<script src="/assets/b2b-tools.js?v=20261217-5" defer></script>
+<script src="/assets/b2b.js?v=20261217-5" defer></script>
 </body>
 </html>
