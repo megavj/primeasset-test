@@ -183,6 +183,8 @@
     const operator = regionNames([d.executor, d.agency].join(' '));
     const quotes = (k.evidence || []).filter((e) => /^(regions|region_detail)$/.test(e.field) && !/tags:|태그|메타데이터|본문.*(없|미확인)/i.test(e.quote)).map((e) => e.quote);
     const detail = k.region_detail || '', text = quotes.join(' ');
+    // 심층 확인에서 접수처·예산 주체 등 간접 근거로 정한 관내 공고: 같은 지역은 세부 확인 1개, 다른 지역도 탈락시키지 않고 확인으로 둔다.
+    if (k.region_basis === 'implied' && extracted.length) return { regions: extracted, issue: '', detail: detail || '관내 기업 대상(간접 근거)', open: false, conditional: false, evidence: [], conflict: true, implied: true };
     // 지원 장소·기관 소재지와 신청 기업의 소재지를 혼동하지 않는다.
     const open = /전국.{0,20}(기업|업체|사업자|여행)|(?:소재지|지역)\s*(?:제한\s*없|무관)|(?:지역|관|도)\s*내[·ㆍ⋅.\s]*외|이외\s*지역도\s*지원\s*가능/.test(text + ' ' + detail);
     const conditional = /(?:이전|입주|신설).{0,12}(?:예정|계획|확약|의향|희망)|(?:예정|계획|확약|의향|희망).{0,12}(?:이전|입주)|조건부|권역.{0,30}(?:명시 없음|미확인)|프리미엄|베이직|소재지.{0,12}무관.{0,15}선정 후|신설\s*시\s*지원|이전\s*시\s*(?:지원|신청)\s*가능/.test((detail + ' ' + text).replace(/기술\s*이전/g, '기술양도'));
