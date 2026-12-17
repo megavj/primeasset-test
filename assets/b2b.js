@@ -1,4 +1,4 @@
-/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 1단계)
+/* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 2차 개선)
    - 공고·조건표: Supabase b2b_notices(RLS: 승인 회원만 읽기). Mac 수집기가 기업마당에서 하루 2번 갱신.
    - 기업 정보: 서버로 보내지 않고 이 기기(localStorage)에만 저장. 판정은 브라우저에서 한다.
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
@@ -26,7 +26,25 @@
   const CERTS = ['벤처기업', '이노비즈', '메인비즈', '기업부설연구소', '여성기업', '장애인기업', '사회적기업', '수출실적'];
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
   const LS = 'pa-b2b-company-v1';
-  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'ok', shown: 0, PAGE: 30 };
+  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'ok', shown: 0, PAGE: 30,
+    loaded: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
+  const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const daysLeft = (d) => d ? Math.round((Date.parse(d + 'T00:00:00+09:00') - Date.parse(today() + 'T00:00:00+09:00')) / 86400000) : null;
+  const typesOf = (n) => (n.data && n.data.cond && n.data.cond.support_types) || [];
+  const searchText = (n) => [n.data.title, n.data.agency, n.data.executor, n.data.summary, n.data.tags, (n.data.cond || {}).summary].flat().filter(Boolean).join(' ').toLocaleLowerCase();
+  function safeURL(value) {
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\u0000-\u0020]/.test(value)) return '';
+    try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
+  }
+  function link(url, title) { const href = safeURL(url); return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : ''; }
+  function syncStars() {
+    document.querySelectorAll('[data-star]').forEach((b) => {
+      const on = S.saved.has(b.dataset.star);
+      b.textContent = on ? '관심 해제' : '관심 저장'; b.disabled = !S.savedReady || S.saving.has(b.dataset.star);
+      b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', '관심 공고 ' + (on ? '해제' : '저장'));
+    });
+    $('b2-saved-n').textContent = S.saved.size ? String(S.saved.size) : '';
+  }
 
   function gate(html) {
     $('b2-app').hidden = true;
@@ -61,16 +79,21 @@
     $('f-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option>${esc(x)}</option>`).join(''));
     $('f-certs').insertAdjacentHTML('beforeend', CERTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join(''));
     $('f-want').insertAdjacentHTML('beforeend', WANTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join(''));
-    $('b2-form').addEventListener('submit', (e) => { e.preventDefault(); run(true); });
-    $('b2-reset').addEventListener('click', () => { if (!confirm('입력한 기업 정보를 지울까요?')) return; localStorage.removeItem(LS); $('b2-form').reset(); $('b2-result').hidden = true; });
+    $('b2-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('b2-form').reportValidity()) run(true); });
+    $('f-est').max = today().slice(0, 7);
+    $('b2-reset').addEventListener('click', () => { if (!confirm('입력한 기업 정보를 지울까요?')) return; try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ } $('b2-form').reset(); S.company = null; S.res = null; $('b2-result').hidden = true; renderCatalog(); });
     $('b2-q').addEventListener('input', () => { S.shown = 0; renderList(); });
     $('b2-more').addEventListener('click', () => renderList(true));
     $('b2-print').addEventListener('click', printReport);
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((b) => b.addEventListener('click', () => {
       S.bucket = b.dataset.bucket; S.shown = 0;
-      document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderList();
     }));
+    buildCatalog(); buildPrep();
+    if (window.paB2BTools) window.paB2BTools.init();
+    ['b2-list', 'b2-catalog-list', 'b2-saved-list'].forEach((id) => bindStars($(id)));
+    $('b2-saved-more').addEventListener('click', () => paintSaved(true));
   }
   function company() {
     const v = (id) => $(id).value.trim();
@@ -105,12 +128,16 @@
         if (!r.data || r.data.length < 1000) break;
         from += 1000;
       }
-      const today = new Date().toISOString().slice(0, 10);
-      S.notices = all.filter((n) => !n.deadline || n.deadline >= today);
+      S.notices = all.filter((n) => !n.deadline || n.deadline >= today());
+      S.loaded = true;
+      S.notices.forEach((n) => { n.search = searchText(n); });
+      const fields = [...new Set(S.notices.flatMap((n) => [...typesOf(n), n.data.field]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+      $('c-field').insertAdjacentHTML('beforeend', fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join(''));
+      renderCatalog();
       const last = all.reduce((m, n) => (n.updated_at > m ? n.updated_at : m), '');
-      $('b2-data-info').textContent = `신청 가능한 공고 ${S.notices.length.toLocaleString()}건 · 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}`;
-      if (localStorage.getItem(LS)) run(false);
-    } catch (e) { $('b2-data-info').textContent = '공고를 불러오지 못했습니다. 새로고침해 주세요.'; }
+      $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}`;
+      try { if (localStorage.getItem(LS) && $('b2-form').checkValidity()) run(false); } catch (e) { /* 기기 저장 불가 */ }
+    } catch (e) { $('b2-data-info').textContent = '공고를 불러오지 못했습니다. 새로고침해 주세요.'; $('b2-catalog-info').textContent = '공고를 불러오지 못했습니다. 새로고침해 주세요.'; }
   }
 
   /* ---------- 판정 ---------- */
@@ -198,7 +225,7 @@
   function run(scroll) {
     const c = company();
     try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* 저장 생략 */ }
-    if (!S.notices.length) { $('b2-data-info').textContent = '공고를 아직 불러오지 못했습니다.'; return; }
+    if (!S.loaded) { $('b2-data-info').textContent = '공고를 아직 불러오지 못했습니다.'; return; }
     const want = new Set(c.want);
     const res = S.notices.map((n) => {
       const j = judge(n, c);
@@ -211,120 +238,266 @@
     S.res = res; S.company = c; S.shown = 0;
     const cnt = { ok: 0, check: 0, no: 0 }; res.forEach((r) => { cnt[r.j.bucket]++; });
     ['ok', 'check', 'no'].forEach((b) => { $('n-' + b).textContent = cnt[b].toLocaleString(); });
-    $('b2-summary').textContent = `${c.name ? c.name + ' · ' : ''}${c.region || '지역 미입력'} · ${c.ind || '업종 미입력'} 기준으로 공고 ${res.length.toLocaleString()}건을 확인했습니다. 빈칸이 많을수록 '확인 필요'가 늘어납니다.`;
+    $('b2-summary').textContent = `${c.name ? c.name + ' · ' : ''}${c.region || '지역 미입력'} · ${c.ind || '업종 미입력'} · 공고 ${res.length.toLocaleString()}건`;
     S.bucket = cnt.ok ? 'ok' : 'check';
-    document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.bucket === S.bucket)));
-    $('b2-result').hidden = false; renderList();
+    document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
+    $('b2-result').hidden = false; renderList(); renderCatalog();
     if (scroll) $('b2-result-title').focus();
   }
 
   /* ---------- 결과 그리기 ---------- */
   function dday(d) {
-    if (!d) return '';
-    const t = new Date(); t.setHours(0, 0, 0, 0);
-    const n = Math.round((new Date(d + 'T00:00:00') - t) / 86400000);
-    return n === 0 ? '오늘 마감' : n > 0 ? 'D-' + n : '';
+    const n = daysLeft(d);
+    return n == null ? '' : n < 0 ? '마감' : n === 0 ? '오늘 마감' : 'D-' + n;
   }
-  function card(r, opts) {
+  function qualifications(k) {
+    const range = (min, max, unit) => [min != null ? min + unit + ' 이상' : '', max != null ? max + unit + ' 이하' : ''].filter(Boolean).join(' · ');
+    const rows = [
+      ['신청 대상', (k.targets || []).join(' · ')], ['세부 지역', k.region_detail],
+      ['업력', range(k.biz_age_min_years, k.biz_age_max_years, '년')],
+      ['상시 근로자', range(k.employees_min, k.employees_max, '명')],
+      ['연매출', range(k.revenue_min_eok, k.revenue_max_eok, '억 원')],
+      ['대상 업종', (k.industries_include || []).join(' · ')], ['제외 업종', (k.industries_exclude || []).join(' · ')],
+      ['대표자 조건', [k.ceo_age_max != null ? '만 ' + k.ceo_age_max + '세 이하' : '', k.ceo_female_only ? '여성 대표' : ''].filter(Boolean).join(' · ')],
+      ['필수 인증', (k.certs_required || []).join(' · ')], ['추가 자격', (k.other_required || []).join(' / ')]
+    ].filter((r) => r[1]);
+    return rows.length ? `<dl class="b2-qualification">${rows.map(([title, value]) => `<dt>${esc(title)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>` : '<p class="b2-hint">신청 자격은 공고 원문에서 확인하세요.</p>';
+  }
+  function hasCompany(c) {
+    return !!(c && (c.region || c.ind || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female || (c.certs || []).length));
+  }
+  function deadlineLabel(n) {
+    if (!n.deadline) return esc((n.data.cond || {}).deadline_note || n.data.period || '마감일 원문 확인');
+    const days = daysLeft(n.deadline), date = n.deadline.replace(/-/g, '.');
+    if (days === 0) return `<time datetime="${esc(n.deadline)}">오늘 마감</time>`;
+    return `<span class="qa-sr">마감 </span><time datetime="${esc(n.deadline)}">${esc(date)}</time><span>${dday(n.deadline)}</span>`;
+  }
+  function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
-    const saved = S.saved.has(n.id);
-    const ev = (k.evidence || []).slice(0, 6).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
-    const reasons = (j ? [].concat(j.fail.map((x) => `<li class="is-no">✕ ${esc(x)}</li>`), j.pass.map((x) => `<li class="is-ok">✓ ${esc(x)}</li>`), j.ask.map((x) => `<li class="is-ask">? ${esc(x)}</li>`)) : []).join('');
-    const other = (k.other_required || []).slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('');
-    const dl = dday(n.deadline);
-    return `<li class="pa-card b2-item" data-id="${esc(n.id)}">
-      <div class="b2-item-top">
-        <p class="b2-meta">${esc(d.field || '')}${d.field ? ' · ' : ''}${esc(d.executor || d.agency || '')}</p>
-        <button type="button" class="b2-star" data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}">${saved ? '★' : '☆'}</button>
+    const saved = S.saved.has(n.id), days = daysLeft(n.deadline), closed = n.active === false || (days != null && days < 0);
+    const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
+    const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
+    const memo = S.memoDrafts.has(n.id) ? S.memoDrafts.get(n.id) : ((S.saved.get(n.id) || {}).memo || '');
+    return `<li class="b2-item" data-id="${esc(n.id)}">
+      <div class="b2-row-main">
+        <h3 class="b2-title">${link(d.url, d.title) || esc(d.title)}</h3>
+        <p class="b2-deadline${days != null && days >= 0 && days <= 7 ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
+        <p class="b2-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p>
+        <div class="b2-row-context">${j ? `<span class="b2-verdict is-${j.bucket}">우리 고객 기준: ${({ ok: '해당', check: '확인 필요', no: '해당 없음' })[j.bucket]}</span>` : ''}
+          ${closed ? '<span class="b2-closed">마감·종료된 공고</span>' : ''}
+          ${typesOf(n).slice(0, 3).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}
+        </div>
+        <div class="b2-save-action"><button type="button" class="b2-star" data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${saved ? '관심 해제' : '관심 저장'}</button></div>
       </div>
-      <h3 class="b2-title"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)}</a></h3>
-      <p class="b2-facts">${n.deadline ? `<span class="b2-dl${/D-[0-7]$|오늘/.test(dl) ? ' is-soon' : ''}">마감 ${esc(n.deadline)}${dl ? ' (' + dl + ')' : ''}</span>` : `<span class="b2-dl">${esc((k.deadline_note || d.period || '기간 원문 확인'))}</span>`}
-        ${k.support_amount ? `<span>지원: ${esc(k.support_amount)}</span>` : ''}
-        ${(r.types || []).slice(0, 3).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}
-        ${d.group_size > 1 ? `<span class="b2-tag b2-tag--muted">같은 사업 공고 ${d.group_size}건 중 최신</span>` : ''}</p>
-      ${reasons ? `<ul class="b2-reasons">${reasons}</ul>` : ''}
-      <details class="b2-more-info"><summary>근거 문장·추가 자격 보기</summary>
+      <details class="b2-more-info"><summary>자세히<span class="qa-sr"> · ${esc(d.title)}</span></summary>
+        <p class="b2-sub">지원 규모</p><p>${esc(k.support_amount || '원문 확인')}</p>
+        ${k.deadline_note ? `<p class="b2-sub">접수 마감 안내</p><p>${esc(k.deadline_note)}</p>` : ''}
+        ${reasons ? `<p class="b2-sub">기업 정보 기준 사전 검토</p><ul class="b2-reasons">${reasons}</ul>` : ''}
+        <p class="b2-sub">신청 자격</p>${qualifications(k)}
         ${ev ? `<p class="b2-sub">공고 원문 근거</p><ul class="b2-ev">${ev}</ul>` : '<p class="b2-hint">정리된 근거 문장이 없습니다. 원문을 확인하세요.</p>'}
-        ${other ? `<p class="b2-sub">그 밖의 신청 자격(원문 확인)</p><ul class="b2-other">${other}</ul>` : ''}
-        ${k.summary ? `<p class="b2-sub">AI 요약 <small>(설계사 내부용 · 고객에게는 원문을 보여 주세요)</small></p><p class="b2-ai">${esc(k.summary)}</p>` : ''}
+        ${k.summary || d.summary ? `<p class="b2-sub">공고 요약</p><p>${esc(k.summary || d.summary)}</p>` : ''}
+        ${d.apply_how ? `<p class="b2-sub">접수 방법</p><p>${esc(d.apply_how)}</p>` : ''}
         ${d.contact ? `<p class="b2-sub">문의처</p><p>${esc(d.contact)}</p>` : ''}
+        <p class="b2-links">${link(d.url, '기업마당 원문 ↗')}${link(d.apply_url, '신청 사이트 ↗')}</p>
       </details>
-      <p class="b2-links"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">기업마당 원문 ↗</a>${d.apply_url ? ` <a href="${esc(d.apply_url)}" target="_blank" rel="noopener noreferrer">신청 사이트 ↗</a>` : ''}</p>
+      ${opts.memo ? `<div class="b2-memo"><label>공고 메모 <span class="b2-hint">계정에 저장 · 개인정보 제외</span><textarea class="pa-in" data-memo="${esc(n.id)}" maxlength="500" rows="2" placeholder="예) 세부 업종 확인 후 다음 상담에서 검토">${esc(memo)}</textarea></label><div class="b2-memo-actions"><button type="button" class="g-btn g-btn--ghost" data-memo-save="${esc(n.id)}">메모 저장</button><span data-memo-status role="status">${memo.length}/500자</span></div></div>` : ''}
     </li>`;
   }
   function fieldName(f) {
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
   function filtered() {
-    const q = $('b2-q').value.trim();
-    return (S.res || []).filter((r) => r.j.bucket === S.bucket && (!q || JSON.stringify([r.n.data.title, r.n.data.summary, r.n.data.tags, r.n.data.cond && r.n.data.cond.summary]).includes(q)));
+    const q = $('b2-q').value.trim().toLocaleLowerCase();
+    return (S.res || []).filter((r) => r.j.bucket === S.bucket && (!q || r.n.search.includes(q)));
+  }
+  function paintPage(id, rows, start, memo) {
+    const html = rows.slice(start, start + S.PAGE).map((r) => card(r, { memo })).join('');
+    if (start) $(id).insertAdjacentHTML('beforeend', html);
+    else $(id).innerHTML = html || '<li class="b2-empty">조건에 맞는 공고가 없습니다.</li>';
   }
   function renderList(more) {
-    const list = filtered();
-    S.shown = more ? S.shown + S.PAGE : S.PAGE;
-    $('b2-list').innerHTML = list.slice(0, S.shown).map((r) => card(r)).join('') || '<li class="b2-empty">해당하는 공고가 없습니다.</li>';
+    const list = filtered(), start = more ? S.shown : 0;
+    paintPage('b2-list', list, start); S.shown = Math.min(start + S.PAGE, list.length);
     $('b2-more').hidden = list.length <= S.shown;
-    bindStars($('b2-list'));
+    $('b2-more').textContent = `더 보기 (${S.shown}/${list.length})`;
   }
 
-  /* ---------- 관심 공고 ---------- */
+  /* ---------- 입력 없이 보는 지원사업 목록 ---------- */
+  function updateFilterCount() {
+    const count = ['c-region', 'c-field', 'c-deadline'].filter((id) => $(id).value).length + ($('c-sort').value === 'latest' ? 1 : 0);
+    $('c-active-count').textContent = count ? String(count) : '';
+    $('c-toggle').setAttribute('aria-label', `조건${count ? ' ' + count + '개 적용' : ''}`);
+  }
+  function buildCatalog() {
+    $('c-region').insertAdjacentHTML('beforeend', REGIONS.map((r) => `<option>${r}</option>`).join(''));
+    const narrow = window.matchMedia('(max-width: 720px)');
+    let timer, expanded = false;
+    const syncFilters = () => {
+      const open = !narrow.matches || expanded;
+      if (!open && $('c-options').contains(document.activeElement)) $('c-toggle').focus();
+      $('c-options').hidden = !open;
+      $('c-toggle').setAttribute('aria-expanded', String(open));
+    };
+    $('c-toggle').addEventListener('click', () => { expanded = !expanded; syncFilters(); });
+    if (narrow.addEventListener) narrow.addEventListener('change', syncFilters);
+    else narrow.addListener(syncFilters);
+    syncFilters(); updateFilterCount();
+    $('c-q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(renderCatalog, 160); });
+    ['c-region', 'c-field', 'c-deadline', 'c-sort'].forEach((id) => $(id).addEventListener('change', () => { updateFilterCount(); renderCatalog(); }));
+    $('c-reset').addEventListener('click', () => {
+      clearTimeout(timer);
+      ['c-q', 'c-region', 'c-field', 'c-deadline'].forEach((id) => { $(id).value = ''; }); $('c-sort').value = 'deadline'; updateFilterCount(); renderCatalog(); $('c-q').focus();
+    });
+    $('b2-catalog-more').addEventListener('click', () => renderCatalog(true));
+    $('b2-catalog-info').textContent = '공고를 불러오는 중…';
+  }
+  function renderCatalog(more = false) {
+    if (!S.loaded) return;
+    if (!more) {
+      const q = $('c-q').value.trim().toLocaleLowerCase(), region = $('c-region').value, field = $('c-field').value, deadline = Number($('c-deadline').value);
+      S.catalog = S.notices.filter((n) => {
+        const regs = n.data.regions || ['전국'], days = daysLeft(n.deadline);
+        return (!q || n.search.includes(q)) && (!region || regs.includes(region) || (region !== '전국' && regs.includes('전국')))
+          && (!field || typesOf(n).includes(field) || n.data.field === field)
+          && (!deadline || (days != null && days >= 0 && days <= deadline));
+      });
+      const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
+      const byLatest = (a, b) => String(b.data.reg_date || '').localeCompare(String(a.data.reg_date || '')) || b.id.localeCompare(a.id);
+      S.catalog.sort($('c-sort').value === 'latest' ? byLatest : (a, b) => byDeadline(a, b) || byLatest(a, b));
+    }
+    const start = more ? S.catalogShown : 0;
+    const rows = S.catalog.map((n) => ({ n, j: null }));
+    // 판정은 이번에 표시할 30건만 계산한다.
+    if (hasCompany(S.company)) rows.slice(start, start + S.PAGE).forEach((r) => { r.j = judge(r.n, S.company); });
+    paintPage('b2-catalog-list', rows, start);
+    S.catalogShown = Math.min(start + S.PAGE, rows.length);
+    $('b2-catalog-info').textContent = `${rows.length.toLocaleString()}건`;
+    updateFilterCount();
+    $('b2-catalog-more').hidden = S.catalogShown >= rows.length;
+    $('b2-catalog-more').textContent = `더 보기 (${S.catalogShown}/${rows.length})`;
+  }
+
+  /* ---------- 관심 공고·메모(본인 계정만) ---------- */
   async function loadSaved() {
     try {
-      const r = await S.sb.from('b2b_saved').select('notice_id,created_at');
-      if (r.error) throw r.error;
-      S.saved = new Map((r.data || []).map((x) => [x.notice_id, x]));
-    } catch (e) { S.saved = new Map(); }
-    $('b2-saved-n').textContent = S.saved.size ? String(S.saved.size) : '';
+      let all = [], from = 0;
+      for (;;) {
+        const r = await S.sb.from('b2b_saved').select('notice_id,memo,created_at').eq('user_id', S.uid).order('notice_id').range(from, from + 999);
+        if (r.error) throw r.error;
+        all = all.concat(r.data || []); if (!r.data || r.data.length < 1000) break; from += 1000;
+      }
+      S.saved = new Map(all.map((x) => [x.notice_id, x])); S.savedReady = true;
+      $('b2-saved-status').textContent = '';
+    } catch (e) {
+      $('b2-saved-status').innerHTML = '관심 공고를 불러오지 못했습니다. <button type="button" class="g-btn g-btn--ghost" id="b2-saved-retry">다시 불러오기</button>';
+      $('b2-saved-retry').addEventListener('click', loadSaved);
+    }
+    syncStars(); if (!$('b2-pane-saved').hidden) renderSaved();
   }
   function bindStars(root) {
-    root.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', async () => {
-      const id = b.dataset.star, on = !S.saved.has(id); b.disabled = true;
+    root.addEventListener('input', (e) => {
+      if (!e.target.matches('[data-memo]')) return;
+      const id = e.target.dataset.memo; S.memoDrafts.set(id, e.target.value);
+      e.target.closest('.b2-memo').querySelector('[data-memo-status]').textContent = `${e.target.value.length}/500자 · 저장 전`;
+    });
+    root.addEventListener('click', async (e) => {
+      const memoButton = e.target.closest('[data-memo-save]');
+      if (memoButton) return saveMemo(memoButton);
+      const b = e.target.closest('[data-star]'); if (!b || !S.savedReady) return;
+      const id = b.dataset.star; if (S.saving.has(id)) return;
+      const on = !S.saved.has(id);
+      if (!on && ((S.saved.get(id) || {}).memo || S.memoDrafts.get(id)) && !confirm('관심 공고를 해제하면 이 공고의 메모도 삭제됩니다. 해제할까요?')) return;
+      S.saving.add(id); syncStars();
       try {
-        const r = on ? await S.sb.from('b2b_saved').insert({ notice_id: id }) : await S.sb.from('b2b_saved').delete().eq('notice_id', id);
+        const r = on ? await S.sb.from('b2b_saved').insert({ user_id: S.uid, notice_id: id, memo: '' }) : await S.sb.from('b2b_saved').delete().eq('user_id', S.uid).eq('notice_id', id);
         if (r.error) throw r.error;
-        if (on) S.saved.set(id, { notice_id: id }); else S.saved.delete(id);
-        b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', '관심 공고 ' + (on ? '해제' : '저장'));
-        $('b2-saved-n').textContent = S.saved.size ? String(S.saved.size) : '';
-        if (!on && root === $('b2-saved-list')) renderSaved();
-      } catch (e) { alert('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
-      b.disabled = false;
-    }));
+        if (on) S.saved.set(id, { notice_id: id, memo: '' }); else { S.saved.delete(id); S.memoDrafts.delete(id); }
+        if (!$('b2-pane-saved').hidden) await renderSaved();
+      } catch (err) { alert('관심 공고를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
+      finally { S.saving.delete(id); syncStars(); }
+    });
+  }
+  async function saveMemo(button) {
+    const id = button.dataset.memoSave, box = button.closest('.b2-memo'), input = box.querySelector('[data-memo]'), status = box.querySelector('[data-memo-status]'), memo = input.value;
+    if (memo.length > 500) { status.textContent = '메모는 500자까지 입력하세요.'; return; }
+    if (S.saving.has(id) || !S.saved.has(id)) return;
+    S.saving.add(id); syncStars(); button.disabled = true; status.textContent = '저장 중…';
+    try {
+      const r = await S.sb.from('b2b_saved').update({ memo }).eq('user_id', S.uid).eq('notice_id', id).select('notice_id,memo');
+      if (r.error || !(r.data || []).some((x) => x.notice_id === id && x.memo === memo)) throw new Error('memo update failed');
+      S.saved.set(id, { ...S.saved.get(id), memo });
+      // 탭 전환 중 새로 입력한 초안은 이전 저장 응답이 지우지 않는다.
+      if (!S.memoDrafts.has(id) || S.memoDrafts.get(id) === memo) S.memoDrafts.delete(id);
+      document.querySelectorAll('[data-memo]').forEach((current) => {
+        if (current.dataset.memo !== id) return;
+        current.closest('.b2-memo').querySelector('[data-memo-status]').textContent = `${current.value.length}/500자 · ${current.value === memo ? '저장됨' : '저장 전'}`;
+      });
+    } catch (e) { status.textContent = '저장하지 못했습니다. 다시 저장해 주세요.'; }
+    finally { S.saving.delete(id); syncStars(); button.disabled = false; }
   }
   async function renderSaved() {
+    const version = ++S.savedVersion;
+    $('b2-saved-more').hidden = true;
+    if (!S.savedReady) { $('b2-saved-info').textContent = '관심 공고를 확인하고 있습니다.'; return; }
     const ids = [...S.saved.keys()];
-    if (!ids.length) { $('b2-saved-list').innerHTML = '<li class="b2-empty">저장한 공고가 없습니다. 결과 카드의 ☆를 누르면 여기에 모입니다.</li>'; return; }
-    const r = await S.sb.from('b2b_notices').select('id,deadline,data,active').in('id', ids);
-    const rows = (r.data || []).sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-    const c = S.company || company();
-    $('b2-saved-list').innerHTML = rows.map((n) => card({ n, j: judge(n, c), types: (n.data.cond && n.data.cond.support_types) || [] }).replace('<h3 class="b2-title">', n.active ? '<h3 class="b2-title">' : '<p class="b2-closed">마감·종료된 공고</p><h3 class="b2-title">')).join('');
-    bindStars($('b2-saved-list'));
+    if (!ids.length) { S.savedRows = []; paintSaved(); return; }
+    $('b2-saved-info').textContent = '관심 공고를 불러오는 중…';
+    try {
+      let rows = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await S.sb.from('b2b_notices').select('id,deadline,data,active').in('id', ids.slice(i, i + 100));
+        if (r.error) throw r.error; rows.push(...(r.data || []));
+      }
+      if (version !== S.savedVersion) return;
+      const known = new Set(rows.map((n) => n.id));
+      ids.filter((id) => !known.has(id)).forEach((id) => rows.push({ id, active: false, data: { title: '현재 조회할 수 없는 공고', cond: {} } }));
+      const closed = (n) => n.active === false || (n.deadline && n.deadline < today());
+      rows.sort((a, b) => Number(!!closed(a)) - Number(!!closed(b)) || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+      S.savedRows = rows; paintSaved();
+    } catch (e) { if (version === S.savedVersion) $('b2-saved-info').textContent = '공고를 불러오지 못했습니다. 관심 공고 탭을 다시 선택해 주세요.'; }
+  }
+  function paintSaved(more = false) {
+    const rows = S.savedRows.map((n) => ({ n, j: hasCompany(S.company) ? judge(n, S.company) : null })), start = more ? S.savedShown : 0;
+    paintPage('b2-saved-list', rows, start, true); S.savedShown = Math.min(start + S.PAGE, rows.length);
+    if (!rows.length) $('b2-saved-list').innerHTML = '<li class="b2-empty">저장한 공고가 없습니다. 목록에서 관심 저장을 눌러 주세요.</li>';
+    $('b2-saved-info').textContent = `${rows.length}건 · 마감 가까운 순 (종료 공고는 뒤에 표시)`;
+    $('b2-saved-more').hidden = S.savedShown >= rows.length;
+    $('b2-saved-more').textContent = `더 보기 (${S.savedShown}/${rows.length})`;
   }
 
   /* ---------- 자료실 ---------- */
   async function loadGuides() {
-    if (S.guides.length) return;
+    if (S.guides.length || S.guidesLoading) return;
+    S.guidesLoading = true;
     $('b2-toc').innerHTML = '<li class="b2-hint">불러오는 중…</li>';
-    const r = await S.sb.from('b2b_guides').select('slug,title,body_md,sort,updated_at').order('sort');
-    S.guides = r.data || [];
-    $('b2-toc').innerHTML = S.guides.map((g) => `<li><button type="button" data-guide="${esc(g.slug)}">${esc(g.title)}</button></li>`).join('') || '<li class="b2-hint">자료를 준비 중입니다.</li>';
-    $('b2-toc').querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', () => openGuide(b.dataset.guide)));
-    const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
-    if (want) openGuide(decodeURIComponent(want));
+    try {
+      const r = await S.sb.from('b2b_guides').select('slug,title,body_md,sort,updated_at').order('sort');
+      if (r.error) throw r.error;
+      S.guides = r.data || [];
+      $('b2-toc').innerHTML = S.guides.map((g) => `<li><button type="button" data-guide="${esc(g.slug)}">${esc(g.title)}</button></li>`).join('') || '<li class="b2-hint">자료를 준비 중입니다.</li>';
+      $('b2-toc').querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', () => openGuide(b.dataset.guide)));
+      const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
+      if (want) { try { openGuide(decodeURIComponent(want)); } catch (e) { /* 잘못된 링크는 목록 표시 */ } }
+    } catch (e) {
+      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 자료실 탭을 다시 선택해 주세요.</li>';
+    } finally { S.guidesLoading = false; }
   }
   function openGuide(slug) {
     const g = S.guides.find((x) => x.slug === slug); if (!g) return;
     $('b2-toc').querySelectorAll('[data-guide]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.guide === slug)));
     $('b2-doc').innerHTML = md(g.body_md);
     history.replaceState(null, '', '#guide=' + encodeURIComponent(slug));
-    $('b2-doc').focus(); $('b2-doc').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('b2-doc').focus(); $('b2-doc').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   /* 작은 마크다운 변환기(우리 자료 전용): 먼저 전부 이스케이프한 뒤 허용 문법만 태그로 바꾼다. */
   function md(src) {
-    const inline = (s) => esc(s)
-      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, t, u) => `<a href="${u.replace(/&amp;/g, '&').replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer">${t}</a>`)
-      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, p, u) => `${p}<a href="${u.replace(/&amp;/g, '&')}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+    const inline = (s) => esc(s).replace(/`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<)]+|\*\*(.+?)\*\*/g, (m, code, title, url, bold) => {
+      if (code != null) return `<code>${code}</code>`;
+      if (bold != null) return `<b>${bold}</b>`;
+      const raw = (url || m).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+      const href = safeURL(raw);
+      return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${title || esc(raw)}</a>` : m;
+    });
     const lines = String(src || '').replace(/\r/g, '').split('\n');
     let out = '', list = null, table = null;
     const close = () => { if (list) { out += `</${list}>`; list = null; } if (table) { out += '</tbody></table></div>'; table = null; } };
@@ -351,12 +524,101 @@
 
   /* ---------- 탭 ---------- */
   function bindTabs() {
-    const tabs = [['find', null], ['saved', renderSaved], ['guide', loadGuides]];
-    tabs.forEach(([name, fn]) => $('b2-tab-' + name).addEventListener('click', () => {
-      tabs.forEach(([n]) => { $('b2-tab-' + n).setAttribute('aria-selected', String(n === name)); $('b2-pane-' + n).hidden = n !== name; });
-      if (fn) fn();
-    }));
+    const rail = document.querySelector('.b2-tabs');
+    const scrollHint = () => {
+      rail.classList.toggle('can-scroll-left', rail.scrollLeft > 1);
+      rail.classList.toggle('can-scroll-right', rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1);
+    };
+    const revealTab = (tab) => {
+      const left = tab.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
+      if (left < rail.scrollLeft + 12) rail.scrollLeft = Math.max(0, left - 12);
+      else if (left + tab.offsetWidth > rail.scrollLeft + rail.clientWidth - 12) rail.scrollLeft = left + tab.offsetWidth - rail.clientWidth + 12;
+      scrollHint();
+    };
+    rail.addEventListener('scroll', scrollHint, { passive: true });
+    window.addEventListener('resize', () => revealTab(rail.querySelector('[aria-selected="true"]')));
+    scrollHint();
+    const tabs = [['find', null], ['catalog', null], ['saved', renderSaved], ['prep', null], ['guide', loadGuides]];
+    tabs.forEach(([name, fn], i) => {
+      const tab = $('b2-tab-' + name); tab.tabIndex = i === 0 ? 0 : -1;
+      tab.addEventListener('click', () => {
+        tabs.forEach(([n]) => { const active = n === name; $('b2-tab-' + n).setAttribute('aria-selected', String(active)); $('b2-tab-' + n).tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
+        revealTab(tab);
+        if (fn) fn();
+      });
+      tab.addEventListener('keydown', (e) => {
+        let next = null;
+        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+        if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        if (e.key === 'Home') next = 0;
+        if (e.key === 'End') next = tabs.length - 1;
+        if (next != null) { e.preventDefault(); const target = $('b2-tab-' + tabs[next][0]); target.click(); target.focus(); }
+      });
+    });
     if (/^#guide/.test(location.hash)) $('b2-tab-guide').click();
+  }
+
+  /* ---------- 업종별 첫 방문 준비(이 기기만) ---------- */
+  const PREP_KEY = 'pa-b2b-prep-v1';
+  const PREP_COMMON = [
+    ['목적 확인', '이번 상담에서 확인할 경영 과제와 원하는 지원 분야를 정했나요?'],
+    ['기본 현황', '소재지·설립월·주요 업종·상시 근로자·매출의 기준 시점을 확인했나요?'],
+    ['자료 준비', '사업자등록증·최근 재무제표·인증서의 보유 여부를 확인했나요?'],
+    ['공고 검토', '신청 대상·세부 지역·접수 시각·자부담·중복지원 제한을 원문에서 확인했나요?'],
+    ['다음 상담', '확인할 업무와 다음 상담 일정을 정했나요?'],
+    ['전문가 확인', '세무·법률·노무 질문을 해당 전문가에게 확인할 항목으로 구분했나요?']
+  ];
+  const PREP_INDUSTRY = {
+    '제조업': ['생산 설비의 교체·증설 계획과 중단 시 영향을 확인했나요?', '주요 납품처·수출 여부·기술 인증 현황을 확인했나요?'],
+    '건설업': ['진행 현장과 예정 공사의 일정·대금 회수 계획을 확인했나요?', '현장별 근로자 구성과 안전관리 담당 업무를 확인했나요?'],
+    '도·소매업': ['판매 채널별 매출과 재고·외상대금 회수 흐름을 확인했나요?', '온라인 판로·물류·매장 개선 계획을 확인했나요?'],
+    '음식·숙박업': ['성수기·비수기 매출과 임차료 등 고정비 부담을 확인했나요?', '시설 개선·위생 관리·인력 운영 계획을 확인했나요?'],
+    '정보통신(IT·SW)': ['제품 개발 단계와 매출·투자 계획을 확인했나요?', '핵심 개발인력·지식재산·서비스 중단 대응을 확인했나요?'],
+    '전문·과학·기술서비스': ['진행 프로젝트와 핵심 인력의 업무 분담을 확인했나요?', '연구개발·인증·지식재산 관련 계획을 확인했나요?'],
+    '운수·물류': ['차량·창고 운영 현황과 대체 운송 계획을 확인했나요?', '물동량 변동·운전자 구성·안전관리 업무를 확인했나요?'],
+    '보건·의료': ['시설·장비 교체와 운영 중단 시 대응을 확인했나요?', '핵심 인력·정보 관리·전문 자격 확인 업무를 파악했나요?'],
+    '교육서비스': ['수강생 수의 계절 변화와 강사 운영 계획을 확인했나요?', '교육 공간·온라인 서비스·시설 안전관리 계획을 확인했나요?'],
+    '농림·어업·식품': ['계절별 생산·원재료 조달·유통 계획을 확인했나요?', '시설·가공·보관 설비와 관련 인증 현황을 확인했나요?'],
+    '문화·콘텐츠·관광': ['작품·행사·관광상품의 제작과 판매 일정을 확인했나요?', '계약·저작권·핵심 인력·행사 중단 대응을 확인했나요?'],
+    '환경·에너지': ['기술 실증·사업화 단계와 설비 투자 계획을 확인했나요?', '인증·인허가 확인 담당자와 일정이 정해져 있나요?'],
+    '기타 서비스': ['주요 고객·계약 갱신 주기와 인력 운영 계획을 확인했나요?', '서비스 중단 시 업무를 이어갈 방법을 확인했나요?']
+  };
+  let prep = { industry: '', checked: {} }, prepStored = true;
+  function prepRows() {
+    const ind = $('b2-prep-ind').value;
+    return PREP_COMMON.map(([title, text], i) => ({ id: 'common-' + i, title, text }))
+      .concat((PREP_INDUSTRY[ind] || []).map((text, i) => ({ id: ind + '-' + i, title: ind, text })));
+  }
+  function savePrep() {
+    prep.industry = $('b2-prep-ind').value;
+    try { localStorage.setItem(PREP_KEY, JSON.stringify(prep)); prepStored = true; } catch (e) { prepStored = false; }
+  }
+  function prepProgress() {
+    const rows = prepRows(), done = rows.filter((r) => prep.checked[r.id]).length;
+    $('b2-prep-progress').textContent = `${done}/${rows.length}개 확인${prepStored ? '' : ' · 기기 저장 불가 (현재 화면에서만 유지)'}`;
+  }
+  function renderPrep() {
+    $('b2-prep-list').innerHTML = prepRows().map((r) => `<label class="b2-checklist-row"><input type="checkbox" data-prep="${esc(r.id)}" ${prep.checked[r.id] ? 'checked' : ''}><span><strong>${esc(r.title)}</strong>${esc(r.text)}</span></label>`).join('');
+    prepProgress();
+  }
+  function buildPrep() {
+    $('b2-prep-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option>${esc(x)}</option>`).join(''));
+    try { const old = JSON.parse(localStorage.getItem(PREP_KEY)); if (old && old.checked && typeof old.checked === 'object' && !Array.isArray(old.checked)) prep = { industry: old.industry || '', checked: old.checked }; } catch (e) { /* 초기 상태 */ }
+    $('b2-prep-ind').value = PREP_INDUSTRY[prep.industry] ? prep.industry : '';
+    $('b2-prep-ind').addEventListener('change', () => { savePrep(); renderPrep(); });
+    $('b2-prep-list').addEventListener('change', (e) => {
+      if (!e.target.matches('[data-prep]')) return;
+      prep.checked[e.target.dataset.prep] = e.target.checked; savePrep(); prepProgress();
+    });
+    $('b2-prep-reset').addEventListener('click', () => {
+      if (!confirm('현재 업종의 체크 표시를 초기화할까요?')) return;
+      prepRows().forEach((r) => { delete prep.checked[r.id]; }); savePrep(); renderPrep();
+    });
+    $('b2-prep-print').addEventListener('click', () => {
+      $('b2-report').innerHTML = `<h1>첫 방문 체크리스트</h1><p>${esc($('b2-prep-ind').value || '공통 질문')} · ${new Date().toLocaleDateString('ko-KR')}</p><table><thead><tr><th>확인</th><th>항목</th><th>질문</th></tr></thead><tbody>${prepRows().map((r) => `<tr><td>${prep.checked[r.id] ? '완료' : '미확인'}</td><td>${esc(r.title)}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody></table><h2>다음 상담에서 확인할 업무</h2><div class="b2-print-notes"></div><p class="b2-foot">사전 검토용 · 보험계약과 무관 · 공고 원문 확인</p>`;
+      window.print();
+    });
+    renderPrep();
   }
 
   /* ---------- 인쇄용 상담 준비 보고서(내부용) ---------- */
