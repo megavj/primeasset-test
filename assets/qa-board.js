@@ -124,11 +124,29 @@
     window.scrollTo(0, 0);
   }
 
+  // 2026-12-17 이사님 승인: 조회수 집계(익명 합계, 쿠키·회원정보 없음). 목록 /qa/ 는 페이지당 1회, 글은 열 때마다 1회.
+  let listCounted = false;
+  function countView(page) {
+    try {
+      const C = window.PA_AUTH || {};
+      if (!C.url || !C.anonKey || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+      fetch(String(C.url).replace(/\/$/, '') + '/rest/v1/rpc/track_hit', { method: 'POST', keepalive: true, credentials: 'omit', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey },
+        body: JSON.stringify({ p_page: page, p_kind: 'view' }) }).catch(() => {});
+    } catch (e) {}
+  }
+
   function route() {
     if (!ready) return;
     const p = Object.fromEntries(new URLSearchParams(location.search));
     if (input) input.value = p.q || '';
-    if (p.p) renderPost(p); else renderList(p);
+    if (p.p) {
+      renderPost(p);
+      if (/^[a-z0-9-]{1,70}$/.test(p.p) && rows.some(r => r.slug === p.p)) countView('/qa/p/' + p.p + '/');
+    } else {
+      renderList(p);
+      if (!listCounted) { listCounted = true; countView('/qa/'); }
+    }
   }
 
   async function removePost(r, btn) {
