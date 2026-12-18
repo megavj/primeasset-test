@@ -99,9 +99,10 @@ const states = {
 };
 const pending = new Set(['waiting','checking','uploading','creating','retry']);
 
-export function createComparison(entries, {jobs, inspect, source, failText, onImages, onState, onClose, getTheme=()=> 'classic'}) {
+export function createComparison(entries, {jobs, inspect, source, failText, onImages, onState, onClose, brochure, resume, getTheme=()=> 'classic'}) {
   const controller = new AbortController(), {signal} = controller;
   let results, model, rendering, mode, opening = false;
+  let selection = 0;
   let theme=normalizeTheme(getTheme());
   const lines = new Map(), files = new Map();
   const waiting = () => [...lines.values()].some(line => pending.has(line.status));
@@ -150,7 +151,13 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
     }
   }
 
-  async function select(next) {
+  async function select(next, saved) {
+    const turn = ++selection;
+    const ids = results.map(({job}) => job.id);
+    const eligible = brochure?.enabled && results.length === entries.length && ids.length >= 2 && ids.length <= 3;
+    const pick = eligible && !saved ? await brochure.choose(next,ids) : null;
+    if (signal.aborted || turn !== selection || (eligible && !pick && !saved)) return;
+    brochure?.clear();
     rendering?.abort();
     rendering = new AbortController();
     const drawSignal = rendering.signal;
@@ -182,6 +189,8 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
       if (drawSignal.aborted) return;
       $('image-progress').textContent = '';
       onImages(sheets);
+      if (pick) void brochure.watch(ids,mode,brochure.submit(ids,mode,pick));
+      if (saved && eligible) void brochure.watch(ids,mode,null,saved);
       $('jump-images').hidden = false;
     } catch {
       if (drawSignal.aborted) return;
@@ -196,7 +205,7 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
       b.setAttribute('aria-pressed','false');
       listen(b, 'click', () => { if (mode !== b.dataset.mode) void select(b.dataset.mode); });
     }
-    listen($('jump-images'), 'click', () => $('library-title').focus());
+    listen($('jump-images'), 'click', () => (brochure?.showing ? $('bro-panel').querySelector('button') : $('library-title')).focus());
     listen($('jump-mode'), 'click', () => $('mode-title').focus());
     listen($('image-retry'), 'click', () => select(mode));
     listen($('diff-only'), 'change', () => showRows(model, mode, openSource));
@@ -229,9 +238,11 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
       const count = results.length;
       $('batch-status').textContent = (count < entries.length ? '제외된 파일을 빼고 완료된 ' + count + '건만 사용합니다. ' : '')
         + '피보험자가 같은 분인지 원문에서 확인하세요. 비교용 이미지는 내려받기만 가능합니다.';
+      if (brochure && count < entries.length) $('batch-status').textContent += ' 일부 설계서가 빠져 AI형은 생략해요.';
       $('mode-choice').hidden = false;
       onState();
       $('mode-title').focus();
+      if (resume && count === entries.length) void select(resume.mode,resume);
     } catch {
       if (signal.aborted) return;
       for (const line of lines.values()) {

@@ -1,5 +1,5 @@
 import {normalizeTheme} from './theme.mjs?v=design3-20261218';
-import {createComparison} from './compare-view.mjs?v=design3-20261218';
+import {createComparison} from './compare-view.mjs?v=bro3-20261218';
 import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
@@ -23,6 +23,7 @@ const make = (tag, text, cls) => {
   return el;
 };
 let pdf, editor, doc, original, cover, saving, jobs;
+let brochure = null, checkingBrochure = null;
 // lists: 우리가 그린 '전체 보장 목록' 장(표지 다음 장). 원문 쪽이 아니어서 쪽 번호를 음수(-1, -2)로 둔다(0 = 요약 표지, 양수 = 원문 쪽).
 let lists = [];
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
@@ -59,8 +60,9 @@ const pages = () => batch ? lists : doc ? [...(cover ? [cover] : []), ...lists, 
 const sheetName = p => p.number > 0 ? p.number + '쪽' : p.number ? p.title : '요약 표지';
 const selected = () => pages().filter(p => choices.has(p.number));
 const output = p => designs.get(p.number) || p;
-const isDecorated = p => designs.has(p.number);
+const isDecorated = p => Boolean(p.brochure) || designs.has(p.number);
 function imageFiles(list) {
+  if (brochure?.showing || list.some(p => p.brochure)) return brochure?.files(list) || [];
   return list.map((p,i) => {
     const {title, blob} = output(p);
     return {name:jpgName({number:p.number,title},i+1), blob};
@@ -68,6 +70,7 @@ function imageFiles(list) {
 }
 const mail = createPlanMail({getSelection() {
   if (batch) return {images:[], reviewed:false};
+  if (brochure?.showing) return {images:imageFiles(brochure.selection), reviewed:$('review').checked};
   const chosen = selected();
   return {images:imageFiles(chosen), pdf:original, reviewed:!syncing && (!chosen.some(isDecorated) || $('review').checked)};
 }});
@@ -119,6 +122,7 @@ function setDesign(n, result) {
   if (old) releaseDesign(old);
 }
 function discardDocument() {
+  brochure?.clear();
   batch?.destroy();
   batch = null;
   $('batch').hidden = true;
@@ -153,10 +157,48 @@ function gate(message, href, label) {
 function lock() {
   // 로그인 정보가 바뀌면 열어 둔 설계서와 진행 확인을 모두 닫는다(Mac의 작업은 그대로 진행된다).
   run?.controller.abort(); run = null; jobs = null;
+  brochure?.dispose(); brochure = null;
+  $('recent').querySelector('.bro-recent')?.remove();
   mail.setSession(null,null);
   for (const dlg of document.querySelectorAll('dialog[open]')) dlg.close();
   discardDocument(); feedback(); $('recent-compare').onclick = null; $('recent-list').replaceChildren(); $('recent').hidden = true;
   gate('로그인 정보가 바뀌어 이 설계서를 닫았어요.',location.pathname,'다시 열기');
+}
+// The worker exposes a short-lived, owner-only capability. Neither the allowlist nor
+// a second copy of it is shipped to the page. Missing SQL or a failed probe is off.
+async function enableBrochure(sb, owner) {
+  try {
+    const query = sb.rpc('plan_bro',{p_action:'access'});
+    const {data,error} = await (query.abortSignal && AbortSignal.timeout ? query.abortSignal(AbortSignal.timeout(3000)) : query);
+    if (data !== true || error || jobs !== owner) return;
+    const {createBrochure} = await import('./brochure.mjs?v=bro3-20261218');
+    if (jobs !== owner) return;
+    const css = make('link');
+    css.rel = 'stylesheet'; css.href = './brochure.css?v=bro3-20261218';
+    await new Promise((ok,no) => { css.onload = ok; css.onerror = no; document.head.append(css); });
+    if (jobs !== owner) return;
+    const help = $('drop').querySelector('.upload-help'), originalHelp = help.textContent;
+    brochure = createBrochure(sb, {
+      disabled() {
+        brochure?.dispose();
+        brochure = null;
+        css.remove();
+        help.textContent = originalHelp;
+        $('recent').querySelector('.bro-recent')?.remove();
+        recentChanged();
+      },
+      busy:() => !active || Boolean(run || editing || saving || syncing || mail.busy || document.querySelector('dialog[open]')),
+      changed() {
+        $('review').checked = false;
+        mail.reset();
+        if (active && (doc || batch)) { showWorkspace(); updateSelection(); }
+      },
+      view:openView
+    });
+    help.textContent = '설계서 1개는 요약, 2~3개는 견적비교나 조합견적으로 만들어요. PDF를 선택하거나 여기에 끌어다 놓으세요.';
+    recentChanged();
+    if ($('recent-list').children.length) void loadRecent();
+  } catch { /* The template and its API stay available. */ }
 }
 async function boot() {
   try {
@@ -175,6 +217,7 @@ async function boot() {
     if (profile.status !== 'active') return gate('가입 승인 후 도구를 사용할 수 있어요.','/members/#home','회원 상태 확인');
     mail.setSession(sb,session);
     jobs = createJobs(sb,session);
+    checkingBrochure = enableBrochure(sb,jobs).finally(() => { checkingBrochure = null; });
     active = true; $('gate').hidden = true; $('app').hidden = false;
     $('guide-link').hidden = false;
     showWorkspace();
@@ -228,7 +271,8 @@ function showWorkspace() {
   syncPanels();
   if (active) {
     setTitle(batch || $('library').hidden ? startTitle : autoView ? '요약 이미지 완성' : '전달할 이미지 선택');
-    $('page-intro').textContent = batch ? '설계서별로 원문을 확인한 뒤 고객에게 보낼 이미지를 내려받으세요.'
+    $('page-intro').textContent = brochure?.showing ? 'AI 핵심요약의 보장 내용과 금액을 원문과 확인한 뒤 저장하세요.'
+      : batch ? '설계서별로 원문을 확인한 뒤 고객에게 보낼 이미지를 내려받으세요.'
       : run ? '설계서를 읽는 동안 진행 상황을 보여 드려요. 다 되면 이 화면에 요약 이미지가 나와요.'
       : $('library').hidden ? startIntro
       : autoView ? '아래 순서대로 요약과 원문을 확인한 뒤 보내세요.'
@@ -240,7 +284,7 @@ function showWorkspace() {
 function renderFlow() {
   $('flow').hidden = !active;
   if (!active) { $('next-steps').hidden = true; return; }
-  const chosen = doc || batch ? selected() : [];
+  const chosen = brochure?.showing ? brochure.selection : doc || batch ? selected() : [];
   const ready = Boolean(doc || batch) && !run && chosen.length > 0 && !syncing && (!chosen.some(isDecorated) || $('review').checked);
   const waiting = run || (batch && !batch.ready);
   const now = waiting ? 2 : ready ? 4 : (doc || batch) ? 3 : 1;
@@ -419,6 +463,7 @@ $('cancel').onclick = () => {
   const current = run;
   if (!current) return;
   if (current.jobId) void jobs?.cancel(current.jobId).then(loadRecent);   // 이미 끝난 작업이면 아무 일도 일어나지 않는다
+  if (current.follow) void current.follow.then(t => brochure?.cancel(t)).catch(() => {});
   current.canceled = true;
   current.controller.abort();
 };
@@ -427,6 +472,7 @@ $('go-local').onclick = () => {
   const current = run;
   if (!current || current.ai.settled) return;
   if (current.jobId) void jobs?.cancel(current.jobId).then(loadRecent);
+  if (current.follow) void current.follow.then(t => brochure?.cancel(t)).catch(() => {});
   current.ai.resolve({kind:'skipped', message:'‘AI 없이 바로 만들기’를 눌러 AI 요약은 취소했어요.'});
 };
 
@@ -474,6 +520,7 @@ async function startAi(current) {
     await jobs.create({id, file, pages:current.pages, mailMe:$('mail-me').checked, password:current.password});
     current.jobId = id; current.queuedAt = performance.now();
     if (current.ai.settled) return void jobs.cancel(id);   // 올리는 사이 'AI 없이'를 누른 경우
+    if (current.broPick && brochure && !signal.aborted) current.follow = brochure.submit([id],'single',current.broPick);
     setStep(current,'queued'); stage('차례를 기다리고 있어요. 회사 Mac이 곧 읽기 시작해요.');
     void loadRecent();
     await watchJob(current);
@@ -483,12 +530,14 @@ async function startAi(current) {
     current.ai.resolve({kind:'failed', code:error.code, message:error.code && error.message || '요약을 맡기지 못했어요.'});
   }
 }
-async function openFile(file, {mode = 'ai', job = null} = {}) {
+async function openFile(file, {mode = 'ai', job = null, broPick = null} = {}) {
   if (!active || !file || run || batch || saving || mail.busy) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일만 올릴 수 있어요. 설계서를 PDF로 저장한 뒤 다시 골라 주세요.','error');
   const controller = new AbortController();
   const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), queuedAt:performance.now(), password:null, ai:deferred()};
+  current.broPick = broPick;
   feedback(); resetWaiting(current); showWorkspace();
+  if (broPick && !$('mail-me').disabled) $('mail-me-text').textContent = '먼저 완성된 틀 결과를 가입 메일로 받기';
   if (job) renderWaiting(current);
   $('stage-text').focus({preventScroll:true});
   const startedAt = performance.now();
@@ -550,6 +599,11 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
     if ($('pass-dialog').open) answerPassword(null);
     showWorkspace();
     if (doc && active && !controller.signal.aborted) $('library-title').focus({preventScroll:true});
+    if (ai && ai.job.id === current.jobId && doc === result && active && !controller.signal.aborted) {
+      const opened = ai;
+      const follow = () => { if (ai === opened && !run) void brochure?.watch([opened.job.id],'single',current.follow); };
+      if (checkingBrochure) void checkingBrochure.then(follow); else follow();
+    }
     void loadRecent();
   }
 }
@@ -583,6 +637,13 @@ $('drop').ondragleave = () => $('drop').classList.remove('drag');
 
 function openFiles(files, mode = 'ai') {
   if (!files.length || !active || run || batch || saving || syncing || mail.busy) return;
+  if (mode === 'ai' && checkingBrochure) return checkingBrochure.then(() => openFiles(files,mode));
+  if (mode === 'ai' && brochure) {
+    if (files.length > 3) return feedback('견적비교·조합견적은 설계서 2~3개를 선택해 주세요.','error');
+    if (files.length === 1) return brochure.choose('single').then(broPick => {
+      if (broPick) return openFile(files[0],{mode,broPick});
+    });
+  }
   if (files.length === 1) return openFile(files[0], {mode});
   if (mode === 'local') return feedback('직접 고르기는 한 번에 PDF 한 개만 열 수 있어요.','error');
   if (files.length > 4) return feedback('설계서는 한 번에 최대 4개까지 선택할 수 있어요.','error');
@@ -637,11 +698,14 @@ function showBatchImages(sheets) {
   showWorkspace();
   updateSelection();
 }
-function startComparison(entries) {
+function startComparison(entries, resume) {
   if (!active || !jobs || run || batch || saving || editing || syncing || mail.busy || entries.length < 2 || entries.length > 4) return;
+  if (checkingBrochure) return checkingBrochure.then(() => startComparison(entries,resume));
+  if (brochure && entries.length>3) return feedback('설계서 2~3개를 골라 주세요.','error');
   discardDocument(); feedback();
   batch = createComparison(entries, {
     jobs, inspect:inspectBatchFile, source:showBatchSource, failText, getTheme:() => designTheme,
+    brochure, resume,
     onImages:showBatchImages, onState:renderFlow,
     onClose() {
       if (saving) return;
@@ -667,6 +731,12 @@ function recentSelection() {
 }
 function recentChanged() {
   const count = recentSelection().length;
+  if (brochure) {
+    $('recent-count').textContent = count ? count+'개 선택 (최대 3개)' : '완료된 설계안을 2~3개 선택하세요.';
+    $('recent-compare').disabled = count < 2 || count > 3;
+    for (const input of $('recent-list').querySelectorAll('input')) input.disabled = !input.checked && count >= 3;
+    return;
+  }
   $('recent-count').textContent = count ? count + '개 선택 (최대 4개)' + (count < 2 ? ' · 한 개 더 골라 주세요.' : '') : '완료된 설계안을 2~4개 선택하세요.';
   $('recent-compare').disabled = count < 2 || count > 4;
   for (const input of $('recent-list').querySelectorAll('input')) input.disabled = !input.checked && count >= 4;
@@ -704,6 +774,12 @@ async function loadRecent(manual = false) {
     return li;
   }));
   recentChanged();
+  if (brochure) {
+    $('recent').querySelector('.bro-recent')?.remove();
+    void brochure.recent(rows,startComparison).then(list => {
+      if (active && brochure && version === recentVersion && list.children.length) $('recent-list').before(list);
+    });
+  }
   $('recent-compare').onclick = () => {
     const ids = new Set(recentSelection());
     startComparison(rows.filter(row => row.status === 'done' && ids.has(row.id)));
@@ -752,6 +828,7 @@ function renderThemeSelection() {
   for (const input of $('design-theme').querySelectorAll('input')) input.checked = input.value === shown;
 }
 $('design-theme').onchange = async event => {
+  if (brochure?.showing) return;
   if (!event.target.matches('input[name=design-theme]')) return;
   const next = normalizeTheme(event.target.value), owner = doc, comparison = batch;
   if (next === designTheme) return;
@@ -860,6 +937,7 @@ function renderPurpose() {
     : '지금 요약은 ‘' + ai.purpose + '’ 기준으로 다시 만든 것이에요.';
 }
 $('purpose-select').onchange = async () => {
+  if (brochure?.showing) return;
   const current = ai, owner = doc, name = $('purpose-select').value;
   if (!current || !doc || name === current.purpose) return;
   if (editing || saving || syncing || mail.busy) { $('purpose-select').value = current.purpose; return; }
@@ -1034,6 +1112,7 @@ $('insurer-select').onchange = () => {
   if (custom) $('insurer-text').focus();
 };
 $('insurer-apply').onclick = async () => {
+  if (brochure?.showing) return;
   const name = ($('insurer-select').value === '*' ? $('insurer-text').value : $('insurer-select').value).trim();
   const design = designs.get(0), owner = doc;
   if (!name) return $('insurer-select').focus();
@@ -1190,7 +1269,7 @@ function drawLibrary() {
   updateSelection();
 }
 function updateSelection() {
-  const chosen = selected();
+  const chosen = brochure?.showing ? brochure.selection : selected();
   const working = Boolean(saving) || syncing > 0;
   $('review-box').hidden = !chosen.some(isDecorated);
   $('review-hint').hidden = $('review-box').hidden || $('review').checked;
@@ -1198,7 +1277,7 @@ function updateSelection() {
   $('preview').textContent = '선택한 ' + chosen.length + '장 보기';
   $('preview').disabled = !chosen.length || working;
   $('zip').disabled = working || !chosen.length || (!$('review-box').hidden && !$('review').checked);
-  $('zip').textContent = saving ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
+  $('zip').textContent = brochure?.showing ? '핵심요약 한 장 저장' : saving ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
   $('review').disabled = working;
   $('library').inert = Boolean(saving) || changingTheme; $('file-actions').inert = Boolean(saving) || changingTheme; $('todo').inert = Boolean(saving) || changingTheme;
   $('purpose-bar').inert = changingTheme;
@@ -1272,6 +1351,7 @@ for (const id of ['all','recommended','none']) $(id).onclick = () => {
 $('review').onchange = updateSelection;
 
 async function edit(p) {
+  if (brochure?.showing) return;
   if (editing || syncing || !doc || !active) return;
   editing = true;
   const owner = doc;
@@ -1378,9 +1458,11 @@ function viewPage() {
   const p = viewList[viewIndex], out = viewRaw ? p : output(p), decorated = !viewRaw && isDecorated(p);
   const title = viewRaw ? (p.sourceLabel ? p.sourceLabel + ' · ' : '') + '원문 ' + p.number + '쪽' : (p.number > 0 ? p.number + '쪽 · ' : '') + out.title;
   $('view-title').textContent = title; $('view-image').alt = title; $('view-image').src = out.url;
+  $('viewer').toggleAttribute('data-bro-single', Boolean(p.brochure) && viewList.length === 1);
   $('view-pos').textContent = (viewIndex+1) + ' / ' + viewList.length;
   $('prev').disabled = !viewIndex; $('next').disabled = viewIndex === viewList.length - 1;
-  $('single-review-box').hidden = !decorated; $('single-review').checked = $('review').checked && choices.has(p.number);
+  $('single-review-box').hidden = !decorated; $('single-review').checked = $('review').checked &&
+    (p.brochure ? brochure?.selection.includes(p) : choices.has(p.number));
   $('one').disabled = decorated && !$('single-review').checked;
   setZoom(false);
 }
@@ -1389,7 +1471,7 @@ function openView(list,page=list[0],{raw = false} = {}) {
   viewRaw = raw;
   viewList = list; viewIndex = Math.max(0,list.indexOf(page)); viewPage(); $('viewer').showModal();
 }
-$('preview').onclick = () => openView(selected());
+$('preview').onclick = () => openView(brochure?.showing ? brochure.selection : selected());
 $('prev').onclick = () => { if (viewIndex) {viewIndex--; viewPage();} };
 $('next').onclick = () => { if (viewIndex+1 < viewList.length) {viewIndex++; viewPage();} };
 $('single-review').onchange = () => { $('one').disabled = !$('single-review').checked; };
@@ -1404,6 +1486,7 @@ $('original').onclick = () => { if (active && original) download(original,origin
 $('one').onclick = async () => {
   const p = viewList[viewIndex];
   if (!active || syncing || !p || (!viewRaw && isDecorated(p) && !$('single-review').checked)) return;
+  if (p.brochure && !brochure?.contains(p)) return;
   const shown = viewRaw ? p : output(p);
   const blob = shown.blob, name = jpgName({number:p.number,title:viewRaw ? '원문' : shown.title},viewIndex+1);
   const file = new File([blob],name,{type:'image/jpeg'});
@@ -1414,13 +1497,22 @@ $('one').onclick = async () => {
   download(blob,name);
 };
 $('zip').onclick = async () => {
-  if (!active || saving || syncing || !selected().length || (selected().some(isDecorated) && !$('review').checked)) return;
+  const bro = brochure?.showing ? brochure.selection : null;
+  const checked = bro || selected();
+  if (!active || saving || syncing || !checked.length || (checked.some(isDecorated) && !$('review').checked)) return;
+  if (bro) {
+    const [file] = imageFiles(bro);
+    if (file) download(file.blob,file.name);
+    return;
+  }
   const controller = new AbortController();
   saving = controller; feedback(); updateSelection();
   try {
     await noteSync;                 // 표지의 목록 안내를 고른 장에 맞춘 뒤의 이미지를 담는다
     const chosen = selected();
-    const blob = await storeZip(imageFiles(chosen),controller.signal);
+    const files = imageFiles(chosen);
+    if (!files.length) return;
+    const blob = await storeZip(files,controller.signal);
     if (active && !controller.signal.aborted) download(blob,batch ? (batch.mode === 'combine' ? '조합견적.zip' : '견적비교.zip') : '설계안_선택이미지.zip');
   } catch (error) {
     if (active) feedback(error.message || '이미지를 저장하지 못했어요. 다시 눌러 주세요.','error');

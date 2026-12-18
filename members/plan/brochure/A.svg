@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img" aria-label="흰 종이에 짙은 남색 머리글과 금액 표를 넣은 보고서 예시">
+<rect width="240" height="320" fill="#fff"/><path fill="#142e48" d="M0 0H240V66H0z"/><path stroke="#c09a60" stroke-width="3" d="M0 66H240"/>
+<g font-family="sans-serif" font-size="11" fill="#142e48"><g fill="white"><text x="16" y="23">예시  /  건강보험</text><text x="16" y="50" font-size="22" font-family="serif" font-weight="bold">주요 보장 요약</text></g>
+<text x="16" y="92">월 보험료</text><text font-weight="bold" x="16" y="120" font-size="27">50,000원</text><path stroke="#c9d1db" d="M153 85V124"/><text x="166" y="100">20년 납입</text><text x="166" y="119">90세 만기</text>
+<path fill="#eaf0f6" d="M16 143H224V170H16z"/><path stroke="#ccd6df" d="M16 201H224M16 233H224M16 265H224"/><path stroke="#142e48" d="M16 143H224"/>
+<text x="23" y="161">보장 항목</text><text x="23" y="191">암 진단비</text><text x="23" y="223">뇌혈관질환 진단비</text><text x="23" y="255">질병 수술비</text><g text-anchor="end" font-weight="bold"><text x="217" y="161">가입금액</text><text x="217" y="191">3,000만 원</text><text x="217" y="223">1,000만 원</text><text x="217" y="255">30만 원</text></g>
+<text x="17" y="292" fill="#a43e23">지급 조건은 약관을 확인하세요.</text></g></svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" role="img" aria-label="줄노트에 노란 밑줄과 파란 손글씨로 설명한 예시">
+<defs><pattern id="lines" width="240" height="28" patternUnits="userSpaceOnUse"><rect width="240" height="28" fill="#fffcf3"/><path stroke="#d9e2ed" d="M0 27H240"/></pattern></defs>
+<rect width="240" height="320" fill="url(#lines)"/><path stroke="#e7bdb7" d="M17 0V320"/><path stroke="#142e48" stroke-width="6" d="M0 0H240"/>
+<path d="M27 48L183 44M28 110L145 106" stroke="#ffe17f" stroke-width="11"/>
+<g font-family="sans-serif" fill="#142e48" font-size="12"><text x="27" y="22">예시  /  건강보험</text><text transform="rotate(-2 28 48)" x="28" y="48" font-family="cursive" font-size="20" font-weight="bold">어떤 보장이 있나요?</text>
+<text x="28" y="77">월 보험료</text><text x="28" y="106" font-size="26" font-weight="bold">50,000원</text>
+<text x="44" y="161">암 진단비</text><text x="44" y="217">뇌혈관질환</text><g font-weight="bold" text-anchor="end"><text x="209" y="161">3,000만 원</text><text x="209" y="217">1,000만 원</text></g>
+<g font-family="cursive" fill="#124eab" transform="rotate(-3 165 123)"><text x="157" y="129">20년 납입</text><text x="50" y="185">보장 시작일도 확인!</text></g>
+<text x="27" y="274" fill="#a43e23">지급 조건은 약관을 확인하세요.</text></g>
+<g fill="none" stroke="#124eab" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 154l4 6 8-15M27 211l4 5 8-15M194 110q-13-24-44-16l8-8m-8 8 10 3"/><ellipse transform="rotate(-4 183 157)" cx="183" cy="157" rx="40" ry="15"/></g></svg>

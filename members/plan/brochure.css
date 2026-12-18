@@ -1,0 +1,21 @@
+/* Loaded only for eligible accounts. The editable template stays mounted below the switch. */
+#app[data-bro-active] :is(#library,#brief,#purpose-bar,#todo,#missing-box,#next-steps,#mail-actions label) {display:none!important}
+#bro-panel[hidden],#bro-panel [hidden],#app:has(#waiting:not([hidden])) #bro-panel {display:none!important}
+.bro-choose {padding:clamp(16px,3vw,28px);width:min(740px,96vw);word-break:keep-all}
+.bro-choose h2 {margin:0;font-size:clamp(20px,3vw,25px);line-height:1.4}
+.bro-choose p {margin:10px 0 0}
+.bro-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vw,18px);margin:22px 0 16px}
+.bro-tile {display:grid;align-content:start;gap:10px;min-width:0;padding:5px 5px 12px;color:var(--pl-ink);font:inherit;font-size:clamp(13px,2vw,17px);background:#fff;border-radius:8px;border:1px solid var(--pl-control);cursor:pointer}
+.bro-tile:is(:focus-visible,:hover),.bro-panel button:focus-visible {outline:3px solid var(--pl-accent);outline-offset:2px}
+.bro-tile img {display:block;width:100%;aspect-ratio:3/4;border-radius:4px}
+.bro-panel {margin:0 0 24px;padding:18px clamp(12px,2.5vw,26px);border:1px solid var(--pl-line);border-top:3px solid var(--pl-accent);border-radius:8px;background:#fff;word-break:keep-all}
+.bro-panel [role=status] {font-size:17px;font-weight:650;color:var(--pl-accent)}
+.bro-panel .action-group:not(:empty) {margin-top:10px}
+.bro-panel [aria-pressed=true] {color:#fff;background:var(--pl-accent);border-color:var(--pl-accent)}
+.bro-hint {color:var(--pl-muted);font-size:15px;margin:12px 0}
+.bro-gallery {width:min(100%,640px);margin:0 auto}
+#viewer[data-bro-single] :is(#prev,#view-pos,#next) {display:none!important}
+.bro-recent {display:grid;gap:6px;padding-block:8px 14px}
+.bro-recent button {text-align:left;justify-self:start;overflow-wrap:anywhere}
+body.plan .bro-gallery .sheet {height:auto;width:100%;padding:0;aspect-ratio:3/4;background:white}
+body.plan .bro-gallery .sheet img {display:block;width:100%;height:auto;max-height:none;object-fit:contain}
