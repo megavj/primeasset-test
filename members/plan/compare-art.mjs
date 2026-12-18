@@ -1,5 +1,6 @@
+import {themeContext, themeFrame} from './theme.mjs?v=design3-20261218';
 // 비교 화면과 같은 표시값으로 조판한다. 숫자 해석과 합산은 compare.mjs에서만 한다.
-import {exportJpegs} from './artwork.mjs?v=c7421c884c';
+import {exportJpegs} from './artwork.mjs?v=design3-20261218';
 
 const WIDTH = 1440, HEIGHT = 2360, MARGIN = 64, RIGHT = WIDTH - MARGIN;
 const ROOM = RIGHT - MARGIN, TOP = 164, BOTTOM = HEIGHT - 192, COLUMNS = 102;
@@ -202,6 +203,7 @@ function paint(c, page, plans, mode, title, index, count) {
   }
   c.textBaseline = 'middle';
   rect(PAPER, 0, 0, WIDTH, HEIGHT);
+  themeFrame(c, WIDTH, HEIGHT);
   label(title, MARGIN, 88, 80, 760, INK);
   label(plans.length + '개 설계안   ·   ' + index + ' / ' + count, RIGHT, 94, 46, 580, SUB, 'right');
   rect(INK, MARGIN, TOP - 5, ROOM, 5);
@@ -229,7 +231,7 @@ function paint(c, page, plans, mode, title, index, count) {
   footer[mode].forEach((text, i) => label(text, MARGIN, BOTTOM + 73 + i * 57, 42, 500, SUB));
 }
 
-export async function drawComparison(model, {mode = 'compare', signal} = {}) {
+export async function drawComparison(model, {mode = 'compare', signal, theme='classic'} = {}) {
   signal?.throwIfAborted();
   const combine = mode === 'combine', title = combine ? '조합견적' : '견적비교';
   // 글꼴 조각을 먼저 불러온 다음 같은 글꼴로 줄 수를 재고 그린다.
@@ -244,7 +246,8 @@ export async function drawComparison(model, {mode = 'compare', signal} = {}) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   try {
-    const c = canvas.getContext('2d');
+    const raw = canvas.getContext('2d');
+    const c = raw && themeContext(raw, theme);
     if (!c) throw new Error('이미지를 만들 메모리가 부족해요. 다른 창을 닫고 다시 시도해 주세요.');
     const pages = layout(c, model, combine), files = [];
     for (let i = 0; i < pages.length; i++) {

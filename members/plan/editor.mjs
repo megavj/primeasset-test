@@ -1,4 +1,5 @@
-import { COLORS, WIDTH, HEIGHT, clamp, coverScale, coverFactsCut, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=c7421c884c';
+import {normalizeTheme} from './theme.mjs?v=design3-20261218';
+import { COLORS, WIDTH, HEIGHT, clamp, coverScale, coverFactsCut, drawCover, drawList, listLayout, drawPage, exportJpegs, loadArtworkFonts, pageLayout } from './artwork.mjs?v=design3-20261218';
 import { verifyNumbers } from './pdf.mjs?v=779deaaafb';
 import { coverState, coverMost, coverLeast, groupsToText, textToGroups, stepsToText, textToSteps } from './purpose.mjs?v=0e1ecdf23f';
 
@@ -104,9 +105,10 @@ function fullTitle(page) {
   return page.title && page.title!=='원문 '+page.number+'쪽' ? String(page.title) : '보장 내용 메모';
 }
 
-export function editPage(page, documentText='', previous=null) {
+export function editPage(page, documentText='', previous=null, {theme=previous?.theme}={}) {
   const ui=shell(page.number+'쪽 꾸미기','보장 메모 편집','꾸민 이미지 적용');
   const state=previous ? copy(previous) : {title:fullTitle(page),objects:[]};
+  state.theme=normalizeTheme(theme);
   const layout=pageLayout(page), {source}=layout;
   const history=[];
   let active=null, color='yellow', nextId=Math.max(0,...state.objects.map(o=>o.id))+1, drag=null, src=null;
@@ -348,7 +350,7 @@ function coverNumbersText(state) {
     .replace(/외\s*\d+\s*개/g,'').replace(/전체 목록 [\d·]+장/g,'').replace(/원문\s*\d+\s*쪽/g,'');
 }
 // verified: 처리기가 설계서 원문과 대조해 준 값들(금액·보험료·만기·조건 글). 이 기기에서 읽은 원문 글자(documentText)에는 표 머리의 단위가 숫자 옆에 없을 수 있어 함께 근거로 쓴다.
-export function editCover(prefills={}, selectedPages=[], documentText='', previous=null, {insurers=[], verified=''}={}) {
+export function editCover(prefills={}, selectedPages=[], documentText='', previous=null, {insurers=[], verified='', theme=previous?.theme}={}) {
   const ui=shell('요약 표지 만들기','보장 메모 편집','요약 표지 적용');
   const candidates=new Map(selectedPages.map(p=>[p.number,{number:p.number,title:fullTitle(p)}]));
   for(const p of previous?.toc || []) if(!candidates.has(p.number)) candidates.set(p.number,p);
@@ -358,6 +360,7 @@ export function editCover(prefills={}, selectedPages=[], documentText='', previo
     premiumLabel:prefills.premiumLabel||'', payment:prefills.payment||'', maturity:prefills.maturity||'', comment:'',
     toc:defaults.sort((a,b)=>a.number-b.number).map(p=>({...candidates.get(p.number)}))
   };
+  state.theme=normalizeTheme(theme);
   const available=[...candidates.values()].sort((a,b)=>a.number-b.number);
   const entries=new Map(), checks=new Map();
   // 표지의 숫자는 원문에서 확인되는 값만 쓴다(3차 수정: 확인되지 않는 숫자가 있으면 저장하지 않는다 — 손으로 고친 숫자가 대조를 거치지 않고 고객에게 가지 않게).
@@ -601,14 +604,14 @@ function stackNotes(state,layout,items,nextId) {
 // One composer for both sources of marks: the rule-based picks and the AI's verified highlights.
 // Each mark is {x,y,w,h (page fractions), memo, color}; a mark without a box becomes a standalone note.
 // A mark with an empty memo is a highlight only (the other key rows of a group whose lead carries the note).
-async function composePage(page,title,marks) {
+async function composePage(page,title,marks,theme) {
   const layout=pageLayout(page), {source}=layout;
   const src=await sourceImage(page);
   await loadArtworkFonts([title,...marks.map(m=>m.memo)].join(''));
   const noted=marks.filter(m=>m.memo).length;
   // Fewer notes when the memo text does not fit (the highlights stay); the planner can add more by hand.
   for(let n=noted;n>=0;n--) {
-    const state={title,objects:[]};let id=1,notes=0;
+    const state={title,objects:[],theme:normalizeTheme(theme)};let id=1,notes=0;
     const items=marks.map((m,i)=>{
       // A different colour for each mark ties a highlight to its note without drawing across the table.
       const color=COLORS[m.color]?m.color:PALETTE[i%PALETTE.length];
@@ -625,15 +628,15 @@ async function composePage(page,title,marks) {
   }
   return null;
 }
-export async function autoPage(page,{payment='',used=new Set()}={}) {
+export async function autoPage(page,{payment='',used=new Set(),theme}={}) {
   // Skip memos already shown on an earlier page (the same 3,000만원 twice adds nothing).
   const marks=pickHighlights(page,2,{payment,used});
-  const out=await composePage(page,fullTitle(page),marks);
+  const out=await composePage(page,fullTitle(page),marks,theme);
   if(out) for(const m of marks.slice(0,out.marks)) used.add(m.memo);
   return out;
 }
-export function aiPage(page,{title='',marks=[]}={}) {
-  return composePage(page,String(title||'').trim()||fullTitle(page),marks);
+export function aiPage(page,{title='',marks=[],theme}={}) {
+  return composePage(page,String(title||'').trim()||fullTitle(page),marks,theme);
 }
 // Redraw a cover from its saved state, e.g. after the planner chooses the insurer on the result screen.
 export async function redrawCover(state) {
@@ -648,8 +651,8 @@ export async function redrawCover(state) {
 // one-line side notes. Whatever room is left goes to a third row, section by section from the first.
 // listNote: the words that point at the full list sheet ('전체 목록 2장'), written next to every '외 N개'.
 const GROW_SCALE=.87, AIM_SCALE=.84;   // 줄을 더 넣는 것은 글자가 GROW_SCALE보다 작아지지 않을 때만. 처음 맞출 때는 AIM_SCALE이 되도록 덜 중요한 것부터 뺀다.
-export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}={}) {
-  const base={title:'나의 보장 메모',insurer:prefills.insurer||'',product:prefills.product||'',premium:prefills.premium||'',
+export async function autoCover(prefills={}, picks=[], {model=null, listNote='', theme}={}) {
+  const base={theme:normalizeTheme(theme),title:'나의 보장 메모',insurer:prefills.insurer||'',product:prefills.product||'',premium:prefills.premium||'',
     premiumLabel:prefills.premiumLabel||'',stepsLabel:prefills.stepsLabel||'',payment:prefills.payment||'',maturity:prefills.maturity||'',comment:'',
     toc:picks.slice(0,4).map(p=>({number:p.number,title:fullTitle(p)}))};
   if(model) {
@@ -732,12 +735,12 @@ export async function autoCover(prefills={}, picks=[], {model=null, listNote=''}
 // ── Full list of coverages (the sheet after the cover) ─────────────────────
 // model: purpose.mjs listModel. One sheet when it fits at a readable size, otherwise two (see artwork.mjs listLayout).
 // Returns [] when the list cannot be drawn; the cover then carries no pointer to it.
-export async function autoList(model, {insurer='', product=''}={}) {
+export async function autoList(model, {insurer='', product='', theme}={}) {
   if(!model||!model.sections?.length) return [];
   await loadArtworkFonts(JSON.stringify(model)+insurer+product);
   const probe=document.createElement('canvas');probe.width=WIDTH;probe.height=HEIGHT;
   let states;
-  try { states=listLayout(probe.getContext('2d'),model,{title:'전체 보장 목록',insurer,product}); }
+  try { states=listLayout(probe.getContext('2d'),model,{title:'전체 보장 목록',insurer,product,theme:normalizeTheme(theme)}); }
   finally {probe.width=1;probe.height=1;}
   const made=[];
   for(const state of states) {
@@ -752,4 +755,15 @@ export async function redrawList(state) {
   await loadArtworkFonts(JSON.stringify(state));
   const out=await offscreen(ctx=>drawList(ctx,state));
   return out?{...out,state:copy(state),title:state.pages>1?'전체 보장 목록 '+state.page:'전체 보장 목록',auto:true}:null;
+}
+
+// Change presentation without reselecting content, source marks, or pagination.
+export async function retheme(page, previous, theme) {
+  const state={...copy(previous),theme:normalizeTheme(theme)};
+  if(state.layout==='list') return redrawList(state);
+  if(!page) return redrawCover(state);
+  await loadArtworkFonts(JSON.stringify(state));
+  const src=await sourceImage(page);
+  const out=await offscreen(ctx=>drawPage(ctx,page,src,state,null));
+  return out?{...out,state,title:state.title}:null;
 }

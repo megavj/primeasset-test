@@ -202,6 +202,19 @@ body.plan .plan-editor button.pe-save {border-color:var(--pl-accent); background
 body.plan .plan-editor button.pe-save:hover:not(:disabled) {border-color:var(--pl-accent-hover); background:var(--pl-accent-hover); color:#fff}
 body.plan .plan-editor button.pe-save:disabled {border-color:var(--disabled-bg); background:var(--disabled-bg); color:var(--disabled-fg); opacity:1}
 
+/* 결과 이미지 디자인: 기본 라디오의 방향키·Space 조작과 라벨을 유지한다. */
+.design-theme {min-width:0; margin:0 0 20px; padding:0; border:0}
+.design-theme legend {margin-bottom:8px; padding:0; font-size:16px; line-height:24px; font-weight:700}
+.theme-choices {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; max-width:700px}
+.theme-choices label {display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; min-width:0; padding:10px 12px; border:1px solid var(--pl-control); border-radius:6px; color:var(--pl-ink); background:var(--pl-surface); cursor:pointer; text-align:center; font-size:15px; line-height:22px; word-break:keep-all}
+.theme-choices label:has(input:checked) {border-color:var(--pl-accent); background:var(--pl-tint); box-shadow:inset 0 0 0 1px var(--pl-accent); font-weight:700}
+.theme-choices label:has(input:focus-visible) {outline:3px solid var(--pl-accent); outline-offset:3px}
+.theme-choices input {flex:none; width:18px; height:18px; margin:0; accent-color:var(--pl-accent)}
+.design-theme:disabled label {cursor:wait}
+.design-theme p {margin-top:8px; color:var(--pl-muted); font-size:14px; line-height:20px}
+.design-theme #theme-status:empty {display:none}
+@media (max-width:650px) {.theme-choices {gap:6px} .theme-choices label {flex-direction:column; gap:4px; padding:8px 4px; font-size:14px; line-height:20px}}
+
 /* ── 좁은 화면 ─────────────────────────────────────── */
 @media (max-width:920px) {.plan-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:650px) {

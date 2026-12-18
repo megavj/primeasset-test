@@ -1,3 +1,4 @@
+import {themeContext, themeOf, themeFrame, withThemeBand, originalContext} from './theme.mjs?v=design3-20261218';
 // All editor geometry uses the exported image's pixel coordinates.
 export const WIDTH = 1600;
 export const HEIGHT = 2000;
@@ -111,9 +112,11 @@ function fit(c,text,b,{size=68,min=45,family=sans,weight=500,leading=1.14,color=
 
 function paper(c) {
   fill(c,cream,0,0,WIDTH,HEIGHT);
+  if (themeOf(c)!=='classic') { themeFrame(c,WIDTH,HEIGHT); return; }
   for (let y=152;y<1805;y+=86) stroke(c,'#E9E2D1',1.6,[[48,y],[1552,y]]);
 }
 function book(c,x,y,scale=1) {
+  if (themeOf(c)!=='classic') return;
   c.save(); c.translate(x,y); c.scale(scale,scale);
   stroke(c,ink,3,[[0,0],[10,-1],[21,3],[33,-1],[43,0],[43,25],[31,24],[21,29],[9,24],[0,25],[0,0]]);
   stroke(c,ink,2,[[21,3],[21,28]]); c.restore();
@@ -122,6 +125,7 @@ function footer(c) {
   // 2026-12-07 이사님 지시: '담당 설계사가 설명을 위해…' 문구 삭제(지저분해 보임). 원본 함께 전달 안내는 설계안요약 첫 화면 문구로 옮김.
 }
 function notebook(c,x,y,scale=1) {
+  if (themeOf(c)!=='classic') return;
   c.save(); c.translate(x,y); c.rotate(.068); c.scale(scale,scale);
   fill(c,'#E0CDB6',12,16,270,288);
   fill(c,'#FFF9E8',6,4,270,288);
@@ -367,10 +371,13 @@ function drawPurposeCover(c,state) {
   const write=(text,b,options)=>{if(!fit(c,text,b,options)) valid=false;};
   const G=headOf(state);
   fill(c,cream,0,0,WIDTH,HEIGHT);   // 본문은 담보 줄마다 밑줄이 있어 공책 줄을 따로 긋지 않는다
+  themeFrame(c,WIDTH,HEIGHT);
   // ── 머리: 목적 한 줄 · 상품 · 보험료 ──
   fill(c,'#FBF2DB',48,48,1504,G.band);
-  for(const y of G.lines) stroke(c,rule,1.7,[[58,y],[1542,y]]);
-  stroke(c,'#E2A496',2.5,[[102,58],[102,G.margin]]);
+  if (themeOf(c)==='classic') {
+    for(const y of G.lines) stroke(c,rule,1.7,[[58,y],[1542,y]]);
+    stroke(c,'#E2A496',2.5,[[102,58],[102,G.margin]]);
+  } else stroke(c,rule,2,[[134,128],[1530,128]]);
   book(c,136,84,.9);
   label(c,state.title||'나의 보장 메모',190,64,{size:50,family:pen});
   oneLine(c,state.insurer ? state.insurer+'  /  가입제안서' : '가입제안서',880,74,650,{size:40,min:30,color:muted,align:'right'});
@@ -378,6 +385,7 @@ function drawPurposeCover(c,state) {
   notebook(c,...G.notebook);
   write(state.product||'원본 설계서에서 확인해 주세요.',{x:136,y:G.product.y,w:1100,h:G.product.h},{size:G.product.size,min:G.product.min,weight:600,leading:1.12,middle:true});
   const P=G.prem.y, f=G.prem.h/215;
+  withThemeBand(c,()=>{
   fill(c,COLORS.yellow.paper,55,P,1490,G.prem.h);
   const steps=(state.steps||[]).filter(step=>step&&step.amount).slice(0,4);
   if (steps.length>=2) {
@@ -402,6 +410,7 @@ function drawPurposeCover(c,state) {
     stroke(c,'#CFB977',2,[[875,P+28*f],[875,P+190*f]]);
     write([state.payment,state.maturity].filter(Boolean).join('\n'),{x:912,y:P+24*f,w:594,h:166*f},{size:58*f,min:38*f,middle:true});
   }
+  });
   // ── 본문: 높이를 먼저 재고, 들어가는 가장 큰 비율로 그린다 ──
   const body=purposeBlocks(c,state);
   let s=coverScale(c,state);
@@ -415,22 +424,27 @@ function drawPurposeCover(c,state) {
 }
 
 export function drawCover(c,state) {
+  c=themeContext(c,state.theme);
   if(state.layout==='purpose') return drawPurposeCover(c,state);
   let valid=true;
   const write=(text,b,options)=>{if(!fit(c,text,b,options)) valid=false;};
   paper(c);
   fill(c,'#FBF2DB',48,48,1504,706);
-  for(let y=165;y<525;y+=82) stroke(c,rule,1.7,[[58,y],[1542,y]]);
-  stroke(c,'#E2A496',2.5,[[102,58],[102,508]]);
+  if (themeOf(c)==='classic') {
+    for(let y=165;y<525;y+=82) stroke(c,rule,1.7,[[58,y],[1542,y]]);
+    stroke(c,'#E2A496',2.5,[[102,58],[102,508]]);
+  } else stroke(c,rule,2,[[136,170],[1530,170]]);
   write(state.insurer ? state.insurer+'   /   가입제안서' : '가입제안서',{x:136,y:92,w:920,h:62},{size:46,min:32});
   write(state.title,{x:135,y:190,w:900,h:290},{size:155,min:80,family:pen,leading:1.02});
   notebook(c,1172,120);
+  withThemeBand(c,()=>{
   fill(c,COLORS.yellow.paper,55,524,1490,223);
   // 월납이 아니거나 '할인 후'처럼 이름이 다른 보험료는 표지 글자도 그에 맞춘다(기본은 예전과 같은 글자).
   write(state.premiumLabel || '월 납입보험료',{x:100,y:533,w:762,h:76},{family:hand,size:66,min:40,weight:400});
   write(state.premium || '원본 PDF 참조',{x:95,y:596,w:775,h:149},{size:142,min:68,leading:1.02,weight:780});
   stroke(c,'#CFB977',2,[[875,552],[875,722]]);
   write([state.payment,state.maturity].filter(Boolean).join('\n'),{x:912,y:553,w:594,h:169},{size:59,min:40,middle:true});
+  });
   fill(c,'#FFFEFA',55,796,1490,243); c.strokeStyle=rule;c.lineWidth=2;c.strokeRect(55,796,1490,243);
   label(c,'가입 상품',90,810,{size:54,family:hand});
   stroke(c,rule,1.5,[[92,878],[1508,878]]);
@@ -580,13 +594,17 @@ export function listLayout(c,model,base={}) {
   return Array.from({length:pages},(_,k)=>({...base,layout:'list',model,page:k+1,pages,s,per,cols:cols.slice(k*per,(k+1)*per).map(col=>col.items)}));
 }
 export function drawList(c,state) {
+  c=themeContext(c,state.theme);
   const model=state.model, s=state.s||1, per=state.per||2, W=per===1?LIST_W:(LIST_W-LIST_GAP)/2, palette=Object.values(COLORS);
   let valid=true;
   fill(c,cream,0,0,WIDTH,HEIGHT);
+  themeFrame(c,WIDTH,HEIGHT);
   // ── 머리 ──
   fill(c,'#FBF2DB',48,48,1504,232);
-  for(const y of [158,240]) stroke(c,rule,1.7,[[58,y],[1542,y]]);
-  stroke(c,'#E2A496',2.5,[[102,58],[102,270]]);
+  if (themeOf(c)==='classic') {
+    for(const y of [158,240]) stroke(c,rule,1.7,[[58,y],[1542,y]]);
+    stroke(c,'#E2A496',2.5,[[102,58],[102,270]]);
+  } else stroke(c,rule,2,[[134,128],[1530,128]]);
   book(c,136,84,.9);
   label(c,'나의 보장 메모',190,64,{size:50,family:pen});
   oneLine(c,state.insurer ? state.insurer+'  /  가입제안서' : '가입제안서',880,74,650,{size:40,min:30,color:muted,align:'right'});
@@ -677,7 +695,7 @@ function renderMark(c,o) {
 function renderNote(c,n,index) {
   const co=COLORS[n.color], pad=Math.min(22,n.w*.05);
   box(c,co.paper,n); fill(c,co.ink,n.x,n.y,4,n.h);
-  if (index===0) {
+  if (index===0 && themeOf(c)==='classic') {
     c.save();c.translate(n.x+n.w*.45,n.y);c.rotate(-.05);
     fill(c,'#D7BA8E',-40,-7,80,16);c.restore();
   }
@@ -688,6 +706,7 @@ function renderNote(c,n,index) {
 }
 
 export function drawPage(c,page,img,state,selection=null) {
+  c=themeContext(c,state.theme);
   let valid=true;
   const {source}=pageLayout(page);
   paper(c);
@@ -701,7 +720,7 @@ export function drawPage(c,page,img,state,selection=null) {
   label(c,'원문 '+page.number+'쪽',source.x,source.y-48,{size:37,color:'#697064'});
   const marks=state.objects.filter(o=>o.type!=='note');
   const notes=state.objects.filter(o=>o.type==='note');
-  for(const o of marks) renderMark(c,o);
+  for(const o of marks) renderMark(originalContext(c),o);
   // 자동·AI 요약의 메모: 표의 다른 숫자를 가로질러 취소선처럼 보이지 않게, 원문 가장자리와 메모 사이 여백에서만 잇는다.
   // 꺾이는 자리(세로선)는 선마다 다르게 두고, 아래 줄일수록 원문 쪽에서 꺾어 선끼리 만나지 않게 한다.
   const gutter=notes.map(n=>{

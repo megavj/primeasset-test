@@ -1,9 +1,10 @@
-import {createComparison} from './compare-view.mjs?v=6a7f177760';
+import {normalizeTheme} from './theme.mjs?v=design3-20261218';
+import {createComparison} from './compare-view.mjs?v=design3-20261218';
 import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
 import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
-  ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=959a3f55ac';
+  ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=design3-20261218';
 import {hasPurpose, purposeChoices, keyItems, secList, view, listNoteOf, syncListAmounts} from './purpose.mjs?v=0e1ecdf23f';
 
 const $ = id => document.getElementById(id);
@@ -38,6 +39,8 @@ const remember = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(key,value); } catch { /* 저장 공간을 못 쓰는 기기 */ } }
 };
+const THEME_KEY = 'plan-design-theme';
+let designTheme = normalizeTheme(remember.get(THEME_KEY)), changingTheme = false;
 const compareOn = () => wideScreen.matches && autoView && remember.get('plan-view') !== 'grid';
 // 설계사가 고른 목적을 이 기기에도 기억한다(DB에 저장 칸이 아직 없을 때와, 다시 열 때 바로 보여 주기 위해). 8일 지나면 지운다.
 const PICKS = 'plan-purpose-picks';
@@ -201,6 +204,7 @@ $('pass-dialog').addEventListener('close', () => {
 });
 
 function syncPanels() {
+  renderThemeSelection();
   // 확인할 것이 없으면 '확인 필요' 상자는 통째로 숨긴다(보험사를 고른 뒤 빈 상자가 남지 않게).
   $('brief').hidden = $('library').hidden || !ai || !autoView;
   $('purpose-bar').hidden = $('brief').hidden || !hasPurpose(ai.result);
@@ -550,6 +554,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
   }
 }
 $('pick').onclick = $('replace').onclick = $('pick-local').onclick = e => {
+  if (syncing) return feedback('이미지 준비가 끝나면 다른 파일을 열 수 있어요.');
   if (mail.busy) return feedback('메일 전송이 끝나면 다른 파일을 열 수 있어요.');
   $('file').dataset.mode = e.currentTarget.id === 'pick-local' ? 'local' : 'ai';
   $('file').multiple = $('file').dataset.mode !== 'local';
@@ -577,7 +582,7 @@ for (const event of ['dragover','drop']) document.addEventListener(event, e => {
 $('drop').ondragleave = () => $('drop').classList.remove('drag');
 
 function openFiles(files, mode = 'ai') {
-  if (!files.length || !active || run || batch || saving || mail.busy) return;
+  if (!files.length || !active || run || batch || saving || syncing || mail.busy) return;
   if (files.length === 1) return openFile(files[0], {mode});
   if (mode === 'local') return feedback('직접 고르기는 한 번에 PDF 한 개만 열 수 있어요.','error');
   if (files.length > 4) return feedback('설계서는 한 번에 최대 4개까지 선택할 수 있어요.','error');
@@ -614,11 +619,12 @@ async function showBatchSource(file, sourcePage, label, controller) {
 // 비교 이미지는 기존 목록 장과 같은 음수 번호로 관리한다.
 // 공용 선택·확인·한 장 저장·ZIP 흐름을 그대로 쓰고, 편집과 메일은 열지 않는다.
 function showBatchImages(sheets) {
+  const kept = changingTheme ? new Set(choices) : null;
   for (const design of designs.values()) releaseDesign(design);
   designs.clear(); choices.clear(); $('review').checked = false;
   lists = sheets.map((sheet,i) => {
     const number = -(i + 1);
-    setDesign(number,sheet); choices.add(number);
+    setDesign(number,sheet); if (!kept || kept.has(number)) choices.add(number);
     return {number, title:sheet.title, reason:(i + 1) + ' / ' + sheets.length + '장'};
   });
   $('cards').classList.remove('compare');
@@ -635,7 +641,7 @@ function startComparison(entries) {
   if (!active || !jobs || run || batch || saving || editing || syncing || mail.busy || entries.length < 2 || entries.length > 4) return;
   discardDocument(); feedback();
   batch = createComparison(entries, {
-    jobs, inspect:inspectBatchFile, source:showBatchSource, failText,
+    jobs, inspect:inspectBatchFile, source:showBatchSource, failText, getTheme:() => designTheme,
     onImages:showBatchImages, onState:renderFlow,
     onClose() {
       if (saving) return;
@@ -736,6 +742,59 @@ new ResizeObserver(() => {
   document.body.style.setProperty('--save-bar-height',height + 'px');
 }).observe($('save-bar'));
 
+// 같은 편집 상태를 새 디자인으로만 다시 그린다. 전부 성공한 다음 한꺼번에 바꿔
+// 미리보기·한 장 저장·ZIP·수동 메일이 항상 같은 이미지 모음을 사용하게 한다.
+
+function renderThemeSelection() {
+  renderThemeSelection.pending ??= '';
+  $('design-theme').disabled = Boolean(saving) || syncing > 0;
+  const shown = renderThemeSelection.pending || designTheme; // 바꾸는 중엔 고른 칸을 유지(되튐 방지)
+  for (const input of $('design-theme').querySelectorAll('input')) input.checked = input.value === shown;
+}
+$('design-theme').onchange = async event => {
+  if (!event.target.matches('input[name=design-theme]')) return;
+  const next = normalizeTheme(event.target.value), owner = doc, comparison = batch;
+  if (next === designTheme) return;
+  if (!active || run || saving || editing || syncing || mail.busy || (!doc && !batch)) {
+    renderThemeSelection();
+    feedback('진행 중인 작업이 끝난 뒤 디자인을 골라 주세요.');
+    return;
+  }
+  changingTheme = true; renderThemeSelection.pending = next; syncing++; updateSelection();
+  $('theme-status').textContent = '선택한 디자인으로 이미지를 만들고 있어요.';
+  try {
+    if (comparison) {
+      await comparison.setTheme(next);
+      if (batch !== comparison || !active) return;
+    } else {
+      editor ||= await import('./editor.mjs?v=design3-20261218');
+      const updates = [];
+      for (const [number, design] of designs) {
+        const page = number > 0 ? doc.pages.find(page => page.number === number) : null;
+        const result = await editor.retheme(page,design.state,next);
+        if (doc !== owner || !active) return;
+        if (!result) throw new Error('theme');
+        updates.push([number,{...result,auto:design.auto}]);
+      }
+      for (const [number, result] of updates) setDesign(number,result);
+    }
+    designTheme = next; remember.set(THEME_KEY,next);
+    $('review').checked = false;
+    if (!comparison) drawLibrary();
+    $('theme-status').textContent = '디자인을 적용했어요. 미리보기와 저장할 이미지를 확인해 주세요.';
+    feedback();
+  } catch {
+    if (doc === owner && batch === comparison && active) $('theme-status').textContent = '디자인을 바꾸지 못했어요. 이전 디자인을 유지합니다. 다시 골라 주세요.';
+  } finally {
+    changingTheme = false; renderThemeSelection.pending = ''; syncing--;
+    if (doc === owner && batch === comparison) {
+      updateSelection();
+      $('design-theme').querySelector('input[value="' + designTheme + '"]')?.focus({preventScroll:true});
+    }
+  }
+};
+renderThemeSelection();
+
 // ───────────────────────── AI 판단 → 요약 이미지·요약 글 ─────────────────────────
 // 만든 요약(표지 + 핵심 쪽)을 화면의 쪽 목록에 반영한다. previous가 있으면(목적을 바꿔 다시 만든 경우) 앞서 만든 것을 먼저 걷어 낸다.
 function adoptBuilt(built, previous = null) {
@@ -768,11 +827,11 @@ function adoptBuilt(built, previous = null) {
 async function applyAi(job, signal) {
   const owner = doc, result = job.result;
   if (!result?.output_pages?.length) return false;
-  editor ||= await import('./editor.mjs?v=7fc5f22247');
+  editor ||= await import('./editor.mjs?v=design3-20261218');
   // 설계사가 전에 고른 목적이 있으면 그 목적으로 만든다(DB의 저장 칸 → 이 기기의 기억 순).
   const picked = hasPurpose(result) ? (await jobs?.readPurpose(job.id)) || localPicks()[job.id]?.[0] || null : null;
   signal?.throwIfAborted();
-  const built = await buildSummary(doc,result,editor,{signal, purpose:picked});
+  const built = await buildSummary(doc,result,editor,{signal, purpose:picked, theme:designTheme});
   if (doc !== owner || !built.pages.length) return false;
   adoptBuilt(built);
   ai = {job, result, built, purpose:built.purpose};
@@ -803,15 +862,15 @@ function renderPurpose() {
 $('purpose-select').onchange = async () => {
   const current = ai, owner = doc, name = $('purpose-select').value;
   if (!current || !doc || name === current.purpose) return;
-  if (editing || saving || mail.busy) { $('purpose-select').value = current.purpose; return; }
+  if (editing || saving || syncing || mail.busy) { $('purpose-select').value = current.purpose; return; }
   editing = true;
   $('purpose-select').disabled = true;
   $('purpose-note').textContent = '‘' + name + '’ 기준으로 표지와 핵심 쪽을 다시 만들고 있어요.';
   try {
-    editor ||= await import('./editor.mjs?v=7fc5f22247');
+    editor ||= await import('./editor.mjs?v=design3-20261218');
     // 설계사가 고른 보험사는 그대로 둔다. AI를 다시 부르지 않고, 이미 받은 '전체 담보 분류'로 이 기기에서 다시 만든다.
     const insurer = designs.get(0)?.state?.insurer || undefined;
-    const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer});
+    const built = await buildSummary(doc,current.result,editor,{purpose:name, insurer, theme:designTheme});
     if (doc !== owner || ai !== current) return;
     if (!built.pages.length) { feedback('이 목적으로는 요약을 만들지 못했어요. 다른 목적을 골라 주세요.','error'); return; }
     adoptBuilt(built,current.built);
@@ -978,10 +1037,10 @@ $('insurer-apply').onclick = async () => {
   const name = ($('insurer-select').value === '*' ? $('insurer-text').value : $('insurer-select').value).trim();
   const design = designs.get(0), owner = doc;
   if (!name) return $('insurer-select').focus();
-  if (!design || !doc || editing) return;
+  if (!design || !doc || editing || syncing) return;
   editing = true;
   try {
-    editor ||= await import('./editor.mjs?v=7fc5f22247');
+    editor ||= await import('./editor.mjs?v=design3-20261218');
     const next = await editor.redrawCover({...design.state, insurer:name});
     if (doc !== owner) return;
     if (!next) return feedback('보험사 이름이 길어 표지에 넣지 못했어요. 표지 수정에서 줄여 주세요.','error');
@@ -1013,15 +1072,15 @@ async function autoSummary(signal) {
   const picks = [...new Set([...first,...ranked])].slice(0,AUTO_PAGES).sort((a,b)=>a.number-b.number);
   if (!picks.length) { autoNote = '핵심 쪽을 찾지 못해 자동 요약을 만들지 못했어요. 전달할 쪽을 직접 골라 주세요.'; return false; }
   try {
-    editor ||= await import('./editor.mjs?v=7fc5f22247');
+    editor ||= await import('./editor.mjs?v=design3-20261218');
     const made = [], used = new Set();
     for (const p of picks) {
       signal.throwIfAborted();
-      const result = await editor.autoPage(p,{payment:doc.coverFields?.payment,used});
+      const result = await editor.autoPage(p,{payment:doc.coverFields?.payment,used,theme:designTheme});
       if (doc !== owner) return false;
       if (result) { setDesign(p.number,result); made.push(p); }
     }
-    const coverResult = made.length ? await editor.autoCover(doc.coverFields,made) : null;
+    const coverResult = made.length ? await editor.autoCover(doc.coverFields,made,{theme:designTheme}) : null;
     signal.throwIfAborted();
     if (doc !== owner) return false;
     if (coverResult) {
@@ -1140,9 +1199,11 @@ function updateSelection() {
   $('preview').disabled = !chosen.length || working;
   $('zip').disabled = working || !chosen.length || (!$('review-box').hidden && !$('review').checked);
   $('zip').textContent = saving ? 'ZIP 만드는 중…' : '선택한 이미지 다운로드';
-  $('review').disabled = Boolean(saving);
-  $('library').inert = Boolean(saving); $('file-actions').inert = Boolean(saving); $('todo').inert = Boolean(saving);
-  $('batch').inert = Boolean(saving);
+  $('review').disabled = working;
+  $('library').inert = Boolean(saving) || changingTheme; $('file-actions').inert = Boolean(saving) || changingTheme; $('todo').inert = Boolean(saving) || changingTheme;
+  $('purpose-bar').inert = changingTheme;
+  $('batch').inert = Boolean(saving) || changingTheme;
+  renderThemeSelection();
   $('review-hint').textContent = batch ? '원문과 숫자를 확인한 뒤 체크하면 이미지를 내려받을 수 있어요.'
     : '원문과 숫자를 확인한 뒤 체크하면 내려받기와 메일 받기를 누를 수 있어요.';
   if (batch) $('mail-actions').hidden = $('mail-reason').hidden = true;
@@ -1171,7 +1232,7 @@ async function syncCoverNote() {
   if (!doc || !state || state.layout !== 'purpose' || !choices.has(0) || !lists.length) return false;
   const now = state.listNote || '', want = listNoteOf(lists.filter(sheet => choices.has(sheet.number)).length);
   if (now === want || !AUTO_NOTE.test(now)) return false;
-  editor ||= await import('./editor.mjs?v=7fc5f22247');
+  editor ||= await import('./editor.mjs?v=design3-20261218');
   const next = await editor.redrawCover({...state, listNote:want});
   if (!next || designs.get(0) !== design) return false;
   setDesign(0,{...next, auto:design.auto});
@@ -1211,22 +1272,22 @@ for (const id of ['all','recommended','none']) $(id).onclick = () => {
 $('review').onchange = updateSelection;
 
 async function edit(p) {
-  if (editing || !doc || !active) return;
+  if (editing || syncing || !doc || !active) return;
   editing = true;
   const owner = doc;
   try {
-    editor ||= await import('./editor.mjs?v=7fc5f22247');
+    editor ||= await import('./editor.mjs?v=design3-20261218');
     if (!owner || doc !== owner || !active) return;
     let result;
     if (p?.number < 0) return;      // 전체 보장 목록 장은 손으로 고치지 않는다
     if (p?.number) {
-      result = await editor.editPage(p,doc.text,designs.get(p.number)?.state);
+      result = await editor.editPage(p,doc.text,designs.get(p.number)?.state,{theme:designTheme});
     } else {
       const contents = doc.pages.map(page=>({
         number:page.number, title:designs.get(page.number)?.title || page.title,
         selected:choices.has(page.number), recommended:page.recommended
       }));
-      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state,{insurers:INSURERS, verified:verifiedText(ai?.result)});
+      result = await editor.editCover(doc.coverFields,contents,doc.text,designs.get(0)?.state,{insurers:INSURERS, verified:verifiedText(ai?.result), theme:designTheme});
     }
     if (!result || doc !== owner || !active) return;
     const n = p?.number || 0, before = n ? null : designs.get(0)?.state;
@@ -1266,7 +1327,7 @@ async function syncListsToCover(before, after) {
   const insurer = before.insurer !== after.insurer ? after.insurer || '' : first.insurer || '';
   const product = before.product !== after.product && after.product ? after.product : first.product || '';
   if (!changed.length && insurer === (first.insurer || '') && product === (first.product || '')) return [];
-  const sheets = await editor.autoList(model,{insurer, product});
+  const sheets = await editor.autoList(model,{insurer, product, theme:designTheme});
   if (!sheets.length) return [];          // 다시 그리지 못하면 목록 장은 그대로 둔다
   const all = lists.every(sheet => choices.has(sheet.number)), kept = new Set(lists.filter(sheet => choices.has(sheet.number)).map(sheet => sheet.number));
   for (const sheet of lists) { const old = designs.get(sheet.number); if (old) { releaseDesign(old); designs.delete(sheet.number); } choices.delete(sheet.number); }
@@ -1282,7 +1343,7 @@ $('fix-all').onclick = () => {
 };
 $('cards').onclick = e => {
   const action = e.target.closest('[data-action]')?.dataset.action || (e.target.closest('.card-info') && 'view');
-  if (!action || !active || saving) return;
+  if (!action || !active || saving || syncing) return;
   const n = Number(e.target.closest('article').dataset.page);
   const p = pages().find(item=>item.number === n);
   if (action === 'source') {
@@ -1324,7 +1385,7 @@ function viewPage() {
   setZoom(false);
 }
 function openView(list,page=list[0],{raw = false} = {}) {
-  if (!list.length || $('viewer').open) return;
+  if (syncing || !list.length || $('viewer').open) return;
   viewRaw = raw;
   viewList = list; viewIndex = Math.max(0,list.indexOf(page)); viewPage(); $('viewer').showModal();
 }
@@ -1342,7 +1403,7 @@ function download(blob,name) {
 $('original').onclick = () => { if (active && original) download(original,original.name); };
 $('one').onclick = async () => {
   const p = viewList[viewIndex];
-  if (!active || !p || (!viewRaw && isDecorated(p) && !$('single-review').checked)) return;
+  if (!active || syncing || !p || (!viewRaw && isDecorated(p) && !$('single-review').checked)) return;
   const shown = viewRaw ? p : output(p);
   const blob = shown.blob, name = jpgName({number:p.number,title:viewRaw ? '원문' : shown.title},viewIndex+1);
   const file = new File([blob],name,{type:'image/jpeg'});

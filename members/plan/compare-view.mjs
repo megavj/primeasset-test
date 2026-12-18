@@ -1,4 +1,5 @@
-import {runBatch} from './batch.mjs?v=ba76e514e4';
+import {normalizeTheme} from './theme.mjs?v=design3-20261218';
+import {runBatch} from './batch.mjs?v=design3-20261218';
 import {comparisonForDisplay} from './compare.mjs?v=474b1a8b08';
 
 const $ = id => document.getElementById(id);
@@ -98,9 +99,10 @@ const states = {
 };
 const pending = new Set(['waiting','checking','uploading','creating','retry']);
 
-export function createComparison(entries, {jobs, inspect, source, failText, onImages, onState, onClose}) {
+export function createComparison(entries, {jobs, inspect, source, failText, onImages, onState, onClose, getTheme=()=> 'classic'}) {
   const controller = new AbortController(), {signal} = controller;
   let results, model, rendering, mode, opening = false;
+  let theme=normalizeTheme(getTheme());
   const lines = new Map(), files = new Map();
   const waiting = () => [...lines.values()].some(line => pending.has(line.status));
   const listen = (el, event, fn) => el.addEventListener(event,fn,{signal});
@@ -174,9 +176,9 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
     $('image-retry').hidden = $('jump-images').hidden = true;
     $('image-progress').textContent = '고객에게 보낼 이미지를 만들고 있어요.';
     try {
-      const {drawComparison} = await import('./compare-art.mjs?v=b0fd2c1aee');
+      const {drawComparison} = await import('./compare-art.mjs?v=design3-20261218');
       drawSignal.throwIfAborted();
-      const sheets = await drawComparison(model, {mode,signal:drawSignal});
+      const sheets = await drawComparison(model, {mode,signal:drawSignal,theme});
       if (drawSignal.aborted) return;
       $('image-progress').textContent = '';
       onImages(sheets);
@@ -238,6 +240,21 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
       $('batch-status').textContent = '작업 정보를 확인하지 못했어요. 목록으로 돌아가 최근 요약을 확인한 뒤 다시 시도해 주세요.';
     }
   }
+  async function setTheme(value) {
+    const next=normalizeTheme(value);
+    if(!model || !mode) {theme=next; return;}
+    // Keep the current images usable until every replacement has finished.
+    rendering?.abort();
+    rendering=new AbortController();
+    const drawSignal=rendering.signal;
+    const {drawComparison}=await import('./compare-art.mjs?v=design3-20261218');
+    drawSignal.throwIfAborted();
+    const sheets=await drawComparison(model,{mode,signal:drawSignal,theme:next});
+    drawSignal.throwIfAborted();
+    signal.throwIfAborted();
+    theme=next;
+    onImages(sheets);
+  }
   function destroy() {
     controller.abort();
     rendering?.abort();
@@ -245,5 +262,5 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
     for (const id of ['batch-list','batch-status','estimate-table','estimate-warnings','total-premium','image-progress']) $(id).replaceChildren();
     $('mode-choice').hidden = $('estimate').hidden = true;
   }
-  return {start, destroy, get ready() { return Boolean(model); }, get mode() { return mode; }};
+  return {start, destroy, setTheme, get ready() { return Boolean(model); }, get mode() { return mode; }};
 }
