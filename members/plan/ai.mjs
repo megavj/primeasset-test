@@ -49,6 +49,7 @@ export function createJobs(sb, session) {
       const xhr = new XMLHttpRequest();
       const abort = () => xhr.abort();
       xhr.open('POST', config.url + '/storage/v1/object/' + BUCKET + '/' + pathOf(id));
+      xhr.timeout = 120000;
       xhr.setRequestHeader('Authorization','Bearer ' + bearer);
       xhr.setRequestHeader('apikey',config.anonKey);
       xhr.setRequestHeader('x-upsert','false');
@@ -60,6 +61,7 @@ export function createJobs(sb, session) {
         else reject(failure(xhr.status === 413 ? '30MB보다 큰 파일은 올릴 수 없어요.' : 'PDF를 올리지 못했어요.', xhr.status === 413 ? 'too_big' : 'upload'));
       };
       xhr.onerror = () => { signal?.removeEventListener('abort',abort); reject(failure('연결이 끊겨 PDF를 올리지 못했어요.','network')); };
+      xhr.ontimeout = () => { signal?.removeEventListener('abort',abort); reject(failure('PDF를 올리는 데 2분이 지나 멈췄어요. 인터넷 연결을 확인하고 다시 올려 주세요.','upload_timeout')); };
       xhr.onabort = () => reject(new DOMException('올리기를 취소했습니다.','AbortError'));
       signal?.addEventListener('abort',abort,{once:true});
       xhr.send(file);
