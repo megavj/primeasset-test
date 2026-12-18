@@ -74,6 +74,10 @@
   function decorate(layout, options) {
     const ask = options.ask, tools = Array.isArray(options.tools) ? options.tools : [], profile = options.profile || {};
     const shell = layout.node, askNode = ask.node;
+    let effects = null;
+    const refreshEffects = () => {
+      try { effects?.refresh({ card: shell.querySelector('.nx-bento > .nx-cell:first-child .nx-tile:not(.is-locked)') }); } catch (_) { /* Decorative only. */ }
+    };
     const need = selector => { const node = shell.querySelector(selector); if (!node) throw new Error('홈 구성 요소 없음: ' + selector); return node; };
     const sidebar = need('.pa-chat-sidebar'), query = need('.pa-side-search'), sideTop = need('.pa-side-top');
     const legacyOpen = need('.pa-side-open'), legacyClose = need('.pa-side-close');
@@ -196,6 +200,7 @@
       }).filter(Boolean));
       if (!tools.length) groups.replaceChildren(el('p', { class: 'nx-empty' }, '등록된 업무 도구가 없습니다.')); // 기존 안내 문구
       groups.hidden = !groups.childElementCount;
+      refreshEffects();
       if (focused) { const again = toolsSection.querySelector('.nx-pin[data-pin="' + quote(focused) + '"]'); if (again) again.focus({ preventScroll: true }); }
     }
 
@@ -439,8 +444,11 @@
         body.classList.add('nx-live', 'nx-ready');
         syncTalk();
         if (dockWatch) dockWatch.observe(composer);
+        try { effects = window.PA_THREEUI_HOME?.mount({ shell, ask: askNode, form: composer, card: shell.querySelector('.nx-bento > .nx-cell:first-child .nx-tile:not(.is-locked)') }); } catch (_) { /* Keep the home usable without effects. */ }
       },
       dispose() {
+        try { effects?.dispose(); } catch (_) { /* Decorative only. */ }
+        effects = null;
         watchers.forEach(observer => observer.disconnect());
         if (dockWatch) dockWatch.disconnect();
         root.style.removeProperty('--nx-dock');

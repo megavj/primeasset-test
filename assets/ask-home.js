@@ -190,6 +190,7 @@
       function invalidateAuth(error) {
         if (!['unauthorized', 'forbidden', 'login_required', 'invalid_token', 'expired', 'not_active', 'stale_session'].includes(error.code)) return false;
         if (!alive) return true;
+        effectsBusy(false);
         alive = false; answerGeneration++; clearTimeout(deepTimer); stopElapsed(); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause();
         api.dispose(); q.value = ''; last = null; q.disabled = true; submit.disabled = true;
         setRecentHistory([]);
@@ -210,9 +211,14 @@
         error.code = 'answer_failed'; return error;
       }
       let busyLabel = '';
+      function effectsBusy(value) {
+        // 장식만 실제 대기 상태에 연결한다. 효과 오류는 질문·답변 처리를 막지 않는다.
+        try { window.PA_THREEUI_HOME?.setBusy(node, value); } catch (_) { /* 기존 상태 안내 유지 */ }
+      }
       function controls() {
         submit.disabled = busy || !approved || remaining === 0 || access === 'denied';
         submit.textContent = busy && busyLabel ? busyLabel : '질문하기';
+        effectsBusy(busy);
         q.disabled = busy || !approved;
         retry.disabled = busy;
         syncRetryPriority();
@@ -516,7 +522,7 @@
       };
       scheduleQuotaReset();
       controls(); checkAccess().then(loadQuota);
-      return { node, resetChat, openHistory, setRecentHistory, get busy() { return busy; }, dispose() { alive = false; setRecentHistory([]); answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
+      return { node, resetChat, openHistory, setRecentHistory, get busy() { return busy; }, dispose() { effectsBusy(false); alive = false; setRecentHistory([]); answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
     }
   });
 })();
