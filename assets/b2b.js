@@ -42,7 +42,8 @@
     [['태양광', '풍력', '수소연료전지'], ['에너지']]
   ];
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
-  const LS = 'pa-b2b-company-v1';
+  const LEGACY_LS = 'pa-b2b-company-v1';
+  let LS = LEGACY_LS;
   const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 30,
     loaded: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -86,7 +87,8 @@
     S.sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION' && (!s || s.user.id !== S.uid)) location.reload(); });
     $('b2-gate').hidden = true; $('b2-app').hidden = false;
     window.paToolReady = window.paToolReady || {}; window.paToolReady.b2b = true;
-    buildForm(); bindTabs(); loadCompany();
+    scopeDeviceStorage(); buildForm(); bindTabs(); loadCompany();
+    if (window.B2BCustomers) window.B2BCustomers.init(window.B2BCore);
     loadNotices(); loadSaved();
   }
 
@@ -124,7 +126,7 @@
     const num = (id) => (v(id) === '' ? null : Number(v(id)));
     return {
       name: v('f-name'), region: v('f-region'), ind: v('f-ind'), products: v('f-products').slice(0, 200), type: v('f-type'), est: v('f-est'),
-      emp: num('f-emp'), rev: num('f-rev'), ceo: num('f-ceo'), female: $('f-female').checked,
+      emp: num('f-emp'), rev: num('f-rev'), ceo: num('f-ceo'), female: v('f-female'),
       certs: [...$('f-certs').querySelectorAll('input:checked')].map((x) => x.value),
       want: [...$('f-want').querySelectorAll('input:checked')].map((x) => x.value)
     };
@@ -132,13 +134,33 @@
   function loadCompany() {
     try {
       const c = JSON.parse(localStorage.getItem(LS) || 'null'); if (!c) return;
+      fillCompany(c);
+    } catch (e) { /* 기기 저장 불가 */ }
+  }
+  function fillCompany(c) {
+      $('b2-form').reset();
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
-      set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || '법인'); set('f-est', c.est);
+      set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est);
       set('f-products', typeof c.products === 'string' ? c.products.slice(0, 200) : '');
-      set('f-emp', c.emp); set('f-rev', c.rev); set('f-ceo', c.ceo); $('f-female').checked = !!c.female;
+      set('f-emp', c.emp); set('f-rev', c.rev); set('f-ceo', c.ceo); set('f-female', c.female === true ? 'yes' : ['yes', 'no', 'unknown'].includes(c.female) ? c.female : 'unknown');
       $('f-certs').querySelectorAll('input').forEach((x) => { x.checked = (c.certs || []).includes(x.value); });
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
-    } catch (e) { /* 무시 */ }
+  }
+  function importCompany(c) {
+    fillCompany(c); $('b2-tab-find').click(); run(true);
+  }
+  function scopeDeviceStorage() {
+    LS = LEGACY_LS + ':' + S.uid;
+    PREP_KEY = 'pa-b2b-prep-v1:' + S.uid;
+    [[LEGACY_LS, LS], ['pa-b2b-prep-v1', PREP_KEY]].forEach(([oldKey, newKey]) => {
+      try {
+        const old = localStorage.getItem(oldKey);
+        if (old !== null) {
+          if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, old);
+          localStorage.removeItem(oldKey);
+        }
+      } catch (e) { /* 저장 불가 시 현재 화면에서만 유지 */ }
+    });
   }
 
   /* ---------- 자료 읽기 ---------- */
@@ -155,6 +177,7 @@
       }
       S.notices = all.filter((n) => !n.deadline || n.deadline >= today());
       S.loaded = true;
+      if (window.B2BCustomers) window.B2BCustomers.refreshNotices();
       S.notices.forEach((n) => { n.search = searchText(n); });
       const fields = [...new Set(S.notices.flatMap((n) => [...typesOf(n), n.data.field]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
       $('c-field').insertAdjacentHTML('beforeend', fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join(''));
@@ -168,8 +191,11 @@
   /* ---------- 판정 ---------- */
   function years(est) {
     if (!est) return null;
-    const [y, m] = est.split('-').map(Number); const d = new Date();
-    return Math.max(0, (d.getFullYear() - y) + (d.getMonth() + 1 - m) / 12);
+    const [y, m, day = 1] = est.split('-').map(Number);
+    if (!y || m < 1 || m > 12 || day < 1 || day > 31) return null;
+    const [nowY, nowM, nowD] = today().split('-').map(Number);
+    const elapsed = nowY - y + (nowM - m) / 12 + (nowD - day) / 365.25;
+    return elapsed < 0 ? null : elapsed;
   }
   const REGION_ALIASES = { 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시', 광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시', 경기: '경기도', 강원: '강원특별자치도|강원도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도|전라북도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도|제주도' };
   function regionNames(value) {
@@ -179,7 +205,7 @@
   function regionRule(n) {
     const d = n.data || {}, k = d.cond || {};
     const tagged = regionNames((d.regions || []).join(' ')), extracted = regionNames((k.regions || []).join(' '));
-    const heading = regionNames((d.title.match(/^\[([^\]]+)\]/) || [])[1]);
+    const heading = regionNames((String(d.title || '').match(/^\[([^\]]+)\]/) || [])[1]);
     const operator = regionNames([d.executor, d.agency].join(' '));
     const quotes = (k.evidence || []).filter((e) => /^(regions|region_detail)$/.test(e.field) && !/tags:|태그|메타데이터|본문.*(없|미확인)/i.test(e.quote)).map((e) => e.quote);
     const detail = k.region_detail || '', text = quotes.join(' ');
@@ -212,7 +238,7 @@
       if (conflict) issue = '지역 정보가 서로 다름 — 원문 신청자 소재지 확인';
     } else if (conflict) issue = '지역 정보가 서로 다름 — 원문 신청자 소재지 확인';
     else if (!regions.length && heading.length) issue = '신청자 소재지 제한 확인 — 제목 지역 ' + heading.join('·');
-    else if (!regions.length && !(d.regions || []).includes('전국')) issue = '대상 지역을 원문에서 확인';
+    else if (!regions.length) issue = '대상 지역을 원문에서 확인';
     return { regions, issue, detail, open, conditional, evidence: residence, conflict };
   }
   function provinceOnly(detail, region, rule) {
@@ -231,6 +257,7 @@
     if (/^설립일\(/.test(ask)) return ['f-est', '설립일 입력'];
     if (/^상시 근로자 수|^소상공인 해당 여부/.test(ask)) return ['f-emp', '근로자 수 입력'];
     if (/^연매출\(/.test(ask)) return ['f-rev', '매출 입력'];
+    if (/^여성 대표 여부/.test(ask)) return ['f-female', '여성 대표 여부 확인'];
     if (/^대표자 나이\(/.test(ask)) return ['f-ceo', '대표자 나이 입력'];
     if (/^업종\(/.test(ask)) return ['f-ind', '업종 입력'];
     if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 확인'];
@@ -335,13 +362,13 @@
     const t = k.targets || [];
     const biz = ['중소기업', '소상공인', '중견기업', '창업기업', '사회적경제기업'];
     if (t.length) {
-      if (c.type === '예비') { if (t.includes('예비창업자') || t.includes('개인')) pass.push('대상: 예비창업자 가능'); else fail.push('대상: ' + t.join('·')); }
-      else if (t.some((x) => biz.includes(x) && x !== '소상공인')) pass.push('대상: ' + t.filter((x) => biz.includes(x)).join('·'));
+      if (c.type === '예비') { if (t.includes('예비창업자')) pass.push('대상: 예비창업자 가능'); else if (t.includes('개인')) ask.push('개인 대상 공고의 예비창업자 신청 가능 여부'); else fail.push('대상: ' + t.join('·')); }
+      else if (t.some((x) => biz.includes(x) && x !== '소상공인')) ask.push('기업 유형 확인 — ' + t.join('·'));
       else if (t.includes('소상공인')) {
         const lim = /제조|건설|운수/.test(c.ind) ? 10 : 5;
         if (c.emp == null) ask.push('소상공인 해당 여부(상시 근로자 ' + lim + '명 미만 등 — 원문 확인)');
         else if (c.emp >= lim) fail.push('대상: 소상공인(상시 근로자 ' + lim + '명 미만)');
-        else pass.push('대상: 소상공인');
+        else ask.push('소상공인 해당 여부(매출·업종 등 원문 기준 확인)');
       }
       else if (t.every((x) => ['기관·대학', '단체·협회'].includes(x))) fail.push('대상: 기관·단체만 신청');
       else if (t.length === 1 && t[0] === '예비창업자') fail.push('대상: 예비창업자만');
@@ -352,7 +379,7 @@
     const age = years(c.est);
     if (k.biz_age_max_years != null || k.biz_age_min_years != null) {
       const rng = (k.biz_age_min_years != null ? k.biz_age_min_years + '년 이상 ' : '') + (k.biz_age_max_years != null ? k.biz_age_max_years + '년 이내' : '');
-      if (c.type === '예비') { if (k.biz_age_max_years === 0 || k.biz_age_max_years == null) pass.push('업력: 예비창업'); else ask.push('업력 조건 ' + rng); }
+      if (c.type === '예비') { ask.push('예비창업자의 업력 조건 확인 — ' + rng); }
       else if (age == null) ask.push('설립일(업력 ' + rng + ')');
       else if ((k.biz_age_max_years != null && age > k.biz_age_max_years + 0.01) || (k.biz_age_min_years != null && age < k.biz_age_min_years)) fail.push('업력: ' + rng + ' (현재 약 ' + age.toFixed(1) + '년)');
       else pass.push('업력: ' + rng);
@@ -377,15 +404,23 @@
       else if (c.ceo > k.ceo_age_max) fail.push('대표자 나이: 만 ' + k.ceo_age_max + '세 이하');
       else pass.push('대표자 나이 조건 충족');
     }
-    if (k.ceo_female_only) { if (c.female) pass.push('여성 대표'); else fail.push('여성 대표 기업만'); }
+    if (k.ceo_female_only) {
+      if (c.female === 'yes' || c.female === true) pass.push('여성 대표');
+      else if (c.female === 'no') fail.push('여성 대표 기업만');
+      else ask.push('여성 대표 여부 확인');
+    }
     // 인증
-    (k.certs_required || []).forEach((x) => { if (c.certs.some((y) => x.includes(y) || y.includes(x))) pass.push('인증: ' + x); else ask.push('필수 인증 — ' + x); });
+    (k.certs_required || []).forEach((x) => { if ((c.certs || []).some((y) => String(x).replace(/\s/g, '') === String(y).replace(/\s/g, ''))) pass.push('인증: ' + x); else ask.push('필수 인증 — ' + x); });
     // 업종
     const words = INDS[c.ind] || [];
     const hit = (arr) => (arr || []).filter((x) => words.some((w) => String(x).includes(w)));
     const products = productList(c);
     const oldExcluded = c.ind ? hit(k.industries_exclude) : [];
-    if (!products.length && oldExcluded.length) fail.push('제외 업종: ' + oldExcluded.join('·'));
+    if (!products.length && oldExcluded.length) {
+      const broad = oldExcluded.filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
+      if (broad.length) fail.push('제외 업종: ' + broad.join('·'));
+      else ask.push('제외 업종의 실제 영위 여부 — ' + oldExcluded.join('·'));
+    }
     if (products.length && (k.industries_exclude || []).length) {
       const excluded = productIndustry(k, c, 'industries_exclude');
       const broadExcluded = oldExcluded.filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
@@ -393,8 +428,9 @@
       if (excluded.matched) {
         if (excluded.extra.length) ask.push('제외 업종의 세부 범위 확인 — ' + excluded.extra.join(' / '));
         else fail.push('제외 업종: ' + excluded.proofs.map((p) => p.target + ' ↔ ' + p.product).join(' · '));
-      } else if (oldExcluded.length && !broadExcluded.length) ask.push('제외 업종의 실제 영위 여부 — ' + oldExcluded.join('·'));
+      } else ask.push('제외 업종의 실제 영위 여부 — ' + k.industries_exclude.join('·'));
     }
+    if (!products.length && (k.industries_exclude || []).length && !oldExcluded.length) ask.push('제외 업종 해당 여부 확인 — ' + k.industries_exclude.join('·'));
     if ((k.industries_include || []).length) {
       if (!c.ind) ask.push('업종(대상: ' + k.industries_include.slice(0, 4).join('·') + ')');
       else {
@@ -403,7 +439,7 @@
         const exact = { '제조업': '제조업', '건설업': '건설업', '도소매업': '도·소매업', '도·소매업': '도·소매업', '정보통신업': '정보통신(IT·SW)', '운수업': '운수·물류', '교육서비스업': '교육서비스' };
         const onlyBroad = k.industries_include.map((x) => exact[String(x).trim()]);
         if (c.ind && onlyBroad.length && onlyBroad.every(Boolean) && !onlyBroad.includes(c.ind)) fail.push('업종: ' + k.industries_include.join('·') + ' 대상');
-        else if (broad.length && (!products.length || broad.length === k.industries_include.length)) pass.push('업종: ' + broad.join('·'));
+        else if (broad.length === k.industries_include.length && !industryEvidenceExtra(k, 'industries_include').length) pass.push('업종: ' + broad.join('·'));
         else {
           const detail = products.length ? productIndustry(k, c, 'industries_include') : null;
           if (detail && detail.matched) {
@@ -418,8 +454,11 @@
     const formClauses = [...(k.other_required || []), ...(k.evidence || []).filter((e) => e.field === 'targets').map((e) => e.quote)]
       .filter((x) => /(?:지원|신청|모집)\s*대상|대상\s*[:：]|만\s*(?:신청|지원|모집)|(?:지원|신청)\s*(?:불가|가능|자격)|사업자(?:이어야|여야)/.test(x)
         && !/모바일|온라인|방문|접수|서류|제출|등기부|등록증|인증서|협회|협·단체|협ㆍ단체|단체|비영리|우대|가점|컨소시엄|전환|예정|또는|법인.{0,20}(?:및|[·ㆍ,/]).{0,20}개인|개인.{0,20}(?:및|[·ㆍ,/]).{0,20}법인/.test(x));
+    if (!['법인', '개인', '예비'].includes(c.type) && formClauses.some((x) => /법인|개인사업자/.test(x))) ask.push('사업자 형태 확인');
     if (c.type === '법인' && formClauses.some((x) => /개인사업자(?:만|에 한함|에 한정)/.test(x))) fail.push('사업자 형태: 개인사업자만 신청');
     if (c.type === '개인' && formClauses.some((x) => /법인(?:사업자|기업)?(?:만|에 한함|에 한정)|국내\s*법인사업자|개인사업자.{0,8}지원\s*불가/.test(x))) fail.push('사업자 형태: 법인만 신청');
+    (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+    if (!(k.evidence || []).some((e) => e.quote)) ask.push('신청 자격의 원문 근거 확인');
     if (k.confidence === 'low') ask.push('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.');
     const result = { pass, fail, ask: [...new Set(ask)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
     result.checkGroup = reviewGroup(result, k); return result;
@@ -471,7 +510,7 @@
     return rows.length ? `<dl class="b2-qualification">${rows.map(([title, value]) => `<dt>${esc(title)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>` : '<p class="b2-hint">신청 자격은 공고 원문에서 확인하세요.</p>';
   }
   function hasCompany(c) {
-    return !!(c && (c.region || c.ind || productList(c).length || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female || (c.certs || []).length));
+    return !!(c && (c.region || c.ind || productList(c).length || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female === 'yes' || c.female === 'no' || (c.certs || []).length));
   }
   function deadlineLabel(n) {
     if (!n.deadline) return esc((n.data.cond || {}).deadline_note || n.data.period || '마감일 원문 확인');
@@ -760,7 +799,7 @@
     rail.addEventListener('scroll', scrollHint, { passive: true });
     window.addEventListener('resize', () => revealTab(rail.querySelector('[aria-selected="true"]')));
     scrollHint();
-    const tabs = [['find', null], ['catalog', null], ['saved', renderSaved], ['prep', null], ['guide', loadGuides]];
+    const tabs = [['find', null], ['customers', () => window.B2BCustomers && window.B2BCustomers.open()], ['catalog', null], ['saved', renderSaved], ['prep', null], ['guide', loadGuides]];
     tabs.forEach(([name, fn], i) => {
       const tab = $('b2-tab-' + name); tab.tabIndex = i === 0 ? 0 : -1;
       tab.addEventListener('click', () => {
@@ -781,7 +820,7 @@
   }
 
   /* ---------- 업종별 첫 방문 준비(이 기기만) ---------- */
-  const PREP_KEY = 'pa-b2b-prep-v1';
+  let PREP_KEY = 'pa-b2b-prep-v1';
   const PREP_COMMON = [
     ['목적 확인', '이번 상담에서 확인할 경영 과제와 원하는 지원 분야를 정했나요?'],
     ['기본 현황', '소재지·설립월·주요 업종·상시 근로자·매출의 기준 시점을 확인했나요?'],
@@ -859,6 +898,7 @@
     window.print();
   }
 
+  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, daysLeft, today, bindStars, syncStars, importCompany, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();
