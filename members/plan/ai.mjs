@@ -214,7 +214,7 @@ export function coverPrefill(result, insurer) {
  *  반환: {pages:[{number,title,reason,design,missing}], cover, lists:[목록 장], purpose, sources, listSources}
  *  목적 판단이 들어 있는 결과(v2~)는 '전체 담보 분류'로 그 목적의 핵심 쪽·표시·표지·목록을 짠다. purpose를 주면 그 목적으로(설계사가 바꾼 경우),
  *  없으면 결과에 저장된 목적 → 처리기가 정한 목적 순으로 따른다. AI는 다시 부르지 않는다. 예전 결과(v1)는 AI가 고른 쪽·표시를 그대로 쓴다(목록 장 없음). */
-export async function buildSummary(doc, result, editor, {insurer, signal, purpose} = {}) {
+export async function buildSummary(doc, result, editor, {insurer, signal, purpose, theme} = {}) {
   const planned = hasPurpose(result), name = planned ? purposeName(result,purpose) : null;
   const outs = planned ? pagePlan(result,name).map(p => ({page:p.page, title:p.title, reason:p.reason, role:p.role, picked:p.picked, highlights:p.marks}))
     : result?.output_pages || [];
@@ -238,7 +238,7 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
         if (from[i].lead === false) { mark.memo = ''; mark.color = marks[from[i].of]?.color || marks.find(m => m.memo)?.color || 'yellow'; }
       });
       drawn = marks.filter(m => m.memo || m.w > 0);
-      design = await editor.aiPage(page,{title:out.title, marks:drawn});
+      design = await editor.aiPage(page,{title:out.title, marks:drawn, theme});
       // 메모가 길어 여백에 다 들어가지 않으면 그리는 쪽에서 메모를 덜어 낸다(색칠만 남는다). 그럴 때는 메모 수를 하나 줄여 그 쪽을 다시 짠다:
       // 메모를 못 받은 담보는 같은 칸 메모의 '외 N개'로 묶여, 주인 없는 색칠이 남지 않는다.
       if (!planned || !design || design.marks >= drawn.length || cap <= 2) break;
@@ -253,11 +253,11 @@ export async function buildSummary(doc, result, editor, {insurer, signal, purpos
   const toc = pages.map(p => ({number:p.number, title:p.title}));
   // 전체 보장 목록(표지 다음 장): 표지의 '외 N개'에 가려진 담보까지 모두 적는다. 고객에게 보내는 이미지(화면·ZIP·메일 첨부)에 함께 들어간다.
   const prefill = coverPrefill(result,insurer);
-  const lists = planned && pages.length ? await editor.autoList(listModel(result,name), {insurer:prefill.insurer, product:prefill.product}) : [];
+  const lists = planned && pages.length ? await editor.autoList(listModel(result,name), {insurer:prefill.insurer, product:prefill.product, theme}) : [];
   signal?.throwIfAborted();
   // 표지에는 목록 장이 몇째 장인지 적는다(표지가 1장이므로 2장부터).
   const listNote = listNoteOf(lists.length);
-  const cover = pages.length ? await editor.autoCover(prefill, toc, planned ? {model:coverModel(result,name), listNote} : {}) : null;
+  const cover = pages.length ? await editor.autoCover(prefill, toc, planned ? {model:coverModel(result,name), listNote, theme} : {theme}) : null;
   // 표지의 숫자를 가져온 원문 쪽(나란히 보기에서 표지 옆에 보여 준다)
   const sources = !cover ? [] : planned && cover.state.layout === 'purpose' ? coverSources(result,cover.state,name)
     : [...new Set([result?.cover?.premium?.page, ...pages.map(p => p.number)].filter(n => Number.isInteger(n) && n > 0))].sort((a,b) => a - b);

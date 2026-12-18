@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" id="pa-profile-prompt-style" href="/assets/profile-prompt.css?v=d0b0962b1f">
-<link rel="stylesheet" href="./plan.css?v=f87b74ec7e">
+<link rel="stylesheet" href="./plan.css?v=design3-20261218">
 <link rel="stylesheet" href="./editor.css?v=358beddb3c">
 <link rel="stylesheet" href="./mail.css?v=a86b013e9c">
 <link rel="stylesheet" href="./ai.css?v=c30b2c1e09">
@@ -166,6 +166,16 @@
       <div class="library-heading"><div><h2 id="library-title" tabindex="-1">쪽별 이미지</h2><p id="summary"></p></div>
         <div class="heading-actions"><button type="button" id="fix-all" class="pl-btn fix-all" hidden>모든 쪽 보며 고치기</button><button type="button" id="cover" class="pl-btn cover-btn">요약 표지 만들기</button></div>
       </div>
+      <fieldset id="design-theme" class="design-theme" aria-describedby="theme-help theme-status">
+        <legend>이미지 디자인</legend>
+        <div class="theme-choices">
+          <label><input type="radio" name="design-theme" value="classic" checked><span>기존</span></label>
+          <label><input type="radio" name="design-theme" value="report"><span>금융 리포트</span></label>
+          <label><input type="radio" name="design-theme" value="brochure"><span>프리미엄 브로슈어</span></label>
+        </div>
+        <p id="theme-help">이 기기에 기억해요. 미리보기·이미지 저장·내 메일로 받기에 적용됩니다. 완료 시 자동 메일은 기존 디자인으로 보내요.</p>
+        <p id="theme-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      </fieldset>
       <div class="library-tools"><div class="choice-tools" role="group" aria-label="쪽 선택"><button type="button" id="all">전체 선택</button><button type="button" id="recommended">추천만 선택</button><button type="button" id="none">모두 해제</button></div>
         <div class="view-tools"><span>이미지를 누르면 크게 볼 수 있어요</span>
           <div id="compare-toggle" class="seg" role="group" aria-label="보기 방식" hidden><button type="button" id="view-compare" aria-pressed="true">원문과 나란히</button><button type="button" id="view-grid" aria-pressed="false">모아 보기</button></div>
@@ -225,6 +235,6 @@
 <script defer src="/assets/vendor/supabase-2.118.0.js"></script>
 <script defer src="/assets/pa-client.js?v=e14f0913a9"></script>
 <script defer src="/assets/tool-session.js?v=8d8cda22e8"></script>
-<script type="module" src="./plan.mjs?v=6f65921348"></script>
+<script type="module" src="./plan.mjs?v=design3-20261218"></script>
 </body>
 </html>

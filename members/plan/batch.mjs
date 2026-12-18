@@ -1,6 +1,6 @@
 // 새 PDF는 한 번에 한 파일씩 검사·접수한다. 암호 창은 한 개만 열고,
 // 먼저 맡긴 건의 상태 확인은 다음 파일 준비와 병행한다.
-import {ACTIVE, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=5fce50b939';
+import {ACTIVE, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=design3-20261218';
 
 const delay = signal => new Promise(resolve => {
   const timer = setTimeout(done, globalThis.document?.hidden ? 5000 : 2000);
