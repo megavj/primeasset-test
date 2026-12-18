@@ -1,0 +1,26 @@
+/* ThreeUI Community adaptations, https://github.com/MengTo/threeui @ 68802d5.
+ * Copyright (c) 2026 Meng To. MIT; see LICENSE-THREEUI.txt.
+ * Sources: FluidFieldBackground (via threeui-b2b.js), SpinningBorderButton (inset light, no spin).
+ * 법인영업 지원 페이지 전용. 메인(threeui-home.css)과 같은 절제된 B 팔레트.
+ */
+.tu-b2 .tu-b2-host { position: relative; isolation: isolate; }
+.tu-b2 .b2-hero.tu-b2-host { padding: 18px 20px; margin-left: -20px; margin-right: -20px; border-radius: 14px; }
+.tu-b2 .tu-b2-surface {
+  position: absolute; inset: 0; z-index: -1; display: block; overflow: hidden;
+  border-radius: inherit; pointer-events: none;
+  background: radial-gradient(ellipse at 24% 40%, #dbe6f34d, transparent 55%), radial-gradient(ellipse at 80% 52%, #ece1cb50, transparent 58%);
+}
+.tu-b2 .tu-b2-canvas { display: block; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; }
+.tu-b2 .g-btn--pri { position: relative; isolation: isolate; overflow: hidden; box-shadow: inset 0 1px #ffffff33; }
+.tu-b2 .g-btn--pri::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  border: 1px solid #ffffff14; box-shadow: inset 0 1px #ffffff24;
+  background: linear-gradient(115deg, transparent 30%, #ffffff0d 48%, transparent 70%);
+}
+.tu-b2 .g-btn--pri:hover::after, .tu-b2 .g-btn--pri:focus-visible::after {
+  background: linear-gradient(115deg, transparent 25%, #ffffff1f 48%, transparent 74%);
+  border-color: #b8c9f1a6; box-shadow: inset 0 1px #ffffff80;
+}
+@media (max-width: 760px) { .tu-b2 .b2-hero.tu-b2-host { padding: 14px 16px; margin-left: -16px; margin-right: -16px; } }
+@media (prefers-reduced-motion: reduce) { .tu-b2 .tu-b2-canvas { visibility: hidden; } }
+@media (forced-colors: active) { .tu-b2 .tu-b2-surface, .tu-b2 .g-btn--pri::after { display: none; } }
