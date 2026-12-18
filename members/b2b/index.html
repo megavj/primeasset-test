@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261217-5">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261218-1">
 </head>
 <body class="g-members g-b2b intranet-light">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -41,11 +41,14 @@
     <p id="b2-data-info" class="b2-data-info" role="status"></p>
     <nav class="b2-tabs" role="tablist" aria-label="법인영업 메뉴">
       <button type="button" role="tab" id="b2-tab-find" aria-label="지원사업 찾기" aria-controls="b2-pane-find" aria-selected="true"><span class="b2-tab-long">지원사업 찾기</span><span class="b2-tab-short">찾기</span></button>
+      <button type="button" role="tab" id="b2-tab-customers" aria-controls="b2-pane-customers" aria-selected="false" tabindex="-1">내 법인고객</button>
       <button type="button" role="tab" id="b2-tab-catalog" aria-label="지원사업 목록" aria-controls="b2-pane-catalog" aria-selected="false" tabindex="-1"><span class="b2-tab-long">지원사업 목록</span><span class="b2-tab-short">목록</span></button>
       <button type="button" role="tab" id="b2-tab-saved" aria-label="관심 공고" aria-controls="b2-pane-saved" aria-selected="false" tabindex="-1"><span class="b2-tab-long">관심 공고</span><span class="b2-tab-short">관심</span><span id="b2-saved-n" class="b2-count"></span></button>
       <button type="button" role="tab" id="b2-tab-prep" aria-label="상담 도구" aria-controls="b2-pane-prep" aria-selected="false" tabindex="-1">상담 도구</button>
       <button type="button" role="tab" id="b2-tab-guide" aria-label="법인영업 자료실" aria-controls="b2-pane-guide" aria-selected="false" tabindex="-1"><span class="b2-tab-long">법인영업 자료실</span><span class="b2-tab-short">자료실</span></button>
     </nav>
+
+    <section id="b2-pane-customers" role="tabpanel" aria-labelledby="b2-tab-customers" hidden><div id="b2b-customers"></div></section>
 
     <!-- 지원사업 찾기 -->
     <section id="b2-pane-find" role="tabpanel" aria-labelledby="b2-tab-find">
@@ -58,7 +61,7 @@
           <label class="b2-f"><span>기업 이름(선택)</span><input id="f-name" class="pa-in" maxlength="40" placeholder="기업명만 입력"></label>
           <label class="b2-f"><span>소재지(시·도)</span><select id="f-region" class="pa-in"><option value="">선택</option></select></label>
           <label class="b2-f"><span>업종</span><select id="f-ind" class="pa-in"><option value="">선택</option></select></label>
-          <label class="b2-f"><span>사업자 형태</span><select id="f-type" class="pa-in"><option value="법인">법인</option><option value="개인">개인사업자</option><option value="예비">예비창업자(사업자 없음)</option></select></label>
+          <label class="b2-f"><span>사업자 형태</span><select id="f-type" class="pa-in"><option value="">모름</option><option value="법인">법인</option><option value="개인">개인사업자</option><option value="예비">예비창업자(사업자 없음)</option></select></label>
           <div class="b2-f b2-f--wide">
             <label for="f-products">주요 제품·서비스(선택)</label>
             <input id="f-products" class="pa-in" type="text" maxlength="200" placeholder="김치, 자동차 부품, 쇼핑몰 운영" aria-describedby="f-products-hint">
@@ -70,7 +73,7 @@
           <label class="b2-f"><span>대표자 나이(선택)</span><input id="f-ceo" class="pa-in" type="number" min="18" max="99" inputmode="numeric" placeholder="예) 45"></label>
         </div>
         <fieldset class="b2-checks"><legend>대표자</legend>
-          <label><input type="checkbox" id="f-female"> 여성 대표</label>
+          <label class="b2-f">여성 대표 <select id="f-female" class="pa-in"><option value="unknown">모름</option><option value="yes">예</option><option value="no">아니오</option></select></label>
         </fieldset>
         <fieldset class="b2-checks" id="f-certs"><legend>보유 인증·실적</legend></fieldset>
         <fieldset class="b2-checks" id="f-want"><legend>우선 확인할 지원 분야</legend></fieldset>
@@ -176,6 +179,7 @@
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
 <script src="/assets/b2b-content.js?v=20261217-5" defer></script>
 <script src="/assets/b2b-tools.js?v=20261217-5" defer></script>
-<script src="/assets/b2b.js?v=20261217-5" defer></script>
+<script src="/assets/b2b-customers.js?v=20261218-1" defer></script>
+<script src="/assets/b2b.js?v=20261218-1" defer></script>
 </body>
 </html>
