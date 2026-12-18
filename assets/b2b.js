@@ -24,6 +24,8 @@
     '기타 서비스': ['서비스']
   };
   const CERTS = ['벤처기업', '이노비즈', '메인비즈', '기업부설연구소', '여성기업', '장애인기업', '사회적기업', '수출실적'];
+  const CERT_HELP = { '벤처기업': '기술·성장 가능성을 인정받은 기업', '이노비즈': '기술혁신 중소기업 인증', '메인비즈': '경영혁신 중소기업 인증', '기업부설연구소': '인정받은 사내 연구소', '여성기업': '여성기업 확인서를 받은 기업', '장애인기업': '장애인기업 확인서를 받은 기업', '사회적기업': '사회적기업 인증을 받은 기업', '수출실적': '해외에 판매한 실적' };
+  const easyLabel = (x) => ({ '정보통신(IT·SW)': '정보통신·소프트웨어', '전문·과학·기술서비스': '전문·과학·기술 서비스', 'R&D': '연구개발', '마케팅·홍보': '판매·홍보', '교육·컨설팅': '교육·경영 상담' })[x] || x;
   // 제품 60개 → 상위 분야. 역방향·형제 제품 확장은 하지 않는다.
   const PRODUCT_FAMILIES = [
     [['김치', '소스', '장류', '된장', '고추장', '간장', '두부', '반찬', '과자', '빵', '떡', '면류', '음료', '제과'], ['식품', '가공식품']],
@@ -44,7 +46,7 @@
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
   const LEGACY_LS = 'pa-b2b-company-v1';
   let LS = LEGACY_LS;
-  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 30,
+  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 10,
     loaded: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   const daysLeft = (d) => d ? Math.round((Date.parse(d + 'T00:00:00+09:00') - Date.parse(today() + 'T00:00:00+09:00')) / 86400000) : null;
@@ -58,7 +60,7 @@
   function syncStars() {
     document.querySelectorAll('[data-star]').forEach((b) => {
       const on = S.saved.has(b.dataset.star);
-      b.innerHTML = `<span aria-hidden="true">${on ? '★' : '☆'}</span>`; b.disabled = !S.savedReady || S.saving.has(b.dataset.star);
+      b.innerHTML = b.hasAttribute('data-star-label') ? (on ? '관심 해제' : '관심 저장') : `<span aria-hidden="true">${on ? '★' : '☆'}</span>`; b.disabled = !S.savedReady || S.saving.has(b.dataset.star);
       b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', '관심 공고 ' + (on ? '해제' : '저장'));
     });
     $('b2-saved-n').textContent = S.saved.size ? String(S.saved.size) : '';
@@ -95,31 +97,55 @@
   /* ---------- 입력 화면 ---------- */
   function buildForm() {
     $('f-region').insertAdjacentHTML('beforeend', REGIONS.map((x) => `<option>${x}</option>`).join(''));
-    $('f-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option>${esc(x)}</option>`).join(''));
-    $('f-certs').insertAdjacentHTML('beforeend', CERTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join(''));
-    $('f-want').insertAdjacentHTML('beforeend', WANTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join(''));
-    $('b2-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('b2-form').reportValidity()) run(true); });
+    $('f-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option value="${esc(x)}">${esc(easyLabel(x))}</option>`).join(''));
+    $('f-certs').insertAdjacentHTML('beforeend', CERTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"><span>${esc(x)}<small>${esc(CERT_HELP[x])}</small></span></label>`).join(''));
+    $('f-want').insertAdjacentHTML('beforeend', WANTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(easyLabel(x))}</label>`).join(''));
+    $('b2-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('b2-form').reportValidity()) { S.skippedQuestions = new Set(); $('b2-question-status').textContent = ''; run(true); } });
+    $('b2-form').addEventListener('invalid', (e) => {
+      for (let parent = e.target.parentElement; parent; parent = parent.parentElement) if (parent.matches('details')) parent.open = true;
+    }, true);
     $('f-est').max = today().slice(0, 7);
-    $('b2-reset').addEventListener('click', () => { if (!confirm('입력한 기업 정보를 지울까요?')) return; try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ } $('b2-form').reset(); S.company = null; S.res = null; $('b2-result').hidden = true; renderCatalog(); });
+    $('b2-reset').addEventListener('click', () => { if (!confirm('입력한 기업 정보를 지울까요?')) return; try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ } $('b2-form').reset(); $('b2-customer-select').value = ''; syncCustomerAction(); S.skippedQuestions = new Set(); S.company = null; S.res = null; $('b2-result').hidden = true; renderCatalog(); });
     $('b2-q').addEventListener('input', () => { S.shown = 0; renderList(); });
     $('b2-more').addEventListener('click', () => renderList(true));
     $('b2-print').addEventListener('click', printReport);
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((b) => b.addEventListener('click', () => {
-      S.bucket = b.dataset.bucket; S.shown = 0; syncCheckGroups();
+      S.bucket = b.dataset.bucket; S.shown = 0;
       document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderList();
     }));
-    document.querySelectorAll('[data-check-group]').forEach((b) => b.addEventListener('click', () => { S.checkGroup = b.dataset.checkGroup; syncCheckGroups(); renderList(); }));
     document.querySelectorAll('.b2-list').forEach((list) => list.addEventListener('click', (e) => {
       const button = e.target.closest('[data-fill]'); if (!button) return;
       $('b2-tab-find').click();
       const field = $(button.dataset.fill), target = field.matches('fieldset') ? field.querySelector('input') : field;
+      for (let parent = field.parentElement; parent; parent = parent.parentElement) if (parent.matches('details')) parent.open = true;
       target.focus(); target.scrollIntoView({ block: 'center', behavior: 'auto' });
     }));
+    $('b2-customer-select').addEventListener('change', () => { syncCustomerAction(); if ($('b2-customer-select').value && window.B2BCustomers) window.B2BCustomers.importSaved($('b2-customer-select').value); });
+    $('b2-save-customer').addEventListener('click', () => {
+      if (!window.B2BCustomers) return;
+      const id = $('b2-customer-select').value;
+      if (id) window.B2BCustomers.openSaved(id);
+      else if ($('b2-form').reportValidity()) window.B2BCustomers.registerProfile(company());
+    });
+    window.addEventListener('b2b:customers-updated', refreshCustomerSelect);
+    bindQuestions();
     buildCatalog(); buildPrep();
     if (window.paB2BTools) window.paB2BTools.init();
+    const toolNames = { checklist: '방문 준비', finance: '재무 점검', links: '공식 조회', glossary: '쉬운 용어' };
+    Object.entries(toolNames).forEach(([key, label]) => { const b = $('b2-tool-tab-' + key); if (b) b.textContent = label; });
     ['b2-list', 'b2-catalog-list', 'b2-saved-list'].forEach((id) => bindStars($(id)));
     $('b2-saved-more').addEventListener('click', () => paintSaved(true));
+  }
+  function syncCustomerAction() {
+    $('b2-save-customer').textContent = $('b2-customer-select').value ? '불러온 고객 보기' : '내 법인고객으로 저장';
+  }
+  function refreshCustomerSelect() {
+    const select = $('b2-customer-select'), current = select.value;
+    const customers = window.B2BCustomers ? window.B2BCustomers.getSaved() : [];
+    select.innerHTML = '<option value="">' + (customers.length ? '선택 없이 직접 입력' : '저장된 고객이 없습니다') + '</option>' + customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name || '이름 없는 고객')}</option>`).join('');
+    if (customers.some((c) => c.id === current)) select.value = current;
+    syncCustomerAction();
   }
   function company() {
     const v = (id) => $(id).value.trim();
@@ -138,7 +164,8 @@
     } catch (e) { /* 기기 저장 불가 */ }
   }
   function fillCompany(c) {
-      $('b2-form').reset();
+      $('b2-form').reset(); S.skippedQuestions = new Set();
+      $('b2-question-status').textContent = '';
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
       set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est);
       set('f-products', typeof c.products === 'string' ? c.products.slice(0, 200) : '');
@@ -146,8 +173,8 @@
       $('f-certs').querySelectorAll('input').forEach((x) => { x.checked = (c.certs || []).includes(x.value); });
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
   }
-  function importCompany(c) {
-    fillCompany(c); $('b2-tab-find').click(); run(true);
+  function importCompany(c, customerId = '') {
+    fillCompany(c); $('b2-customer-select').value = customerId; syncCustomerAction(); $('b2-tab-find').click(); run(true);
   }
   function scopeDeviceStorage() {
     LS = LEGACY_LS + ':' + S.uid;
@@ -254,13 +281,14 @@
   function inputFor(ask) {
     if (/주요 제품·서비스 입력 시 판정 가능/.test(ask)) return ['f-products', '주요 제품·서비스 입력'];
     if (/^소재지\(/.test(ask)) return ['f-region', '소재지 입력'];
-    if (/^설립일\(/.test(ask)) return ['f-est', '설립일 입력'];
+    if (/^설립일\(/.test(ask)) return ['f-est', '개업일 입력'];
     if (/^상시 근로자 수|^소상공인 해당 여부/.test(ask)) return ['f-emp', '근로자 수 입력'];
     if (/^연매출\(/.test(ask)) return ['f-rev', '매출 입력'];
-    if (/^여성 대표 여부/.test(ask)) return ['f-female', '여성 대표 여부 확인'];
+    if (/^여성 대표 여부/.test(ask)) return ['f-female', '여성 대표 여부 입력'];
     if (/^대표자 나이\(/.test(ask)) return ['f-ceo', '대표자 나이 입력'];
     if (/^업종\(/.test(ask)) return ['f-ind', '업종 입력'];
-    if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 확인'];
+    if (/^사업자 형태 확인/.test(ask)) return ['f-type', '사업자 형태 입력'];
+    if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 입력'];
     return null;
   }
 
@@ -476,19 +504,74 @@
     });
     const dd = (x) => x.n.deadline || '9999-12-31';
     const rank = (r) => r.j.bucket === 'ok' ? 0 : r.j.bucket === 'no' ? 3 : r.j.checkGroup === 'near' ? 1 : 2;
-    res.sort((a, b) => rank(a) - rank(b) || dd(a).localeCompare(dd(b)) || b.score - a.score);
+    res.sort((a, b) => dd(a).localeCompare(dd(b)) || rank(a) - rank(b) || b.score - a.score);
     S.res = res; S.company = c; S.shown = 0;
     const cnt = { ok: 0, check: 0, no: 0 }; res.forEach((r) => { cnt[r.j.bucket]++; });
     ['ok', 'check', 'no'].forEach((b) => { $('n-' + b).textContent = cnt[b].toLocaleString(); });
-    $('b2-summary').textContent = `${c.name ? c.name + ' · ' : ''}${c.region || '지역 미입력'} · ${c.ind || '업종 미입력'} · 공고 ${res.length.toLocaleString()}건`;
     const near = res.filter((r) => r.j.bucket === 'check' && r.j.checkGroup === 'near').length;
     $('n-near').textContent = near.toLocaleString(); $('n-source').textContent = (cnt.check - near).toLocaleString();
-    $('b2-summary').textContent += ` · 확인 필요 ${cnt.check}건 중 기본조건 1개 확인 ${near}건 / 원문 확인 필요 ${cnt.check - near}건`;
-    S.bucket = 'all'; S.checkGroup = near ? 'near' : 'source';
-    syncCheckGroups();
+    $('b2-summary').textContent = `신청 검토 ${cnt.ok.toLocaleString()} · 한 가지 확인 ${near.toLocaleString()} · 원문 확인 ${ (cnt.check - near).toLocaleString()} · 해당 없음 ${cnt.no.toLocaleString()}`;
+    S.bucket = 'all'; S.checkGroup = 'all';
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
-    $('b2-result').hidden = false; renderList(); renderCatalog();
+    $('b2-result').hidden = false; renderQuestions(); renderList(); renderCatalog();
     if (scroll) $('b2-result-title').focus();
+  }
+
+  function renderQuestions() {
+    const groups = new Map(), skipped = S.skippedQuestions || new Set();
+    const labels = { 'f-products': '주요 제품·서비스', 'f-region': '회사 소재지', 'f-ind': '회사 업종', 'f-est': '개업일', 'f-emp': '근로자 수', 'f-rev': '연매출', 'f-ceo': '대표자 나이', 'f-female': '대표자가 여성인가요?', 'f-type': '법인 사업자인가요?' };
+    (S.res || []).filter((r) => r.j.bucket === 'check').forEach((r) => r.j.ask.forEach((ask) => {
+      const input = inputFor(ask); if (!input) return;
+      let cert = null;
+      if (input[0] === 'f-certs') {
+        const required = ask.replace(/^필수 인증\s*—\s*/, '').replace(/\s/g, '');
+        cert = CERTS.find((x) => x.replace(/\s/g, '') === required); if (!cert) return;
+      }
+      const key = cert ? 'cert:' + cert : input[0];
+      if (skipped.has(key)) return;
+      if (!groups.has(key)) groups.set(key, { key, field: input[0], cert, label: cert ? cert + (cert === '수출실적' ? '이 있나요?' : ' 인증이 있나요?') : labels[input[0]], notices: new Set() });
+      groups.get(key).notices.add(r.n.id);
+    }));
+    S.questions = [...groups.values()].sort((a, b) => b.notices.size - a.notices.size).slice(0, 3);
+    $('b2-questions').innerHTML = S.questions.length ? '<h3>입력하면 다시 비교해요</h3>' + S.questions.map((q, index) => {
+      const choices = q.cert || ['f-female', 'f-type'].includes(q.field);
+      return `<section class="b2-question" data-question="${index}"><div><strong>${esc(q.label)}</strong><span class="b2-hint">답하면 ${q.notices.size.toLocaleString()}건 다시 판정</span>${q.cert ? `<span class="b2-hint">${esc(CERT_HELP[q.cert])}</span>` : ''}</div><div class="b2-answer-buttons" role="group" aria-label="${esc(q.label)}">${choices ? '<button type="button" data-answer="yes">예</button><button type="button" data-answer="no">아니오</button>' : `<button type="button" data-answer="input">${esc(q.label)} 입력하기</button>`}<button type="button" data-answer="unknown">모름</button></div><div class="b2-question-value" hidden></div></section>`;
+    }).join('') : '';
+  }
+  function bindQuestions() {
+    function apply(q, value, message) {
+      const before = new Map(S.res.map((r) => [r.n.id, r.j]));
+      if (q.cert && value != null) {
+        const input = [...$('f-certs').querySelectorAll('input')].find((x) => x.value === q.cert);
+        input.checked = value === 'yes';
+      } else if (value != null) $(q.field).value = value;
+      if (!S.skippedQuestions) S.skippedQuestions = new Set();
+      S.skippedQuestions.add(q.key);
+      run(false);
+      const reduced = S.res.reduce((sum, r) => sum + Math.max(0, before.get(r.n.id).ask.length - r.j.ask.length), 0);
+      const changed = S.res.filter((r) => before.get(r.n.id).bucket !== r.j.bucket).length;
+      $('b2-question-status').textContent = message || `답을 반영했습니다. 확인 항목 ${reduced}개 감소 · 판정 변경 ${changed}건`;
+      $('b2-question-status').tabIndex = -1; $('b2-question-status').focus({ preventScroll: true });
+    }
+    $('b2-questions').addEventListener('click', (e) => {
+      const button = e.target.closest('[data-answer]'); if (!button) return;
+      const row = button.closest('[data-question]'), q = S.questions[Number(row.dataset.question)], answer = button.dataset.answer;
+      if (answer === 'unknown' || (answer === 'no' && !q.cert && !['f-female', 'f-type'].includes(q.field))) {
+        apply(q, null, '이 질문은 나중에 확인해도 됩니다. 입력값과 원문 확인 항목은 그대로 남습니다.'); return;
+      }
+      if (q.cert) { apply(q, answer, answer === 'no' ? '인증·실적 없음으로 표시했습니다. 해당 공고는 원문 확인이 남습니다.' : null); return; }
+      if (q.field === 'f-female') { apply(q, answer); return; }
+      if (q.field === 'f-type' && answer === 'yes') { apply(q, '법인'); return; }
+      const box = row.querySelector('.b2-question-value'); box.hidden = false;
+      const original = $(q.field), control = original.cloneNode(true); control.id = 'b2-answer-value-' + row.dataset.question; control.removeAttribute('aria-describedby'); control.required = true; control.value = original.value;
+      if (q.field === 'f-type') { control.innerHTML = '<option value="">사업자 형태를 선택하세요</option><option value="개인">개인사업자</option><option value="예비">사업자 없음(예비창업)</option>'; }
+      const form = document.createElement('form'), label = document.createElement('label'), title = document.createElement('span');
+      label.className = 'b2-f'; title.textContent = ({ 'f-type': '사업자 형태', 'f-rev': '연매출 (억 원)', 'f-emp': '근로자 수 (명)', 'f-ceo': '대표자 나이 (세)' })[q.field] || original.closest('label').querySelector('span').textContent;
+      label.append(title, control); form.append(label);
+      const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'g-btn g-btn--pri'; submit.textContent = '답 반영하기'; form.append(submit);
+      box.replaceChildren(form);
+      form.addEventListener('submit', (ev) => { ev.preventDefault(); if (form.reportValidity()) apply(q, control.value.trim()); }); control.focus();
+    });
   }
 
   /* ---------- 결과 그리기 ---------- */
@@ -521,11 +604,11 @@
   function shortCheck(text) {
     if (text.includes('주요 제품·서비스 입력 시 판정 가능')) return '주요 제품·서비스 입력 시 판정 가능';
     const short = text.replace('업종 해당 여부 — 대상:', '업종:').replace('세부 지역 —', '지역:').replace('지역별 세부 조건 —', '지역 추가 조건:').replace('필수 인증 —', '인증:').replace('추가 신청 자격 —', '추가 자격:').replace('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.', '추출 근거 재확인');
-    return short.length > 56 ? short.slice(0, 56) + '…' : short;
+    return short;
   }
   function checkpoints(j) {
     const points = j.ask.slice(0, 2).map(shortCheck), input = j.ask.map(inputFor).find(Boolean);
-    return `<div class="b2-checkpoints"><span title="${esc(j.ask.join(' · '))}">확인할 점: ${esc(points.join(' · '))}${j.ask.length > 2 ? ' 외 ' + (j.ask.length - 2) + '개' : ''}</span>${input ? `<button type="button" data-fill="${input[0]}" aria-label="${input[1]}">입력</button>` : ''}</div>`;
+    return `<div class="b2-checkpoints"><span title="${esc(j.ask.join(' · '))}">확인할 점: ${esc(points.join(' · '))}${j.ask.length > 2 ? ' 외 ' + (j.ask.length - 2) + '개' : ''}</span>${input ? `<button type="button" data-fill="${input[0]}" aria-label="${esc(input[1])}">${esc(input[1])}</button>` : ''}</div>`;
   }
   function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
@@ -533,16 +616,16 @@
     const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
     const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
     const memo = S.memoDrafts.has(n.id) ? S.memoDrafts.get(n.id) : ((S.saved.get(n.id) || {}).memo || '');
-    return `<li class="b2-item" data-id="${esc(n.id)}">
+    return `<li class="b2-item${opts.customer ? ' b2-item--customer' : ''}" data-id="${esc(n.id)}">
       <div class="b2-row-main">
         <h3 class="b2-title">${link(d.url, d.title) || esc(d.title)}</h3>
         <p class="b2-deadline${days != null && days >= 0 && days <= 7 ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
         <p class="b2-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p>
-        <div class="b2-row-context">${j ? `<span class="b2-verdict is-${j.bucket}" title="자동 비교한 기본 조건 기준 · 추가 신청 자격은 자세히에서 확인"><span class="b2-verdict-prefix">우리 고객 기준: </span>${j.bucket === 'check' ? (j.checkGroup === 'near' ? '기본조건 1개 확인' : '원문 확인 필요') : j.bucket === 'ok' ? '해당' : '해당 없음'}</span>` : ''}
+        <div class="b2-row-context">${j ? `<span class="b2-verdict is-${j.bucket}" title="자동 비교한 기본 조건 기준 · 추가 신청 자격은 자세히에서 확인"><span class="b2-verdict-prefix">우리 고객 기준: </span>${j.bucket === 'check' ? (j.checkGroup === 'near' ? '한 가지 확인' : '원문 확인') : j.bucket === 'ok' ? '신청 검토' : '해당 없음'}</span>` : ''}
           ${closed ? '<span class="b2-closed">마감·종료된 공고</span>' : ''}
           ${j && j.bucket === 'check' ? checkpoints(j) : ''}
         </div>
-        <div class="b2-save-action"><button type="button" class="b2-star" data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}><span aria-hidden="true">${saved ? '★' : '☆'}</span></button></div>
+        <div class="b2-save-action"><button type="button" class="${opts.customer ? 'b2-star-text' : 'b2-star'}" ${opts.customer ? 'data-star-label' : ''} data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${opts.customer ? (saved ? '관심 해제' : '관심 저장') : `<span aria-hidden="true">${saved ? '★' : '☆'}</span>`}</button></div>
       </div>
       <details class="b2-more-info"><summary>자세히<span class="qa-sr"> · ${esc(d.title)}</span></summary>
         <h4 class="b2-full-title">${esc(d.title)}</h4><p class="b2-detail-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p><p class="b2-facts">${typesOf(n).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}</p>
@@ -562,13 +645,9 @@
   function fieldName(f) {
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
-  function syncCheckGroups() {
-    $('b2-check-groups').hidden = S.bucket !== 'check';
-    document.querySelectorAll('[data-check-group]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.checkGroup === S.checkGroup)));
-  }
   function filtered() {
     const q = $('b2-q').value.trim().toLocaleLowerCase();
-    return (S.res || []).filter((r) => (S.bucket === 'all' || r.j.bucket === S.bucket) && (S.bucket !== 'check' || S.checkGroup === 'all' || r.j.checkGroup === S.checkGroup) && (!q || r.n.search.includes(q)));
+    return (S.res || []).filter((r) => (S.bucket === 'all' ? r.j.bucket !== 'no' : ['near', 'source'].includes(S.bucket) ? r.j.bucket === 'check' && r.j.checkGroup === S.bucket : r.j.bucket === S.bucket) && (!q || r.n.search.includes(q)));
   }
   function paintPage(id, rows, start, memo) {
     const html = rows.slice(start, start + S.PAGE).map((r) => card(r, { memo })).join('');
@@ -784,39 +863,45 @@
 
   /* ---------- 탭 ---------- */
   function bindTabs() {
-    const rail = document.querySelector('.b2-tabs');
-    const scrollHint = () => {
-      rail.classList.toggle('can-scroll-left', rail.scrollLeft > 1);
-      rail.classList.toggle('can-scroll-right', rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1);
-    };
-    const revealTab = (tab) => {
-      const left = tab.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
-      if (rail.scrollWidth <= rail.clientWidth) rail.scrollLeft = 0;
-      else if (left < rail.scrollLeft) rail.scrollLeft = left;
-      else if (left + tab.offsetWidth > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = left + tab.offsetWidth - rail.clientWidth;
-      scrollHint();
-    };
-    rail.addEventListener('scroll', scrollHint, { passive: true });
-    window.addEventListener('resize', () => revealTab(rail.querySelector('[aria-selected="true"]')));
-    scrollHint();
-    const tabs = [['find', null], ['customers', () => window.B2BCustomers && window.B2BCustomers.open()], ['catalog', null], ['saved', renderSaved], ['prep', null], ['guide', loadGuides]];
-    tabs.forEach(([name, fn], i) => {
-      const tab = $('b2-tab-' + name); tab.tabIndex = i === 0 ? 0 : -1;
-      tab.addEventListener('click', () => {
-        tabs.forEach(([n]) => { const active = n === name; $('b2-tab-' + n).setAttribute('aria-selected', String(active)); $('b2-tab-' + n).tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
-        revealTab(tab);
-        if (fn) fn();
+    const main = ['find', 'customers', 'resources'];
+    const findViews = ['find', 'catalog', 'saved'], resourceViews = ['prep', 'guide'];
+    const findButton = (n) => $(n === 'find' ? 'b2-view-find' : 'b2-tab-' + n);
+    function open(name, updateHash = true) {
+      const area = findViews.includes(name) ? 'find' : resourceViews.includes(name) || name === 'resources' ? 'resources' : 'customers';
+      main.forEach((n) => {
+        const active = n === area, tab = $('b2-tab-' + n);
+        tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1;
+        $(n === 'customers' ? 'b2-pane-customers' : 'b2-' + n + '-area').hidden = !active;
       });
-      tab.addEventListener('keydown', (e) => {
-        let next = null;
-        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
-        if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
-        if (e.key === 'Home') next = 0;
-        if (e.key === 'End') next = tabs.length - 1;
-        if (next != null) { e.preventDefault(); const target = $('b2-tab-' + tabs[next][0]); target.click(); target.focus(); }
-      });
+      if (area === 'find') findViews.forEach((n) => { const active = n === name, tab = findButton(n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
+      if (area === 'resources') {
+        if (name === 'resources') name = 'prep';
+        resourceViews.forEach((n) => { const active = n === name, tab = $('b2-tab-' + n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
+      }
+      if (updateHash) history.replaceState(null, '', '#' + name);
+      if (name === 'customers' && window.B2BCustomers) window.B2BCustomers.open();
+      if (name === 'saved') renderSaved();
+      if (name === 'guide') loadGuides();
+    }
+    main.forEach((n) => $('b2-tab-' + n).addEventListener('click', () => open(n)));
+    findViews.forEach((n) => findButton(n).addEventListener('click', () => open(n)));
+    resourceViews.forEach((n) => $('b2-tab-' + n).addEventListener('click', () => open(n)));
+    document.querySelectorAll('.b2-tabs, .b2-view-tabs').forEach((rail) => {
+      const buttons = [...rail.querySelectorAll('[role="tab"]')];
+      buttons.forEach((button, i) => button.addEventListener('keydown', (e) => {
+        const next = e.key === 'ArrowRight' ? (i + 1) % buttons.length : e.key === 'ArrowLeft' ? (i - 1 + buttons.length) % buttons.length : e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : null;
+        if (next != null) { e.preventDefault(); buttons[next].click(); buttons[next].focus(); }
+      }));
     });
-    if (/^#guide/.test(location.hash)) $('b2-tab-guide').click();
+    const fromHash = () => {
+      const hash = location.hash.slice(1), name = hash.split('=')[0].replace(/^b2-(?:tab|pane)-/, '');
+      if (['finance', 'glossary', 'links', 'checklist'].includes(name)) { open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
+      else if ([...main, ...findViews, ...resourceViews].includes(name)) {
+        open(name, false);
+        if (name === 'guide' && hash.includes('=') && S.guides.length) { try { openGuide(decodeURIComponent(hash.slice(hash.indexOf('=') + 1))); } catch (e) { /* 잘못된 주소 */ } }
+      }
+    };
+    window.addEventListener('hashchange', fromHash); fromHash();
   }
 
   /* ---------- 업종별 첫 방문 준비(이 기기만) ---------- */
@@ -863,7 +948,7 @@
     prepProgress();
   }
   function buildPrep() {
-    $('b2-prep-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option>${esc(x)}</option>`).join(''));
+    $('b2-prep-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option value="${esc(x)}">${esc(easyLabel(x))}</option>`).join(''));
     try { const old = JSON.parse(localStorage.getItem(PREP_KEY)); if (old && old.checked && typeof old.checked === 'object' && !Array.isArray(old.checked)) prep = { industry: old.industry || '', checked: old.checked }; } catch (e) { /* 초기 상태 */ }
     $('b2-prep-ind').value = PREP_INDUSTRY[prep.industry] ? prep.industry : '';
     $('b2-prep-ind').addEventListener('change', () => { savePrep(); renderPrep(); });
@@ -898,7 +983,7 @@
     window.print();
   }
 
-  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, daysLeft, today, bindStars, syncStars, importCompany, scopeDeviceStorage };
+  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, daysLeft, today, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();
