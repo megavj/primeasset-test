@@ -3,7 +3,7 @@ import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
 import {createJobs, buildSummary, factsOf, feedOf, rolesOf, itemsOf, issuesOf, stepOf, etaText, tallyOf, livePurposeOf, liveKindOf,
-  ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=5fce50b939';
+  ACTIVE, INSURERS, MAX_BYTES, MAX_PAGES} from './ai.mjs?v=959a3f55ac';
 import {hasPurpose, purposeChoices, keyItems, secList, view, listNoteOf, syncListAmounts} from './purpose.mjs?v=0e1ecdf23f';
 
 const $ = id => document.getElementById(id);
@@ -383,6 +383,10 @@ function tick() {
   const current = run;
   if (!current || current.mode !== 'ai' || current.ai.settled) return;
   revealFeed(current);
+  if (current.readFailures >= 3) {
+    waitNote('연결이 불안정해요. 다시 연결되면 이어서 보여 드려요.');
+    return;
+  }
   const job = current.job, now = performance.now();
   if (job && job.status !== 'queued' && ACTIVE.includes(job.status)) {
     current.aiStartedAt ||= now;
@@ -435,6 +439,7 @@ async function watchJob(current) {
     let job;
     try { job = await jobs.read(current.jobId); failures = 0; }
     catch { if (++failures >= 3) waitNote('연결이 불안정해요. 다시 연결되면 이어서 보여 드려요.'); }
+    current.readFailures = failures;
     if (signal.aborted || current.ai.settled) return;
     if (job) {
       current.job = job;
@@ -478,7 +483,7 @@ async function openFile(file, {mode = 'ai', job = null} = {}) {
   if (!active || !file || run || batch || saving || mail.busy) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return feedback('PDF 파일만 올릴 수 있어요. 설계서를 PDF로 저장한 뒤 다시 골라 주세요.','error');
   const controller = new AbortController();
-  const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), password:null, ai:deferred()};
+  const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), queuedAt:performance.now(), password:null, ai:deferred()};
   feedback(); resetWaiting(current); showWorkspace();
   if (job) renderWaiting(current);
   $('stage-text').focus({preventScroll:true});
@@ -957,6 +962,10 @@ function renderMacMail(job) {
       try { fresh = await jobs.read(job.id); } catch { continue; }
       if (!fresh || watch !== mailWatch) return;
       if (fresh.mail_status && !['rendering','sending'].includes(fresh.mail_status)) { owner.job = fresh; return renderMacMail(fresh); }
+    }
+    if (watch === mailWatch && ai === owner && jobs) {
+      $('mac-mail').textContent = '메일 진행 확인 시간이 지났어요. 발송은 계속될 수 있어요. 최근 요약에서 다시 열거나, 다시 보내기 전에 메일함을 확인해 주세요.';
+      $('mac-mail').dataset.state = 'wait';
     }
   })();
 }
