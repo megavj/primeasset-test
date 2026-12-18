@@ -1,0 +1,214 @@
+/* 업무 화면 공통 규칙. intranet-light 뒤에 연결하고 적용할 body에만 intranet-work를 붙인다. */
+html:has(> body.intranet-work) {background:#f4f7fb}
+body.intranet-work {
+  --work-navy:#07223d;
+  --work-action:#092541;
+  --work-gold:#d8b688;
+  --work-paper:#f4f7fb;
+  --work-surface:#fff;
+  --work-head:#eff2f7;
+  --work-current:#ecf3fd;
+  --work-ink:#152d46;
+  --work-muted:#52657a;
+  --work-rule:#dce3ec;
+  --work-edge:#8191a5;
+  --work-active:#204e83;
+  --work-urgent:#ab3431;
+  --work-pad:24px;
+  --work-gap:20px;
+  --work-radius:14px;
+  --work-gutter:clamp(24px,4.6vw,80px);
+  --work-width:min(1280px,100% - var(--work-gutter) * 2);
+  --work-nav:68px;
+  /* 기존 입력 양식과 안내 문구에도 같은 색을 쓴다. */
+  --text:var(--work-ink); --text-2:var(--work-ink); --text-3:var(--work-muted);
+  --bg-0:var(--work-paper); --bg-1:var(--work-surface); --bg-2:var(--work-head);
+  --line:var(--work-rule); --line-2:var(--work-rule); --control-border:var(--work-edge);
+  --accent:var(--work-action); --accent-hover:#183e65; --accent-soft:var(--work-current);
+  --success:#146146; --success-soft:#e7f4ef; --danger:var(--work-urgent);
+  --wait:#40536a; --back-color:var(--work-active); --shadow-2:none;
+  --disabled-bg:var(--work-head); --disabled-fg:var(--work-muted);
+  --r-card:var(--work-radius); --pad-card:var(--work-pad);
+  background:var(--work-paper); color:var(--work-ink);
+  font:450 16px/1.5 var(--font);
+  font-variant-numeric:tabular-nums; letter-spacing:-.02em;
+}
+.intranet-work [hidden] {display:none!important}
+.intranet-work .work-width {width:var(--work-width); max-width:none; margin-inline:auto}
+.intranet-work :is(button,input,select,textarea) {letter-spacing:inherit}
+.intranet-work :is(button,summary) {cursor:pointer; min-width:44px; min-height:44px}
+.intranet-work :is(a,summary,input,select,textarea,button,[tabindex]) {scroll-margin-block-start:calc(var(--work-nav) + 16px)}
+body.intranet-work :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible {
+  outline:3px solid var(--work-active); outline-offset:2px
+}
+.intranet-work .work-icon {
+  width:20px; height:20px; flex:none; stroke:currentColor; stroke-width:1.75; fill:none;
+  stroke-linejoin:round; stroke-linecap:round; pointer-events:none
+}
+
+/* site-nav에서 만든 메뉴와 열림 상태, 권한별 hidden 속성을 그대로 사용한다. */
+body.intranet-work .g-nav.pa-site-nav {color:#fff; background:var(--work-navy); border:0}
+body.intranet-work .g-nav.pa-site-nav .g-bar {
+  display:grid; grid-template-columns:1fr auto 1fr; grid-template-rows:minmax(68px,auto);
+  width:var(--work-width); max-width:none; margin-inline:auto; gap:0; min-height:0;
+  padding:0; background:transparent; border:0; border-radius:0; box-shadow:none
+}
+body.intranet-work .g-nav .g-logo {
+  grid-area:1 / 1; justify-self:start; font-size:18px; font-weight:680; letter-spacing:-.035em; color:#fff
+}
+.intranet-work .g-logo span {position:static; width:auto; height:auto; overflow:visible; clip:auto}
+.intranet-work .work-main-tabs {grid-area:1 / 2; align-self:stretch; display:flex; gap:24px}
+body.intranet-work .work-main-tabs button {
+  position:relative; padding:0 17px; min-height:48px; font-size:17px; font-weight:560;
+  border:0; border-radius:0; color:#d4dfeb; background:none
+}
+body.intranet-work .work-main-tabs button:hover {color:#fff}
+body.intranet-work .work-main-tabs [aria-selected=true] {color:white; font-weight:720}
+.intranet-work .work-main-tabs [aria-selected=true]::after {
+  content:""; position:absolute; inset:auto 6px 0; height:4px; background:var(--work-gold)
+}
+.intranet-work .work-account {grid-area:1 / 3; display:flex; gap:20px; align-items:center; justify-self:end}
+body.intranet-work .work-home,body.intranet-work .g-nav.pa-site-nav #pa-nav-toggle {
+  grid-area:1 / 3; justify-self:end; display:inline-flex; align-items:center; min-height:44px;
+  padding:0; gap:6px; text-decoration:none; font-size:15px; font-weight:530; color:#eef4fb
+}
+body.intranet-work main .work-home {color:var(--work-active)}
+.intranet-work .work-home .work-icon {width:17px; height:17px}
+.intranet-work .work-home + #pa-nav-toggle::before {
+  content:""; width:1px; height:17px; background:#576d83; margin-right:13px
+}
+body.intranet-work .g-nav.pa-site-nav #pa-nav-toggle:hover {background:transparent; color:#fff}
+.intranet-work .g-nav :is(.work-home:hover,.g-logo:hover) {text-decoration:underline; text-underline-offset:4px}
+body.intranet-work .g-nav #pa-nav-menu {
+  display:none; grid-column:1/-1; width:100%; padding-block:10px; margin:0; gap:4px;
+  grid-template-columns:repeat(auto-fit,minmax(126px,1fr)); border-top:1px solid #38516b;
+  max-height:50vh; overflow:auto; animation:none
+}
+body.intranet-work .g-nav.is-open #pa-nav-menu {display:grid; animation:none}
+body.intranet-work .g-nav #pa-nav-menu > :is(button,a) {
+  justify-content:center; min-height:44px; font-size:15px; padding:8px; color:#fff; border-radius:8px
+}
+body.intranet-work .g-nav #pa-nav-menu > :is(button,a):hover {background:#203f5d; color:#fff}
+body.intranet-work .g-nav #pa-nav-menu:not(:has([aria-current])) [data-nav-key=intranet] {color:#fff; text-decoration-color:var(--work-gold)}
+body.intranet-work .g-nav :is(a,button):focus-visible {outline:3px solid var(--work-gold); outline-offset:-4px}
+.intranet-work .g-nav noscript {grid-column:2/-1}
+.intranet-work .g-nav noscript a {color:white; display:inline-flex; min-height:44px; align-items:center}
+
+/* 제목과 갱신 안내 사이의 빈 칸에만 선화를 표시한다. */
+.intranet-work .work-mast {background:#f9fbfe; border-bottom:1px solid var(--work-rule)}
+.intranet-work .work-hero {display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:16px; align-items:center; min-height:120px}
+.intranet-work .work-hero h1,.intranet-work .pa-h3 {
+  color:var(--work-action); letter-spacing:-.035em; line-height:1.35; font-size:32px; font-weight:760; margin:0
+}
+.intranet-work .work-hero p {margin:5px 0 0; color:var(--work-muted)}
+.intranet-work .work-art {display:flex; justify-content:end; align-items:end; align-self:stretch; overflow:hidden; opacity:.65}
+.intranet-work .work-sky {stroke-width:.8; display:block; width:min(100%,710px); height:auto}
+.intranet-work .work-updated {display:flex; align-items:center; gap:7px; color:var(--work-muted); font-size:14px; font-weight:500}
+.intranet-work .work-updated .work-icon {width:17px; height:17px}
+.intranet-work .work-updated:has(> span:empty) {display:none}
+.intranet-work .work-panel {background:var(--work-surface); border:1px solid var(--work-rule); border-radius:var(--work-radius); min-width:0}
+.intranet-work .pa-h3 {font-size:24px; font-weight:740}
+
+/* 실행, 입력, 보기 선택 */
+body.intranet-work :is(.g-btn,.work-button) {
+  display:inline-flex; justify-content:center; align-items:center; gap:7px; font-size:15px; line-height:1.4;
+  min-height:44px; min-width:44px; padding:9px 16px; font-weight:620; color:var(--work-action);
+  background:white; border:1px solid var(--work-edge); border-radius:8px; cursor:pointer
+}
+.intranet-work .g-btn .work-icon {width:18px; height:18px}
+body.intranet-work :is(.g-btn,.work-button):enabled:hover {background:var(--work-head); border-color:var(--work-action)}
+body.intranet-work .g-btn--pri {background:var(--work-action); border-color:var(--work-action); color:#fff; font-weight:650}
+body.intranet-work .g-btn--pri:not(:disabled):hover {background:var(--accent-hover); color:#fff}
+body.intranet-work :is(.g-btn,.work-button):disabled {background:var(--disabled-bg); color:var(--disabled-fg); cursor:default}
+body.intranet-work .pa-in {
+  min-width:0; width:100%; height:44px; margin:0; padding:0 13px; line-height:1.4; font-size:16px; font-weight:480;
+  color:var(--work-ink); background-color:#fff; border:1px solid var(--work-edge); border-radius:8px
+}
+body.intranet-work textarea.pa-in {height:auto; min-height:96px; padding:10px 13px; resize:vertical}
+body.intranet-work select.pa-in {
+  appearance:none; padding-right:32px; text-overflow:ellipsis;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2352657a' fill='none' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 11px center / 17px no-repeat
+}
+body.intranet-work .pa-in.work-search {
+  padding:0 10px 0 40px; font-weight:450;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2352657a' fill='none' stroke-width='1.75'%3E%3Ccircle cx='10.5' cy='10.5' r='7.3'/%3E%3Cpath d='M16 16l5 5'/%3E%3C/svg%3E") 12px center / 19px no-repeat
+}
+.intranet-work .work-tabs {display:flex; gap:32px; min-height:62px; margin:0 0 var(--work-gap); border-bottom:1px solid #d3dce7}
+body.intranet-work .work-tabs button {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 3px;
+  background:none; border:0; border-radius:0; color:var(--work-muted); font-size:16px; font-weight:540
+}
+body.intranet-work .work-tabs [aria-selected=true] {color:var(--work-action); font-weight:720}
+.intranet-work .work-tabs [aria-selected=true]::after {content:""; position:absolute; inset:auto 0 -1px; height:3px; background:currentColor}
+body.intranet-work .work-tabs button:hover {color:var(--work-action)}
+body.intranet-work .work-tabs button:focus-visible {outline-offset:-3px}
+
+.intranet-work .work-table {width:100%; border-spacing:0; table-layout:fixed; font-size:15px}
+.intranet-work .work-table :is(th,td) {text-align:left}
+.intranet-work .work-table thead th {font-size:14px; font-weight:630; color:#354a62; background:var(--work-head); height:44px}
+.intranet-work .work-table tbody tr+tr > * {border-top:1px solid var(--work-rule)}
+.intranet-work .work-badge {
+  display:inline-flex; align-items:center; justify-content:center; border-radius:6px; padding:5px 10px;
+  font-size:14px; font-weight:640; line-height:1.35; white-space:nowrap; background:var(--work-head); color:#45566c
+}
+.intranet-work .work-badge--blue {background:var(--work-current); color:var(--work-active)}
+.intranet-work .work-badge--green {background:var(--success-soft); color:var(--success)}
+.intranet-work .work-badge.is-urgent {color:var(--danger); background:var(--danger-soft)}
+
+@media (max-width:1150px) {
+  body.intranet-work {--work-gutter:24px; --work-gap:16px; --work-pad:18px}
+  .intranet-work .work-main-tabs {gap:12px}
+  body.intranet-work .work-main-tabs button {padding:0 10px}
+}
+@media (max-width:1000px) {
+  .intranet-work .g-bar .work-home span {display:none}
+}
+@media (max-width:940px) {
+  body.intranet-work .g-nav .g-logo {font-size:16px; gap:7px}
+  .intranet-work .work-main-tabs {gap:5px}
+  body.intranet-work .work-main-tabs button {font-size:15px; padding:0 9px}
+  .intranet-work .work-hero {min-height:94px}
+  .intranet-work .work-hero h1 {font-size:28px}
+}
+@media (max-width:820px) {
+  body.intranet-work {--work-gutter:18px; --work-nav:102px}
+  body.intranet-work .g-nav.pa-site-nav .g-bar {grid-template-columns:1fr auto; grid-template-rows:minmax(54px,auto)}
+  .intranet-work .g-nav .g-logo .g-mark {width:24px; height:27px}
+  .intranet-work .work-main-tabs {grid-area:2 / 1 / 3 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; border-top:1px solid #29415a}
+  body.intranet-work .work-main-tabs button {padding:0}
+  .intranet-work .work-main-tabs [aria-selected=true]::after {height:3px; left:8%; right:8%}
+  body.intranet-work .work-home,body.intranet-work .g-nav.pa-site-nav #pa-nav-toggle {grid-column:2; font-size:14px}
+  .intranet-work .work-account {grid-column:2; gap:10px}
+  .intranet-work .work-home + #pa-nav-toggle::before {margin-right:4px; height:13px}
+  .intranet-work .work-art {display:none}
+  .intranet-work .work-hero {grid-template-columns:auto minmax(0,1fr)}
+  .intranet-work .work-updated {justify-self:end; text-align:right}
+}
+@media (max-width:620px) {
+  body.intranet-work {--work-gutter:12px; --work-gap:14px; --work-pad:15px; --work-radius:12px}
+  body.intranet-work .g-nav.pa-site-nav .g-bar,.intranet-work .work-hero {padding-inline:5px}
+  .intranet-work .work-hero {min-height:73px; gap:8px}
+  .intranet-work .work-hero h1 {font-size:24px}
+  .intranet-work .work-hero p {display:none}
+  .intranet-work .work-updated {font-size:13px; gap:5px}
+  .intranet-work .work-updated .work-icon {width:15px}
+  .intranet-work .pa-h3 {font-size:21px}
+  .intranet-work .work-tabs {gap:4px; min-height:52px; justify-content:space-around}
+  body.intranet-work .work-tabs button {font-size:15px; padding-inline:2px; gap:4px}
+  body.intranet-work :is(.g-btn,.work-button) {font-size:14px; gap:5px; padding-inline:11px}
+  body.intranet-work .pa-in.work-search {padding:0 7px 0 34px; background-position:left 10px center}
+  body.intranet-work .pa-in::placeholder {font-size:14px}
+  .intranet-work .work-badge {padding:4px 8px}
+}
+@media (max-width:370px) {
+  body.intranet-work {--work-gutter:10px; --work-pad:12px}
+  body.intranet-work .g-nav .g-logo {font-size:15px}
+  body.intranet-work .g-bar:has(#pa-nav-toggle) .work-home,.intranet-work .work-updated .work-icon {display:none}
+  .intranet-work .work-hero h1 {font-size:22px}
+  body.intranet-work :is(.work-main-tabs,.work-tabs) button {font-size:14px}
+}
+@media (prefers-reduced-motion:reduce) {
+  html:has(> body.intranet-work),.intranet-work,.intranet-work *,.intranet-work *::before,.intranet-work *::after {
+    animation:none!important; transition:none!important; scroll-behavior:auto!important
+  }
+}
