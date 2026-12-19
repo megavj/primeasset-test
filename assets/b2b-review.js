@@ -138,7 +138,7 @@
   function tasks(customers, links, matches, notice, today) {
     const contact = [], fresh = [], due = [], people = new Map(customers.map(c => [c.id, c]));
     for (const c of customers) {
-      if (c.next_contact_on && c.next_contact_on <= today) contact.push({ c });
+      if (c.status !== '종료' && c.next_contact_on && c.next_contact_on <= today) contact.push({ c });
       if (!c.confirmed_at) continue;
       const seen = new Set(c.seen_notice_ids || []);
       for (const { n, j } of matches(c)) {

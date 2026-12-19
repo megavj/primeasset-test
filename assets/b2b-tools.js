@@ -8,7 +8,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SECTIONS = [['checklist', '첫 방문 체크리스트'], ['finance', '재무제표 간이 점검'], ['links', '공식 조회'], ['glossary', '용어 사전']];
+  const SECTIONS = [['checklist', '첫 방문 체크리스트'], ['finance', '재무제표 간이 점검'], ['gap', '자금 공백 계산'], ['experts', '전문가 질문'], ['links', '공식 조회'], ['glossary', '용어 사전']];
   const FIELDS = [
     { key: 'assets', label: '자산', group: 'balance' },
     { key: 'liabilities', label: '부채', group: 'balance' },
@@ -31,6 +31,13 @@
   const labelOf = (key) => FIELDS.find((f) => f.key === key).label;
   let initialized = false;
 
+  function showGap(active) {
+    const host = $('b2-tool-gap');
+    if (!host) return;
+    if (!active) window.B2BMeeting.clear(host);
+    else if (!host.hidden && !host.firstElementChild) window.B2BMeeting.calculator(host);
+  }
+
   function init() {
     if (initialized || !$('b2-tool-nav')) return;
     initialized = true;
@@ -42,6 +49,7 @@
         button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1;
         panel.hidden = !active;
       });
+      showGap(buttons[index].dataset.tool === 'gap');
       const button = buttons[index], nav = $('b2-tool-nav');
       if (nav.scrollWidth > nav.clientWidth && nav.scrollTo) {
         const left = button.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
@@ -57,6 +65,7 @@
         if (next != null) { e.preventDefault(); activate(next); buttons[next].focus(); }
       });
     });
+    $('b2-tool-experts').innerHTML = window.B2BMeeting.expertHTML();
     activate(0); buildFinance(); buildLinks(); buildGlossary();
   }
 
@@ -125,5 +134,5 @@
     };
     $('b2-glossary-q').addEventListener('input', render); render();
   }
-  window.paB2BTools = Object.freeze({ init });
+  window.paB2BTools = Object.freeze({ init, showGap });
 })();

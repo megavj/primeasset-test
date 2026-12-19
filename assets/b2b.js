@@ -95,6 +95,12 @@
     if (window.PA_SIGNUP && !p.querySelector('.pa-signup-guide') && /가입|로그인/.test(html)) { try { p.append(window.PA_SIGNUP.guide()); } catch (e) { /* 안내 없이 */ } }
   }
 
+  function clearMeeting() {
+    window.B2BCustomers?.closeMeeting();
+    window.paB2BTools?.showGap(false);
+    $('b2-report').replaceChildren();
+  }
+
   /* ---------- 시작 ---------- */
   async function boot() {
     try { S.sb = await window.paClient(); } catch (e) { return gate('화면을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); }
@@ -108,10 +114,11 @@
     S.uid = session.user.id;
     S.sb.auth.onAuthStateChange((_ev, s) => {
       if (!s || s.user.id !== S.uid) {
-        S.invalidated = true; $('b2-app').hidden = true;
+        S.invalidated = true; $('b2-app').hidden = true; clearMeeting();
         location.reload();
       }
     });
+    window.addEventListener('pagehide', clearMeeting);
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     let prof = null;
     try {
@@ -170,6 +177,8 @@
     $('b2-more').addEventListener('click', () => renderList(true));
     $('b2-print').addEventListener('click', () => { if (prepareReport()) window.print(); });
     window.addEventListener('beforeprint', () => {
+      if (!$('b2-pane-customers').hidden && $('bc-panel-meeting')?.hidden === false &&
+          $('b2-report').firstElementChild?.classList.contains('bm-sheet')) return;
       if (!$('b2-find-area').hidden && !$('b2-pane-find').hidden) prepareReport();
       else if ($('b2-resources-area').hidden || $('b2-pane-prep').hidden) $('b2-report').replaceChildren();
     });
@@ -1343,6 +1352,8 @@
       }
       if (updateHash) history.replaceState(null, '', '#' + name);
       window.B2BCustomers?.closeTasks();
+      if (name !== 'customers') window.B2BCustomers?.closeMeeting();
+      window.paB2BTools?.showGap(name === 'prep');
       if (name === 'customers' && window.B2BCustomers) window.B2BCustomers.open();
       if (name === 'saved') renderSaved();
       if (name === 'guide') loadGuides();
@@ -1359,7 +1370,7 @@
     });
     const fromHash = () => {
       const hash = location.hash.slice(1), name = hash.split('=')[0].replace(/^b2-(?:tab|pane)-/, '');
-      if (['finance', 'glossary', 'links', 'checklist'].includes(name)) { open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
+      if (['finance', 'glossary', 'links', 'checklist', 'gap', 'experts'].includes(name)) { open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
       else if ([...main, ...findViews, ...resourceViews].includes(name)) {
         open(name, false);
         if (name === 'guide' && hash.includes('=') && S.guides.length) { try { openGuide(decodeURIComponent(hash.slice(hash.indexOf('=') + 1))); } catch (e) { /* 잘못된 주소 */ } }
