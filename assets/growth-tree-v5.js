@@ -432,7 +432,7 @@
     homepage(parent, n);
   }
 
-  const STEP = 960, PULSE = 940;
+  const STEP = 960, PULSE = 940, HOLD = 2600; // 2026-12-19 이사님: 자라는 장면 반복, HOLD=완성 그림 유지 시간
   let sequence = 0;
   class GrowthTree {
     constructor(host) {
@@ -472,6 +472,7 @@
         this.select(null);
         this.listing = !this.listing;
         this.syncView();
+        this.resume();
       });
       this.listButton.setAttribute('aria-controls', this.id + '-list');
       this.scene = html(h, 'div', 'gt5-scene');
@@ -494,7 +495,7 @@
       const focused = this.scene.contains(document.activeElement);
       const focusNo = document.activeElement.dataset.no || this.active?.no;
       const selected = this.active?.no;
-      if (this.state === 'growing') this.finish();
+      if (this.state === 'growing') this.pause();
       this.rows = rows;
       this.model = buildModel(rows);
       const { all, nodes, root, stages } = this.model;
@@ -604,8 +605,9 @@
       this.host.dataset.state = this.state = state;
       this.toggle.hidden = RM.matches || this.listing || !this.model.root ||
         !('IntersectionObserver' in window) || !this.toggle.animate;
-      const label = state === 'done' ? '다시 보기' : '움직임 멈춤';
-      if (this.toggle.textContent !== label) this.toggle.textContent = label;
+      // 반복 재생이므로 멈춤·다시 보기 버튼은 쓰지 않는다(이사님 2026-12-19). 재생 가능 여부만 기억한다.
+      this.canAnimate = !this.toggle.hidden;
+      this.toggle.hidden = true;
     }
 
     // 고정 메뉴와 휴대폰 문의 막대 아래에 가려진 영역은 진입으로 세지 않는다.
@@ -618,15 +620,15 @@
 
     observeRoot() {
       this.observer?.disconnect();
-      if (this.toggle.hidden) return this.finish();
+      if (!this.canAnimate) return this.finish();
       const root = this.model.root.btn;
       const { top, bottom } = this.viewport();
-      if (bottom - top < root.offsetHeight || root.getBoundingClientRect().bottom <= top) return this.finish();
+      if (bottom - top < root.offsetHeight) return this.finish();
       this.observer = new IntersectionObserver((entries, observer) => {
         if (this.observer !== observer) return;
         for (const entry of entries) {
           if (entry.target !== this.model.root?.btn || this.state === 'done' || document.hidden) continue;
-          if (entry.boundingClientRect.bottom <= top || (this.state === 'growing' && !entry.isIntersecting)) this.finish();
+          if (this.state === 'growing' && !entry.isIntersecting) this.pause();
           else if (this.state === 'idle' && entry.isIntersecting && entry.intersectionRatio >= 0.6) this.play();
         }
       }, { threshold: [0, 0.6], rootMargin: '-' + top + 'px 0px -' + (innerHeight - bottom) + 'px 0px' });
@@ -656,19 +658,44 @@
         this.animations.push(stage.el.lastElementChild.animate(
           [{ textShadow: 'none' }, { textShadow: '0 0 14px ' + glow, offset: 0.4 }, { textShadow: 'none' }],
           { delay: i * STEP, duration: PULSE, easing: 'ease-in-out' }));
-        if (last) a.onfinish = () => this.finish();
+        if (last) a.onfinish = () => {
+          // 완성 그림을 잠시 보여 준 뒤 처음부터 다시 자란다. 화면 밖·탭 숨김·번호 선택 때는 멈춘다.
+          this.loopTimer = setTimeout(() => {
+            if (this.state !== 'growing') return;
+            this.stopAnimations();
+            this.play();
+          }, HOLD);
+        };
       });
     }
 
-    finish() {
-      this.observer?.disconnect();
-      window.removeEventListener('scroll', this.checkPass);
+    stopAnimations() {
+      clearTimeout(this.loopTimer);
       for (const a of this.animations) {
         a.onfinish = null;
         a.cancel();
       }
       this.animations.length = 0;
+    }
+
+    // 화면 밖·탭 숨김: 멈추고 기다렸다가 다시 보이면 처음부터 재생한다.
+    pause() {
+      this.stopAnimations();
+      this.setState('idle');
+    }
+
+    // 번호 선택·목록 보기·움직임 줄이기: 완성 그림으로 고정한다.
+    finish() {
+      this.observer?.disconnect();
+      window.removeEventListener('scroll', this.checkPass);
+      this.stopAnimations();
       this.setState('done');
+    }
+
+    resume() {
+      if (this.state !== 'done' || this.active || this.listing || RM.matches || !this.model.root?.btn) return;
+      this.setState('idle');
+      if (this.canAnimate) this.observeRoot();
     }
 
     select(n, reveal = false) {
@@ -687,7 +714,7 @@
         item.edge?.classList.toggle('is-related', !!related);
         item.edge?.classList.toggle('is-child', !!child);
       }
-      if (!n) return;
+      if (!n) return this.resume();
 
       // 상세 링크와 닫기 버튼이 선택한 번호 바로 다음 Tab 순서에 오도록 한다.
       this.detail.replaceChildren();
@@ -753,16 +780,16 @@
 
     bind() {
       this.checkPass = () => {
-        if (this.state === 'done' || !this.model.root?.btn) return;
+        if (this.state !== 'growing' || !this.model.root?.btn) return;
         const r = this.model.root.btn.getBoundingClientRect();
         const { top, bottom } = this.viewport();
-        if (r.bottom <= top || (this.state === 'growing' && r.top >= bottom)) this.finish();
+        if (r.bottom <= top || r.top >= bottom) this.pause();
       };
       const resize = () => {
         const width = Math.floor(this.host.clientWidth);
         if (!width || width === this.width) return;
         const selected = this.active, focusNo = document.activeElement.dataset.no;
-        if (this.state === 'growing') this.finish();
+        if (this.state === 'growing') this.pause();
         this.draw();
         if (selected) this.select(selected);
         this.model.nodes.find(n => n.no === focusNo)?.btn.focus({ preventScroll: true });
@@ -780,10 +807,10 @@
         if (e.key === 'Escape') this.dismiss();
       });
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden && this.state === 'growing') this.finish();
+        if (document.hidden && this.state === 'growing') this.pause();
         else if (!document.hidden && this.state === 'idle' && this.model.root?.btn) this.observeRoot();
       });
-      RM.addEventListener('change', () => this.finish());
+      RM.addEventListener('change', () => RM.matches ? this.finish() : this.resume());
     }
   }
 

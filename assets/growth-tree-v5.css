@@ -293,3 +293,4 @@ h2 + .gt5 { margin-top: 28px }
   .gt5 .gt5-controls,.gt5-detail,.gt5-skip { display: none }
   .gt5 { print-color-adjust: exact; break-inside: avoid }
 }
+.gt5 .gt5-motion { display: none !important } /* 반복 재생: 버튼 없음 2026-12-19 */
