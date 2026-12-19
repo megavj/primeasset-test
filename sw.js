@@ -1,12 +1,12 @@
 /* 프라임에셋 프리미엄 서비스워커(MAIN-V3-04, PWA). 정적 자산(css·js·글꼴·그림·manifest)만 네트워크 우선으로 받아 두고, 네트워크가 안 될 때만 저장본을 준다.
    캐시 금지: HTML 문서(모든 페이지), 다른 출처(Supabase 등 API), /product/ 아래 전부(질문 요청 포함), JSON 자료 파일. GET 이 아닌 요청은 손대지 않는다.
-   VERSION 을 바꾸면 activate 때 옛 캐시를 전부 지운다. 추적·식별자 없음.
+   VERSION 을 바꾸면 activate 때 이 서비스워커의 옛 정적 캐시만 지운다. 추적·식별자 없음.
    FUNC-FIX B1(v3): 오프라인 안내 /offline.html 한 장만 설치 때 저장 → 페이지 이동·새로고침(navigate)이 네트워크 오류로 실패할 때만 그 자리에 보여 줌.
      페이지 HTML 은 여전히 저장하지 않음(항상 네트워크, 탐색 미리 받기(navigation preload)로 서비스워커 때문에 늦어지지 않게). /product/ 는 그대로 통과. */
 // TASK31(gs1): 메인 '설계사 성장 시스템'(#tools) 적용(growth-sys.css·growth-sys.js·assets/img/growth/*.webp 새 자산). WebP 는 기존 STATIC 규칙(네트워크 우선)대로. 캐시 정책은 그대로.
 // TASK28(cw1): 메인 '왜'·편지·합류 적용(why.css·closing.css·closing.js 새 자산, home-layout.js 막대 동작). 캐시 정책은 그대로.
 // FIX-V2: 오프라인 화면의 개선된 보조 글자 대비를 기존 설치 사용자에게도 갱신. 캐시 정책은 유지.
-var VERSION = 'pa-static-v31-b2b-catalog'; // 법인영업 공고 검색·관심 공고 대행·첨부 안내
+var VERSION = 'pa-static-v32-b2b-audit'; // 법인영업 판정·고객 저장·접근성 수정
 var OFFLINE_URL = '/offline.html';
 var STATIC = /\.(css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|ico|webmanifest)$/i;
 
@@ -18,7 +18,7 @@ self.addEventListener('install', function (event) {
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== VERSION && k.indexOf('pa-static-') === 0; }).map(function (k) { return caches.delete(k); }));
   }).then(function () {
     if (self.registration.navigationPreload) return self.registration.navigationPreload.enable();
   }).then(function () { return self.clients.claim(); }));

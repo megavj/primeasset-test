@@ -1,6 +1,6 @@
 /* 법인영업 지원(/members/b2b/) — 승인 회원 전용 (2026-12-17 4차 개선)
    - 공고·조건표: Supabase b2b_notices(RLS: 승인 회원만 읽기). Mac 수집기가 기업마당에서 하루 2번 갱신.
-   - 기업 정보: 서버로 보내지 않고 이 기기(localStorage)에만 저장. 판정은 브라우저에서 한다.
+   - 회사 조건: 직접 입력한 검색만 계정별로 기기에 저장. 저장 고객의 조건은 메모리에서 판정한다.
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
 (function () {
   'use strict';
@@ -52,9 +52,12 @@
     catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   const today = () => koreaDate.format(new Date());
+  const printDate = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
+  const rules = new WeakMap();
   function prepareNotice(n, day = today()) {
     n.schedule = R.schedule(n, day);
     n.search = searchText(n);
+    rules.delete(n);
     return n;
   }
   const typesOf = (n) => (n.data && n.data.cond && n.data.cond.support_types) || [];
@@ -95,18 +98,31 @@
   /* ---------- 시작 ---------- */
   async function boot() {
     try { S.sb = await window.paClient(); } catch (e) { return gate('화면을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); }
-    const r = await S.sb.auth.getSession(); const session = r.data && r.data.session;
+    let session;
+    try {
+      const r = await S.sb.auth.getSession();
+      if (r.error) throw r.error;
+      session = r.data?.session;
+    } catch (_) { return gate('로그인 상태를 확인하지 못했어요. <a href="">다시 불러오기</a>'); }
     if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
     S.uid = session.user.id;
+    S.sb.auth.onAuthStateChange((_ev, s) => {
+      if (!s || s.user.id !== S.uid) {
+        S.invalidated = true; $('b2-app').hidden = true;
+        location.reload();
+      }
+    });
+    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     let prof = null;
     try {
       const [p] = await Promise.all([window.PA_SIGNUP.readProfile(S.sb, session), window.PA_SIGNUP.loadBranches(S.sb)]);
       if (p.error) throw p.error;
       prof = await window.PA_SIGNUP.resolveProfile(S.sb, p.data && p.data[0], session);
     } catch (e) { return gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+    if (S.invalidated) return;
     if (!window.PA_SIGNUP.complete(prof)) return gate('가입 정보를 먼저 입력해 주세요. <a href="/members/#signup">가입 정보 입력</a>');
     if (!prof || prof.status !== 'active') return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요.' : '가입 승인된 설계사만 쓸 수 있어요.');
-    S.sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION' && (!s || s.user.id !== S.uid)) location.reload(); });
+    $('b2-load-error').hidden = true;
     $('b2-gate').hidden = true; $('b2-app').hidden = false;
     window.paToolReady = window.paToolReady || {}; window.paToolReady.b2b = true;
     scopeDeviceStorage(); buildForm(); bindTabs(); loadCompany();
@@ -144,11 +160,10 @@
     $('f-est').max = today().slice(0, 7);
     $('b2-reset').addEventListener('click', () => {
       if (!confirm('입력한 기업 정보를 지울까요?')) return;
-      try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ }
-      $('b2-form').reset(); $('b2-customer-select').value = ''; syncCustomerAction();
-      S.skippedQuestions = new Set(); S.company = null; S.res = null; $('b2-result').hidden = true;
-      $('b2-questions').replaceChildren(); $('b2-question-status').textContent = '';
-      showConditions(true); renderCatalog();
+      if (!S.imported) {
+        try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ }
+      }
+      clearCompany();
     });
     $('b2-q').addEventListener('input', () => renderList());
     $('b2-sort').addEventListener('change', () => renderList());
@@ -168,7 +183,7 @@
     $('b2-customer-select').addEventListener('change', e => {
       syncCustomerAction();
       if (e.target.value) window.B2BCustomers?.importSaved(e.target.value);
-      else window.B2BCustomers?.syncReadActions();
+      else clearCompany();
     });
     $('b2-save-customer').addEventListener('click', () => {
       if (!window.B2BCustomers) return;
@@ -188,6 +203,17 @@
   }
   function syncCustomerAction() {
     $('b2-save-customer').textContent = $('b2-customer-select').value ? '불러온 고객 보기' : '내 법인고객으로 저장';
+    $('b2-device-note').textContent = $('b2-customer-select').value ?
+      '불러온 고객의 조건 변경은 이번 검색에만 반영됩니다.' : '직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.';
+  }
+  function clearCompany() {
+    S.imported = null; S.company = null; S.res = null; S.visible = []; S.pendingSearch = false;
+    fillCompany({}); $('b2-customer-select').value = ''; syncCustomerAction();
+    $('b2-result').hidden = true; $('b2-company-name').textContent = $('b2-company-summary').textContent = '';
+    $('b2-q').value = ''; $('b2-answered').textContent = '';
+    for (const id of ['b2-questions', 'b2-list', 'b2-report']) $(id).replaceChildren();
+    showConditions(true); renderCatalog();
+    if (S.savedRows.length) paintSaved();
   }
   function refreshCustomerSelect() {
     const select = $('b2-customer-select'), current = select.value;
@@ -201,6 +227,16 @@
         if (!customer) S.comparisons.delete(id);
         else if (choice.confirmedAt !== customer.confirmedAt) S.comparisons.set(id, { id: choice.id, confirmedAt: customer.confirmedAt });
       }
+      if (S.imported) {
+        const saved = customers.find(c => c.id === S.imported.id);
+        if (!saved) clearCompany();
+        else if (S.imported.profile !== JSON.stringify(saved.profile)) {
+          // 임시로 고친 조건을 덮어쓰지 않는다. 변경이 없을 때만 최신 고객 정보로 다시 판정한다.
+          if (S.imported.initial === JSON.stringify(company())) {
+            useProfile(saved.profile, saved.id); run(false, true);
+          } else $('b2-device-note').textContent = '저장된 고객 정보가 바뀌었어요. 이번 검색은 직접 고친 조건을 유지합니다.';
+        }
+      }
     }
     if (!$('b2-pane-saved').hidden) {
       for (const item of $('b2-saved-list').querySelectorAll('.b2-item')) refreshSavedCard(item);
@@ -210,7 +246,8 @@
     const v = (id) => $(id).value.trim();
     const num = (id) => (v(id) === '' ? null : Number(v(id)));
     return {
-      name: v('f-name'), region: v('f-region'), ind: v('f-ind'), products: v('f-products').slice(0, 200), type: v('f-type'), est: v('f-est'),
+      name: v('f-name'), region: v('f-region'), ind: v('f-ind'), products: v('f-products').slice(0, 200), type: v('f-type'),
+      est: S.imported?.est?.slice(0, 7) === v('f-est') ? S.imported.est : v('f-est'),
       emp: num('f-emp'), rev: num('f-rev'), ceo: num('f-ceo'), female: v('f-female'),
       certs: [...$('f-certs').querySelectorAll('input:checked')].map((x) => x.value),
       want: [...$('f-want').querySelectorAll('input:checked')].map((x) => x.value)
@@ -226,27 +263,25 @@
       $('b2-form').reset(); S.skippedQuestions = new Set();
       $('b2-question-status').textContent = '';
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
-      set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est);
+      set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est?.slice(0, 7));
       set('f-products', typeof c.products === 'string' ? c.products.slice(0, 200) : '');
       set('f-emp', c.emp); set('f-rev', c.rev); set('f-ceo', c.ceo); set('f-female', c.female === true ? 'yes' : ['yes', 'no', 'unknown'].includes(c.female) ? c.female : 'unknown');
       $('f-certs').querySelectorAll('input').forEach((x) => { x.checked = (c.certs || []).includes(x.value); });
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
   }
+  function useProfile(c, id) {
+    S.imported = id ? { id, est: c.est, profile: JSON.stringify(c) } : null;
+    fillCompany(c); $('b2-customer-select').value = id;
+    if (S.imported) S.imported.initial = JSON.stringify(company());
+    syncCustomerAction();
+  }
   function importCompany(c, customerId = '') {
-    fillCompany(c); $('b2-q').value = ''; $('b2-customer-select').value = customerId; syncCustomerAction(); $('b2-tab-find').click(); run(true);
+    useProfile(c, customerId); $('b2-q').value = ''; $('b2-tab-find').click(); run(true);
   }
   function scopeDeviceStorage() {
     LS = LEGACY_LS + ':' + S.uid;
     PREP_KEY = 'pa-b2b-prep-v1:' + S.uid;
-    [[LEGACY_LS, LS], ['pa-b2b-prep-v1', PREP_KEY]].forEach(([oldKey, newKey]) => {
-      try {
-        const old = localStorage.getItem(oldKey);
-        if (old !== null) {
-          if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, old);
-          localStorage.removeItem(oldKey);
-        }
-      } catch (e) { /* 저장 불가 시 현재 화면에서만 유지 */ }
-    });
+    // 계정이 적혀 있지 않은 옛 기기 자료의 소유자는 확인할 수 없다.
   }
 
   /* ---------- 자료 읽기 ---------- */
@@ -254,7 +289,7 @@
     S.day = day;
     // 원래의 최신본·기한 경과 제외 범위를 유지한다. 대행에 연결했던 지난 건도 제목은 남긴다.
     S.byId = new Map(notices.map(n => [n.id, prepareNotice(n, day)]));
-    S.notices = notices.filter(n => (!n.deadline || n.deadline >= day) && n.schedule.kind !== 'closed');
+    S.notices = [...S.byId.values()].filter(n => n.schedule.kind !== 'closed');
     S.catalogIndex = catalog.index(S.notices, REGIONS);
     $('f-est').max = day.slice(0, 7);
   }
@@ -292,7 +327,9 @@
       renderCatalog();
       const last = all.reduce((m, n) => (n.updated_at > m ? n.updated_at : m), '');
       $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }) : '-'}`;
-      try { if (localStorage.getItem(LS) && $('b2-form').checkValidity()) run(false); } catch (e) { /* 기기 저장 불가 */ }
+      let restore = S.pendingSearch || S.imported;
+      try { restore ||= localStorage.getItem(LS); } catch (e) { /* 기기 저장 불가 */ }
+      if (restore && $('b2-form').checkValidity()) run(false);
     } catch (e) {
       S.loaded = false; S.noticeError = true;
       $('b2-data-info').textContent = $('b2-catalog-info').textContent = '공고를 불러오지 못했습니다.';
@@ -303,13 +340,37 @@
   }
 
   /* ---------- 판정 ---------- */
-  function years(est) {
-    if (!est) return null;
-    const [y, m, day = 1] = est.split('-').map(Number);
-    if (!y || m < 1 || m > 12 || day < 1 || day > 31) return null;
-    const [nowY, nowM, nowD] = today().split('-').map(Number);
-    const elapsed = nowY - y + (nowM - m) / 12 + (nowD - day) / 365.25;
-    return elapsed < 0 ? null : elapsed;
+  function ageRange(est, day) {
+    if (!/^\d{4}-\d{2}(-\d{2})?$/.test(est) || est > day) return null;
+    const [y, m, d] = est.split('-').map(Number);
+    const end = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    if (!y || m < 1 || m > 12 || (d != null && (d < 1 || d > end))) return null;
+    const [yy, mm, dd] = day.split('-').map(Number);
+    const months = 12 * (yy - y) + mm - m;
+    // 일자를 모르면 가능한 가장 늦은 개업일과 가장 빠른 개업일을 모두 대조한다.
+    return [months + Math.sign(dd - (d || end)) / 2, months + Math.sign(dd - (d || 1)) / 2];
+  }
+  const proofText = (k, pattern) => (k.evidence || []).filter(e => pattern.test(e.field)).map(e => e.quote).join(' ');
+  function ageTerms(k) {
+    const proof = proofText(k, /^biz_age/);
+    const min = k.biz_age_min_years, max = k.biz_age_max_years;
+    const strict = /년\s*미만/.test(proofText(k, /^biz_age_max_years$/));
+    const limits = new Set([...proof.matchAll(/(\d+)\s*년\s*(?:미만|이내|이하)/g)].map(m => m[1]));
+    const note = /(?:어업|양식업|수산업)\s*경력/.test(proof) ? '개업일과 별개인 경력 조건' :
+      limits.size > 1 ? '분야별 업력 조건' :
+      /공고일|접수\s*마감일|기준일|법인\s*등기일|초과하여도|예외|사업자등록이?\s*(?:되어 있지|없)/.test(proof) ||
+      [min, max].some(x => x != null && !Number.isInteger(12 * x)) ? '업력 기준일과 적용 조건' : '';
+    const label = [min != null && min + '년 이상', max != null && max + (strict ? '년 미만' : '년 이내')].filter(Boolean).join(' ');
+    return { min, max, strict, note, label, proof };
+  }
+  function revenueTerms(k) {
+    const proof = proofText(k, /^revenue_/);
+    const min = k.revenue_min_eok, max = k.revenue_max_eok;
+    const strict = /(?:억|만|원)\s*(?:미만|이상인?\s*기업\s*제외)/.test(proofText(k, /^revenue_max_eok$/));
+    const aboveZero = /(?:^|[^\d,.])0\s*원\s*초과/.test(proof);
+    const label = [min != null && min + '억 원 이상', aboveZero && !min && '0원 초과',
+      max != null && max + (strict ? '억 원 미만' : '억 원 이하')].filter(Boolean).join(' ');
+    return { min, max, strict, aboveZero, label, proof };
   }
   const REGION_ALIASES = { 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시', 광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시', 경기: '경기도', 강원: '강원특별자치도|강원도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도|전라북도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도|제주도' };
   function regionNames(value) {
@@ -325,8 +386,18 @@
     const detail = k.region_detail || '', text = quotes.join(' ');
     // 심층 확인에서 접수처·예산 주체 등 간접 근거로 정한 관내 공고: 같은 지역은 세부 확인 1개, 다른 지역도 탈락시키지 않고 확인으로 둔다.
     // 공고문에 소재지 문구가 없고 기업마당이 전 시·도로 분류한 공고(주로 국비): 전국으로 보되 확인 1개를 남긴다(이사님 결정 2026-12-17).
-    if (k.region_assumed) return { regions: [], issue: '전국 추정 — 공고문에 소재지 문구가 없어 수행기관 담당 지역을 문의처로 확인', detail: '', open: true, conditional: false, evidence: [], conflict: false, assumed: true };
+    if (k.region_assumed || (k.region_basis === 'implied' && !extracted.length && k.regions?.includes('전국'))) return { regions: [], issue: '전국 추정 — 공고문에 소재지 문구가 없어 수행기관 담당 지역을 문의처로 확인', detail: '', open: true, conditional: false, evidence: [], conflict: false, assumed: true };
     if (k.region_basis === 'implied' && extracted.length) return { regions: extracted, issue: '', detail: detail || '관내 기업 대상(간접 근거)', open: false, conditional: false, evidence: [], conflict: true, implied: true };
+    if (k.region_basis === 'unknown' || !d.cond || (!extracted.length && !quotes.length && !k.regions?.includes('전국'))) {
+      return { regions: [], issue: '대상 지역을 원문에서 확인' + (detail ? ' — ' + detail : '') };
+    }
+    if (/주민등록상?\s*주소|실제\s*거주|거주지\s*[:：]/.test(text)) {
+      return { regions: [], issue: '사업장과 별개인 거주지 조건 확인 — ' + (detail || text) };
+    }
+    const anySite = /(?:본사|본점|지사|공장|사업장|연구소)\s*(?:또는|혹은|이나|나|및\/또는)\s*(?:본사|본점|지사|공장|사업장|(?:기업)?(?:부설)?\s*연구소)|(?:본사|본점|지사|공장|사업장)[^.!?]{0,24}(?:지사|공장|연구소|사업장)\s*(?:등\s*)?(?:중\s*(?:1|하나)|택\s*1|1개\s*이상)/;
+    if ([detail, ...quotes].some(q => anySite.test(q))) {
+      return { regions: [], issue: '여러 사업장 중 소재지 조건을 충족하는 곳이 있는지 확인 — ' + (detail || text) };
+    }
     // 지원 장소·기관 소재지와 신청 기업의 소재지를 혼동하지 않는다.
     const open = /전국.{0,20}(기업|업체|사업자|여행)|(?:소재지|지역)\s*(?:제한\s*없|무관)|(?:지역|관|도)\s*내[·ㆍ⋅.\s]*외|이외\s*지역도\s*지원\s*가능/.test(text + ' ' + detail);
     const conditional = /(?:이전|입주|신설).{0,12}(?:예정|계획|확약|의향|희망)|(?:예정|계획|확약|의향|희망).{0,12}(?:이전|입주)|조건부|권역.{0,30}(?:명시 없음|미확인)|프리미엄|베이직|소재지.{0,12}무관.{0,15}선정 후|신설\s*시\s*지원|이전\s*시\s*(?:지원|신청)\s*가능/.test((detail + ' ' + text).replace(/기술\s*이전/g, '기술양도'));
@@ -388,6 +459,8 @@
   }
 
   const productText = (s) => String(s || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s-]+/g, '');
+  const vocabulary = new Set(PRODUCT_FAMILIES.flat(2).map(productText));
+  const normalizedFamilies = PRODUCT_FAMILIES.map(([terms, parents]) => [new Set(terms.map(productText)), parents]);
   const productList = (c) => typeof c.products === 'string' ? c.products.slice(0, 200).split(/[,，\n]/).map((x) => x.trim()).filter(Boolean) : [];
   const PRODUCT_GENERIC = /^(?:제품|서비스|기술|개발|제조|생산|판매|유통|운영|부품|소재|장비|플랫폼|솔루션|기업|업체|사업)$/;
   function productCore(s) {
@@ -397,25 +470,23 @@
     let target = productText(raw).replace(/소프트웨어\(sw\)/g, '소프트웨어');
     // 숫자 코드·괄호·조건문·전문 수식어를 잘라서 넓은 업종으로 만들지 않는다.
     if (!target || /[()\d]|및|동시|모두|제외|아닌|비대상|단,|기반|활용|인증|등록|보유|관련|전문|특화|해당|위주/.test(target)) return null;
-    const broadWord = (INDS[c.ind] || [])[0];
-    if (broadWord && new RegExp('^' + productText(broadWord) + '(업|기업|업체|분야|업종)?$').test(target)) return { target: raw, product: c.ind };
+    if (broadMatch(target, c.ind)) return { target: raw, product: c.ind };
     const manufacturing = /제조|생산|가공/.test(target) || target === '뿌리산업';
     target = target.replace(/(?:기업|업체|업종|분야)$/, '').replace(/(?:제조가공업|제조업|가공업|제조|생산|가공)$/, '');
     if (PRODUCT_GENERIC.test(target) || !target) return null;
-    const vocabulary = PRODUCT_FAMILIES.flatMap(([terms, parents]) => [...terms, ...parents]).map(productText);
-    if (!vocabulary.includes(target) && vocabulary.includes(target.replace(/(?:산업|업)$/, ''))) target = target.replace(/(?:산업|업)$/, '');
-    const known = vocabulary.includes(target);
+    if (!vocabulary.has(target) && vocabulary.has(target.replace(/(?:산업|업)$/, ''))) target = target.replace(/(?:산업|업)$/, '');
+    const known = vocabulary.has(target);
     for (const product of productList(c)) {
       const text = productText(product), core = productCore(product);
       if (manufacturing && (c.ind !== '제조업' && !/제조|생산|가공/.test(text))) continue;
       if (manufacturing && /판매|유통|쇼핑몰|소매|도매/.test(text) && !/제조|생산|가공/.test(text)) continue;
       if (manufacturing && /장비|설계/.test(text) && !/장비|설계/.test(target)) continue;
       const expanded = [text, core];
-      PRODUCT_FAMILIES.forEach(([terms, parents]) => {
+      normalizedFamilies.forEach(([terms, parents]) => {
         if (parents.includes('식품') && !['제조업', '농림·어업·식품', '음식·숙박업', '도·소매업'].includes(c.ind)) return;
         if (parents.includes('음식점') && c.ind !== '음식·숙박업') return;
         if (parents.includes('소프트웨어') && c.ind !== '정보통신(IT·SW)' && !/개발|솔루션|saas/.test(text)) return;
-        if (terms.some((x) => [text, core].includes(productText(x)))) expanded.push(...parents.map(productText));
+        if (terms.has(text) || terms.has(core)) expanded.push(...parents.map(productText));
       });
       // 사전 밖은 단어 경계가 있는 전체 표현만 비교한다. 고객 분야를 SW 제공자의 업종으로 읽지 않는다.
       const serviceRole = /소프트웨어|솔루션|플랫폼|시스템|앱|웹|예약|관리|교육|컨설팅|디자인|설계/;
@@ -462,11 +533,18 @@
     return { matched, proofs, extra: [...new Set([...unresolved, ...industryEvidenceExtra(k, field)])] };
   }
 
+  // 복합 선택지의 첫 단어(농업·음식 등)는 선택한 업종 전체와 같지 않다.
+  function broadMatch(term, ind) {
+    const broad = { '제조업': '제조', '건설업': '건설', '도·소매업': '도·?소매',
+      '정보통신(IT·SW)': '정보통신', '운수·물류': '운수', '교육서비스': '교육서비스' }[ind];
+    return broad && new RegExp('^' + broad + '(업|기업|업체|분야|업종)?$').test(productText(term));
+  }
   function judge(n, c) {
     const d = n.data || {}, k = d.cond;
     const pass = [], fail = [], ask = [];
     // 지역: 전국 태그보다 명시적인 신청자 소재지 근거를 확인한다.
-    const rr = regionRule(n), regs = rr.regions;
+    if (!rules.has(n)) rules.set(n, regionRule(n));
+    const rr = rules.get(n), regs = rr.regions;
     if (rr.issue) ask.push(rr.issue);
     if (!regs.length) { if (!rr.issue) pass.push('지역: 전국 대상'); }
     else if (!c.region) ask.push('소재지(대상 지역: ' + regs.join('·') + ')');
@@ -485,26 +563,32 @@
     const t = k.targets || [];
     const biz = ['중소기업', '소상공인', '중견기업', '창업기업', '사회적경제기업'];
     if (t.length) {
-      if (c.type === '예비') { if (t.includes('예비창업자')) pass.push('대상: 예비창업자 가능'); else if (t.includes('개인')) ask.push('개인 대상 공고의 예비창업자 신청 가능 여부'); else fail.push('대상: ' + t.join('·')); }
+      if (!c.type && t.length === 1 && t[0] === '예비창업자') ask.push('사업자 형태 확인 — 예비창업자만');
+      else if (c.type === '예비') { if (t.includes('예비창업자')) pass.push('대상: 예비창업자 가능'); else if (t.includes('개인')) ask.push('개인 대상 공고의 예비창업자 신청 가능 여부'); else fail.push('대상: ' + t.join('·')); }
       else if (t.some((x) => biz.includes(x) && x !== '소상공인')) ask.push('기업 유형 확인 — ' + t.join('·'));
       else if (t.includes('소상공인')) {
         const lim = /제조|건설|운수/.test(c.ind) ? 10 : 5;
-        if (c.emp == null) ask.push('소상공인 해당 여부(상시 근로자 ' + lim + '명 미만 등 — 원문 확인)');
+        if (!c.ind) ask.push('업종(소상공인 근로자 수 기준 확인)');
+        else if (t.length > 1) ask.push('대상 유형 — ' + t.join('·'));
+        else if (c.emp == null) ask.push('소상공인 해당 여부(상시 근로자 ' + lim + '명 미만 등 — 원문 확인)');
         else if (c.emp >= lim) fail.push('대상: 소상공인(상시 근로자 ' + lim + '명 미만)');
         else ask.push('소상공인 해당 여부(매출·업종 등 원문 기준 확인)');
       }
       else if (t.every((x) => ['기관·대학', '단체·협회'].includes(x))) fail.push('대상: 기관·단체만 신청');
       else if (t.length === 1 && t[0] === '예비창업자') fail.push('대상: 예비창업자만');
-      else if (t.includes('농어업인') && c.ind !== '농림·어업·식품') fail.push('대상: 농어업인');
+      else if (t.length === 1 && t.includes('농어업인') && c.ind && c.ind !== '농림·어업·식품') fail.push('대상: 농어업인');
       else ask.push('대상 유형 — ' + t.join('·'));
     }
     // 업력
-    const age = years(c.est);
     if (k.biz_age_max_years != null || k.biz_age_min_years != null) {
-      const rng = (k.biz_age_min_years != null ? k.biz_age_min_years + '년 이상 ' : '') + (k.biz_age_max_years != null ? k.biz_age_max_years + '년 이내' : '');
-      if (c.type === '예비') { ask.push('예비창업자의 업력 조건 확인 — ' + rng); }
+      const { min, max, strict, note, proof, label: rng } = ageTerms(k);
+      const age = ageRange(c.est, S.day || today());
+      const meets = months => (min == null || months >= 12 * min) && (max == null || (strict ? months < 12 * max : months <= 12 * max));
+      if (note) ask.push(note + '을 원문에서 확인 — ' + (proof || rng));
+      else if (c.type === '예비') { ask.push('예비창업자의 업력 조건 확인 — ' + rng); }
       else if (age == null) ask.push('설립일(업력 ' + rng + ')');
-      else if ((k.biz_age_max_years != null && age > k.biz_age_max_years + 0.01) || (k.biz_age_min_years != null && age < k.biz_age_min_years)) fail.push('업력: ' + rng + ' (현재 약 ' + age.toFixed(1) + '년)');
+      else if (meets(age[0]) !== meets(age[1])) ask.push('업력 경계에 해당합니다. 정확한 개업일 확인 — ' + rng);
+      else if (!meets(age[0])) fail.push('업력: ' + rng);
       else pass.push('업력: ' + rng);
     }
     // 근로자 수
@@ -516,9 +600,10 @@
     }
     // 매출
     if (k.revenue_min_eok != null || k.revenue_max_eok != null) {
-      const rng = (k.revenue_min_eok != null ? k.revenue_min_eok + '억 이상 ' : '') + (k.revenue_max_eok != null ? k.revenue_max_eok + '억 이하' : '');
-      if (c.rev == null) ask.push('연매출(' + rng + ')');
-      else if ((k.revenue_min_eok != null && c.rev < k.revenue_min_eok) || (k.revenue_max_eok != null && c.rev > k.revenue_max_eok)) fail.push('매출: ' + rng);
+      const { min, max, strict, aboveZero, proof, label: rng } = revenueTerms(k);
+      if (/평균|심사\s*생략|예외|이상\s*초과/.test(proof)) ask.push('매출 산정 방식과 예외를 원문에서 확인 — ' + proof);
+      else if (c.rev == null) ask.push('연매출(' + rng + ')');
+      else if ((aboveZero && c.rev <= 0) || (min != null && c.rev < min) || (max != null && (strict ? c.rev >= max : c.rev > max))) fail.push('매출: ' + rng);
       else pass.push('매출: ' + rng);
     }
     // 대표자
@@ -540,14 +625,12 @@
     const products = productList(c);
     const oldExcluded = c.ind ? hit(k.industries_exclude) : [];
     if (!products.length && oldExcluded.length) {
-      const broad = oldExcluded.filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
-      if (broad.length) fail.push('제외 업종: ' + broad.join('·'));
+      const broad = oldExcluded.filter(x => broadMatch(x, c.ind));
+      if (broad.length && !industryEvidenceExtra(k, 'industries_exclude').length) fail.push('제외 업종: ' + broad.join('·'));
       else ask.push('제외 업종의 실제 영위 여부 — ' + oldExcluded.join('·'));
     }
     if (products.length && (k.industries_exclude || []).length) {
       const excluded = productIndustry(k, c, 'industries_exclude');
-      const broadExcluded = oldExcluded.filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
-      if (broadExcluded.length) fail.push('제외 업종: ' + broadExcluded.join('·'));
       if (excluded.matched) {
         if (excluded.extra.length) ask.push('제외 업종의 세부 범위 확인 — ' + excluded.extra.join(' / '));
         else fail.push('제외 업종: ' + excluded.proofs.map((p) => p.target + ' ↔ ' + p.product).join(' · '));
@@ -558,7 +641,7 @@
       if (!c.ind) ask.push('업종(대상: ' + k.industries_include.slice(0, 4).join('·') + ')');
       else {
         /* 넓은 업종(예: '제조업')과 맞을 때만 통과. 세부 품목·기술 조건은 설계사가 확인하도록 '확인 필요'로 둔다. */
-        const broad = (k.industries_include || []).filter((x) => new RegExp('^' + words[0] + '(업|기업|업체|분야|업종)?$').test(String(x).replace(/\s/g, '')));
+        const broad = k.industries_include.filter(x => broadMatch(x, c.ind));
         const exact = { '제조업': '제조업', '건설업': '건설업', '도소매업': '도·소매업', '도·소매업': '도·소매업', '정보통신업': '정보통신(IT·SW)', '운수업': '운수·물류', '교육서비스업': '교육서비스' };
         const onlyBroad = k.industries_include.map((x) => exact[String(x).trim()]);
         if (c.ind && onlyBroad.length && onlyBroad.every(Boolean) && !onlyBroad.includes(c.ind)) fail.push('업종: ' + k.industries_include.join('·') + ' 대상');
@@ -597,13 +680,24 @@
   }
   function run(scroll, keepFilter = false) {
     const c = company();
-    try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* 저장 생략 */ }
-    if (!S.loaded) { $('b2-data-info').textContent = '공고를 아직 불러오지 못했습니다.'; return; }
+    if (R.containsRRN(c.name) || R.containsRRN(c.products)) {
+      $('b2-device-note').textContent = '회사 이름과 제품·서비스에서 주민번호를 지워 주세요.';
+      showConditions(true); $('b2-advanced').open = true;
+      $(R.containsRRN(c.name) ? 'f-name' : 'f-products').focus();
+      return;
+    }
+    syncCustomerAction();
+    if (!S.imported) {
+      try { localStorage.setItem(LS, JSON.stringify(c)); }
+      catch (_) { $('b2-device-note').textContent = '기기에 저장하지 못했어요. 이번 화면에서만 유지됩니다.'; }
+    }
+    S.pendingSearch = !S.loaded;
+    if (!S.loaded) { if (S.loading) $('b2-data-info').textContent = '공고를 불러온 뒤 검색합니다.'; return; }
     S.res = evaluate(c); S.company = c;
     if (!keepFilter) S.bucket = 'all';
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
     $('b2-company-name').textContent = c.name || '직접 입력한 회사';
-    $('b2-company-summary').textContent = [c.region, easyLabel(c.ind), c.est && c.est.replace('-', '.') + ' 개업', c.emp != null && c.emp + '명'].filter(Boolean).join(' · ');
+    $('b2-company-summary').textContent = [c.region, easyLabel(c.ind), c.est && c.est.replace(/-/g, '.') + ' 개업', c.emp != null && c.emp + '명'].filter(Boolean).join(' · ');
     const keepOpen = !scroll && (!$('b2-result').hidden || $('b2-fields').contains(document.activeElement)) && !$('b2-fields').hidden;
     $('b2-result').hidden = false; showConditions(keepOpen);
     renderQuestions(); renderList(); renderCatalog();
@@ -701,8 +795,8 @@
           return;
         }
         if (getCustomer) {
-          const { company, id } = getCustomer();
-          fillCompany(company); $('b2-customer-select').value = id; syncCustomerAction();
+          const customer = getCustomer();
+          useProfile(customer.company, customer.id);
         }
         const sameView = list.id === 'b2-list';
         if (!sameView) { $('b2-q').value = ''; $('b2-tab-find').click(); }
@@ -719,12 +813,13 @@
 
   /* ---------- 결과 그리기 ---------- */
   function qualifications(k) {
+    const age = ageTerms(k), revenue = revenueTerms(k);
     const range = (min, max, unit) => [min != null ? min + unit + ' 이상' : '', max != null ? max + unit + ' 이하' : ''].filter(Boolean).join(' · ');
     const rows = [
       ['신청 대상', (k.targets || []).join(' · ')], ['세부 지역', k.region_detail],
-      ['업력', range(k.biz_age_min_years, k.biz_age_max_years, '년')],
+      ['업력·경력', age.note && age.proof || age.label],
       ['상시 근로자', range(k.employees_min, k.employees_max, '명')],
-      ['연매출', range(k.revenue_min_eok, k.revenue_max_eok, '억 원')],
+      ['연매출', /평균|이상\s*초과/.test(revenue.proof) ? revenue.proof : revenue.label],
       ['대상 업종', (k.industries_include || []).join(' · ')], ['제외 업종', (k.industries_exclude || []).join(' · ')],
       ['대표자 조건', [k.ceo_age_max != null ? '만 ' + k.ceo_age_max + '세 이하' : '', k.ceo_female_only ? '여성 대표' : ''].filter(Boolean).join(' · ')],
       ['필수 인증', (k.certs_required || []).join(' · ')], ['추가 자격', (k.other_required || []).join(' / ')]
@@ -732,7 +827,7 @@
     return rows.length ? `<dl class="b2-qualification">${rows.map(([title, value]) => `<dt>${esc(title)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>` : '<p class="b2-hint">신청 자격은 공고 원문에서 확인하세요.</p>';
   }
   function hasCompany(c) {
-    return !!(c && (c.region || c.ind || productList(c).length || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female === 'yes' || c.female === 'no' || (c.certs || []).length));
+    return !!(c && (c.region || c.ind || productList(c).length || c.type || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female === 'yes' || c.female === 'no' || (c.certs || []).length));
   }
   function deadlineLabel(n) {
     const { label, deadline } = n.schedule;
@@ -791,7 +886,8 @@
   function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
     const saved = S.saved.has(n.id), closed = n.schedule.kind === 'closed';
-    const meta = [R.agency(d), (d.regions || []).join('·'), d.field,
+    const area = catalog.areas(d).join('·');
+    const meta = [R.agency(d), k.region_assumed || (k.region_basis === 'implied' && area === '전국') ? '전국 추정' : k.region_basis === 'implied' ? area + ' 관내 추정' : area, d.field,
       opts.catalog && catalog.targets(k)[0] === catalog.unknown && '대상 확인 필요'].filter(Boolean).join(' · ');
     const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
     const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
@@ -899,7 +995,7 @@
   function filterCatalog() {
     const filters = { q: $('c-q').value.trim(), sort: $('c-sort').value };
     for (const k of facetKeys) filters[k] = $('c-' + k).value;
-    const local = filters.region && filters.region !== '전국';
+    const local = filters.region && !['전국', '지역 확인 필요'].includes(filters.region);
     const specific = filters.target && filters.target !== catalog.unknown;
     for (const [key, visible] of [['national', local], ['uncertain', specific]]) {
       const input = $('c-' + key);
@@ -959,6 +1055,10 @@
 
   /* ---------- 관심 공고·메모(본인 계정만) ---------- */
   async function loadSaved() {
+    if (S.savedLoading) return;
+    S.savedLoading = true;
+    $('b2-saved-status').textContent = '';
+    $('b2-saved-info').textContent = '관심 공고를 불러오는 중…';
     try {
       let all = [], from = 0;
       for (;;) {
@@ -972,6 +1072,7 @@
       $('b2-saved-status').innerHTML = '관심 공고를 불러오지 못했습니다. <button type="button" class="g-btn g-btn--ghost" id="b2-saved-retry">다시 불러오기</button>';
       $('b2-saved-retry').addEventListener('click', loadSaved);
     }
+    S.savedLoading = false;
     syncStars(); if (!$('b2-pane-saved').hidden) renderSaved();
   }
   function bindStars(root) {
@@ -989,9 +1090,15 @@
       if (!on && ((S.saved.get(id) || {}).memo || S.memoDrafts.get(id)) && !confirm('관심 공고를 해제하면 이 공고의 메모도 삭제됩니다. 해제할까요?')) return;
       S.saving.add(id); syncStars();
       try {
-        const r = on ? await S.sb.from('b2b_saved').insert({ user_id: S.uid, notice_id: id, memo: '' }) : await S.sb.from('b2b_saved').delete().eq('user_id', S.uid).eq('notice_id', id);
-        if (r.error) throw r.error;
-        if (on) S.saved.set(id, { notice_id: id, memo: '' }); else { S.saved.delete(id); S.memoDrafts.delete(id); S.comparisons.delete(id); }
+        const r = await (on ? S.sb.from('b2b_saved').insert({ user_id: S.uid, notice_id: id, memo: '' }) :
+          S.sb.from('b2b_saved').delete().eq('user_id', S.uid).eq('notice_id', id)).select('notice_id,memo').single();
+        if (r.error || r.data?.notice_id !== id) throw new Error('saved row missing');
+        if (on) S.saved.set(id, r.data); else {
+          S.saved.delete(id); S.memoDrafts.delete(id); S.comparisons.delete(id);
+          S.savedRows = S.savedRows.filter(row => row.id !== id);
+          paintSaved();
+        }
+        ++S.savedVersion;
         if (!$('b2-pane-saved').hidden) await renderSaved();
       } catch (err) { alert('관심 공고를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
       finally { S.saving.delete(id); syncStars(); }
@@ -1000,6 +1107,7 @@
   async function saveMemo(button) {
     const id = button.dataset.memoSave, box = button.closest('.b2-memo'), input = box.querySelector('[data-memo]'), status = box.querySelector('[data-memo-status]'), memo = input.value;
     if (memo.length > 500) { status.textContent = '메모는 500자까지 입력하세요.'; return; }
+    if (R.containsRRN(memo)) { status.textContent = '공고 메모에서 주민번호를 지워 주세요.'; input.focus(); return; }
     if (S.saving.has(id) || !S.saved.has(id)) return;
     S.saving.add(id); syncStars(); button.disabled = true; status.textContent = '저장 중…';
     try {
@@ -1012,13 +1120,17 @@
         if (current.dataset.memo !== id) return;
         current.closest('.b2-memo').querySelector('[data-memo-status]').textContent = `${current.value.length}/500자 · ${current.value === memo ? '저장됨' : '저장 전'}`;
       });
-    } catch (e) { status.textContent = '저장하지 못했습니다. 다시 저장해 주세요.'; }
+    } catch (e) {
+      for (const el of document.querySelectorAll('[data-memo]')) {
+        if (el.dataset.memo === id) el.closest('.b2-memo').querySelector('[data-memo-status]').textContent = '저장하지 못했습니다. 다시 저장해 주세요.';
+      }
+    }
     finally { S.saving.delete(id); syncStars(); button.disabled = false; }
   }
   async function renderSaved() {
     const version = ++S.savedVersion;
     $('b2-saved-more').hidden = true;
-    if (!S.savedReady) { $('b2-saved-info').textContent = '관심 공고를 확인하고 있습니다.'; return; }
+    if (!S.savedReady) { $('b2-saved-info').textContent = S.savedLoading ? '관심 공고를 불러오는 중…' : ''; return; }
     const ids = [...S.saved.keys()];
     if (!ids.length) { S.savedRows = []; paintSaved(); return; }
     $('b2-saved-info').textContent = '관심 공고를 불러오는 중…';
@@ -1049,7 +1161,7 @@
     const fallback = !choice && hasCompany(S.company);
     const j = customer ? judge(n, { ...customer.profile, ...choice.answers }) : fallback ? judge(n, S.company) : null;
     const linked = customer && api.isLinked(customer.id, n.id);
-    const closed = n.schedule.kind === 'closed' || (n.deadline && n.deadline < today());
+    const closed = n.schedule.kind === 'closed';
     let action = '';
     if (linked) action = '<button type="button" class="work-button" data-saved-progress>진행 보기</button>';
     else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '연결 중…' : '대행 연결'}</button>`;
@@ -1163,7 +1275,7 @@
       const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
       if (want) { try { openGuide(decodeURIComponent(want)); } catch (e) { /* 잘못된 링크는 목록 표시 */ } }
     } catch (e) {
-      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 자료실 탭을 다시 선택해 주세요.</li>';
+      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 읽어볼 자료 탭을 다시 선택해 주세요.</li>';
     } finally { S.guidesLoading = false; }
   }
   function openGuide(slug) {
@@ -1313,7 +1425,7 @@
       prepRows().forEach((r) => { delete prep.checked[r.id]; }); savePrep(); renderPrep();
     });
     $('b2-prep-print').addEventListener('click', () => {
-      $('b2-report').innerHTML = `<h1>첫 방문 체크리스트</h1><p>${esc($('b2-prep-ind').value || '공통 질문')} · ${new Date().toLocaleDateString('ko-KR')}</p><table><thead><tr><th>확인</th><th>항목</th><th>질문</th></tr></thead><tbody>${prepRows().map((r) => `<tr><td>${prep.checked[r.id] ? '완료' : '미확인'}</td><td>${esc(r.title)}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody></table><h2>다음 상담에서 확인할 업무</h2><div class="b2-print-notes"></div><p class="b2-foot">사전 검토용 · 보험계약과 무관 · 공고 원문 확인</p>`;
+      $('b2-report').innerHTML = `<h1>첫 방문 체크리스트</h1><p>${esc($('b2-prep-ind').value || '공통 질문')} · ${printDate()}</p><table><thead><tr><th>확인</th><th>항목</th><th>질문</th></tr></thead><tbody>${prepRows().map((r) => `<tr><td>${prep.checked[r.id] ? '완료' : '미확인'}</td><td>${esc(r.title)}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody></table><h2>다음 상담에서 확인할 업무</h2><div class="b2-print-notes"></div><p class="b2-foot">사전 검토용 · 보험계약과 무관 · 공고 원문 확인</p>`;
       window.print();
     });
     renderPrep();
@@ -1324,13 +1436,12 @@
     $('b2-report').replaceChildren();
     if (!S.res || !S.visible.length) return false;
     const c = S.company, rows = S.visible, asks = new Map();
-    rows.forEach(r => r.j.ask.forEach(a => {
-      const key = a.split(/[(—]/)[0].trim();
+    rows.forEach(r => new Set(r.j.ask.map(a => a.split(/[(—]/)[0].trim())).forEach(key => {
       asks.set(key, (asks.get(key) || 0) + 1);
     }));
     const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(noticeURL(n.data.url))}</td></tr>`;
     $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
-      <p>작성일 ${new Date().toLocaleDateString('ko-KR')} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
+      <p>작성일 ${printDate()} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
       <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
       <h2>화면에 표시된 공고 (${rows.length}건)</h2><table><thead><tr><th>공고와 판정</th><th>기관</th><th>접수 일정</th><th>지원</th><th>원문</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>
       <h2>대표자에게 확인할 것</h2><ul>${[...asks].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>

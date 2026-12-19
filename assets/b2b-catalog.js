@@ -12,6 +12,11 @@
     if (!items.length || cond.confidence === 'low' || items.some(t => /확인|불명|불확실|미상|미정|미분류|모름|^기타$|^-$/.test(t))) return [unknown];
     return items;
   }
+  function areas(d) {
+    const items = values(d.regions), k = d.cond;
+    if (!items.length || (k?.region_basis === 'unknown' && !k.region_assumed && !k.regions?.length)) return ['지역 확인 필요'];
+    return items.includes('전국') ? ['전국'] : items;
+  }
 
   function index(notices, regions) {
     const choices = Object.fromEntries(keys.map(k => [k, new Set()]));
@@ -19,9 +24,8 @@
     choices.deadline = new Set(['7', '30']);
     const rows = notices.map(n => {
       const d = n.data, days = n.schedule.days;
-      const area = values(d.regions || ['전국']);
       const tags = {
-        region: area.includes('전국') ? ['전국'] : area,
+        region: areas(d),
         field: values([d.field]), type: values(d.cond?.support_types), target: targets(d.cond),
         agency: values([d.agency]), executor: values([d.executor]),
         deadline: days != null && days >= 0 ? ['7', '30'].filter(limit => days <= Number(limit)) : []
@@ -46,7 +50,7 @@
     for (const { n, tags } of rows) {
       // 한 공고가 여러 대상이나 지원 방식에 들어가도 각 선택지와 전체에 한 번만 센다.
       const options = { ...tags };
-      if (tags.region[0] === '전국' && filters.national !== false) options.region = choices.region;
+      if (tags.region[0] === '전국' && filters.national !== false) options.region = choices.region.filter(v => v !== '지역 확인 필요');
       if (tags.target[0] === unknown && filters.uncertain !== false) options.target = choices.target;
       const missed = keys.filter(k => filters[k] && !options[k].includes(filters[k]));
       if (!missed.length) withoutQuery++;
@@ -63,7 +67,7 @@
     return { list, counts, withoutQuery };
   }
 
-  const catalog = { labels, unknown, targets, index, search };
+  const catalog = { labels, unknown, targets, areas, index, search };
   if (typeof module === 'object' && module.exports) module.exports = catalog;
   else window.B2BCatalog = catalog;
 })();

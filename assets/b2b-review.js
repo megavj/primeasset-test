@@ -45,6 +45,15 @@
     const text = timing + '|' + conditions;
     const unknown = uncertain('unknown', '원문 일정 확인');
     const end = n.deadline || k.deadline;
+    // 한 차수의 기한이 지난 뒤에도 별도 상시 접수 경로가 명시된 현행 공고가 있다.
+    // 단순히 목록에 '상시'라고 적힌 것만으로 만료된 공고를 되살리지 않는다.
+    if (n.deadline && n.deadline < today) {
+      if (!/기본정보.{0,16}(?:상시|수시)/.test(compact(note)) &&
+          /(?:뒤|이후|[/:：])[^/]{0,45}(?:상시|수시)(?:모집|접수|신청)/.test(compact(note))) {
+        return uncertain('unknown', '일부 기한 경과 · 상시·수시 접수 원문 확인');
+      }
+      return uncertain('closed', '마감');
+    }
     if (/조기마감사유|서로다[름르]|불일치|상충|표기오류|미정|추후공지|재확인필요|확정전/.test(timing)) return unknown;
     if (/(사업|분야|유형|내용|방식|지역|지원)별상이/.test(compact(period))) return unknown;
     const budget = /(?:예산|사업비|자금|기금|지원금)[^|]{0,10}소진|소진시까지/;
@@ -53,7 +62,8 @@
     const roundTerms = /(?:차수|회차|월|분기|반기)별(?:온라인)?(?:신청(?!자격|요건)|접수|모집|마감|일정)|(?:신청|접수|모집)(?:일정|기간)(?:은|이)?(?:차수|회차)별/;
     const multiple = roundTerms.test(text)
       || /(?:차수|회차|분기|반기)별(?!수시선정)|월별차수|매월|분기마감|1차[^|]{0,100}2차|1회[^|]{0,100}2회/.test(timing);
-    if (multiple || (period.match(/~/g) || []).length > 1) {
+    const rounds = [...timing.matchAll(/(?:제)?(\d{1,2})(?:차|회)(?!년도|년|원|사)/g)].map(m => m[1]);
+    if (multiple || new Set(rounds).size > 1 || (period.match(/~/g) || []).length > 1) {
       const next = n.deadline && k.deadline && n.deadline !== k.deadline ? null :
         roundWindow(note || period, d.title || '', end, today);
       const result = uncertain('rounds', '차수별 일정 확인');
@@ -179,7 +189,8 @@
     return saved;
   }
 
-  const review = { schedule, labels, group, agency, compare, byDeadline, results, inProgress, tasks, acknowledge, saveLink };
+  const containsRRN = value => /(?:^|\D)\d{6}\s*[-‐‑–—]?\s*[1-8]\d{6}(?!\d)/.test(String(value || ''));
+  const review = { schedule, labels, group, agency, compare, byDeadline, results, inProgress, tasks, acknowledge, saveLink, containsRRN };
   if (typeof module === 'object' && module.exports) module.exports = review;
   else window.B2BReview = review;
 })();

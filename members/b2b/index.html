@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=20261218-4">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261219-4">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261219-5">
 </head>
 <body class="g-members g-b2b intranet-light intranet-work">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -104,14 +104,14 @@
             <div class="b2-grid b2-basic-fields">
               <label class="b2-f"><span>지역</span><select id="f-region" class="pa-in"><option value="">선택</option></select></label>
               <label class="b2-f"><span>업종</span><select id="f-ind" class="pa-in"><option value="">선택</option></select></label>
-              <label class="b2-f"><span>개업일</span><input id="f-est" class="pa-in" type="month"></label>
+              <label class="b2-f"><span>개업월</span><input id="f-est" class="pa-in" type="month"></label>
               <label class="b2-f"><span>근로자 수 <small>(선택)</small></span><span class="b2-unit"><input id="f-emp" class="pa-in" type="number" min="0" max="100000" inputmode="numeric" placeholder="예) 12"><span>명</span></span></label>
             </div>
             <details id="b2-advanced" class="b2-advanced">
               <summary><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2.1 2.1 0 1 0 4.2 0A2.1 2.1 0 1 0 7 7Zm6 10a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0Z"/></svg>더 정확하게 <span>(선택)</span></summary>
               <div class="b2-grid">
                 <label class="b2-f"><span>회사 이름</span><input id="f-name" class="pa-in" maxlength="40" placeholder="회사 이름"></label>
-                <label class="b2-f"><span>연매출</span><span class="b2-unit"><input id="f-rev" class="pa-in" type="number" min="0" step="0.1" inputmode="decimal" placeholder="예) 35"><span>억 원</span></span></label>
+                <label class="b2-f"><span>연매출</span><span class="b2-unit"><input id="f-rev" class="pa-in" type="number" min="0" step="0.00000001" inputmode="decimal" placeholder="예) 35"><span>억 원</span></span></label>
                 <label class="b2-f"><span>사업자 형태</span><select id="f-type" class="pa-in"><option value="">모름</option><option value="법인">법인</option><option value="개인">개인사업자</option><option value="예비">예비창업자(사업자 없음)</option></select></label>
                 <label class="b2-f"><span>대표자 나이</span><span class="b2-unit"><input id="f-ceo" class="pa-in" type="number" min="18" max="99" inputmode="numeric" placeholder="예) 45"><span>세</span></span></label>
                 <label class="b2-f"><span>여성 대표인가요?</span><select id="f-female" class="pa-in" aria-describedby="f-female-hint"><option value="unknown">모름</option><option value="yes">예</option><option value="no">아니오</option></select><span id="f-female-hint" class="b2-hint">여성기업 인증과는 별개예요.</span></label>
@@ -126,7 +126,7 @@
               <button type="button" id="b2-save-customer" class="b2-text-button">내 법인고객으로 저장</button>
             </div>
           </form>
-          <p class="b2-device"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-4 0h8"/></svg>입력 내용은 이 기기에 저장됩니다.</p>
+          <p class="b2-device"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-4 0h8"/></svg><span id="b2-device-note">직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.</span></p>
         </div>
         <div id="b2-questions" class="b2-questions" role="group" aria-label="결과를 좁히는 질문"></div>
         <p id="b2-question-status" class="b2-hint" role="status"></p>
@@ -141,7 +141,7 @@
               <option value="review">판정별 마감순</option>
               <option value="deadline">전체 마감순</option>
             </select>
-            <button type="button" id="b2-print" class="g-btn g-btn--ghost"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4q-2 0-2-2v-5q0-2 2-2h16q2 0 2 2v5q0 2-2 2h-3M7 14h10v7H7zM17 11h1"/></svg>상담용 인쇄</button>
+            <button type="button" id="b2-print" class="g-btn g-btn--ghost"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4q-2 0-2-2v-5q0-2 2-2h16q2 0 2 2v5q0 2-2 2h-3M7 14h10v7H7zM17 11h1"/></svg>내부용 인쇄</button>
           </div>
         </div>
         <p id="b2-summary" class="qa-sr" role="status"></p>
@@ -255,11 +255,11 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
-<script src="/assets/b2b-content.js?v=20261217-5" defer></script>
-<script src="/assets/b2b-tools.js?v=20261217-5" defer></script>
-<script src="/assets/b2b-review.js?v=20261219-3" defer></script>
-<script src="/assets/b2b-catalog.js?v=20261219-3" defer></script>
-<script src="/assets/b2b-customers.js?v=20261219-3" defer></script>
-<script src="/assets/b2b.js?v=20261219-3" defer></script>
+<script src="/assets/b2b-content.js?v=20261219-5" defer></script>
+<script src="/assets/b2b-tools.js?v=20261219-5" defer></script>
+<script src="/assets/b2b-review.js?v=20261219-5" defer></script>
+<script src="/assets/b2b-catalog.js?v=20261219-5" defer></script>
+<script src="/assets/b2b-customers.js?v=20261219-5" defer></script>
+<script src="/assets/b2b.js?v=20261219-5" defer></script>
 </body>
 </html>

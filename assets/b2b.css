@@ -673,7 +673,7 @@ body.g-b2b .bc-progress-heading:focus-visible {outline-offset:-4px}
 @media(max-width:480px){
   body.g-b2b .bc-detail-tabs button{font-size:13px;padding:10px 3px}
   .bc-registration-choice>div{grid-template-columns:minmax(0,1fr);gap:12px}
-  .bc-save-actions{position:sticky;bottom:0;z-index:4;padding:12px 0;background:var(--bg-1)}
+  .bc-save-actions{padding:12px 0;background:var(--bg-1)}
   .bc-save-actions>.g-btn--pri{width:100%}
   .bc-review-needed.has-questions{padding:12px}
   .bc-copy-grid dd{gap:8px}
@@ -708,7 +708,7 @@ body.g-b2b .b2-item--customer {grid-template-columns:minmax(0,1fr) auto auto; co
   .b2-report h1{font-size:17pt;margin:0 0 8pt}
   .b2-report h2{font-size:13pt;margin:16pt 0 6pt;break-after:avoid}
   .b2-report h3{font-size:12pt;break-after:avoid}
-  .b2-report p{margin:0 0 8pt}
+  .b2-report p{margin:0 0 8pt;overflow-wrap:anywhere}
   .b2-report table{border-collapse:collapse;width:100%;table-layout:fixed}
   .b2-report thead{display:table-header-group}
   .b2-report tr,.b2-report li{break-inside:avoid}
