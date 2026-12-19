@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=20261218-4">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261218-4">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261219-2">
 </head>
 <body class="g-members g-b2b intranet-light intranet-work">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -76,6 +76,11 @@
       <button type="button" role="tab" id="b2-tab-resources" aria-controls="b2-resources-area" aria-selected="false" tabindex="-1">상담 자료</button>
     </nav>
 
+    <section id="b2-today" class="work-panel" aria-label="오늘 할 일">
+      <div id="b2-tasks" role="status">오늘 할 일을 불러오는 중…</div>
+      <div id="b2-task-list" hidden></div>
+    </section>
+
     <section id="b2-pane-customers" role="tabpanel" aria-labelledby="b2-tab-customers" hidden><div id="b2b-customers"></div></section>
 
     <section id="b2-find-area" role="tabpanel" aria-labelledby="b2-tab-find">
@@ -132,6 +137,10 @@
           <h2 id="b2-result-title" class="pa-h3" tabindex="-1"><span id="b2-result-label">찾은 결과</span> <span id="b2-result-count" aria-live="polite"></span></h2>
           <div class="b2-result-tools">
             <label class="b2-search"><span class="qa-sr">결과 안에서 찾기</span><input id="b2-q" class="pa-in work-search" type="search" placeholder="결과 안에서 찾기"></label>
+            <select id="b2-sort" class="pa-in" aria-label="맞춤 공고 정렬">
+              <option value="review">판정별 마감순</option>
+              <option value="deadline">전체 마감순</option>
+            </select>
             <button type="button" id="b2-print" class="g-btn g-btn--ghost"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4q-2 0-2-2v-5q0-2 2-2h16q2 0 2 2v5q0 2-2 2h-3M7 14h10v7H7zM17 11h1"/></svg>상담용 인쇄</button>
           </div>
         </div>
@@ -147,6 +156,7 @@
           <button type="button" aria-describedby="b2-excluded-label" data-bucket="no" aria-pressed="false" aria-controls="b2-list">해당 없음 <b id="n-no">0</b></button>
         </div>
         <span id="n-check" hidden>0</span>
+        <p id="b2-answered" class="b2-hint" role="status" tabindex="-1"></p>
         <ol id="b2-list" class="b2-list"></ol>
         <button type="button" id="b2-more" class="g-btn g-btn--ghost b2-more" hidden>더 보기</button>
       </section>
@@ -232,7 +242,8 @@
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
 <script src="/assets/b2b-content.js?v=20261217-5" defer></script>
 <script src="/assets/b2b-tools.js?v=20261217-5" defer></script>
-<script src="/assets/b2b-customers.js?v=20261218-4" defer></script>
-<script src="/assets/b2b.js?v=20261218-4" defer></script>
+<script src="/assets/b2b-review.js?v=20261219-1" defer></script>
+<script src="/assets/b2b-customers.js?v=20261219-1" defer></script>
+<script src="/assets/b2b.js?v=20261219-1" defer></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
 (function () {
   'use strict';
+  const R = window.B2BReview;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
@@ -46,10 +47,15 @@
   const WANTS = ['자금(보조금)', '융자·보증', 'R&D', '인력·고용', '수출·판로', '마케팅·홍보', '교육·컨설팅', '시설·공간', '인증·특허'];
   const LEGACY_LS = 'pa-b2b-company-v1';
   let LS = LEGACY_LS;
-  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', checkGroup: 'all', shown: 0, PAGE: 10,
-    loaded: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
-  const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
-  const daysLeft = (d) => d ? Math.round((Date.parse(d + 'T00:00:00+09:00') - Date.parse(today() + 'T00:00:00+09:00')) / 86400000) : null;
+  const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', visible: [], shown: 0, PAGE: 10,
+    loaded: false, noticeError: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
+  const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
+  const today = () => koreaDate.format(new Date());
+  function prepareNotice(n, day = today()) {
+    n.schedule = R.schedule(n, day);
+    n.search = searchText(n);
+    return n;
+  }
   const typesOf = (n) => (n.data && n.data.cond && n.data.cond.support_types) || [];
   const searchText = (n) => [n.data.title, n.data.agency, n.data.executor, n.data.summary, n.data.tags, (n.data.cond || {}).summary].flat().filter(Boolean).join(' ').toLocaleLowerCase();
   function safeURL(value) {
@@ -93,6 +99,9 @@
     scopeDeviceStorage(); buildForm(); bindTabs(); loadCompany();
     if (window.B2BCustomers) window.B2BCustomers.init(window.B2BCore);
     loadNotices(); loadSaved();
+    document.addEventListener('visibilitychange', checkDay);
+    window.addEventListener('focus', checkDay);
+    setInterval(checkDay, 60000);
   }
 
   /* ---------- 입력 화면 ---------- */
@@ -128,23 +137,26 @@
       $('b2-questions').replaceChildren(); $('b2-question-status').textContent = '';
       showConditions(true); renderCatalog();
     });
-    $('b2-q').addEventListener('input', () => { S.shown = 0; renderList(); });
+    $('b2-q').addEventListener('input', () => renderList());
+    $('b2-sort').addEventListener('change', () => renderList());
     $('b2-more').addEventListener('click', () => renderList(true));
-    $('b2-print').addEventListener('click', printReport);
+    $('b2-print').addEventListener('click', () => { if (prepareReport()) window.print(); });
+    window.addEventListener('beforeprint', () => {
+      if (!$('b2-find-area').hidden && !$('b2-pane-find').hidden) prepareReport();
+      else if ($('b2-resources-area').hidden || $('b2-pane-prep').hidden) $('b2-report').replaceChildren();
+    });
+    window.addEventListener('afterprint', () => $('b2-report').replaceChildren());
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((b) => b.addEventListener('click', () => {
       S.bucket = b.dataset.bucket; S.shown = 0;
       document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       renderList();
     }));
-    document.querySelectorAll('.b2-list').forEach((list) => list.addEventListener('click', (e) => {
-      const button = e.target.closest('[data-fill]'); if (!button) return;
-      $('b2-tab-find').click();
-      showConditions(true);
-      const field = $(button.dataset.fill), target = field.matches('fieldset') ? field.querySelector('input') : field;
-      for (let parent = field.parentElement; parent; parent = parent.parentElement) if (parent.matches('details')) parent.open = true;
-      target.focus(); target.scrollIntoView({ block: 'center', behavior: 'auto' });
-    }));
-    $('b2-customer-select').addEventListener('change', () => { syncCustomerAction(); if ($('b2-customer-select').value && window.B2BCustomers) window.B2BCustomers.importSaved($('b2-customer-select').value); });
+    document.querySelectorAll('.b2-list').forEach(list => bindCardQuestions(list));
+    $('b2-customer-select').addEventListener('change', e => {
+      syncCustomerAction();
+      if (e.target.value) window.B2BCustomers?.importSaved(e.target.value);
+      else window.B2BCustomers?.syncReadActions();
+    });
     $('b2-save-customer').addEventListener('click', () => {
       if (!window.B2BCustomers) return;
       const id = $('b2-customer-select').value;
@@ -197,7 +209,7 @@
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
   }
   function importCompany(c, customerId = '') {
-    fillCompany(c); $('b2-customer-select').value = customerId; syncCustomerAction(); $('b2-tab-find').click(); run(true);
+    fillCompany(c); $('b2-q').value = ''; $('b2-customer-select').value = customerId; syncCustomerAction(); $('b2-tab-find').click(); run(true);
   }
   function scopeDeviceStorage() {
     LS = LEGACY_LS + ':' + S.uid;
@@ -214,8 +226,33 @@
   }
 
   /* ---------- 자료 읽기 ---------- */
+  function applyDay(notices, day) {
+    S.day = day;
+    // 원래의 최신본·기한 경과 제외 범위를 유지한다. 대행에 연결했던 지난 건도 제목은 남긴다.
+    S.byId = new Map(notices.map(n => [n.id, prepareNotice(n, day)]));
+    S.notices = notices.filter(n => (!n.deadline || n.deadline >= day) && n.schedule.kind !== 'closed');
+    $('f-est').max = day.slice(0, 7);
+  }
+  // 화면을 밤새 열어 둔 경우에도 내려받은 자료로만 날짜와 집계를 갱신한다.
+  function checkDay() {
+    if (!S.loaded || document.hidden) return;
+    const day = today();
+    if (day === S.day) return;
+    applyDay([...S.byId.values()], day);
+    if (S.company) {
+      S.res = evaluate(S.company);
+      renderQuestions(); renderList();
+    }
+    renderCatalog();
+    if (S.savedRows.length) { sortSaved(S.savedRows); paintSaved(); }
+    window.B2BCustomers?.refreshNotices();
+  }
+
   async function loadNotices() {
-    $('b2-data-info').textContent = '공고를 불러오는 중…';
+    if (S.loading) return;
+    S.loading = true; S.noticeError = false;
+    $('b2-catalog-info').textContent = $('b2-data-info').textContent = '공고를 불러오는 중…';
+    window.B2BCustomers?.refreshNotices();
     try {
       let all = [], from = 0;
       for (;;) {
@@ -225,17 +262,22 @@
         if (!r.data || r.data.length < 1000) break;
         from += 1000;
       }
-      S.notices = all.filter((n) => !n.deadline || n.deadline >= today());
+      applyDay(all, today());
       S.loaded = true;
-      if (window.B2BCustomers) window.B2BCustomers.refreshNotices();
-      S.notices.forEach((n) => { n.search = searchText(n); });
       const fields = [...new Set(S.notices.flatMap((n) => [...typesOf(n), n.data.field]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+      $('c-field').length = 1;
       $('c-field').insertAdjacentHTML('beforeend', fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join(''));
       renderCatalog();
       const last = all.reduce((m, n) => (n.updated_at > m ? n.updated_at : m), '');
-      $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '-'}`;
+      $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }) : '-'}`;
       try { if (localStorage.getItem(LS) && $('b2-form').checkValidity()) run(false); } catch (e) { /* 기기 저장 불가 */ }
-    } catch (e) { $('b2-data-info').textContent = '공고를 불러오지 못했습니다. 새로고침해 주세요.'; $('b2-catalog-info').textContent = '공고를 불러오지 못했습니다. 새로고침해 주세요.'; }
+    } catch (e) {
+      S.loaded = false; S.noticeError = true;
+      $('b2-data-info').textContent = $('b2-catalog-info').textContent = '공고를 불러오지 못했습니다.';
+    } finally {
+      S.loading = false;
+      window.B2BCustomers?.refreshNotices();
+    }
   }
 
   /* ---------- 판정 ---------- */
@@ -301,18 +343,26 @@
   function reviewGroup(j, k) {
     return j.bucket === 'check' && j.ask.length === 1 && k && k.confidence !== 'low' && !/불확실|정리하지|기관·전문가|정보가 서로|원문에서 확인/.test(j.ask[0]) ? 'near' : 'source';
   }
-  function inputFor(ask) {
-    if (/주요 제품·서비스 입력 시 판정 가능/.test(ask)) return ['f-products', '주요 제품·서비스 입력'];
-    if (/^소재지\(/.test(ask)) return ['f-region', '소재지 입력'];
-    if (/^설립일\(/.test(ask)) return ['f-est', '개업일 입력'];
-    if (/^상시 근로자 수|^소상공인 해당 여부/.test(ask)) return ['f-emp', '근로자 수 입력'];
-    if (/^연매출\(/.test(ask)) return ['f-rev', '매출 입력'];
-    if (/^여성 대표 여부/.test(ask)) return ['f-female', '여성 대표 여부 입력'];
-    if (/^대표자 나이\(/.test(ask)) return ['f-ceo', '대표자 나이 입력'];
-    if (/^업종\(/.test(ask)) return ['f-ind', '업종 입력'];
-    if (/^사업자 형태 확인/.test(ask)) return ['f-type', '사업자 형태 입력'];
-    if (/^필수 인증/.test(ask) && CERTS.some((x) => ask.includes(x))) return ['f-certs', '보유 인증 입력'];
-    return null;
+  const prompts = {
+    'f-products': '주요 제품이나 서비스는 무엇인가요?', 'f-region': '사업장이 어느 시도에 있나요?',
+    'f-est': '개업한 달이 언제인가요?', 'f-emp': '상시 근로자는 몇 명인가요?',
+    'f-rev': '연매출은 몇 억 원인가요?', 'f-female': '대표자가 여성인가요?',
+    'f-ceo': '대표자의 만 나이는 몇 세인가요?', 'f-ind': '어떤 업종인가요?', 'f-type': '사업자 형태가 어떻게 되나요?'
+  };
+  function questionFor(ask) {
+    if (/^필수 인증/.test(ask)) {
+      const required = ask.replace(/^필수 인증\s*—\s*/, '').replace(/\s/g, '');
+      const cert = CERTS.find(x => x.replace(/\s/g, '') === required);
+      return cert && { key: 'cert:' + cert, field: 'f-certs', cert,
+        label: cert + (cert === '수출실적' ? '이 있나요?' : ' 인증이 있나요?') };
+    }
+    const rule = [
+      [/주요 제품·서비스 입력 시 판정 가능/, 'f-products'], [/^소재지\(/, 'f-region'],
+      [/^설립일\(/, 'f-est'], [/^상시 근로자 수|^소상공인 해당 여부\(상시 근로자/, 'f-emp'],
+      [/^연매출\(/, 'f-rev'], [/^여성 대표 여부/, 'f-female'], [/^대표자 나이\(/, 'f-ceo'],
+      [/^업종\(/, 'f-ind'], [/^사업자 형태 확인/, 'f-type']
+    ].find(([pattern]) => pattern.test(ask));
+    if (rule) return { key: rule[1], field: rule[1], label: prompts[rule[1]] };
   }
 
   const productText = (s) => String(s || '').normalize('NFKC').toLocaleLowerCase().replace(/[\s-]+/g, '');
@@ -514,27 +564,21 @@
     const result = { pass, fail, ask: [...new Set(ask)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
     result.checkGroup = reviewGroup(result, k); return result;
   }
-  function run(scroll) {
-    const c = company();
-    try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* 저장 생략 */ }
-    if (!S.loaded) { $('b2-data-info').textContent = '공고를 아직 불러오지 못했습니다.'; return; }
+  function evaluate(c) {
     const want = new Set(c.want);
-    const res = S.notices.map((n) => {
+    return S.notices.map((n) => {
       const j = judge(n, c);
       const types = (n.data.cond && n.data.cond.support_types) || [];
       const score = (types.some((x) => want.has(x)) ? 2 : 0) + (j.pass.length * 0.1) - (j.ask.length * 0.05);
       return { n, j, score, types };
     });
-    const dd = (x) => x.n.deadline || '9999-12-31';
-    const rank = (r) => r.j.bucket === 'ok' ? 0 : r.j.bucket === 'no' ? 3 : r.j.checkGroup === 'near' ? 1 : 2;
-    res.sort((a, b) => dd(a).localeCompare(dd(b)) || rank(a) - rank(b) || b.score - a.score);
-    S.res = res; S.company = c; S.shown = 0;
-    const cnt = { ok: 0, check: 0, no: 0 }; res.forEach((r) => { cnt[r.j.bucket]++; });
-    ['ok', 'check', 'no'].forEach((b) => { $('n-' + b).textContent = cnt[b].toLocaleString(); });
-    const near = res.filter((r) => r.j.bucket === 'check' && r.j.checkGroup === 'near').length;
-    $('n-near').textContent = near.toLocaleString(); $('n-source').textContent = (cnt.check - near).toLocaleString();
-    $('b2-summary').textContent = `신청 검토 ${cnt.ok.toLocaleString()} · 한 가지 확인 ${near.toLocaleString()} · 원문 확인 ${ (cnt.check - near).toLocaleString()} · 검토에서 제외된 공고는 해당 없음 ${cnt.no.toLocaleString()}건`;
-    S.bucket = 'all'; S.checkGroup = 'all';
+  }
+  function run(scroll, keepFilter = false) {
+    const c = company();
+    try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { /* 저장 생략 */ }
+    if (!S.loaded) { $('b2-data-info').textContent = '공고를 아직 불러오지 못했습니다.'; return; }
+    S.res = evaluate(c); S.company = c;
+    if (!keepFilter) S.bucket = 'all';
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
     $('b2-company-name').textContent = c.name || '직접 입력한 회사';
     $('b2-company-summary').textContent = [c.region, easyLabel(c.ind), c.est && c.est.replace('-', '.') + ' 개업', c.emp != null && c.emp + '명'].filter(Boolean).join(' · ');
@@ -546,66 +590,109 @@
 
   function renderQuestions() {
     const groups = new Map(), skipped = S.skippedQuestions || new Set();
-    const labels = { 'f-products': '주요 제품·서비스', 'f-region': '회사 소재지', 'f-ind': '회사 업종', 'f-est': '개업일', 'f-emp': '근로자 수', 'f-rev': '연매출', 'f-ceo': '대표자 나이', 'f-female': '대표자가 여성인가요?', 'f-type': '법인 사업자인가요?' };
-    (S.res || []).filter((r) => r.j.bucket === 'check').forEach((r) => r.j.ask.forEach((ask) => {
-      const input = inputFor(ask); if (!input) return;
-      let cert = null;
-      if (input[0] === 'f-certs') {
-        const required = ask.replace(/^필수 인증\s*—\s*/, '').replace(/\s/g, '');
-        cert = CERTS.find((x) => x.replace(/\s/g, '') === required); if (!cert) return;
-      }
-      const key = cert ? 'cert:' + cert : input[0];
-      if (skipped.has(key)) return;
-      if (!groups.has(key)) groups.set(key, { key, field: input[0], cert, label: cert ? cert + (cert === '수출실적' ? '이 있나요?' : ' 인증이 있나요?') : labels[input[0]], notices: new Set() });
-      groups.get(key).notices.add(r.n.id);
+    (S.res || []).filter(r => r.j.bucket === 'check').forEach(r => r.j.ask.forEach(ask => {
+      const q = questionFor(ask);
+      if (!q || skipped.has(q.key)) return;
+      if (!groups.has(q.key)) groups.set(q.key, { ...q, notices: new Set() });
+      groups.get(q.key).notices.add(r.n.id);
     }));
     S.questions = [...groups.values()].sort((a, b) => b.notices.size - a.notices.size).slice(0, 3);
     $('b2-questions').innerHTML = S.questions.length ? S.questions.map((q, index) => {
-      const choices = q.cert || ['f-female', 'f-type'].includes(q.field);
-      return `<section class="b2-question" data-question="${index}"><div><strong>${esc(q.label)}</strong><span class="b2-hint">답하면 ${q.notices.size.toLocaleString()}건 다시 판정</span>${q.cert ? `<span class="b2-hint">${esc(CERT_HELP[q.cert])}</span>` : ''}</div><div class="b2-answer-buttons" role="group" aria-label="${esc(q.label)}">${choices ? '<button type="button" class="work-button" data-answer="yes">예</button><button type="button" class="work-button" data-answer="no">아니오</button>' : `<button type="button" class="work-button" data-answer="input">${esc(q.label)} 입력하기</button>`}<button type="button" class="work-button" data-answer="unknown">모름</button></div><div class="b2-question-value" hidden></div></section>`;
+      const choices = q.cert || q.field === 'f-female';
+      return `<section class="b2-question" data-question="${index}"><div><strong>${esc(q.label)}</strong><span class="b2-hint">답하면 ${q.notices.size.toLocaleString()}건 다시 판정</span>${q.cert ? `<span class="b2-hint">${esc(CERT_HELP[q.cert])}</span>` : ''}</div><div class="b2-answer-buttons" role="group" aria-label="${esc(q.label)}">${choices ? '<button type="button" class="work-button" data-answer="yes">예</button><button type="button" class="work-button" data-answer="no">아니오</button>' : `<button type="button" class="work-button" data-answer="input">답 입력</button>`}<button type="button" class="work-button" data-answer="unknown">모름</button></div><div class="b2-question-value" hidden></div></section>`;
     }).join('') : '';
   }
+  function applyAnswer(q, value) {
+    if (q.cert) {
+      const input = [...$('f-certs').querySelectorAll('input')].find(x => x.value === q.cert);
+      input.checked = value === 'yes';
+    } else $(q.field).value = value;
+    (S.skippedQuestions ||= new Set()).add(q.key);
+  }
+
+  function answerForm(box, q, submitText, apply) {
+    const form = document.createElement('form'), label = document.createElement('label');
+    const original = $(q.field);
+    const control = q.cert ? document.createElement('select') : original.cloneNode(true);
+    control.removeAttribute('id'); control.removeAttribute('aria-describedby');
+    control.className = 'pa-in'; control.required = true;
+    if (q.cert || q.field === 'f-female') {
+      control.innerHTML = '<option value="">선택</option><option value="yes">예</option><option value="no">아니오</option>';
+    } else control.value = '';
+    label.className = 'b2-f';
+    label.textContent = q.cert ? q.cert : ({ 'f-rev': '연매출 (억 원)', 'f-emp': '근로자 수 (명)', 'f-ceo': '대표자 나이 (세)' })[q.field] || original.closest('label').querySelector('span').textContent;
+    label.append(control);
+    const submit = document.createElement('button');
+    submit.type = 'submit'; submit.className = 'g-btn g-btn--pri'; submit.textContent = submitText;
+    form.append(label, submit); box.replaceChildren(form); box.hidden = false;
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (form.reportValidity() && control.value.trim()) apply(control.value.trim());
+    });
+    control.focus();
+  }
+
   function bindQuestions() {
-    function apply(q, value, message) {
-      const before = new Map(S.res.map((r) => [r.n.id, r.j]));
-      if (q.cert && value != null) {
-        const input = [...$('f-certs').querySelectorAll('input')].find((x) => x.value === q.cert);
-        input.checked = value === 'yes';
-      } else if (value != null) $(q.field).value = value;
-      if (!S.skippedQuestions) S.skippedQuestions = new Set();
-      S.skippedQuestions.add(q.key);
-      run(false);
-      const reduced = S.res.reduce((sum, r) => sum + Math.max(0, before.get(r.n.id).ask.length - r.j.ask.length), 0);
-      const changed = S.res.filter((r) => before.get(r.n.id).bucket !== r.j.bucket).length;
-      $('b2-question-status').textContent = message || `답을 반영했습니다. 확인 항목 ${reduced}개 감소 · 판정 변경 ${changed}건`;
-      $('b2-question-status').tabIndex = -1; $('b2-question-status').focus({ preventScroll: true });
-    }
-    $('b2-questions').addEventListener('click', (e) => {
+    $('b2-questions').addEventListener('click', e => {
       const button = e.target.closest('[data-answer]'); if (!button) return;
-      const row = button.closest('[data-question]'), q = S.questions[Number(row.dataset.question)], answer = button.dataset.answer;
-      if (answer === 'unknown' || (answer === 'no' && !q.cert && !['f-female', 'f-type'].includes(q.field))) {
-        apply(q, null, '이 질문은 나중에 확인해도 됩니다. 입력값과 원문 확인 항목은 그대로 남습니다.'); return;
+      const row = button.closest('[data-question]'), q = S.questions[Number(row.dataset.question)];
+      function apply(value) {
+        const before = new Map(S.res.map(r => [r.n.id, r.j]));
+        if (value === 'unknown') (S.skippedQuestions ||= new Set()).add(q.key);
+        else applyAnswer(q, value);
+        run(false);
+        const reduced = S.res.reduce((sum, r) => sum + Math.max(0, before.get(r.n.id).ask.length - r.j.ask.length), 0);
+        const changed = S.res.filter(r => before.get(r.n.id).bucket !== r.j.bucket).length;
+        $('b2-question-status').textContent = value === 'unknown' ? '나중에 확인할 수 있도록 조건을 그대로 두었습니다.' :
+          q.cert && value === 'no' ? '인증·실적이 없으면 원문 확인이 남습니다.' :
+          `답을 반영했습니다. 확인 항목 ${reduced}개 감소 · 판정 변경 ${changed}건`;
+        $('b2-question-status').tabIndex = -1; $('b2-question-status').focus({ preventScroll: true });
       }
-      if (q.cert) { apply(q, answer, answer === 'no' ? '인증·실적 없음으로 표시했습니다. 해당 공고는 원문 확인이 남습니다.' : null); return; }
-      if (q.field === 'f-female') { apply(q, answer); return; }
-      if (q.field === 'f-type' && answer === 'yes') { apply(q, '법인'); return; }
-      const box = row.querySelector('.b2-question-value'); box.hidden = false;
-      const original = $(q.field), control = original.cloneNode(true); control.id = 'b2-answer-value-' + row.dataset.question; control.removeAttribute('aria-describedby'); control.required = true; control.value = original.value;
-      if (q.field === 'f-type') { control.innerHTML = '<option value="">사업자 형태를 선택하세요</option><option value="개인">개인사업자</option><option value="예비">사업자 없음(예비창업)</option>'; }
-      const form = document.createElement('form'), label = document.createElement('label'), title = document.createElement('span');
-      label.className = 'b2-f'; title.textContent = ({ 'f-type': '사업자 형태', 'f-rev': '연매출 (억 원)', 'f-emp': '근로자 수 (명)', 'f-ceo': '대표자 나이 (세)' })[q.field] || original.closest('label').querySelector('span').textContent;
-      label.append(title, control); form.append(label);
-      const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'g-btn g-btn--pri'; submit.textContent = '답 반영하기'; form.append(submit);
-      box.replaceChildren(form);
-      form.addEventListener('submit', (ev) => { ev.preventDefault(); if (form.reportValidity()) apply(q, control.value.trim()); }); control.focus();
+      if (button.dataset.answer === 'input') answerForm(row.querySelector('.b2-question-value'), q, '답 반영하기', apply);
+      else apply(button.dataset.answer);
+    });
+  }
+
+  function bindCardQuestions(list, getCustomer) {
+    list.addEventListener('click', e => {
+      const button = e.target.closest('[data-question-field],[data-proof]');
+      if (!button) return;
+      const item = button.closest('.b2-item');
+      if (button.hasAttribute('data-proof')) {
+        item.querySelector('.b2-more-info').open = true;
+        const evidence = item.querySelector('.b2-evidence');
+        evidence.open = true;
+        evidence.querySelector('summary').focus();
+        return;
+      }
+      const box = item.querySelector('.b2-question-value');
+      button.setAttribute('aria-expanded', String(box.hidden));
+      if (!box.hidden) { box.hidden = true; return; }
+      const field = button.dataset.questionField, cert = button.dataset.cert;
+      const q = { field, cert, key: cert ? 'cert:' + cert : field };
+      answerForm(box, q, getCustomer ? '찾기에서 다시 판정' : '다시 판정', value => {
+        if (!S.loaded) {
+          box.textContent = S.noticeError ? '공고를 불러오지 못했어요. 위에서 다시 시도해 주세요.' : '공고를 불러오는 중입니다. 잠시 후 다시 입력해 주세요.';
+          return;
+        }
+        if (getCustomer) {
+          const { company, id } = getCustomer();
+          fillCompany(company); $('b2-customer-select').value = id; syncCustomerAction();
+        }
+        const sameView = list.id === 'b2-list';
+        if (!sameView) { $('b2-q').value = ''; $('b2-tab-find').click(); }
+        applyAnswer(q, value);
+        run(false, sameView);
+        const result = S.res.find(r => r.n.id === item.dataset.id);
+        const feedback = $('b2-answered');
+        feedback.textContent = (result ? `${result.n.data.title} · ${R.labels[R.group(result.j)]}` : '현재 목록에 없는 공고입니다.') +
+          ($('b2-customer-select').value ? ' · 이번 검색에만 반영했습니다. 저장된 고객 정보는 그대로입니다.' : '');
+        feedback.focus();
+      });
     });
   }
 
   /* ---------- 결과 그리기 ---------- */
-  function dday(d) {
-    const n = daysLeft(d);
-    return n == null ? '' : n < 0 ? '마감' : n === 0 ? '오늘 마감' : 'D-' + n;
-  }
   function qualifications(k) {
     const range = (min, max, unit) => [min != null ? min + unit + ' 이상' : '', max != null ? max + unit + ' 이하' : ''].filter(Boolean).join(' · ');
     const rows = [
@@ -623,44 +710,57 @@
     return !!(c && (c.region || c.ind || productList(c).length || (c.type && c.type !== '법인') || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female === 'yes' || c.female === 'no' || (c.certs || []).length));
   }
   function deadlineLabel(n) {
-    if (!n.deadline) return esc((n.data.cond || {}).deadline_note || n.data.period || '마감일 원문 확인');
-    const days = daysLeft(n.deadline), date = n.deadline.replace(/-/g, '.');
-    if (days === 0) return `<time datetime="${esc(n.deadline)}">오늘 마감</time>`;
-    return `<span class="qa-sr">마감 </span><time datetime="${esc(n.deadline)}">${esc(date)}</time><span>${dday(n.deadline)}</span>`;
+    const { label, deadline } = n.schedule;
+    return `<span>${esc(label)}</span>${deadline ? `<time datetime="${esc(deadline)}">${esc(deadline.replace(/-/g, '.'))} 마감</time>` : ''}`;
   }
-  function shortCheck(text) {
-    if (text.includes('주요 제품·서비스 입력 시 판정 가능')) return '주요 제품·서비스 입력 시 판정 가능';
-    const short = text.replace('업종 해당 여부 — 대상:', '업종:').replace('세부 지역 —', '지역:').replace('지역별 세부 조건 —', '지역 추가 조건:').replace('필수 인증 —', '인증:').replace('추가 신청 자격 —', '추가 자격:').replace('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.', '추출 근거 재확인');
-    return short;
-  }
-  function checkpoints(j) {
-    const points = j.ask.slice(0, 2).map(shortCheck), input = j.ask.map(inputFor).find(Boolean);
-    return `<div class="b2-checkpoints"><span title="${esc(j.ask.join(' · '))}">확인할 점: ${esc(points.join(' · '))}${j.ask.length > 2 ? ' 외 ' + (j.ask.length - 2) + '개' : ''}</span>${input ? `<button type="button" data-fill="${input[0]}" aria-label="${esc(input[1])}">${esc(input[1])}</button>` : ''}</div>`;
+  function checkpoints(j, customer) {
+    const q = j.ask.map(questionFor).find(Boolean);
+    let prompt;
+    if (q) prompt = q.label;
+    else {
+      const ask = j.ask[0];
+      if (/^기업 유형 확인|^대상 유형/.test(ask)) prompt = `지원 대상(${ask.split(' — ')[1]})에 해당하나요?`;
+      else if (/^세부 지역|^지역별 세부 조건/.test(ask)) prompt = '사업장이 공고의 세부 지역 조건을 충족하나요?';
+      else if (/^소상공인 해당/.test(ask)) prompt = '매출과 업종도 소상공인 기준에 맞나요?';
+      else if (/^기관·전문가/.test(ask)) prompt = '일반 기업도 신청할 수 있는 공고인가요?';
+      else if (/^추가 신청 자격/.test(ask)) prompt = '다음 자격을 갖췄나요? ' + ask.replace(/^추가 신청 자격 — /, '');
+      else prompt = ask;
+    }
+    return `<div class="b2-checkpoints"><span>${esc(prompt)}</span>
+      ${q ? `<button type="button" data-question-field="${q.field}" data-cert="${esc(q.cert)}" aria-expanded="false">답 입력</button>` :
+        '<button type="button" data-proof>원문 근거</button>'}
+      ${q && customer ? '<small class="b2-hint">저장한 고객 정보는 유지됩니다.</small>' : ''}
+      ${q ? '<div class="b2-question-value" hidden></div>' : ''}</div>`;
   }
   function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
-    const saved = S.saved.has(n.id), days = daysLeft(n.deadline), closed = n.active === false || (days != null && days < 0);
+    const saved = S.saved.has(n.id), closed = n.schedule.kind === 'closed';
+    const meta = [R.agency(d), (d.regions || []).join('·'), d.field].filter(Boolean).join(' · ');
     const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
     const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
     const memo = S.memoDrafts.has(n.id) ? S.memoDrafts.get(n.id) : ((S.saved.get(n.id) || {}).memo || '');
     return `<li class="b2-item${opts.customer ? ' b2-item--customer' : ''}" data-id="${esc(n.id)}">
+      ${opts.heading ? `<div class="b2-group-heading">${esc(opts.heading)}</div>` : ''}
       <div class="b2-row-main">
         <h3 class="b2-title">${link(d.url, d.title) || esc(d.title)}</h3>
-        <p class="b2-deadline${days != null && days >= 0 && days <= 7 ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
-        <p class="b2-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p>
-        <div class="b2-row-context">${j ? `<span class="b2-verdict work-badge ${j.bucket === 'ok' ? 'work-badge--green' : j.checkGroup === 'near' ? 'work-badge--blue' : ''}" title="자동 비교한 기본 조건 기준 · 추가 신청 자격은 자세히에서 확인"><span class="b2-verdict-prefix qa-sr">우리 고객 기준: </span>${j.bucket === 'check' ? (j.checkGroup === 'near' ? '한 가지 확인' : '원문 확인') : j.bucket === 'ok' ? '신청 검토' : '해당 없음'}</span>` : ''}
-          ${closed ? '<span class="b2-closed">마감·종료된 공고</span>' : ''}
-          ${j && j.bucket === 'check' ? checkpoints(j) : ''}
+        <p class="b2-meta">${esc(meta)}</p>
+        <div class="b2-row-context">
+          ${j ? `<span class="b2-verdict work-badge ${j.bucket === 'ok' ? 'work-badge--green' : R.group(j) === 'near' ? 'work-badge--blue' : ''}" title="회사 조건을 비교한 사전 검토 결과">${R.labels[R.group(j)]}</span>` : ''}
+          <p class="b2-deadline${n.schedule.soon ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
+          ${opts.seen || (!opts.customer && j?.bucket === 'ok' && !closed ? '<span class="b2-read-slot"></span>' : '')}
         </div>
+        ${!closed && j?.bucket === 'check' ? checkpoints(j, opts.customer) : ''}
         <div class="b2-save-action"><button type="button" class="${opts.customer ? 'b2-star-text' : 'b2-star'}" ${opts.customer ? 'data-star-label' : ''} data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${opts.customer ? (saved ? '관심 해제' : '관심 저장') : starIcon}</button></div>
       </div>
+      ${opts.action ? `<div class="bc-link-action">${opts.action}</div>` : ''}
       <details class="b2-more-info"><summary>자세히<span class="qa-sr"> · ${esc(d.title)}</span></summary>
-        <h4 class="b2-full-title">${esc(d.title)}</h4><p class="b2-detail-meta">${esc([d.executor || d.agency, (d.regions || []).join('·'), d.field].filter(Boolean).join(' · '))}</p><p class="b2-facts">${typesOf(n).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}</p>
+        <h4 class="b2-full-title">${esc(d.title)}</h4><p class="b2-detail-meta">${esc(meta)}</p><p class="b2-facts">${typesOf(n).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}</p>
         <p class="b2-sub">지원 규모</p><p>${esc(k.support_amount || '원문 확인')}</p>
-        ${k.deadline_note ? `<p class="b2-sub">접수 마감 안내</p><p>${esc(k.deadline_note)}</p>` : ''}
+        <p class="b2-sub">신청기간과 접수 안내</p>
+        <p>${esc(d.period || '원문 일정 확인')}${k.deadline_note && k.deadline_note !== d.period ? `<br>${esc(k.deadline_note)}` : ''}</p>
         ${reasons ? `<p class="b2-sub">기업 정보 기준 사전 검토</p><ul class="b2-reasons">${reasons}</ul>` : ''}
         <p class="b2-sub">신청 자격</p>${qualifications(k)}
-        ${ev ? `<p class="b2-sub">공고 원문 근거</p><ul class="b2-ev">${ev}</ul>` : '<p class="b2-hint">정리된 근거 문장이 없습니다. 원문을 확인하세요.</p>'}
+        <details class="b2-evidence"><summary>공고 원문 근거</summary>${ev ? `<ul class="b2-ev">${ev}</ul>` : '<p class="b2-hint">정리된 근거 문장이 없습니다. 원문을 확인하세요.</p>'}</details>
         ${k.summary || d.summary ? `<p class="b2-sub">공고 요약</p><p>${esc(k.summary || d.summary)}</p>` : ''}
         ${d.apply_how ? `<p class="b2-sub">접수 방법</p><p>${esc(d.apply_how)}</p>` : ''}
         ${d.contact ? `<p class="b2-sub">문의처</p><p>${esc(d.contact)}</p>` : ''}
@@ -672,20 +772,31 @@
   function fieldName(f) {
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
-  function filtered() {
-    const q = $('b2-q').value.trim().toLocaleLowerCase();
-    return (S.res || []).filter((r) => (S.bucket === 'all' ? r.j.bucket !== 'no' : ['near', 'source'].includes(S.bucket) ? r.j.bucket === 'check' && r.j.checkGroup === S.bucket : r.j.bucket === S.bucket) && (!q || r.n.search.includes(q)));
-  }
   function paintPage(id, rows, start, memo) {
-    const html = rows.slice(start, start + S.PAGE).map((r) => card(r, { memo })).join('');
+    const grouped = id === 'b2-list' && S.bucket === 'all' && $('b2-sort').value === 'review';
+    const html = rows.slice(start, start + S.PAGE).map((r, offset) => {
+      const prev = rows[start + offset - 1];
+      const heading = grouped && (!prev || R.group(prev.j) !== R.group(r.j)) ? R.labels[R.group(r.j)] : '';
+      return card(r, { memo, heading });
+    }).join('');
     if (start) $(id).insertAdjacentHTML('beforeend', html);
     else $(id).innerHTML = html || '<li class="b2-empty">조건에 맞는 공고가 없습니다.</li>';
+    window.B2BCustomers?.syncReadActions($(id));
   }
   function renderList(more) {
-    const list = filtered(), start = more ? S.shown : 0;
-    $('b2-result-label').textContent = ({ all: '찾은 결과', ok: '신청 검토', near: '한 가지 확인', source: '원문 확인', no: '검토 제외' })[S.bucket];
+    if (!more) $('b2-answered').textContent = '';
+    const q = $('b2-q').value.trim().toLocaleLowerCase(), start = more ? S.shown : 0;
+    const { counts, list, visible } = R.results(S.res || [], q, S.bucket, $('b2-sort').value, start + S.PAGE);
+    const check = counts.near + counts.source;
+    Object.entries({ ...counts, check }).forEach(([key, value]) => { $('n-' + key).textContent = value.toLocaleString(); });
+    $('b2-summary').textContent = Object.keys(counts).map(key => R.labels[key] + ' ' + counts[key] + '건').join(' · ');
+    $('b2-result-label').textContent = R.labels[S.bucket] || '찾은 결과';
     $('b2-result-count').textContent = list.length.toLocaleString() + '건';
-    paintPage('b2-list', list, start); S.shown = Math.min(start + S.PAGE, list.length);
+    paintPage('b2-list', visible, start);
+    S.shown = visible.length;
+    S.visible = visible;
+    $('b2-print').disabled = !S.shown;
+    $('b2-print').title = `화면에 표시한 ${S.shown}건만 인쇄합니다.`;
     $('b2-more').hidden = list.length <= S.shown;
     $('b2-more').textContent = `더 보기 (${S.shown}/${list.length})`;
   }
@@ -724,18 +835,18 @@
     if (!more) {
       const q = $('c-q').value.trim().toLocaleLowerCase(), region = $('c-region').value, field = $('c-field').value, deadline = Number($('c-deadline').value);
       S.catalog = S.notices.filter((n) => {
-        const regs = n.data.regions || ['전국'], days = daysLeft(n.deadline);
+        const regs = n.data.regions || ['전국'], days = n.schedule.days;
         return (!q || n.search.includes(q)) && (!region || regs.includes(region) || (region !== '전국' && regs.includes('전국')))
           && (!field || typesOf(n).includes(field) || n.data.field === field)
           && (!deadline || (days != null && days >= 0 && days <= deadline));
       });
-      const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
+      const byDeadline = R.byDeadline;
       const byLatest = (a, b) => String(b.data.reg_date || '').localeCompare(String(a.data.reg_date || '')) || b.id.localeCompare(a.id);
       S.catalog.sort($('c-sort').value === 'latest' ? byLatest : (a, b) => byDeadline(a, b) || byLatest(a, b));
     }
     const start = more ? S.catalogShown : 0;
     const rows = S.catalog.map((n) => ({ n, j: null }));
-    // 판정은 이번에 표시할 30건만 계산한다.
+    // 이번에 표시할 공고만 판정한다.
     if (hasCompany(S.company)) rows.slice(start, start + S.PAGE).forEach((r) => { r.j = judge(r.n, S.company); });
     paintPage('b2-catalog-list', rows, start);
     S.catalogShown = Math.min(start + S.PAGE, rows.length);
@@ -819,10 +930,15 @@
       if (version !== S.savedVersion) return;
       const known = new Set(rows.map((n) => n.id));
       ids.filter((id) => !known.has(id)).forEach((id) => rows.push({ id, active: false, data: { title: '현재 조회할 수 없는 공고', cond: {} } }));
-      const closed = (n) => n.active === false || (n.deadline && n.deadline < today());
-      rows.sort((a, b) => Number(!!closed(a)) - Number(!!closed(b)) || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+      sortSaved(rows);
       S.savedRows = rows; paintSaved();
     } catch (e) { if (version === S.savedVersion) $('b2-saved-info').textContent = '공고를 불러오지 못했습니다. 관심 공고 탭을 다시 선택해 주세요.'; }
+  }
+  function sortSaved(rows) {
+    const day = today();
+    rows.forEach(n => prepareNotice(n, day));
+    const closed = n => n.schedule.kind === 'closed';
+    rows.sort((a, b) => Number(closed(a)) - Number(closed(b)) || R.byDeadline(a, b));
   }
   function paintSaved(more = false) {
     const rows = S.savedRows.map((n) => ({ n, j: hasCompany(S.company) ? judge(n, S.company) : null })), start = more ? S.savedShown : 0;
@@ -914,6 +1030,7 @@
         resourceViews.forEach((n) => { const active = n === name, tab = $('b2-tab-' + n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
       }
       if (updateHash) history.replaceState(null, '', '#' + name);
+      window.B2BCustomers?.closeTasks();
       if (name === 'customers' && window.B2BCustomers) window.B2BCustomers.open();
       if (name === 'saved') renderSaved();
       if (name === 'guide') loadGuides();
@@ -1003,22 +1120,25 @@
   }
 
   /* ---------- 인쇄용 상담 준비 보고서(내부용) ---------- */
-  function printReport() {
-    if (!S.res) return;
-    const c = S.company, ok = S.res.filter((r) => r.j.bucket === 'ok').slice(0, 15), ck = S.res.filter((r) => r.j.bucket === 'check').slice(0, 15);
-    const asks = {}; ck.forEach((r) => r.j.ask.forEach((a) => { const key = a.split(/[(—]/)[0].trim(); asks[key] = (asks[key] || 0) + 1; }));
-    const row = (r) => `<tr><td>${esc(r.n.data.title)}</td><td>${esc(r.n.data.executor || r.n.data.agency || '')}</td><td>${esc(r.n.deadline || (r.n.data.cond && r.n.data.cond.deadline_note) || '')}</td><td>${esc((r.n.data.cond && r.n.data.cond.support_amount) || '')}</td><td class="b2-url">${esc(r.n.data.url)}</td></tr>`;
+  function prepareReport() {
+    $('b2-report').replaceChildren();
+    if (!S.res || !S.visible.length) return false;
+    const c = S.company, rows = S.visible, asks = new Map();
+    rows.forEach(r => r.j.ask.forEach(a => {
+      const key = a.split(/[(—]/)[0].trim();
+      asks.set(key, (asks.get(key) || 0) + 1);
+    }));
+    const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(safeURL(n.data.url))}</td></tr>`;
     $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
       <p>작성일 ${new Date().toLocaleDateString('ko-KR')} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
       <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
-      <h2>해당 가능성이 높은 공고 (${ok.length})</h2><table><thead><tr><th>공고</th><th>수행기관</th><th>마감</th><th>지원</th><th>원문</th></tr></thead><tbody>${ok.map(row).join('') || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>
-      <h2>확인하면 판정할 수 있는 공고 (${ck.length})</h2><table><thead><tr><th>공고</th><th>수행기관</th><th>마감</th><th>지원</th><th>원문</th></tr></thead><tbody>${ck.map(row).join('') || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>
-      <h2>대표자에게 확인할 것</h2><ul>${Object.entries(asks).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>
-      <p class="b2-foot">지원사업 안내는 보험계약 체결과 무관합니다. 신청 대행·선정 보장 안내 금지. 세무·법률·노무는 전문가 확인.</p>`;
-    window.print();
+      <h2>화면에 표시된 공고 (${rows.length}건)</h2><table><thead><tr><th>공고와 판정</th><th>기관</th><th>접수 일정</th><th>지원</th><th>원문</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>
+      <h2>대표자에게 확인할 것</h2><ul>${[...asks].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>
+      <p class="b2-foot">지원사업 안내는 보험계약 체결과 무관합니다. 신청 대행·선정 보장 안내 금지. 신청 전 원문 확인. 세무·법률·노무는 전문가 확인.</p>`;
+    return true;
   }
 
-  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, daysLeft, today, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
+  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();
