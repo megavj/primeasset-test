@@ -216,7 +216,7 @@
   }
   async function load() {
     if (state.loading) return;
-    state.loading = true; state.loadError = false; updateWork();
+    state.loading = true; state.loadError = false; updateWork(); publishCustomers();
     try {
       const [customers, links] = await Promise.all([rows('b2b_customers', columns, q => q.eq('owner', C.S.uid).order('created_at', { ascending: false })), rows('b2b_customer_notices', '*', q => q.eq('owner', C.S.uid))]);
       state.notices.clear();
@@ -226,12 +226,12 @@
         (ns || []).forEach(n => state.notices.set(n.id, C.prepareNotice(n)));
       }
       state.customers = customers; state.links = links;
-      state.ready = true; message(''); publishCustomers();
+      state.ready = true; message('');
       loadMasks(customers);
     } catch (e) {
       state.loadError = true;
       message('고객을 불러오지 못했어요. 다시 시도해 주세요.', true);
-    } finally { state.loading = false; updateWork(); }
+    } finally { state.loading = false; updateWork(); publishCustomers(); }
   }
   async function loadMasks(customers) {
     // 오늘 할 일은 고객 목록의 마스킹 표시를 기다리지 않는다.
@@ -481,11 +481,16 @@
   }
   function syncReadActions(container = $('b2-find-area')) {
     const id = $('b2-customer-select').value;
-    const fresh = new Map((state.work?.fresh || []).filter(item => item.c.id === id).map(item => [item.n.id, item.c]));
+    const fresh = new Map();
+    for (const item of state.work?.fresh || []) {
+      if (!fresh.has(item.c.id)) fresh.set(item.c.id, new Map());
+      fresh.get(item.c.id).set(item.n.id, item.c);
+    }
     container.querySelectorAll('.b2-read-slot').forEach(slot => {
-      const key = slot.closest('.b2-item').dataset.id;
+      const item = slot.closest('.b2-item'), key = item.dataset.id;
+      const customer = item.querySelector('[data-saved-customer]')?.value || id;
       // 임시 답으로만 '신청 검토'가 된 공고에는 저장 고객의 확인 버튼을 만들지 않는다.
-      slot.innerHTML = readAction(fresh.get(key), key);
+      slot.innerHTML = readAction(fresh.get(customer)?.get(key), key);
     });
   }
   function renderMatches() {
@@ -553,6 +558,57 @@
       } catch (err) { message(friendly(err), true); } finally { submit.disabled = false; }
     }));
   }
+  function refreshProgress() {
+    const drafts = new Map([...root.querySelectorAll('[data-progress]')].map(form => [form.dataset.progress, {
+      stage: form.elements.stage.value, memo: form.elements.memo.value
+    }]));
+    renderProgress();
+    root.querySelectorAll('[data-progress]').forEach(form => {
+      const draft = drafts.get(form.dataset.progress);
+      if (draft) { form.elements.stage.value = draft.stage; form.elements.memo.value = draft.memo; }
+    });
+  }
+  const linkFor = (cid, id) => state.links.find(l => l.customer_id === cid && l.notice_id === id);
+  const connecting = new Map();
+  function customerStatus() {
+    return state.loadError ? 'error' : !state.ready || state.loading ? 'loading' : 'ready';
+  }
+  // 고객 상세와 관심 공고가 같은 저장 경로와 중복 방지를 쓴다. 선택한 화면이 바뀌어도 저장 대상은 고정한다.
+  async function linkNotice(cid, n) {
+    const existing = linkFor(cid, n.id);
+    if (existing) return existing;
+    const key = JSON.stringify([cid, n.id]);
+    if (connecting.has(key)) return connecting.get(key);
+    if (customerStatus() !== 'ready' || !state.customers.some(c => c.id === cid && c.confirmed_at)
+        || n.active === false || n.schedule.kind === 'closed' || (n.deadline && n.deadline < C.today())) {
+      throw new Error('unavailable');
+    }
+    const job = R.saveLink(C.S.sb, C.S.uid, cid, n.id).then(row => {
+      if (!state.customers.some(c => c.id === cid)) return;
+      if (!notice(n.id)) state.notices.set(n.id, n);
+      if (!linkFor(cid, n.id)) state.links.push(row);
+      if (state.selected?.id === cid) { renderMatches(); refreshProgress(); }
+      updateWork();
+      return row;
+    });
+    connecting.set(key, job);
+    try { return await job; } finally { connecting.delete(key); }
+  }
+  function openProgress(cid, id) {
+    const link = linkFor(cid, id);
+    if (!link || state.busy || !state.customers.some(c => c.id === cid && c.confirmed_at)) return;
+    if (state.selected?.id === cid) {
+      $('b2-tab-customers').click();
+      state.progressId = link.id; refreshProgress(); setDetailView('progress');
+      [...root.querySelectorAll('[data-progress-open]')].find(b => b.dataset.progressOpen === link.id)?.focus();
+      return;
+    }
+    if (state.touched.size && state.selected && !confirm('저장하지 않은 회사 정보가 있어요. 변경을 버리고 이동할까요?')) return;
+    // 다른 고객의 서류를 기다리는 동안 직전 고객의 대행 메모를 노출하지 않는다.
+    if (state.selected) $('bc-detail').querySelector('[data-action="back"]').click();
+    $('b2-tab-customers').click();
+    return openCustomer(cid, { link });
+  }
   function startRegistration(tab) {
     state.registration = ''; root.querySelector('.bc-detail-tabs').hidden = false;
     setDetailView(tab, true);
@@ -564,7 +620,7 @@
       if (b.dataset.customer) return openCustomer(b.dataset.customer);
       if (b.dataset.confirmImport) { confirmImportedField(b.dataset.confirmImport); return; }
       if (b.dataset.customerTab) { setDetailView(b.dataset.customerTab); return; }
-      if (b.dataset.progressNotice) { const link = state.links.find(l => l.customer_id === state.selected.id && l.notice_id === b.dataset.progressNotice); if (link) { state.progressId = link.id; renderProgress(); setDetailView('progress'); $('bc-tab-progress').focus(); } return; }
+      if (b.dataset.progressNotice) return openProgress(state.selected.id, b.dataset.progressNotice);
       if (b.dataset.progressOpen) { state.progressId = b.dataset.progressOpen; root.querySelectorAll('[data-progress]').forEach(form => { form.hidden = form.dataset.progress !== state.progressId; }); root.querySelectorAll('[data-progress-open]').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.progressOpen === state.progressId))); return; }
       if (b.dataset.pick) { const item = state.candidates[b.dataset.pick][Number(b.dataset.index)]; $('bc-f-' + b.dataset.pick).value = val(item.value); state.touched.add(b.dataset.pick); const field = $('bc-f-' + b.dataset.pick).closest('.bc-field'); field.classList.add('is-reviewed'); const label = field.querySelector('.bc-compare-label'); if (label) label.textContent = '값 선택 완료 · 저장 전'; $('bc-unsaved').textContent = '고른 값을 저장해 주세요.'; return; }
       if (b.dataset.copy != null) return copy(copyValues()[Number(b.dataset.copy)][1]);
@@ -579,8 +635,10 @@
       }
       if (b.dataset.link) {
         b.disabled = true;
-        const row = await checked(C.S.sb.from('b2b_customer_notices').insert({ customer_id: state.selected.id, owner: C.S.uid, notice_id: b.dataset.link, stage: '검토', memo: '' }).select('*').single());
-        state.links.push(row); renderMatches(); renderProgress(); updateWork(); message('대행 공고로 연결했어요.'); return;
+        const cid = state.selected.id;
+        await linkNotice(cid, notice(b.dataset.link));
+        if (state.selected?.id === cid) message('대행 공고로 연결했어요.');
+        return;
       }
       if (b.dataset.unlink) { await checked(C.S.sb.from('b2b_customer_notices').delete().eq('id', b.dataset.unlink).eq('owner', C.S.uid)); state.links = state.links.filter(l => l.id !== b.dataset.unlink); renderMatches(); renderProgress(); updateWork(); return; }
       switch (b.dataset.action) {
@@ -621,25 +679,17 @@
       else if (!state.ready && !state.loadError) load();
       else renderList();
     },
-    closeTasks, syncReadActions,
+    closeTasks, syncReadActions, customerStatus, linkNotice, openProgress,
+    isLinked(cid, id) { return !!linkFor(cid, id); },
     refreshNotices() {
       if (!root) return;
       state.detailRows = null;
       const day = C.today();
       state.notices.forEach(n => C.prepareNotice(n, day));
       updateWork();
-      if (state.selected) {
-        const drafts = new Map([...root.querySelectorAll('[data-progress]')].map(form => [form.dataset.progress, {
-          stage: form.elements.stage.value, memo: form.elements.memo.value
-        }]));
-        renderMatches(); renderProgress();
-        root.querySelectorAll('[data-progress]').forEach(form => {
-          const draft = drafts.get(form.dataset.progress);
-          if (draft) { form.elements.stage.value = draft.stage; form.elements.memo.value = draft.memo; }
-        });
-      }
+      if (state.selected) { renderMatches(); refreshProgress(); }
     },
-    getSaved() { return state.customers.filter(c => c.confirmed_at).map(c => ({ id: c.id, name: c.name || '법인고객', profile: profile(c) })); },
+    getSaved() { return state.customers.filter(c => c.confirmed_at).map(c => ({ id: c.id, name: c.name || '법인고객', confirmedAt: c.confirmed_at, profile: profile(c) })); },
     importSaved(id) { const c = state.customers.find(c => c.id === id && c.confirmed_at); if (c) C.importCompany(profile(c), c.id); },
     openSaved(id) { if (!root || !state.customers.some(c => c.id === id && c.confirmed_at)) return; $('b2-tab-customers').click(); return openCustomer(id); },
     registerProfile(company) { if (!root) return; $('b2-tab-customers').click(); return newCustomer(company); },

@@ -162,7 +162,24 @@
     throw new Error('update conflict');
   }
 
-  const review = { schedule, labels, group, agency, compare, byDeadline, results, inProgress, tasks, acknowledge };
+  // 기존 단계나 메모를 덮어쓰지 않는다. 다른 창에서 먼저 연결했다면 그 행을 다시 읽는다.
+  async function saveLink(sb, owner, customerId, noticeId) {
+    const table = 'b2b_customer_notices';
+    const row = { customer_id: customerId, owner, notice_id: noticeId, stage: '검토', memo: '' };
+    let result = await sb.from(table).insert(row).select('*').single();
+    if (result.error?.code === '23505') {
+      result = await sb.from(table).select('*').eq('owner', owner)
+        .eq('customer_id', customerId).eq('notice_id', noticeId).single();
+    }
+    if (result.error) throw result.error;
+    const saved = result.data;
+    if (!saved?.id || saved.owner !== owner || saved.customer_id !== customerId || saved.notice_id !== noticeId) {
+      throw new Error('link mismatch');
+    }
+    return saved;
+  }
+
+  const review = { schedule, labels, group, agency, compare, byDeadline, results, inProgress, tasks, acknowledge, saveLink };
   if (typeof module === 'object' && module.exports) module.exports = review;
   else window.B2BReview = review;
 })();

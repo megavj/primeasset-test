@@ -4,7 +4,7 @@
    - 관심 공고: b2b_saved(본인 것만). 자료실: b2b_guides. */
 (function () {
   'use strict';
-  const R = window.B2BReview;
+  const R = window.B2BReview, catalog = window.B2BCatalog;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
@@ -48,7 +48,8 @@
   const LEGACY_LS = 'pa-b2b-company-v1';
   let LS = LEGACY_LS;
   const S = { sb: null, uid: null, notices: [], saved: new Map(), guides: [], res: null, bucket: 'all', visible: [], shown: 0, PAGE: 10,
-    loaded: false, noticeError: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
+    loaded: false, noticeError: false, savedReady: false, saving: new Set(), memoDrafts: new Map(), comparisons: new Map(),
+    catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   const today = () => koreaDate.format(new Date());
   function prepareNotice(n, day = today()) {
@@ -61,6 +62,18 @@
   function safeURL(value) {
     if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\u0000-\u0020]/.test(value)) return '';
     try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
+  }
+  function noticeURL(value) {
+    const href = safeURL(value);
+    if (!href) return '';
+    const url = new URL(href);
+    // 기업마당 상세 페이지의 공개 식별자 외에는 쿼리나 화면 위치를 전달하지 않는다.
+    if (/^(www\.)?bizinfo\.go\.kr$/.test(url.hostname)) {
+      const id = url.searchParams.get('pblancId');
+      url.search = /^PBLN_\d+$/.test(id) ? '?pblancId=' + id : '';
+      url.hash = '';
+    }
+    return url.href;
   }
   function link(url, title) { const href = safeURL(url); return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : ''; }
   const starIcon = '<svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.3 7 1-5 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-4.9 7-1Z"/></svg>';
@@ -170,6 +183,7 @@
     const toolNames = { checklist: '방문 준비', finance: '재무 점검', links: '공식 조회', glossary: '쉬운 용어' };
     Object.entries(toolNames).forEach(([key, label]) => { const b = $('b2-tool-tab-' + key); if (b) b.textContent = label; });
     ['b2-list', 'b2-catalog-list', 'b2-saved-list'].forEach((id) => bindStars($(id)));
+    bindComparisons($('b2-saved-list'));
     $('b2-saved-more').addEventListener('click', () => paintSaved(true));
   }
   function syncCustomerAction() {
@@ -181,6 +195,16 @@
     select.innerHTML = '<option value="">' + (customers.length ? '선택 없이 직접 입력' : '저장된 고객이 없습니다') + '</option>' + customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name || '이름 없는 고객')}</option>`).join('');
     if (customers.some((c) => c.id === current)) select.value = current;
     syncCustomerAction();
+    if (window.B2BCustomers?.customerStatus() === 'ready') {
+      for (const [id, choice] of S.comparisons) {
+        const customer = customers.find(c => c.id === choice.id);
+        if (!customer) S.comparisons.delete(id);
+        else if (choice.confirmedAt !== customer.confirmedAt) S.comparisons.set(id, { id: choice.id, confirmedAt: customer.confirmedAt });
+      }
+    }
+    if (!$('b2-pane-saved').hidden) {
+      for (const item of $('b2-saved-list').querySelectorAll('.b2-item')) refreshSavedCard(item);
+    }
   }
   function company() {
     const v = (id) => $(id).value.trim();
@@ -231,6 +255,7 @@
     // 원래의 최신본·기한 경과 제외 범위를 유지한다. 대행에 연결했던 지난 건도 제목은 남긴다.
     S.byId = new Map(notices.map(n => [n.id, prepareNotice(n, day)]));
     S.notices = notices.filter(n => (!n.deadline || n.deadline >= day) && n.schedule.kind !== 'closed');
+    S.catalogIndex = catalog.index(S.notices, REGIONS);
     $('f-est').max = day.slice(0, 7);
   }
   // 화면을 밤새 열어 둔 경우에도 내려받은 자료로만 날짜와 집계를 갱신한다.
@@ -264,9 +289,6 @@
       }
       applyDay(all, today());
       S.loaded = true;
-      const fields = [...new Set(S.notices.flatMap((n) => [...typesOf(n), n.data.field]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
-      $('c-field').length = 1;
-      $('c-field').insertAdjacentHTML('beforeend', fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join(''));
       renderCatalog();
       const last = all.reduce((m, n) => (n.updated_at > m ? n.updated_at : m), '');
       $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }) : '-'}`;
@@ -655,6 +677,8 @@
 
   function bindCardQuestions(list, getCustomer) {
     list.addEventListener('click', e => {
+      const share = e.target.closest('[data-public-link]');
+      if (share) return shareNotice(share);
       const button = e.target.closest('[data-question-field],[data-proof]');
       if (!button) return;
       const item = button.closest('.b2-item');
@@ -671,6 +695,7 @@
       const field = button.dataset.questionField, cert = button.dataset.cert;
       const q = { field, cert, key: cert ? 'cert:' + cert : field };
       answerForm(box, q, getCustomer ? '찾기에서 다시 판정' : '다시 판정', value => {
+        if (item.querySelector('[data-saved-customer]')?.value) return answerComparison(item, q, value);
         if (!S.loaded) {
           box.textContent = S.noticeError ? '공고를 불러오지 못했어요. 위에서 다시 시도해 주세요.' : '공고를 불러오는 중입니다. 잠시 후 다시 입력해 주세요.';
           return;
@@ -732,24 +757,58 @@
       ${q && customer ? '<small class="b2-hint">저장한 고객 정보는 유지됩니다.</small>' : ''}
       ${q ? '<div class="b2-question-value" hidden></div>' : ''}</div>`;
   }
+  // 파일별 다운로드 주소는 받지 않는다. 복사·공유도 공고의 공개 원문 주소만 사용한다.
+  function noticeFiles(d) {
+    const groups = { body: [], attach: [] };
+    for (const file of Array.isArray(d.files) ? d.files : []) {
+      if (!['body', 'attach'].includes(file?.kind) || typeof file.name !== 'string') continue;
+      const name = file.name.trim();
+      if (!name || /[/\\?\x00]/.test(name)) continue;
+      const ext = name.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase() || '형식 미상';
+      groups[file.kind].push(`<li><span>${ext}</span><bdi>${esc(name)}</bdi></li>`);
+    }
+    const files = [['body', '공고문'], ['attach', '첨부']].map(([kind, title]) =>
+      groups[kind].length ? `<p class="b2-sub">${title}</p><ul class="b2-files">${groups[kind].join('')}</ul>` : '').join('');
+    const url = noticeURL(d.url);
+    const original = link(url, files ? '기업마당 원문에서 내려받기 ↗' : '원문에서 첨부 확인 ↗');
+    const controls = url ? `<button type="button" class="b2-text-button" data-public-link="copy">원문 링크 복사</button>
+      ${typeof window.navigator?.share === 'function' ? '<button type="button" class="b2-text-button" data-public-link="share">원문 공유</button>' : ''}
+      <span class="b2-hint" role="status"></span>` : '';
+    return `${files}<div class="b2-links" data-original="${esc(url)}">${original}${link(d.apply_url, '신청 사이트 ↗')}${controls}</div>`;
+  }
+  async function shareNotice(button) {
+    const box = button.closest('.b2-links'), status = box.querySelector('[role="status"]');
+    const url = noticeURL(box.dataset.original);
+    if (!url) return;
+    status.textContent = '';
+    try {
+      if (button.dataset.publicLink === 'share') await navigator.share({ url });
+      else { await navigator.clipboard.writeText(url); status.textContent = '원문 주소를 복사했습니다.'; }
+    } catch (e) {
+      if (e.name !== 'AbortError') status.textContent = '원문 링크를 길게 누르거나 오른쪽 클릭해 주소를 복사하세요.';
+    }
+  }
   function card(r, opts = {}) {
     const n = r.n, d = n.data || {}, k = d.cond || {}, j = r.j;
     const saved = S.saved.has(n.id), closed = n.schedule.kind === 'closed';
-    const meta = [R.agency(d), (d.regions || []).join('·'), d.field].filter(Boolean).join(' · ');
+    const meta = [R.agency(d), (d.regions || []).join('·'), d.field,
+      opts.catalog && catalog.targets(k)[0] === catalog.unknown && '대상 확인 필요'].filter(Boolean).join(' · ');
     const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
     const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
     const memo = S.memoDrafts.has(n.id) ? S.memoDrafts.get(n.id) : ((S.saved.get(n.id) || {}).memo || '');
     return `<li class="b2-item${opts.customer ? ' b2-item--customer' : ''}" data-id="${esc(n.id)}">
       ${opts.heading ? `<div class="b2-group-heading">${esc(opts.heading)}</div>` : ''}
       <div class="b2-row-main">
-        <h3 class="b2-title">${link(d.url, d.title) || esc(d.title)}</h3>
+        <h3 class="b2-title">${link(noticeURL(d.url), d.title) || esc(d.title)}</h3>
         <p class="b2-meta">${esc(meta)}</p>
+        ${opts.comparison || ''}
         <div class="b2-row-context">
           ${j ? `<span class="b2-verdict work-badge ${j.bucket === 'ok' ? 'work-badge--green' : R.group(j) === 'near' ? 'work-badge--blue' : ''}" title="회사 조건을 비교한 사전 검토 결과">${R.labels[R.group(j)]}</span>` : ''}
           <p class="b2-deadline${n.schedule.soon ? ' is-soon' : ''}">${deadlineLabel(n)}</p>
           ${opts.seen || (!opts.customer && j?.bucket === 'ok' && !closed ? '<span class="b2-read-slot"></span>' : '')}
         </div>
-        ${!closed && j?.bucket === 'check' ? checkpoints(j, opts.customer) : ''}
+        ${!closed && j?.bucket === 'check' ? checkpoints(j, opts.customer || opts.comparing) : ''}
+        ${opts.comparing && j?.bucket === 'no' ? `<p class="b2-checkpoints">${esc(j.fail[0])}</p>` : ''}
         <div class="b2-save-action"><button type="button" class="${opts.customer ? 'b2-star-text' : 'b2-star'}" ${opts.customer ? 'data-star-label' : ''} data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${opts.customer ? (saved ? '관심 해제' : '관심 저장') : starIcon}</button></div>
       </div>
       ${opts.action ? `<div class="bc-link-action">${opts.action}</div>` : ''}
@@ -764,20 +823,20 @@
         ${k.summary || d.summary ? `<p class="b2-sub">공고 요약</p><p>${esc(k.summary || d.summary)}</p>` : ''}
         ${d.apply_how ? `<p class="b2-sub">접수 방법</p><p>${esc(d.apply_how)}</p>` : ''}
         ${d.contact ? `<p class="b2-sub">문의처</p><p>${esc(d.contact)}</p>` : ''}
-        <p class="b2-links">${link(d.url, '기업마당 원문 ↗')}${link(d.apply_url, '신청 사이트 ↗')}</p>
+        ${noticeFiles(d)}
       </details>
-      ${opts.memo ? `<div class="b2-memo"><label>공고 메모 <span class="b2-hint">계정에 저장 · 개인정보 제외</span><textarea class="pa-in" data-memo="${esc(n.id)}" maxlength="500" rows="2" placeholder="예) 세부 업종 확인 후 다음 상담에서 검토">${esc(memo)}</textarea></label><div class="b2-memo-actions"><button type="button" class="g-btn g-btn--ghost" data-memo-save="${esc(n.id)}">메모 저장</button><span data-memo-status role="status">${memo.length}/500자</span></div></div>` : ''}
+      ${opts.memo ? `<div class="b2-memo"><label>공고 메모 <span class="b2-hint">내 계정에 저장 · 개인정보 제외</span><textarea class="pa-in" data-memo="${esc(n.id)}" maxlength="500" rows="2" placeholder="예) 세부 업종 확인 후 다음 상담에서 검토">${esc(memo)}</textarea></label><div class="b2-memo-actions"><button type="button" class="g-btn g-btn--ghost" data-memo-save="${esc(n.id)}">메모 저장</button><span data-memo-status role="status">${memo.length}/500자${S.memoDrafts.has(n.id) ? ' · 저장 전' : ''}</span></div></div>` : ''}
     </li>`;
   }
   function fieldName(f) {
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
-  function paintPage(id, rows, start, memo) {
+  function paintPage(id, rows, start) {
     const grouped = id === 'b2-list' && S.bucket === 'all' && $('b2-sort').value === 'review';
     const html = rows.slice(start, start + S.PAGE).map((r, offset) => {
       const prev = rows[start + offset - 1];
       const heading = grouped && (!prev || R.group(prev.j) !== R.group(r.j)) ? R.labels[R.group(r.j)] : '';
-      return card(r, { memo, heading });
+      return card(r, { heading, catalog: id === 'b2-catalog-list' });
     }).join('');
     if (start) $(id).insertAdjacentHTML('beforeend', html);
     else $(id).innerHTML = html || '<li class="b2-empty">조건에 맞는 공고가 없습니다.</li>';
@@ -802,56 +861,98 @@
   }
 
   /* ---------- 입력 없이 보는 지원사업 목록 ---------- */
-  function updateFilterCount() {
-    const count = ['c-region', 'c-field', 'c-deadline'].filter((id) => $(id).value).length + ($('c-sort').value === 'latest' ? 1 : 0);
-    $('c-active-count').textContent = count ? String(count) : '';
-    $('c-toggle').setAttribute('aria-label', `조건${count ? ' ' + count + '개 적용' : ''}`);
-  }
+  const facetKeys = Object.keys(catalog?.labels || {});
+  const filterLabel = (k, v) => k === 'deadline' ? v + '일 이내' : k === 'region' && v === '전국' ? '전국 대상' : v;
   function buildCatalog() {
-    $('c-region').insertAdjacentHTML('beforeend', REGIONS.map((r) => `<option>${r}</option>`).join(''));
     const narrow = window.matchMedia('(max-width: 720px)');
-    let timer, expanded = false;
-    const syncFilters = () => {
-      const open = !narrow.matches || expanded;
-      if (!open && $('c-options').contains(document.activeElement)) $('c-toggle').focus();
-      $('c-options').hidden = !open;
-      $('c-toggle').setAttribute('aria-expanded', String(open));
+    const toggle = $('c-toggle'), options = $('c-options');
+    let timer;
+    const show = open => {
+      if (!open && options.contains(document.activeElement)) toggle.focus();
+      options.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
     };
-    $('c-toggle').addEventListener('click', () => { expanded = !expanded; syncFilters(); });
-    if (narrow.addEventListener) narrow.addEventListener('change', syncFilters);
-    else narrow.addListener(syncFilters);
-    syncFilters(); updateFilterCount();
+    toggle.addEventListener('click', () => show(options.hidden));
+    const adapt = () => show(!narrow.matches);
+    if (narrow.addEventListener) narrow.addEventListener('change', adapt);
+    else narrow.addListener(adapt);
+    adapt();
     $('c-q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(renderCatalog, 160); });
-    ['c-region', 'c-field', 'c-deadline', 'c-sort'].forEach((id) => $(id).addEventListener('change', () => { updateFilterCount(); renderCatalog(); }));
+    const refresh = () => { clearTimeout(timer); renderCatalog(); };
+    options.addEventListener('change', refresh);
+    $('c-sort').addEventListener('change', refresh);
+    $('c-applied').addEventListener('click', e => {
+      const key = e.target.closest('[data-clear]')?.dataset.clear;
+      if (!key) return;
+      $('c-' + key).value = '';
+      refresh();
+      (key === 'q' || !options.hidden ? $('c-' + key) : toggle).focus({ preventScroll: true });
+    });
     $('c-reset').addEventListener('click', () => {
-      clearTimeout(timer);
-      ['c-q', 'c-region', 'c-field', 'c-deadline'].forEach((id) => { $(id).value = ''; }); $('c-sort').value = 'deadline'; updateFilterCount(); renderCatalog(); $('c-q').focus();
+      ['q', ...facetKeys].forEach(key => { $('c-' + key).value = ''; });
+      $('c-sort').value = 'deadline';
+      refresh(); $('c-q').focus();
     });
     $('b2-catalog-more').addEventListener('click', () => renderCatalog(true));
     $('b2-catalog-info').textContent = '공고를 불러오는 중…';
   }
+  function filterCatalog() {
+    const filters = { q: $('c-q').value.trim(), sort: $('c-sort').value };
+    for (const k of facetKeys) filters[k] = $('c-' + k).value;
+    const local = filters.region && filters.region !== '전국';
+    const specific = filters.target && filters.target !== catalog.unknown;
+    for (const [key, visible] of [['national', local], ['uncertain', specific]]) {
+      const input = $('c-' + key);
+      input.parentElement.hidden = !visible;
+      if (!visible) input.checked = true;
+      filters[key] = input.checked;
+    }
+    const { list, counts, withoutQuery } = catalog.search(S.catalogIndex, filters, R.byDeadline);
+    const total = n => n.toLocaleString('ko-KR') + '건';
+    $('c-national-count').textContent = total(counts.region.get('전국'));
+    $('c-uncertain-count').textContent = total(counts.target.get(catalog.unknown) || 0);
+    for (const k of facetKeys) {
+      const select = $('c-' + k);
+      select.dataset.all ||= select.options[0].text;
+      // 자정 이후 마지막 한 건이 사라져도 선택을 풀지 않는다.
+      if (filters[k] && !counts[k].has(filters[k])) counts[k].set(filters[k], 0);
+      let i = 0;
+      for (const [v, count] of counts[k]) {
+        const label = (v ? filterLabel(k, v) : select.dataset.all) + ' (' + total(count) + ')';
+        const option = select.options[i++];
+        if (!option) select.add(new Option(label, v));
+        else {
+          if (option.value !== v) option.value = v;
+          if (option.text !== label) option.text = label;
+        }
+      }
+      select.length = i;
+      select.value = filters[k];
+      select.title = select.selectedOptions[0].text;
+    }
+    const active = facetKeys.filter(k => filters[k]);
+    $('c-active-count').textContent = active.length + '개';
+    if (filters.q && !list.length) active.unshift('q');
+    $('b2-catalog-info').textContent = total(list.length) + (!list.length && active.length ? ' · 아래 조건을 하나씩 해제해 보세요.' : '');
+    $('c-applied').innerHTML = active.map(k => {
+      let label = k === 'q' ? '검색어' : catalog.labels[k] + ' ' + filterLabel(k, filters[k]);
+      if (k === 'region' && local) label += filters.national ? ' · 전국 포함' : ' · 전국 제외';
+      if (k === 'target' && specific) label += filters.uncertain ? ' · 확인 필요 포함' : ' · 확인 필요 제외';
+      const hint = !list.length ? '해제 시 ' + total(k === 'q' ? withoutQuery : counts[k].get('')) : '';
+      return `<button type="button" data-clear="${k}" aria-label="${esc(label)} ${hint || '해제'}"><span>${esc(label)}${hint ? ' · ' + hint : ''}</span><span aria-hidden="true">×</span></button>`;
+    }).join('');
+    return list;
+  }
   function renderCatalog(more = false) {
     if (!S.loaded) return;
-    if (!more) {
-      const q = $('c-q').value.trim().toLocaleLowerCase(), region = $('c-region').value, field = $('c-field').value, deadline = Number($('c-deadline').value);
-      S.catalog = S.notices.filter((n) => {
-        const regs = n.data.regions || ['전국'], days = n.schedule.days;
-        return (!q || n.search.includes(q)) && (!region || regs.includes(region) || (region !== '전국' && regs.includes('전국')))
-          && (!field || typesOf(n).includes(field) || n.data.field === field)
-          && (!deadline || (days != null && days >= 0 && days <= deadline));
-      });
-      const byDeadline = R.byDeadline;
-      const byLatest = (a, b) => String(b.data.reg_date || '').localeCompare(String(a.data.reg_date || '')) || b.id.localeCompare(a.id);
-      S.catalog.sort($('c-sort').value === 'latest' ? byLatest : (a, b) => byDeadline(a, b) || byLatest(a, b));
-    }
+    if (!more) S.catalog = filterCatalog();
     const start = more ? S.catalogShown : 0;
     const rows = S.catalog.map((n) => ({ n, j: null }));
     // 이번에 표시할 공고만 판정한다.
     if (hasCompany(S.company)) rows.slice(start, start + S.PAGE).forEach((r) => { r.j = judge(r.n, S.company); });
     paintPage('b2-catalog-list', rows, start);
     S.catalogShown = Math.min(start + S.PAGE, rows.length);
-    $('b2-catalog-info').textContent = `${rows.length.toLocaleString()}건`;
-    updateFilterCount();
+    if (!rows.length) $('b2-catalog-list').replaceChildren();
     $('b2-catalog-more').hidden = S.catalogShown >= rows.length;
     $('b2-catalog-more').textContent = `더 보기 (${S.catalogShown}/${rows.length})`;
   }
@@ -890,7 +991,7 @@
       try {
         const r = on ? await S.sb.from('b2b_saved').insert({ user_id: S.uid, notice_id: id, memo: '' }) : await S.sb.from('b2b_saved').delete().eq('user_id', S.uid).eq('notice_id', id);
         if (r.error) throw r.error;
-        if (on) S.saved.set(id, { notice_id: id, memo: '' }); else { S.saved.delete(id); S.memoDrafts.delete(id); }
+        if (on) S.saved.set(id, { notice_id: id, memo: '' }); else { S.saved.delete(id); S.memoDrafts.delete(id); S.comparisons.delete(id); }
         if (!$('b2-pane-saved').hidden) await renderSaved();
       } catch (err) { alert('관심 공고를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
       finally { S.saving.delete(id); syncStars(); }
@@ -940,11 +1041,110 @@
     const closed = n => n.schedule.kind === 'closed';
     rows.sort((a, b) => Number(closed(a)) - Number(closed(b)) || R.byDeadline(a, b));
   }
+  // 고객을 선택한 카드에만 임시 답을 더한다. 찾기 화면, 저장된 고객과 공고 메모는 바꾸지 않는다.
+  function savedCard(n, customers) {
+    const api = window.B2BCustomers, status = api?.customerStatus();
+    const choice = S.comparisons.get(n.id);
+    const customer = status === 'ready' && choice && customers.find(c => c.id === choice.id);
+    const fallback = !choice && hasCompany(S.company);
+    const j = customer ? judge(n, { ...customer.profile, ...choice.answers }) : fallback ? judge(n, S.company) : null;
+    const linked = customer && api.isLinked(customer.id, n.id);
+    const closed = n.schedule.kind === 'closed' || (n.deadline && n.deadline < today());
+    let action = '';
+    if (linked) action = '<button type="button" class="work-button" data-saved-progress>진행 보기</button>';
+    else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '연결 중…' : '대행 연결'}</button>`;
+    const prompt = status === 'error' ? '고객 조회 실패 · 위에서 다시 시도' : status !== 'ready' ? '고객을 불러오는 중…' :
+      !customers.length ? '확인·저장한 고객이 없습니다' : '고객 선택';
+    const picker = status === 'ready' && customers.length ? `<label>내 고객
+      <select class="pa-in" data-saved-customer aria-label="${esc(n.data.title)} 판정 고객">
+        <option value="">${hasCompany(S.company) ? '찾기 화면의 회사 조건' : prompt}</option>
+        ${customers.map(c => `<option value="${esc(c.id)}" ${customer === c ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+      </select></label>` : `<span class="b2-hint">${prompt}</span>`;
+    const comparison = `<div class="b2-compare">
+      ${picker}${action}
+      ${fallback && !customers.length ? '<span class="b2-hint">찾기 화면 조건으로 판정</span>' : ''}
+      ${customer && choice.answers ? '<button type="button" class="b2-text-button" data-saved-reset>임시 답 지우기</button>' : ''}
+      <span role="status" class="b2-hint" data-link-status>${customer && choice.answers ? '이 카드에만 답을 반영했습니다.' : ''}</span>
+    </div>`;
+    return card({ n, j }, { memo: true, comparison, comparing: !!customer });
+  }
+
+  function refreshSavedCard(item, focus, message) {
+    const n = S.savedRows.find(n => n.id === item.dataset.id);
+    if (!n || !item.isConnected) return;
+    const template = document.createElement('template');
+    template.innerHTML = savedCard(n, window.B2BCustomers?.getSaved() || []);
+    const next = template.content.firstElementChild;
+    for (const selector of ['.b2-more-info', '.b2-evidence']) {
+      next.querySelector(selector).open = item.querySelector(selector).open;
+    }
+    // 진행 중인 메모 저장의 응답과 작성 중인 내용은 같은 입력칸에 남긴다.
+    next.querySelector('.b2-memo').replaceWith(item.querySelector('.b2-memo'));
+    if (message) next.querySelector('[data-link-status]').textContent = message;
+    item.replaceWith(next);
+    window.B2BCustomers?.syncReadActions(next);
+    if (focus) next.querySelector(focus)?.focus({ preventScroll: true });
+  }
+
+  function answerComparison(item, q, value) {
+    const choice = S.comparisons.get(item.dataset.id);
+    const customer = window.B2BCustomers.getSaved().find(c => c.id === choice?.id);
+    if (!customer || !item.isConnected) return;
+    const answers = choice.answers ||= {};
+    if (q.cert) {
+      const certs = new Set(answers.certs || customer.profile.certs);
+      if (value === 'yes') certs.add(q.cert); else certs.delete(q.cert);
+      answers.certs = [...certs];
+    } else {
+      const key = q.field.slice(2);
+      answers[key] = $(q.field).type === 'number' ? Number(value) : value;
+    }
+    refreshSavedCard(item, '[data-saved-reset]', q.cert && value === 'no' ? '인증·실적이 없으면 원문 확인이 남습니다.' : '');
+  }
+
+  function bindComparisons(list) {
+    list.addEventListener('change', e => {
+      if (!e.target.matches('[data-saved-customer]')) return;
+      const item = e.target.closest('.b2-item'), id = item.dataset.id;
+      const customer = window.B2BCustomers.getSaved().find(c => c.id === e.target.value);
+      if (customer) S.comparisons.set(id, { id: customer.id, confirmedAt: customer.confirmedAt });
+      else S.comparisons.delete(id);
+      refreshSavedCard(item, '[data-saved-customer]');
+    });
+    list.addEventListener('click', async e => {
+      const b = e.target.closest('[data-saved-reset],[data-saved-progress],[data-saved-link]');
+      if (!b || b.disabled) return;
+      const item = b.closest('.b2-item'), id = item.dataset.id, choice = S.comparisons.get(id);
+      if (!choice || choice.id !== item.querySelector('[data-saved-customer]').value) return;
+      if (b.hasAttribute('data-saved-reset')) {
+        delete choice.answers;
+        return refreshSavedCard(item, '[data-saved-customer]');
+      }
+      const api = window.B2BCustomers;
+      if (b.hasAttribute('data-saved-progress')) return api.openProgress(choice.id, id);
+      if (choice.pending || !S.saved.has(id)) return;
+      choice.pending = true; b.disabled = true; b.textContent = '연결 중…';
+      let message;
+      try {
+        await api.linkNotice(choice.id, S.savedRows.find(n => n.id === id));
+        message = '대행 공고로 연결했습니다.';
+      } catch (_) { message = '연결하지 못했습니다. 다시 시도해 주세요.'; }
+      finally { choice.pending = false; }
+      if (S.comparisons.get(id)?.id !== choice.id) return;
+      const current = [...list.children].find(el => el.dataset.id === id);
+      if (current) refreshSavedCard(current, '[data-saved-progress],[data-saved-link]', message);
+    });
+  }
   function paintSaved(more = false) {
-    const rows = S.savedRows.map((n) => ({ n, j: hasCompany(S.company) ? judge(n, S.company) : null })), start = more ? S.savedShown : 0;
-    paintPage('b2-saved-list', rows, start, true); S.savedShown = Math.min(start + S.PAGE, rows.length);
-    if (!rows.length) $('b2-saved-list').innerHTML = '<li class="b2-empty">저장한 공고가 없습니다. 목록에서 관심 저장을 눌러 주세요.</li>';
-    $('b2-saved-info').textContent = `${rows.length}건 · 마감 가까운 순 (종료 공고는 뒤에 표시)`;
+    const rows = S.savedRows, start = more ? S.savedShown : 0;
+    const customers = window.B2BCustomers?.getSaved() || [];
+    const list = $('b2-saved-list');
+    if (!start) list.replaceChildren();
+    list.insertAdjacentHTML('beforeend', rows.slice(start, start + S.PAGE).map(n => savedCard(n, customers)).join(''));
+    window.B2BCustomers?.syncReadActions(list);
+    S.savedShown = Math.min(start + S.PAGE, rows.length);
+    if (!rows.length) list.innerHTML = '<li class="b2-empty">저장한 공고가 없습니다. 목록에서 관심 저장을 눌러 주세요.</li>';
+    $('b2-saved-info').textContent = `${rows.length}건`;
     $('b2-saved-more').hidden = S.savedShown >= rows.length;
     $('b2-saved-more').textContent = `더 보기 (${S.savedShown}/${rows.length})`;
   }
@@ -1128,7 +1328,7 @@
       const key = a.split(/[(—]/)[0].trim();
       asks.set(key, (asks.get(key) || 0) + 1);
     }));
-    const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(safeURL(n.data.url))}</td></tr>`;
+    const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(noticeURL(n.data.url))}</td></tr>`;
     $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
       <p>작성일 ${new Date().toLocaleDateString('ko-KR')} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
       <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
@@ -1138,7 +1338,7 @@
     return true;
   }
 
-  window.B2BCore = { S, judge, card, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
+  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();
