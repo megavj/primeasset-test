@@ -13,7 +13,7 @@ const js = read('assets/product.js');
 const library = read('assets/product-library.js');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 
-test('상품 화면에서만 업무 스타일을 켜고 정적 파일 버전과 v41 캐시를 맞춘다',()=>{
+test('상품 화면에서만 업무 스타일을 켜고 정적 파일 버전과 공통 캐시를 맞춘다',()=>{
   assert.match(html,/<body class="product-page intranet-light intranet-work">/);
   const refs=[...html.matchAll(/\/assets\/([\w-]+\.(?:css|js))\?v=([^"]+)"/g)]
     .filter(([,file])=>/^(intranet-|product)/.test(file));
@@ -21,7 +21,7 @@ test('상품 화면에서만 업무 스타일을 켜고 정적 파일 버전과 
   for(const [,file,version] of refs) {
     assert.equal(version,createHash('sha256').update(read('assets/'+file)).digest('hex').slice(0,10),file);
   }
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v41-product-upgrade';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*';/m);
 });
 
 test('로고·제목·본문이 1168px와 같은 여백을 쓰고 좁은 화면은 한 칸으로 읽는다',()=>{

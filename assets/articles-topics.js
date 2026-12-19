@@ -1,4 +1,4 @@
-/* ART-GUIDE 2026-11-24 이사님: 작성글모음 제목 줄의 주제 입력칸 — "원하는 게시글 주제를 적어주세요" → [요청].
+/* 작성글모음 목록과 글 보기에서 함께 여는 주제 요청 창.
    서버 함수(공용 계약 CONTRACT.md): art_topic_submit(p_topic) · art_topic_mine() · art_topic_cancel(p_id) · (있으면) art_topic_quota().
    권한·하루 3개·개인정보·같은 주제 묶기는 모두 서버가 판정한다. 이 화면은 보내기 전에 한 번 더 걸러 주고 결과를 보여 줄 뿐이다.
    Supabase 클라이언트는 articles.js가 만든 window.PA_SB(공통 메뉴와 같은 세션)를 그대로 쓴다 — 새로 만들지 않는다.
@@ -8,15 +8,16 @@
   const K = window.PA_ART_CORE;
   const $ = id => document.getElementById(id);
   const form = $('art-topic'), input = $('art-topic-in'), send = $('art-topic-send');
-  if (!K || !form || !input || !send) return;
+  const opener = $('art-topic-open'), dialog = $('art-topic-dialog');
+  if (!K || !form || !input || !send || !dialog || !opener) return;
   const { el, kDate } = K;
-  const leftBox = $('art-topic-left'), mineBtn = $('art-topic-mine'), countBox = $('art-topic-count'), msg = $('art-topic-msg'), listBox = $('art-topic-list'), toastBox = $('art-toast');
+  const leftBox = $('art-topic-left'), mineBtn = $('art-topic-mine'), countBox = $('art-topic-count'), msg = $('art-topic-msg'), listBox = $('art-topic-list');
   const quotaBox = leftBox ? leftBox.parentNode : null;
   const LIMIT = 3, MIN = 6, MAX = 46;
   const RETRY = '잠시 후 다시 시도해 주세요.';
   const PII_TEXT = '전화번호·주민번호·이메일처럼 보이는 내용은 보낼 수 없어요. 고객 정보는 빼고 주제만 적어 주세요.';
   const FULL_TEXT = `오늘은 ${LIMIT}개를 모두 요청했어요. 내일 다시 요청할 수 있어요.`;
-  const S = { on: false, epoch: 0, busy: false, left: null, rows: [], noQuotaFn: false };
+  const S = { on: false, epoch: 0, busy: false, left: null, rows: [], reads: 0, noQuotaFn: false };
   const sb = () => window.PA_SB || null;
   const isUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || '');
 
@@ -55,12 +56,26 @@
 
   // ── 화면 ──
   const say = (text, soft) => { if (!msg) return; msg.textContent = text || ''; msg.classList.toggle('is-soft', !!soft); };
-  let toastTimer = 0;
-  const toast = (text, bad) => {   // 기존 알림 상자(#art-toast)를 같이 쓴다
-    if (!toastBox) return say(text, !bad);
-    clearTimeout(toastTimer); toastBox.className = 'art-toast is-on' + (bad ? ' is-bad' : ''); toastBox.textContent = text;
-    toastTimer = setTimeout(() => { toastBox.className = 'art-toast'; }, 6000);
-  };
+  // 모달 위에서 바로 읽을 수 있도록 요청 결과는 입력칸 옆에 남긴다.
+  const toast = (text, bad) => say(text, !bad);
+  function closeDialog() {
+    if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+    openList(false);
+    if (!opener.hidden) opener.focus({ preventScroll: true });
+  }
+  opener.addEventListener('click', () => {
+    if (opener.hidden) return;
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+    dialog.scrollTop = 0;
+    input.focus({ preventScroll: true });
+    openList(true);
+    if (!S.busy) { say(''); load(false); }
+  });
+  $('art-topic-close').addEventListener('click', closeDialog);
+  dialog.addEventListener('close', () => openList(false));
+  dialog.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !dialog.close) closeDialog();
+  });
   function drawLeft() {
     if (!leftBox) return;
     const n = S.left;
@@ -73,7 +88,7 @@
     const sub = [kDate(x.created_at) ? `${kDate(x.created_at)} 요청` : null];
     let act = null;
     if (st === 'queued' && isUuid(x.id)) act = el('button', { type: 'button', class: 'art-topic-act', 'aria-label': `요청 취소: ${x.topic}`, onclick: ev => cancel(x, ev.currentTarget) }, '취소');
-    else if (st === 'done' && x.article_open === true && isUuid(x.article_id)) act = el('a', { class: 'art-topic-act is-go', href: '#a=' + x.article_id, 'aria-label': `글 보기: ${x.topic}`, onclick: () => openList(false) }, '글 보기');
+    else if (st === 'done' && x.article_open === true && isUuid(x.article_id)) act = el('a', { class: 'art-topic-act is-go', href: '#a=' + x.article_id, 'aria-label': `글 보기: ${x.topic}`, onclick: closeDialog }, '글 보기');
     if (st === 'queued') sub.push('순서를 기다리는 중');
     if (st === 'writing') sub.push('글을 쓰고 있어요');
     if (st === 'done' && !act) sub.push('지금은 작성글모음 목록에 없는 글');
@@ -90,7 +105,7 @@
     if (mineBtn) mineBtn.hidden = !rows.length;
     if (!rows.length) return openList(false);
     if (listBox) listBox.replaceChildren(
-      el('div', { class: 'art-topic-list-head' }, el('strong', {}, '내 요청'), el('span', {}, '최근 30일 · 10개까지')),
+      el('p', { class: 'art-topic-list-head' }, '최근 30일 · 10개까지'),
       el('ol', { class: 'art-topic-items' }, ...rows.map(rowOf)));
   }
   function openList(on) {
@@ -113,21 +128,21 @@
     } catch (_) { return LIMIT; }
   }
   async function load(quiet) {
-    const epoch = S.epoch, c = sb();
+    const read = ++S.reads, c = sb();
     if (!c) { if (!quiet) say(RETRY, true); return false; }
     try {
       const r = await c.rpc('art_topic_mine');
-      if (epoch !== S.epoch) return false;
+      if (read !== S.reads) return false;
       if (r.error) throw r.error;
       const rows = (Array.isArray(r.data) ? r.data : []).filter(x => x && typeof x === 'object').slice(0, 10);
       let left = rows.length ? num(rows[0].left_today) : null;
-      if (left === null) { left = await quota(c); if (epoch !== S.epoch) return false; }
+      if (left === null) { left = await quota(c); if (read !== S.reads) return false; }
       S.rows = rows; S.left = left;
       drawLeft(); drawList();
-      if (!quiet) say('');
+      if (dialog.open && !quiet) openList(true);
       return true;
     } catch (e) {
-      if (epoch !== S.epoch) return false;
+      if (read !== S.reads) return false;
       console.debug('[art topics]', e);
       if (!quiet) say(RETRY, true);   // 입력칸 아래에만 조용히 — 목록·보관 등 나머지는 그대로
       return false;
@@ -135,7 +150,7 @@
   }
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
-    if (S.busy) return;   // 중복 클릭·Enter 연타 막기
+    if (!S.on || S.busy) return;   // 중복 클릭·Enter 연타 막기
     const topic = clean(input.value), bad = check(topic);
     if (bad) { say(bad); input.focus(); return; }
     const c = sb(), epoch = S.epoch;
@@ -156,6 +171,7 @@
       input.value = '';
       toast(d.dup ? '이미 요청하신 주제입니다' : '주제를 요청했습니다. 진행 상황은 ‘내 요청’에서 볼 수 있어요.');
       await load(true);
+      if (dialog.open && epoch === S.epoch) openList(true);
     } catch (e) {
       if (epoch !== S.epoch) return;
       console.debug('[art topics] submit', e);
@@ -187,20 +203,23 @@
 
   // ── 내 요청 펼치기 ──
   if (mineBtn) mineBtn.addEventListener('click', () => { const next = !isOpen(); openList(next); if (next) load(true); });
-  document.addEventListener('pointerdown', ev => { if (isOpen() && !listBox.contains(ev.target) && !mineBtn.contains(ev.target)) openList(false); });
-  form.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) { ev.preventDefault(); openList(false); mineBtn.focus({ preventScroll: true }); } });
   input.addEventListener('input', () => { if (msg && msg.textContent) say(''); });
 
-  // ── 목록을 쓸 수 있는 상태(body.art-on, 글 읽는 중 아님)에서만 켠다. 로그인 정보가 바뀌면(art-on 꺼짐) 받은 내용을 모두 비운다 ──
+  // 회원이 바뀌면 진행 중이던 응답, 입력값과 요청 내역을 함께 버린다.
   function sync() {
-    const cl = document.body.classList, on = cl.contains('art-on') && !cl.contains('art-reading');
-    if (!cl.contains('art-on') && (S.rows.length || S.left !== null || input.value)) {
-      S.epoch++; S.rows = []; S.left = null; input.value = ''; say(''); drawLeft(); drawList(); if (listBox) listBox.replaceChildren();
-    }
+    const cl = document.body.classList, on = cl.contains('art-on') && !opener.hidden;
     if (on === S.on) return;
     S.on = on;
-    if (on) load(false); else { S.epoch++; openList(false); }
+    if (on) {
+      if (!cl.contains('art-reading')) load(false);
+      return;
+    }
+    if (dialog.open) closeDialog();
+    S.epoch++; S.reads++; S.rows = []; S.left = null; input.value = ''; say(''); drawLeft(); drawList();
+    if (listBox) listBox.replaceChildren();
   }
-  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const observer = new MutationObserver(sync);
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  observer.observe(opener, { attributes: true, attributeFilter: ['hidden'] });
   sync();
 })();

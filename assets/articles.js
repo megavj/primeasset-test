@@ -1,4 +1,4 @@
-/* TASK-ART 작성글모음(/members/articles/, 2026-11-09). 목록 → 글 보기 → [보관](내 정보 보관함으로 이동, 다른 설계사 목록에서 사라짐).
+/* TASK-ART 작성글모음(/members/articles/, 2026-11-09). 목록 → 글 보기 → [가져가기](내 정보 보관함으로 이동, 다른 설계사 목록에서 사라짐).
    권한·하루 3개 한도·동시 보관은 모두 서버 함수(art_list·art_get·art_claim·art_my_quota)가 판정한다. 이 화면은 결과를 보여 줄 뿐이다.
    주소: 목록 = /members/articles/ · 글 = /members/articles/#a=<글 번호> (보관함 글도 같은 주소, 본인 것만 열림). */
 (function () {
@@ -7,14 +7,14 @@
   const root = document.getElementById('art-app'), toastBox = document.getElementById('art-toast');
   if (!root || !K) return;
   const { el, kDate, tagChips } = K;
-  const S = { sb: null, owner: null, profile: null, quota: null, list: null, filter: { q: '', ins: '', ch: '', fresh: false }, epoch: 0, view: '', back: null, leftAt: 0, shown: null, prefOwner: undefined };
+  const S = { claiming: null, sb: null, owner: null, profile: null, quota: null, list: null, filter: { q: '', ins: '', ch: '', fresh: false }, epoch: 0, view: '', back: null, leftAt: 0, shown: null, prefOwner: undefined };
   const isUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || '');
   const routeId = () => { const m = location.hash.match(/^#a=([0-9a-f-]{36})$/i); return m && isUuid(m[1]) ? m[1] : null; };
   const busy = on => on ? root.setAttribute('aria-busy', 'true') : root.removeAttribute('aria-busy');
   let toastTimer = 0;
   const toast = (text, bad) => { clearTimeout(toastTimer); toastBox.className = 'art-toast is-on' + (bad ? ' is-bad' : ''); toastBox.textContent = text; toastTimer = setTimeout(() => { toastBox.className = 'art-toast'; }, 6000); };
   const card = (...k) => el('div', { class: 'pa-card art-gate' }, ...k);
-  const gate = (title, desc, ...extra) => { busy(false); S.view = ''; document.body.classList.remove('art-reading', 'art-on'); root.replaceChildren(card(el('h2', { class: 'pa-h3' }, title), desc ? el('p', {}, desc) : null, ...extra)); };
+  const gate = (title, desc, ...extra) => { busy(false); updateHeader(null); S.view = ''; document.body.classList.remove('art-reading', 'art-on'); root.replaceChildren(card(el('h2', { class: 'pa-h3' }, title), desc ? el('p', {}, desc) : null, ...extra)); };
   const link = (href, text, pri) => el('a', { class: 'g-btn ' + (pri ? 'g-btn--pri' : 'g-btn--ghost'), href }, text);
   const errCode = e => String((e && (e.message || e.code)) || '');
   function failed(e, what) {
@@ -38,7 +38,7 @@
         S.sb.auth.onAuthStateChange((ev, next) => {
           if (ev === 'INITIAL_SESSION') return;
           const uid = next && next.user ? next.user.id : null;
-          if (S.owner && uid !== S.owner) { S.epoch++; S.owner = null; S.profile = null; S.prefOwner = undefined; S.quota = null; S.list = null; S.back = null; S.shown = null; lastY = 0; toastBox.textContent = ''; gate('로그인 정보가 바뀌었습니다', '다른 계정의 정보가 남지 않도록 화면을 비웠습니다.', el('button', { type: 'button', class: 'g-btn g-btn--pri', onclick: () => boot() }, '다시 열기')); }
+          if (S.owner && uid !== S.owner) { S.epoch++; S.claiming = null; S.owner = null; S.profile = null; S.prefOwner = undefined; S.quota = null; S.list = null; S.back = null; S.shown = null; lastY = 0; toastBox.textContent = ''; gate('로그인 정보가 바뀌었습니다', '다른 계정의 정보가 남지 않도록 화면을 비웠습니다.', el('button', { type: 'button', class: 'g-btn g-btn--pri', onclick: () => boot() }, '다시 열기')); }
         });
       }
       const { data: { session } } = await S.sb.auth.getSession();
@@ -64,7 +64,12 @@
     if (epoch !== S.epoch) return;
     if (reply.error) throw reply.error;
     const q = S.quota = (reply.data || [])[0] || null;
-    if (id) { if (S.view === 'list') S.back = { scroll: S.leftAt, shown: S.shown ? S.shown() : 0 }; return viewArticle(id, epoch); }
+    if (id) {
+      if (S.view === 'list') {
+        S.back = { id, scroll: S.leftAt, shown: S.shown(), expanded: !document.getElementById('art-filters').hidden };
+      }
+      return viewArticle(id, epoch);
+    }
     if (!q || !q.allowed) return failed({ message: 'art_forbidden' });
     return listView(epoch);
   }
@@ -75,34 +80,82 @@
   // 2026-11-24: #guide 는 [작성글 노하우] 서랍(articles-guide.js)이 맡는다 — 여기서는 화면을 다시 그리지 않는다(보던 목록·글 그대로).
   window.addEventListener('hashchange', () => { if (location.hash === '#guide') return; S.leftAt = lastY; if (S.profile) { const epoch = ++S.epoch; route(epoch).catch(e => { if (epoch === S.epoch) failed(e, '화면을 바꾸지 못했습니다'); }); } });
 
-  // 2026-11-17 UX: 문구를 짧게(하루 개수는 점 3개와 괄호로, '한국시간'은 뺌)
-  const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 더 보관할 수 있어요 (하루 ${q.daily_limit}개)` : `오늘은 ${q.daily_limit}개를 모두 보관했어요. 자정이 지나면 다시 보관할 수 있어요.`;
-  function quotaBar() {
-    const q = S.quota;
-    // 2026-12-12 우선개선 4번: 같은 정보를 되풀이하던 장식 점 3개는 빼고 남은 횟수 문장만 둔다
-    return el('div', { class: 'art-quota' + (q && q.remaining === 0 ? ' is-full' : ''), role: 'status' },
-      el('span', { class: 'art-quota-text' }, ...K.quotaLine(q)));
+  // 보관함에서 직접 연 글도 목록 이용 권한이 있어야 주제 요청을 표시한다.
+  const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 남음 (하루 ${q.daily_limit}개)` : `오늘 ${q.daily_limit}개를 모두 가져갔어요. 자정부터 다시 가져갈 수 있습니다.`;
+  function updateHeader(q) {
+    const quota = document.getElementById('art-quota');
+    document.getElementById('art-topic-open').hidden = !q?.allowed;
+    quota.hidden = !q?.allowed;
+    quota.replaceChildren();
+    if (!q?.allowed) return;
+    quota.classList.toggle('is-full', q.remaining <= 0);
+    quota.append(el('span', { class: 'art-sr' }, '가져가기 '), el('strong', {}, `오늘 ${q.remaining}개 남음`),
+      el('span', {}, `하루 ${q.daily_limit}개`), q.remaining <= 0 ? el('span', {}, '자정부터 다시 가능') : '');
   }
+  function toList(ev) {
+    if (S.back && history.length > 1 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+      ev.preventDefault();
+      if (S.back.id === routeId()) history.back();
+      else location.hash = '';
+    }
+  }
+  document.querySelector('.art-back').addEventListener('click', toList);
 
-  // ── 보관 ──
-  async function claim(item, after) {
+  // 같은 글의 위·아래 버튼과 목록의 다른 글도 응답을 기다리는 동안 중복 요청하지 않는다.
+  function updateClaims() {
+    root.querySelectorAll('.art-claim').forEach(b => { b.disabled = !!S.claiming || !(S.quota?.remaining > 0); });
+  }
+  function claimButton(item) {
+    const available = S.quota?.remaining > 0;
+    return el('button', { type: 'button', class: 'g-btn g-btn--pri art-claim',
+      disabled: !!S.claiming || !available, title: available ? null : quotaText(S.quota),
+      'aria-label': `가져가기: ${item.title}`, onclick: () => claim(item)
+    }, '가져가기');
+  }
+  async function claim(item) {
     const q = S.quota, epoch = S.epoch;
-    if (q && q.remaining <= 0) { toast(quotaText(q), true); return; }
-    if (!window.confirm(`이 글을 보관할까요?\n\n「${item.title}」\n\n보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.\n오늘 보관할 수 있는 수: ${q ? q.remaining : '?'}개 → ${q ? Math.max(0, q.remaining - 1) : '?'}개`)) return;
+    if (S.claiming || !q) return;
+    if (q.remaining <= 0) { toast(quotaText(q), true); return; }
+    if (!window.confirm(`이 글을 가져갈까요?\n\n「${item.title}」\n\n내 보관함에 저장되고 다른 설계사 목록에서 사라집니다.\n오늘 남은 개수 ${q.remaining}개 → ${q.remaining - 1}개`)) return;
+    S.claiming = epoch;
+    updateClaims();
+    let received = false;
     try {
       const r = await S.sb.rpc('art_claim', { p_id: item.id });
       if (epoch !== S.epoch) return;
       if (r.error) throw r.error;
-      const x = (r.data || [])[0] || {};
-      if (S.quota) { S.quota.remaining = x.remaining; S.quota.used = S.quota.daily_limit - x.remaining; }
-      if (x.ok) { toast('보관했습니다. 이제 복사해서 쓸 수 있어요. 내 정보 › 보관함에도 들어 있습니다.'); after(true); return; }
-      if (x.code === 'daily_limit') { toast(quotaText(S.quota), true); after(false); return; }
-      if (x.code === 'mine') { toast('이미 내 보관함에 있는 글입니다.'); after(true); return; }
-      toast('방금 다른 설계사가 먼저 보관한 글입니다. 목록을 새로 고칩니다.', true); after('gone');
+      const x = (r.data || [])[0];
+      if (!x) throw new Error('empty_claim');
+      received = true;
+      if (x.remaining != null || x.code === 'daily_limit') {
+        q.remaining = x.remaining ?? 0;
+        q.used = q.daily_limit - q.remaining;
+        updateHeader(q);
+      }
+      if (x.ok || x.code === 'mine') {
+        if (!x.ok) toast('이미 내 보관함에 있는 글입니다.');
+        if (S.view === 'list') {
+          S.list = S.list.filter(y => y.id !== item.id);
+          busy(true);
+          location.hash = '#a=' + item.id;
+          return;
+        }
+      } else if (x.code === 'daily_limit') {
+        toast(quotaText(q), true);
+      } else {
+        toast('다른 설계사가 먼저 가져간 글입니다. 화면을 새로 고칩니다.', true);
+        await route(epoch);
+        return;
+      }
+      if (S.view === 'list') await listView(epoch);
+      else await viewArticle(item.id, epoch);
     } catch (e) {
       if (epoch !== S.epoch) return;
       if (/art_forbidden|42501/.test(errCode(e))) return failed(e);
-      toast('보관하지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.', true);
+      if (received) return failed(e, '처리 후 화면을 새로 고치지 못했습니다');
+      toast('가져오지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.', true);
+    } finally {
+      if (S.claiming === epoch) { S.claiming = null; updateClaims(); }
     }
   }
 
@@ -144,8 +197,8 @@
     const back = S.back; S.back = null;
     let shownCount = back ? Math.max(PAGE, back.shown) : PAGE;
 
-    const search = el('input', { id: 'art-search', type: 'search', class: 'pa-in art-search', placeholder: '제목·내용·보험 종류로 찾기', value: f.q, enterkeyhint: 'search', autocomplete: 'off' });
-    const searchLabel = el('label', { class: 'art-field-label', for: 'art-search' }, '글 찾기');
+    const search = el('input', { id: 'art-search', type: 'search', class: 'pa-in art-search work-search', placeholder: '제목·요약·보험 종류로 찾기', value: f.q, enterkeyhint: 'search', autocomplete: 'off' });
+    const searchLabel = el('label', { class: 'art-sr', for: 'art-search' }, '글 찾기');
     const status = el('p', { class: 'art-count', role: 'status', 'aria-live': 'polite' });
     const reset = el('button', { type: 'button', class: 'art-reset', hidden: true, onclick: () => { f.q = ''; f.ins = ''; f.ch = ''; f.fresh = false; search.value = ''; savePref(); changed(); } }, '조건 지우기');
     const grid = el('div', { class: 'art-grid' });
@@ -155,7 +208,7 @@
     const chip = (label, key, value) => {
       const count = el('span', { class: 'art-chip-n' });
       const b = el('button', { type: 'button', class: 'art-chip', 'aria-pressed': 'false', onclick: () => {
-        if (key === 'fresh') f.fresh = !f.fresh; else f[key] = value;
+        if (key === 'fresh') f.fresh = value && !f.fresh; else f[key] = value;
         if (key !== 'fresh') savePref();
         changed();
         if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -164,14 +217,21 @@
     };
     const insChips = [chip('전체', 'ins', ''), ...kinds.map(k => chip(k, 'ins', k))];
     const chChips = [chip('전체', 'ch', ''), ...chans.map(c => chip(c, 'ch', c))];
+    const allChip = newCount ? chip('전체 글', 'fresh', false) : null;
+    const total = el('span', { class: 'art-count' });
     const freshChip = newCount ? chip('오늘 새 글', 'fresh', true) : null;
-    const filterCurrent = el('span', { class: 'art-filter-current', hidden: true });
-    const filter = el('details', { class: 'art-filter' },
-      el('summary', {}, el('span', {}, '분류'), filterCurrent),
-      el('div', { class: 'art-filter-body' },
-        el('div', { class: 'art-chips', role: 'group', 'aria-label': '보험 종류로 거르기' }, el('span', { class: 'art-chips-label' }, '보험 종류'), ...insChips.map(c => c.b)),
-        chans.length ? el('div', { class: 'art-chips art-chips--ch', role: 'group', 'aria-label': '채널로 거르기' }, el('span', { class: 'art-chips-label' }, '채널'), ...chChips.map(c => c.b)) : null,
-        freshChip ? el('div', { class: 'art-chips', role: 'group', 'aria-label': '등록 날짜로 거르기' }, el('span', { class: 'art-chips-label' }, '등록 날짜'), freshChip.b) : null));
+    const scope = el('div', { class: 'art-scope', role: 'group', 'aria-label': '등록 날짜로 거르기' }, allChip?.b || total, freshChip?.b);
+    const filterCurrent = el('span', { class: 'art-filter-current' });
+    const filter = el('div', { class: 'art-filter', id: 'art-filters', hidden: true },
+      el('div', { class: 'art-chips', role: 'group', 'aria-label': '보험 종류로 거르기' }, el('span', { class: 'art-chips-label' }, '보험 종류'), ...insChips.map(c => c.b)),
+      chans.length ? el('div', { class: 'art-chips art-chips--ch', role: 'group', 'aria-label': '채널로 거르기' }, el('span', { class: 'art-chips-label' }, '채널'), ...chChips.map(c => c.b)) : null);
+    const toggle = el('button', { type: 'button', class: 'g-btn art-filter-toggle', hidden: !kinds.length && !chans.length,
+      'aria-controls': filter.id, 'aria-expanded': 'false',
+      onclick: () => { filter.hidden = !filter.hidden; toggle.setAttribute('aria-expanded', String(!filter.hidden)); }
+    }, '분류');
+    filter.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') { toggle.click(); toggle.focus(); }
+    });
     const terms = () => f.q.split(/\s+/).map(norm).filter(Boolean);
     const match = (x, skip, t) => (skip === 'ins' || !f.ins || insOf(x) === f.ins) && (skip === 'ch' || !f.ch || chOf(x) === f.ch) && (skip === 'fresh' || !f.fresh || isNew(x)) && t.every(w => hay.get(x.id).includes(w));
     let shown = [];
@@ -186,13 +246,19 @@
       const insN = tally(insBase, insOf), chN = tally(chBase, chOf);
       insChips.forEach(c => { const n = c.value ? insN.get(c.value) || 0 : insBase.length; c.count.textContent = ' ' + n; c.b.setAttribute('aria-pressed', String(f.ins === c.value)); c.b.classList.toggle('is-none', !n && f.ins !== c.value); });
       chChips.forEach(c => { const n = c.value ? chN.get(c.value) || 0 : chBase.length; c.count.textContent = c.value ? ' ' + n : ''; c.b.setAttribute('aria-pressed', String(f.ch === c.value)); c.b.classList.toggle('is-none', !n && f.ch !== c.value); });
-      if (freshChip) { freshChip.count.textContent = ' ' + S.list.filter(x => match(x, 'fresh', t) && isNew(x)).length; freshChip.b.setAttribute('aria-pressed', String(!!f.fresh)); }
-      const active = [f.ins, f.ch, f.fresh ? '오늘 새 글' : ''].filter(Boolean);
+      const dates = S.list.filter(x => match(x, 'fresh', t));
+      if (freshChip) {
+        allChip.count.textContent = ' ' + dates.length;
+        allChip.b.setAttribute('aria-pressed', String(!f.fresh));
+        freshChip.count.textContent = ' ' + dates.filter(isNew).length;
+        freshChip.b.setAttribute('aria-pressed', String(f.fresh));
+      } else total.textContent = `전체 글 ${dates.length}`;
+      const active = [f.ins, f.ch].filter(Boolean);
       filterCurrent.textContent = active.join(' · ');
-      filterCurrent.hidden = !active.length;
-      const filtered = !!(f.q.trim() || active.length);
+      toggle.textContent = active.length ? `분류 ${active.length}` : '분류';
+      const filtered = !!(f.q.trim() || active.length || f.fresh);
       reset.hidden = !filtered;
-      status.textContent = !S.list.length ? '' : filtered ? `${S.list.length}개 중 ${shown.length}개` : `글 ${S.list.length}개`;
+      status.textContent = filtered ? `${S.list.length}개 중 ${shown.length}개` : '';
       const page = shown.slice(from, shownCount);
       if (!shown.length) grid.replaceChildren(el('div', { class: 'art-empty' }, el('h2', { class: 'pa-h3' }, S.list.length ? '조건에 맞는 글이 없습니다' : '지금은 가져갈 글이 없습니다'),
         el('p', {}, S.list.length ? '검색어나 보험 종류·채널을 바꿔 보세요.' : '새 글이 올라오면 이곳에 보입니다.'),
@@ -214,23 +280,23 @@
           tags,
           K.seriesLabel(x.tags) ? el('p', { class: 'art-series' }, K.seriesLabel(x.tags)) : null,
           el('h2', { class: 'art-card-title' }, el('a', { href: open }, x.title)),
+          x.summary ? el('p', { class: 'art-card-sum' }, x.summary) : null),
+        el('div', { class: 'art-card-acts' },
           el('p', { class: 'art-card-meta' }, [`${kDate(x.created_at)} 작성`, x.chars ? `약 ${Number(x.chars).toLocaleString('ko-KR')}자` : null].filter(Boolean).join(' · ')),
-          x.summary ? el('p', { class: 'art-card-sum' }, x.summary) : null,
-          el('div', { class: 'art-row art-card-acts' },
-            el('button', { type: 'button', class: 'g-btn g-btn--ghost art-sm', disabled: !(S.quota && S.quota.remaining > 0), title: S.quota && S.quota.remaining > 0 ? null : '오늘 보관할 수 있는 수를 모두 썼습니다', 'aria-label': `보관: ${x.title}`, onclick: () => claim(x, ok => {
-              if (ok === true) { S.list = S.list.filter(y => y.id !== x.id); location.hash = '#a=' + x.id; }
-              else if (ok === 'gone') route();
-              else listView(S.epoch);
-            }) }, '보관'))));
+          claimButton(x)));
     }
     search.addEventListener('input', () => { f.q = search.value; changed(); });
     draw(0);
     busy(false);
     S.view = 'list'; S.shown = () => shownCount;
-    document.body.classList.remove('art-reading'); document.body.classList.add('art-on');   // art-on: 제목 옆 [내 보관함] 표시(쓸 수 있는 상태일 때만)
-    root.replaceChildren(el('div', { class: 'art-find' }, quotaBar(), searchLabel, search), filter,
-      el('div', { class: 'art-listbar' }, el('div', { class: 'art-listbar-left' }, status, reset)), grid,
+    updateHeader(S.quota);
+    document.body.classList.remove('art-reading'); document.body.classList.add('art-on');
+    root.replaceChildren(
+      el('div', { class: 'art-tools' }, scope, searchLabel, search, toggle), filter,
+      el('div', { class: 'art-listbar' }, filterCurrent, status, reset), grid,
       el('div', { class: 'art-more-wrap' }, more));
+    if (back?.expanded && !toggle.hidden) toggle.click();
+    if (back) root.querySelector(`[data-article="${back.id}"] .art-card-title a`)?.focus({ preventScroll: true });
     window.scrollTo({ top: back ? back.scroll : 0, behavior: 'instant' });
   }
 
@@ -247,35 +313,32 @@
     const imgs = (a.images || []).length;
     const meta = el('p', { class: 'art-view-meta' }, [`${kDate(a.created_at)} 작성`, a.meta && a.meta.chars ? `약 ${Number(a.meta.chars).toLocaleString('ko-KR')}자` : null, `그림 ${imgs}장`,
       draft ? '최신 내용 반영 초안 · 광고심의 후 게시' : mine ? `${kDate(a.claimed_at)} 보관` : null].filter(Boolean).join(' · '));
-    // 목록에서 들어온 글이면 [목록]은 '뒤로 가기'로 처리해 보던 자리·조건 그대로 돌아간다(주소로 바로 연 글은 평소처럼 목록 주소로)
-    const toList = ev => { if (S.back && history.length > 1) { ev.preventDefault(); history.back(); } };
-    const back = el('p', { class: 'art-back' }, ...(mine ? [el('a', { href: '/members/me/#art-locker' }, '← 내 보관함'), el('a', { href: '/members/articles/' }, '작성글모음')] : [el('a', { href: '/members/articles/', onclick: toList }, '← 작성글모음 목록'), el('a', { href: '/members/me/#art-locker' }, '내 보관함')]));
     const canClaim = !!(S.quota && S.quota.remaining > 0);
-    const claimButton = label => el('button', { type: 'button', class: 'g-btn g-btn--pri', disabled: !canClaim, onclick: () => claim(a, ok => { if (ok === true || ok === false) viewArticle(id, S.epoch); else route(); }) }, label);
     let actions, tail = null;
-    if (mine) actions = el('div', { class: 'art-actbar art-actbar--mine' }, K.actionButtons(() => a, status, { copyOnly: true }), K.copyHint(),
+    if (mine) actions = el('div', { class: 'art-actbar art-actbar--mine' },
+      el('p', { class: 'art-stored', role: 'status' }, el('strong', {}, '내 보관함에 저장됨'),
+        S.quota?.allowed ? el('span', {}, `오늘 ${S.quota.remaining}개 남음`) : null),
+      K.actionButtons(() => a, status, { copyOnly: true }), K.copyHint(),
       status, el('div', { class: 'art-row art-row--end' }, K.unclaimButton(S.sb, a.id, status, () => { location.href = '/members/me/#art-locker'; }, () => { if (epoch !== S.epoch || !S.owner) throw new Error('stale_session'); })));
     else if (open) {
-      // 2026-11-17 UX: 보관 전에는 못 누르는 복사 버튼 두 개를 빼고 한 줄 안내만(복사 버튼은 보관하면 바로 이 자리에 나온다). 글 끝에도 [보관하기]
-      actions = el('div', { class: 'art-actbar' + (canClaim ? '' : ' is-full') }, el('div', { class: 'art-row' }, claimButton('보관하기'), el('span', { class: 'art-quota-inline' }, quotaText(S.quota))),
-        el('p', { class: 'art-lock-note' }, '복사는 보관한 뒤에 할 수 있습니다.'), status);
-      tail = el('div', { class: 'art-view-tail' }, el('p', {}, canClaim ? '이 글을 쓰시려면 보관해 주세요.' : quotaText(S.quota)),
-        el('div', { class: 'art-row' }, claimButton('보관하기'), el('a', { class: 'g-btn g-btn--ghost', href: '/members/articles/', onclick: toList }, '목록으로')));
+      actions = el('div', { class: 'art-actbar' + (canClaim ? '' : ' is-full') }, el('div', { class: 'art-row' }, claimButton(a), el('span', { class: 'art-quota-inline' }, quotaText(S.quota))),
+        el('p', { class: 'art-lock-note' }, '가져간 뒤에 글을 복사할 수 있습니다.'), status);
+      tail = el('div', { class: 'art-view-tail' }, el('p', {}, canClaim ? '이 글을 가져가면 내 보관함에 저장됩니다.' : quotaText(S.quota)),
+        el('div', { class: 'art-row' }, claimButton(a), el('a', { class: 'g-btn g-btn--ghost', href: '/members/articles/', onclick: toList }, '목록으로')));
     } else actions = el('p', { class: 'art-lock-note' }, '관리자 보기 — 다른 회원이 보관한 글입니다. 보관 기록은 관리자 화면에서 확인합니다.');
     const body = K.render(a);
     if (open) body.classList.add('is-preview');
     busy(false);
     S.view = 'article';
     document.body.classList.add('art-reading', 'art-on');
-    root.replaceChildren(...[back,
+    updateHeader(S.quota);
+    root.replaceChildren(
       el('article', { class: 'art-view' },
         el('header', { class: 'art-view-head' }, tagChips(a.meta), el('h2', { class: 'art-view-title', tabindex: '-1' }, a.title), meta, K.searchMeta(a.meta)),
         K.adNote(a.meta),   // ART4 상품광고 표시·심의필 자리
-        actions,
-        // 2026-11-12 이사님: 최신내용 반영판 만들기·요청상태 새로고침 삭제
-        mine ? K.postingGuide(a.meta) : null,
+        el('div', { class: 'art-view-tools' }, actions, mine ? K.postingGuide(a.meta) : null),
         body,
-        tail)]); // replaceChildren은 null도 글자로 넣으므로 배열에는 빈 값을 넣지 않는다(el은 빈 값을 건너뜀)
+        tail));
     window.scrollTo({ top: 0, behavior: 'instant' });
     root.querySelector('.art-view-title')?.focus({ preventScroll: true });
   }
