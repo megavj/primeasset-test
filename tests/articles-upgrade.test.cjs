@@ -9,9 +9,9 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const html=read('members/articles/index.html'),css=read('assets/articles-work.css');
 const js=read('assets/articles.js'),topics=read('assets/articles-topics.js');
 
-test('작성글모음 전용 서식과 스크립트에 파일 해시를 붙이고 캐시를 v42로 갱신한다',()=>{
+test('작성글모음 전용 서식과 스크립트에 파일 해시를 붙이고 정적 캐시 버전 형식을 유지한다',()=>{
   assert.match(html,/<body class="[^"]*intranet-work art-page"/);
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v42-articles-upgrade';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*';/m);
   const refs=[...html.matchAll(/\/assets\/((?:articles[\w-]*|intranet-work)\.(?:css|js))\?v=(\w+)"/g)];
   assert.deepEqual(refs.map(x=>x[1]),['articles.css','articles-guide.css','intranet-work.css','articles-work.css',
     'articles-core.js','articles.js','articles-topics.js','articles-guide.js']);

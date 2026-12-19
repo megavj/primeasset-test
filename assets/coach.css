@@ -1,97 +1,198 @@
-/* 업무 도구 전용 구조. 밝은 색상·접근성 토큰은 intranet-light.css에서 공통 관리. */
-.coach-wrap{max-width:1180px}
-.coach-hero{margin:8px 0 24px}
-.coach-eyebrow{margin:0 0 8px;color:var(--gold);font-size:var(--fs-cap)}
-.coach-eyebrow a{color:inherit}
-.coach-hero h1{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em}
-.coach-gate p{margin:0;color:var(--text-2)}
-.coach-gate a,.coach-legacy a{color:var(--gold-hi)}
-.coach-legacy{font-size:var(--fs-cap);margin:24px 0}
-.g-coach [hidden]{display:none!important}
-.g-coach .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.coach-app{border:1px solid var(--line-2);border-radius:var(--r-card);background:var(--bg-1);overflow:hidden;box-shadow:var(--shadow-1)}
-.coach-status-row{display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--text-2)}
-#coach-status{color:var(--gold)}
-#coach-status.is-ready{color:var(--success)}
-.coach-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 16px 16px;border-bottom:1px solid var(--line)}
-.g-coach button,.g-coach input,.g-coach textarea,.g-coach select{font-family:inherit}
-.coach-app button,.g-coach .overlay button{cursor:pointer;font-size:14px;line-height:1.4}
-.coach-app button:disabled,.g-coach .overlay button:disabled{cursor:wait;opacity:.55}
-.coach-app button:focus-visible,.coach-app textarea:focus-visible,.g-coach .overlay :is(button,input,select,a):focus-visible{outline:3px solid var(--gold-hi);outline-offset:3px}
-.coach-app .seg{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-0)}
-.coach-app .seg button{min-height:44px;border:0;border-radius:8px;padding:8px 14px;color:var(--text-2);background:transparent;font-weight:600}
-.coach-app .seg button.act{color:var(--on-gold);background:var(--gold)}
-.coach-app .acts{display:flex;flex-wrap:wrap;gap:8px}
-.g-coach :is(.ghost,.retrybtn,.scopy,.suse,.copyrec,.copyfollow){min-height:44px;border:1px solid var(--line-2);border-radius:9px;padding:8px 12px;color:var(--text-2);background:transparent}
-.g-coach :is(.ghost,.retrybtn,.scopy,.suse,.copyrec,.copyfollow):hover{border-color:var(--gold);color:var(--gold-hi)}
-.coach-app .subbar{border-bottom:1px solid var(--line);background:var(--bg-1)}
-.coach-app .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;scrollbar-width:thin}
-.coach-app .chip{flex:0 0 auto;min-height:44px;padding:8px 14px;border:1px solid var(--line-2);border-radius:24px;color:var(--text-2);background:var(--bg-2);white-space:nowrap}
-.coach-app .chip:hover{border-color:var(--gold);color:var(--gold-hi)}
-.coach-app .rolebar{display:none;align-items:center;flex-wrap:wrap;gap:12px;padding:16px}
-.coach-app .stage{color:var(--text-2);font-size:14px;line-height:1.6}
-.g-coach :is(.startbtn,.copyall,.diagsubmit,.btn),.coach-app #send{min-height:48px;padding:10px 18px;border:1px solid var(--gold);border-radius:10px;background:var(--gold);color:var(--on-gold);font-weight:700}
-.g-coach :is(.startbtn,.copyall,.diagsubmit,.btn):hover,.coach-app #send:hover{background:var(--gold-hi)}
-.coach-main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:stretch;min-height:590px}
-.coach-app .left{display:flex;flex-direction:column;min-width:0;position:relative;border-right:1px solid var(--line)}
-.coach-app .right{min-width:0;background:var(--bg-1);display:flex;flex-direction:column}
-.coach-app .kchat{display:flex;flex-direction:column;gap:6px;flex:1;overflow-y:auto;min-height:340px;max-height:650px;padding:20px 16px;background:var(--bg-0);scrollbar-width:thin}
-.coach-app .klabel{font-size:14px;color:var(--text-2);font-weight:600;margin:12px 4px 0}
-.coach-app .klabel.mine{align-self:flex-end;text-align:right;color:var(--gold)}
-.coach-app .kb{max-width:88%;padding:12px 14px;line-height:1.7;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line-2);border-radius:15px}
-.coach-app .kb.you,.coach-app .kb.ai{align-self:flex-start;background:var(--bg-2);color:var(--text);border-top-left-radius:4px}
-.coach-app .kb.me{align-self:flex-end;background:var(--gold-soft);color:var(--text);border-color:var(--line-2);border-top-right-radius:4px}
-.coach-app .kb.sys{align-self:center;max-width:100%;background:var(--bg-1);color:var(--text-2);border-radius:12px;font-size:14px;text-align:center;margin:8px 0}
-.coach-app .kc{display:block;min-height:44px;width:max-content;max-width:100%;margin:8px 0 -4px auto;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--gold-hi);font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.coach-app .req{align-self:center;font-size:14px;color:var(--text-2);border:1px solid var(--line);border-radius:12px;max-width:100%;text-align:center;padding:8px 12px;margin:8px 0;background:var(--bg-1)}
-.coach-app .typing{display:flex;gap:5px;align-items:center;align-self:flex-start;border-radius:12px;padding:12px;background:var(--bg-2);color:var(--text-2)}
-.coach-app .typing i{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:coach-pulse 1.4s infinite}
-.coach-app .typing i:nth-child(2){animation-delay:.2s}.coach-app .typing i:nth-child(3){animation-delay:.4s}
-.coach-app .typing .tstage{font-size:14px;font-weight:500;margin-left:6px}
-@keyframes coach-pulse{0%,70%,100%{opacity:.4}35%{opacity:1}}
-.coach-app .retrybtn{align-self:center;margin:8px 0;color:var(--gold-hi)}
-.coach-app .drop{position:absolute;inset:12px;display:none;align-items:center;justify-content:center;z-index:5;border:2px dashed var(--gold);border-radius:12px;background:var(--bg-1);color:var(--gold-hi);pointer-events:none;padding:16px;text-align:center}
-.coach-app .left.drag .drop{display:flex}
-.coach-app .inwrap{border-top:1px solid var(--line);padding:16px;background:var(--bg-1)}
-.coach-app .box{display:flex;gap:8px;align-items:flex-end}
-.coach-app .iconbtn{width:48px;height:48px;flex-shrink:0;border:1px solid var(--line-2);border-radius:10px;background:var(--bg-2);color:var(--text);font-size:20px}
-.coach-app textarea{min-width:0;flex:1;min-height:48px;max-height:160px;resize:vertical;border:1px solid var(--line-2);border-radius:10px;padding:12px;color:var(--text);background:var(--bg-2);font-size:16px;line-height:1.6}
-.coach-app textarea::placeholder{color:var(--text-3);opacity:1}
-.coach-app #send{flex-shrink:0;height:48px;padding:8px 16px}
-.coach-app .hint{margin-top:8px;font-size:14px;color:var(--text-3);line-height:1.6}
-.coach-app .attach{display:none;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.coach-app .attach.on{display:flex}
-.coach-app .achip{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:0 8px 0 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--bg-2);color:var(--text-2);font-size:14px}
-.coach-app .achip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
-.coach-app .achip .x{min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--text-2);padding:8px}
-.coach-app .rhead{font-size:18px;line-height:1.5;font-weight:600;color:var(--gold);border-bottom:1px solid var(--line);padding:18px 20px;margin:0}
-.coach-app .rwrap{overflow-y:auto;max-height:780px;padding:20px;scrollbar-width:thin}
-.g-coach .sec{color:var(--text-2);font-size:14px;font-weight:600;margin:24px 0 8px}
-.g-coach .sec:first-child{margin-top:0}
-.coach-app .ptext,.coach-app .stext{font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
-.coach-app .score{font-size:36px;font-weight:600;color:var(--gold);line-height:1.3}
-.coach-app .scard,.coach-app .qsum{background:var(--bg-2);border:1px solid var(--line-2);border-left:3px solid var(--gold);border-radius:10px;padding:14px;margin-bottom:12px;line-height:1.7}
-.coach-app .scard :is(.scopy,.suse,.copyrec,.copyfollow){margin:12px 6px 0 0}
-.coach-app .copyall{width:100%;margin-top:8px}
-.coach-app .rempty{font-size:15px;line-height:1.8;color:var(--text-3)}
-.coach-app .qsum{color:var(--text-2);font-size:15px}
-.coach-app .compl{margin-top:24px;background:var(--gold-soft);border:1px solid var(--line-2);border-radius:10px;padding:14px;font-size:15px;line-height:1.7;color:var(--text-2)}
-.coach-app .compl b{color:var(--gold-hi)}
-.coach-app .diagform{display:none;padding:20px;overflow-y:auto;max-height:800px;background:var(--bg-0)}
-.coach-app .diagintro{padding:16px;margin-bottom:16px;border:1px solid var(--line-2);border-left:3px solid var(--gold);border-radius:12px;background:var(--bg-1)}
-.coach-app .diagintro b{display:block;color:var(--gold);font-size:18px;margin-bottom:8px}
-.coach-app .diagintro span{font-size:14px;color:var(--text-2);line-height:1.7}
-.coach-app .diagprogress{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--text-2);margin:16px 0}
-.coach-app .diagprogress b{color:var(--gold)}
-.coach-app .dq{background:var(--bg-1);border:1px solid var(--line-2);border-radius:12px;padding:16px;margin-bottom:12px}
-.coach-app .dq label{display:block;font-size:16px;line-height:1.6;font-weight:600;margin-bottom:8px}
-.coach-app .dq label span{color:var(--gold);margin-right:8px}
-.coach-app .dq .ex{font-size:14px;color:var(--text-3);margin-bottom:12px;line-height:1.7}
-.coach-app .dq textarea{display:block;width:100%;min-height:100px;resize:vertical}
-.coach-app .dq.missing,.coach-app .dq.missing textarea{border-color:var(--danger)}
-.coach-app .diagerr{display:none;color:var(--danger);font-size:14px;text-align:center;margin:12px 0}
-.coach-app .diagactions{padding:8px 0 0}
-.coach-app .diagsubmit{width:100%;font-size:16px}
+/* /members/coach/ 전용. 상품 통합 분석기와 같은 로고 시작선, 흰 머리띠와 금색 선택선. */
+body.g-coach {
+  --work-width:min(1168px,100% - 32px);
+  --work-nav:65px;
+  --signature:#9a793a;
+  --shadow-1:none;
+  --coach-col:calc(640px + 2 * var(--work-pad) + 2px);
+}
+body.g-coach .g-nav.pa-site-nav { background:white; border-bottom:1px solid var(--work-rule); color:var(--work-navy); }
+body.g-coach .g-nav.pa-site-nav .g-bar {
+  display:flex; align-items:center; justify-content:space-between; padding:8px 0; min-height:64px; gap:8px;
+}
+body.g-coach .g-nav .g-logo { color:var(--work-navy); font-size:16px; }
+body.g-coach .g-nav :is(a,button):focus-visible { outline-color:var(--work-active); }
+body.g-coach .g-nav #pa-nav-menu { border-color:var(--line); }
+body.g-coach .g-nav #pa-nav-menu > :is(a,button),
+body.g-coach .g-nav.pa-site-nav #pa-nav-toggle { color:var(--work-ink); padding:8px 12px; }
+body.g-coach .g-nav.pa-site-nav #pa-nav-menu [data-nav-key=intranet] {
+  color:var(--work-action); text-decoration:underline 2px var(--signature); text-underline-offset:8px;
+}
+body.g-coach .g-nav #pa-nav-menu > :is(a,button):hover,
+body.g-coach .g-nav.pa-site-nav #pa-nav-toggle:hover { background:var(--work-head); color:var(--work-navy); }
+@media (min-width:1101px) {
+  body.g-coach .g-nav.pa-site-nav #pa-nav-toggle { display:none; }
+  body.g-coach .g-nav.pa-site-nav #pa-nav-menu {
+    display:flex; padding:0; width:auto; gap:2px; margin-left:auto; border:0; overflow:visible;
+  }
+}
+@media (max-width:1100px) {
+  body.g-coach .g-nav.pa-site-nav .g-bar { flex-wrap:wrap; }
+  body.g-coach .g-nav.pa-site-nav #pa-nav-toggle { padding-right:0; }
+}
+body.g-coach .coach-wrap { padding:12px 0 0; }
+body.g-coach .coach-hero { margin:0 0 8px; }
+body.g-coach .coach-hero h1 {
+  margin:4px 0 0; font-size:32px; line-height:1.35; font-weight:760; letter-spacing:-.035em; color:var(--work-navy);
+}
+.coach-utility,.coach-status-row,.coach-toolbar,.coach-row,.coach-actions,.coach-app .acts {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px;
+}
+.coach-utility,.coach-legacy,.coach-utility a,.coach-legacy a { font-size:14px; color:var(--work-muted); }
+.coach-utility a,.coach-legacy a,.g-coach .pa-card a,.g-coach .foot a {
+  display:inline-flex; align-items:center; min-height:44px; min-width:44px; text-underline-offset:4px;
+}
+.coach-utility a { text-decoration:none; }
+.coach-utility a:hover,.coach-legacy a:hover { color:var(--work-ink); text-decoration:underline; }
+.coach-legacy { margin:12px 0 16px; }
+.g-coach .g-foot { padding:12px 0 calc(24px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); font-size:14px; }
+.g-coach .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+.coach-gate { margin-block:24px; }
+.coach-gate p { margin:0; }
+.coach-gate .pa-signup-guide { background:var(--work-paper); box-shadow:none; }
+.coach-gate .pa-gate-retry { margin-top:12px; }
+.coach-wrap:has(#app[hidden]) .coach-status-row,#coach-status.is-ready { display:none; }
+#coach-status { color:var(--danger); font-weight:620; }
+
+.coach-toolbar { border-bottom:1px solid var(--work-rule); }
+.coach-toolbar .work-tabs { margin:0; border:0; min-height:56px; }
+body.g-coach .work-tabs button { padding:0; }
+body.g-coach .work-tabs [aria-pressed=true] { color:var(--work-action); font-weight:720; }
+.coach-toolbar [aria-pressed=true]::after {
+  content:""; position:absolute; inset:auto 0 -1px; height:3px; background:var(--signature);
+}
+.g-coach .ghost,.g-coach .kc {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:6px 8px;
+  border:none; background:transparent; color:var(--work-active); font-size:14px; line-height:1.5; font-weight:580;
+}
+.g-coach .ghost { color:var(--work-muted); }
+.g-coach :is(.ghost,.kc):enabled:hover { background:var(--work-head); color:var(--work-action); }
+.g-coach .ghost svg,.g-coach .kc svg { width:17px; height:17px; }
+.coach-app.mob #modeBtn svg { display:none; }
+body.g-coach .coach-data-note {
+  display:flex; gap:7px; padding:14px 0 18px;
+  color:var(--work-muted); font-size:14px; line-height:1.6; word-break:keep-all;
+}
+.coach-data-note svg { width:16px; height:16px; margin-top:3px; }
+
+/* 화법은 요청·답변과 분석을 같은 폭에 둔다. 연습과 진단은 작성한 내용과 결과를 나란히 본다. */
+.coach-main {
+  display:grid; grid-template-columns:minmax(0,1fr) min(60%,var(--coach-col));
+  gap:var(--work-gap); align-items:start;
+}
+[data-mode=coach] .coach-main { grid-template-columns:minmax(0,min(65%,var(--coach-col))) minmax(0,1fr); }
+#coach-side { display:grid; grid-column:2; grid-row:1/3; gap:var(--work-gap); }
+[data-mode=coach] .right { grid-column:1; }
+.coach-app .work-panel {
+  min-width:0; padding:var(--work-pad); scroll-margin-block:calc(var(--work-nav) + 12px) 16px;
+}
+.coach-app .left { position:relative; }
+.coach-app h2,.diagintro b {
+  color:var(--work-action); font-size:20px; line-height:1.4; letter-spacing:-.025em; font-weight:710; margin:0;
+}
+.coach-row { flex-wrap:nowrap; margin-bottom:12px; }
+.coach-row:has(button:not([hidden])) { margin-block:-6px 6px; }
+.coach-row #newChat { margin-right:-6px; flex:none; }
+#coach-side h2 { font-size:18px; }
+#coach-side p { color:var(--work-muted); margin:4px 0 0; font-size:14px; }
+#coach-side .work-panel { padding-bottom:12px; }
+#chips,#recent { margin-top:12px; }
+#coach-side button {
+  display:flex; align-items:center; gap:10px; width:100%; min-height:46px; text-align:left; padding:9px 6px;
+  border:0; background:transparent; border-radius:0; font-size:16px; line-height:1.5; font-weight:500; color:var(--work-ink);
+}
+#coach-side button + button { border-top:1px solid var(--work-rule); }
+#coach-side button:enabled:hover,#recent button[aria-current=true] { background:var(--work-current); color:var(--work-active); }
+#coach-side button:disabled { color:var(--work-muted); }
+#coach-side .cicon { width:17px; height:17px; color:var(--work-muted); }
+.chip .cicon { margin-left:auto; }
+#recent button { font-size:15px; overflow-wrap:anywhere; }
+#recent button[aria-current=true] { font-weight:660; }
+#recent button[aria-current=true] .cicon { color:var(--work-active); }
+
+/* 글이 짧으면 내용만큼만 차지한다. 대화가 길어져도 첫 추천과 입력칸을 함께 볼 수 있게 한다. */
+body.g-coach .coach-app .kchat {
+  min-height:0; display:flex; flex-direction:column; gap:10px; max-height:clamp(250px,43svh,520px);
+  overflow-y:auto; overflow-wrap:anywhere; scrollbar-width:thin;
+}
+.kchat > * { flex:none; }
+.coach-app .kb,.coach-app .req { max-width:100%; white-space:pre-wrap; line-height:1.75; }
+.coach-app .kb span { display:block; }
+.coach-app .phase:not(:has(~ .phase)) { display:none; }
+body.g-coach .coach-app .kb.sys,.coach-app .stage,body.g-coach .coach-app .rempty {
+  font-size:15px; line-height:1.65; color:var(--work-muted); word-break:keep-all;
+}
+[data-mode=coach] .kchat > .sys:first-child:not(:only-child) { display:none; }
+.coach-app .req { background:var(--work-head); padding:10px 12px; font-size:15px; border-radius:8px; }
+.kchat:has(.req ~ .req) .req.current { box-shadow:inset 3px 0 var(--signature); }
+.coach-app .klabel { font-size:15px; font-weight:660; color:var(--work-active); }
+[data-mode=coach] .klabel { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+body.g-coach [data-mode=coach] .kb.me { border-radius:0; }
+[data-mode=coach] .kb.me + .kb.me { margin-top:4px; padding-top:10px; border-top:1px solid var(--work-rule); }
+.g-coach .kc { flex:none; margin-left:auto; }
+body.g-coach .kchat .kc:focus-visible { outline-offset:-3px; }
+[data-mode=roleplay] .left .coach-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; }
+#rolebar { display:contents; }
+#rolebar #startBtn { min-height:48px; }
+[data-mode=roleplay] .kb:is(.you,.ai,.me) { background:var(--work-head); padding:12px 16px; align-self:flex-start; }
+[data-mode=roleplay] .kb.me { align-self:flex-end; background:var(--work-current); }
+[data-mode=roleplay] .kc { display:flex; }
+.typing { display:flex; gap:5px; align-items:center; color:var(--work-active); }
+.typing i { width:5px; height:5px; border-radius:50%; background:currentColor; }
+.typing .tstage { font-size:15px; font-weight:550; margin-left:6px; }
+.coach-app .retrybtn { align-self:center; margin:5px; }
+.coach-app .drop {
+  display:none; position:absolute; inset:12px; padding:16px; z-index:5; justify-content:center; align-items:center;
+  border:2px dashed var(--work-active); border-radius:10px; color:var(--work-active); pointer-events:none; text-align:center;
+}
+.coach-app .left.drag .drop { display:flex; }
+
+.inwrap { margin-top:18px; scroll-margin-block:calc(var(--work-nav) + 12px) 16px; }
+body.g-coach #input { display:block; min-height:118px; line-height:1.65; }
+body.g-coach :is([data-mode=roleplay],.coach-app:has(.req)) #input { min-height:80px; }
+.coach-actions { margin-top:14px; gap:10px; }
+.coach-actions .hint { flex:1 1 160px; }
+#hint,#reuseNote { color:var(--work-muted); font-size:14px; line-height:1.5; }
+#reuseNote:empty,#hint:has(+ #reuseNote:not(:empty)) { display:none; }
+body.g-coach .coach-app #send { min-height:48px; min-width:120px; font-size:16px; margin-left:auto; }
+.coach-app .attach { display:none; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.coach-app .attach.on { display:flex; }
+.achip { display:inline-flex; align-items:center; gap:8px; max-width:100%; padding-left:10px; border-radius:8px; background:var(--work-head); font-size:14px; }
+.achip .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:210px; }
+.achip .x { border:0; background:transparent; color:var(--work-action); }
+.cicon { flex:none; vertical-align:middle; }
+
+/* 분석 · 코칭, 상담 피드백, 진단 결과 */
+.coach-app .rwrap { overflow-wrap:anywhere; }
+.g-coach .sec { color:var(--work-action); font-size:16px; font-weight:680; margin:24px 0 6px; }
+.g-coach .sec:first-child { margin-top:0; }
+.coach-app :is(.ptext,.stext,.compl,.qsum) { white-space:pre-wrap; overflow-wrap:anywhere; }
+.coach-app .score { font-size:34px; font-weight:730; color:var(--work-active); line-height:1.3; }
+.coach-app .scard { background:var(--work-paper); border-radius:8px; padding:14px; margin:0 0 10px; line-height:1.7; }
+.coach-app .scard :is(.scopy,.suse,.copyrec,.copyfollow) { margin:10px 6px 0 0; }
+.g-coach :is(.retrybtn,.scopy,.suse,.copyrec,.copyfollow,.copyall,.diagsubmit,.btn) {
+  padding:9px 14px; color:var(--work-action); background:white; border:1px solid var(--work-edge);
+  font-size:15px; line-height:1.4; font-weight:620; border-radius:8px;
+}
+.g-coach :is(.retrybtn,.scopy,.suse,.copyrec,.copyfollow,.copyall):enabled:hover { background:var(--work-head); border-color:var(--work-action); }
+.coach-app .copyall { width:100%; }
+.coach-app .qsum { margin:12px 0; color:var(--work-muted); }
+.coach-app .compl { margin-top:20px; border-left:3px solid var(--signature); background:#fff8e8; border-radius:0 8px 8px 0; padding:12px 14px; color:#694711; }
+.coach-app .diagintro b { display:block; margin-bottom:8px; }
+body.g-coach .coach-app :is(.diagintro span,.dq .ex) { font-size:15px; line-height:1.6; color:var(--work-muted); }
+.diagprogress { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 0; padding:10px 12px; border-radius:8px; font-size:15px; color:var(--work-active); background:var(--work-current); }
+.dq { margin-block:20px; }
+.dq label { display:block; font-size:16px; line-height:1.6; font-weight:650; margin-bottom:6px; }
+.dq label span { color:var(--work-active); margin-right:8px; }
+.dq .ex { margin-bottom:10px; }
+.dq textarea { display:block; width:100%; min-height:94px; resize:vertical; padding:10px 12px; color:var(--work-ink); border:1px solid var(--work-edge); border-radius:8px; line-height:1.6; }
+body.g-coach .dq.missing textarea { border-color:var(--danger); }
+.diagerr { display:none; color:var(--danger); font-size:15px; margin:12px 0; }
+.g-coach :is(.diagsubmit,.btn):enabled { background:var(--work-action); border-color:var(--work-action); color:white; min-height:48px; }
+.g-coach :is(.diagsubmit,.btn):enabled:hover { background:var(--accent-hover); }
+.coach-app .diagsubmit { width:100%; font-size:16px; }
+
+/* 관리자 */
 .g-coach .overlay{width:min(720px,calc(100% - 32px));max-height:88vh;margin:auto;padding:0;border:1px solid var(--line-2);border-radius:16px;background:var(--bg-1);color:var(--text);box-shadow:var(--shadow-2)}
 .g-coach .overlay::backdrop{background:var(--dialog-backdrop)}
 .g-coach .modal{padding:24px;overflow-wrap:anywhere}
@@ -104,7 +205,7 @@
 .g-coach .cfgrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .g-coach .field{flex:1;min-width:170px}
 .g-coach .field label{display:block;font-size:14px;color:var(--text-2);margin-bottom:8px}
-.g-coach .field :is(input,select){width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--bg-2);color:var(--text);font-size:16px}
+.g-coach .field :is(input,select){width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--work-edge);border-radius:9px;background:var(--bg-2);color:var(--text);font-size:16px}
 .g-coach #cfgOk{min-height:1.5em;margin:8px 0;font-size:14px;color:var(--gold-hi)}
 .g-coach .budget{font-size:15px;color:var(--text-2)}
 .g-coach .bbar{height:10px;margin-top:8px;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:var(--bg-0)}
@@ -123,68 +224,58 @@
 .g-coach .coach-table th{color:var(--text-2);font-weight:600;white-space:nowrap}
 .g-coach .foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-top:24px}
 .g-coach .foot a{color:var(--gold-hi);font-size:14px}
-.g-coach .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:100;max-width:calc(100vw - 32px);padding:12px 20px;border:1px solid var(--line-2);border-radius:14px;background:var(--bg-2);color:var(--text);box-shadow:var(--shadow-2);font-size:15px;opacity:0;pointer-events:none}
+.g-coach .toast { position:fixed; z-index:100; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); padding:12px 20px; border-radius:10px; background:var(--work-navy); color:white; font-size:15px; opacity:0; pointer-events:none; }
 .g-coach .toast.on{opacity:1}
-.coach-app.mob .coach-main{grid-template-columns:minmax(0,1fr)}
-.coach-app.mob .left{border-right:0;border-bottom:1px solid var(--line)}
-.coach-app.mob .kchat{min-height:360px;max-height:65vh}
-.coach-app.mob .rwrap,.coach-app.mob .diagform{max-height:none}
-@media(max-width:760px){
-  .coach-wrap{padding-left:16px;padding-right:16px}
-  .coach-toolbar{padding:12px;gap:12px}
-  .coach-app .seg{width:100%;gap:2px;flex-wrap:nowrap}
-  .coach-app .seg button{flex:1;padding:8px 6px;font-size:14px;white-space:normal}
-  .coach-app .acts{gap:6px}
-  .coach-app .ghost{padding:8px 10px}
-  .coach-main{grid-template-columns:minmax(0,1fr)}
-  .coach-app .left{border-right:0;border-bottom:1px solid var(--line)}
-  .coach-app .rwrap,.coach-app .diagform{max-height:none;padding:16px}
-  .coach-app .kchat{padding:16px 12px}
-  .coach-app .kb{max-width:96%}
-  .coach-app .inwrap{padding:12px}
-  .coach-app .box{gap:6px}
-  .coach-app #send{padding:8px 10px}
-  .coach-app .iconbtn{width:44px}
-  .g-coach .modal{padding:20px 16px}
+
+/* 한 열 보기와 좁은 화면 */
+.coach-app.mob .coach-main { grid-template-columns:minmax(0,1fr); max-width:var(--coach-col); margin-inline:auto; }
+.coach-app.mob #coach-side { grid-column:auto; grid-row:auto; }
+@media (min-width:860px) and (min-height:740px) {
+  .coach-app:not(.mob) #coach-side:not(:has(#recent button:nth-child(2))) {
+    position:sticky; top:calc(var(--work-nav) + 12px);
+  }
 }
-@media(prefers-reduced-motion:reduce){.coach-app *,.g-coach .toast{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-
-/* 첫 안내 말풍선과 입력칸 사이의 빈 대화 공간을 접는다. */
-.coach-app:has(#mCoach.act) .coach-main:has(.kchat > .sys:only-child){min-height:0}
-.coach-app:has(#mCoach.act) .kchat:has(> .sys:only-child){flex:none;min-height:0;max-height:none;padding:8px 12px}
-.coach-app:has(#mCoach.act) .kchat > .sys:only-child{margin:0}
-@media(max-width:760px){
-  .coach-app:has(#mCoach.act) .kchat > .sys:only-child{max-width:100%;padding:4px 0;line-height:1.5}
-  .coach-app:has(#mCoach.act) .box #input{flex-basis:9em;padding:8px;line-height:1.5}
-  .coach-app:has(#mCoach.act) .box #send{min-width:64px;height:auto}
+@media (min-width:761px) and (max-width:1100px) {
+  .coach-app:not(.mob,[data-mode=coach]) .coach-main { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-
-/* 2026-12-07 디자인 규칙: 제목 위 장식 줄 대신 조용한 돌아가기 링크, 'AI 답변 준비됨'은 문제 있을 때만 표시 */
-.coach-eyebrow,.coach-eyebrow a{color:var(--text-2)}
-.coach-eyebrow a{text-decoration:none}
-.coach-eyebrow a:hover{text-decoration:underline}
-#coach-status.is-ready{display:none}
-
-/* 2026-12-12 우선개선 2번(이사님 승인): 첫 안내 왼쪽 정렬 16px/24px, 첨부 아이콘 20px 단색 선, 전송 16px·600·48px,
-   결과가 없을 때 분석·코칭 칸의 빈 여백 16px. 이 화면 전용. */
-body.g-coach .coach-app #send{font-size:16px;font-weight:600;min-height:48px}
-.coach-app:has(#mCoach.act) .kchat > .sys:first-child{align-self:flex-start;text-align:left;font-size:16px;line-height:24px}
-@media(min-width:761px){.coach-app:has(#mCoach.act) .kchat > .sys:only-child{padding:4px}}
-.coach-app .iconbtn svg{display:block;margin:auto}
-.coach-app .cicon{flex:none;vertical-align:middle}
-.coach-app .rwrap:empty{padding-block:8px}
-@media(max-width:760px){.coach-app .hint-drag{display:none}}
-
-/* ── 2026-12-12 점검 반영 ─────────────────────────────────────────────── */
-/* 추천 질문: 마우스를 쓰는 넓은 화면에서는 잘리지 않게 줄을 바꿔 모두 보인다. 휴대폰은 옆으로 밀되 질문 단위로 멈춘다. */
-.coach-app .chips{scroll-snap-type:x proximity;scroll-padding-inline:16px;overscroll-behavior-inline:contain}
-.coach-app .chip{scroll-snap-align:start}
-@media (hover:hover) and (pointer:fine) and (min-width:761px){.coach-app .chips{flex-wrap:wrap;overflow-x:visible}}
-/* 상담연습 입력칸도 화법도우미와 같이 입력칸·전송을 한 줄에 둔다(전송이 다음 줄로 떨어지지 않게). */
-@media(max-width:760px){
-  .coach-app:has(#mRole.act) .box #input{flex-basis:9em;padding:8px;line-height:1.5}
-  .coach-app:has(#mRole.act) .box #send{min-width:64px;height:auto}
-  /* 휴대폰 폭에서는 한 열 배치만 가능해 '데스크탑' 전환이 아무것도 바꾸지 못한다. 눌러도 변화 없는 버튼은 숨긴다. */
-  .coach-app #modeBtn{display:none}
+@media (max-width:859px) {
+  body.g-coach:has(.coach-app.mob) { --work-width:min(var(--coach-col),100% - 32px); }
 }
-.coach-app .kb{text-wrap:pretty}
+@media (max-width:760px) {
+  body.g-coach { --work-nav:57px; }
+  body.g-coach .g-nav.pa-site-nav .g-bar { min-height:56px; padding:4px 0; }
+  body.g-coach .g-nav .g-logo { font-size:15px; }
+  body.g-coach .coach-wrap { padding-top:5px; }
+  body.g-coach .coach-hero h1 { font-size:24px; }
+  body.g-coach .coach-hero { margin-bottom:4px; }
+  .coach-app #modeBtn { display:none; }
+  .coach-toolbar .work-tabs { flex:1 0 100%; justify-content:space-between; min-height:48px; }
+  .coach-toolbar .acts:has(#adminBtn[hidden]) { display:none; }
+  .coach-toolbar .acts { margin-left:auto; }
+  body.g-coach .coach-data-note { padding:12px 0; }
+  body.g-coach .coach-main { grid-template-columns:minmax(0,1fr); }
+  body.g-coach #coach-side { grid-column:auto; grid-row:auto; }
+  .coach-row { flex-wrap:wrap; gap:4px; }
+  .coach-row #newChat { margin-left:auto; }
+  #diagbar { flex:1 1 150px; }
+  #rolebar .stage { grid-area:2 / 1 / 3 / -1; margin-top:6px; }
+  [data-mode=roleplay] #newChat { grid-area:1 / 3; }
+  .coach-app h2,.diagintro b { font-size:18px; }
+  body.g-coach .coach-app[data-mode=coach] .kchat { max-height:52svh; }
+  .hint-drag { display:none; }
+  .coach-app .scard :is(.scopy,.suse,.copyrec,.copyfollow) { font-size:14px; padding-inline:10px; }
+  .coach-app .inwrap { margin-top:14px; }
+  .coach-actions { gap:6px; margin-top:10px; }
+  body.g-coach .coach-app #send { min-width:100px; }
+  .coach-actions .hint { flex-basis:100%; order:1; }
+  .g-coach .modal { padding:20px 16px; }
+  .g-coach .foot { gap:8px; }
+}
+@media (max-height:560px) {
+  body.g-coach { --work-nav:0px; }
+  body.g-coach .coach-app[data-mode] .kchat { max-height:50svh; }
+}
+@media print {
+  body.g-coach #coach-side { display:none; }
+  body.g-coach .coach-app[data-mode] .kchat { max-height:none; overflow:visible; }
+}

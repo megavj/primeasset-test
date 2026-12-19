@@ -6,11 +6,16 @@
       input=document.getElementById('input'), send=document.getElementById('send'),
       rwrap=document.getElementById('rwrap'), rhead=document.getElementById('rhead'),
       left=document.getElementById('left'), overlay=document.getElementById('overlay'), modal=document.getElementById('modal'),
-      diagform=document.getElementById('diagform');
+      diagform=document.getElementById('diagform'), right=document.getElementById('right'),
+      recent=document.getElementById('recent'), practiceAgain=document.getElementById('practiceAgain'),
+      reuseNote=document.getElementById('reuseNote');
 
   var MODE='coach', drafts={}, draft;
   // 2026-12-12 우선개선 2번: 첨부 표시의 컬러 이모지(클립·문서·그림·메모) 대신 20px 단색 선 아이콘(글자색 currentColor)
   var ICONS={
+    copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/>',
+    insert:'<path d="M18 17 6 5m0 10V5h10"/>',
+    history:'<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>',
     clip:'<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15.7 6.7"/>',
     pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
     image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-10 9"/>',
@@ -73,17 +78,20 @@
       document.getElementById('adminBtn').hidden=!(ME.user&&ME.user.admin);
       var status=document.getElementById('coach-status');status.textContent=ME.ai&&ME.ai.ready?'AI 답변 준비됨':'서비스 준비 중입니다. 잠시 후 이용해 주세요.';status.classList.toggle('is-ready',!!(ME.ai&&ME.ai.ready));
       document.getElementById('coach-limit').textContent='회원별 1시간 '+Number(ME.limits&&ME.limits.perHour||30)+'회';
-      reset();applyModeUI();setChips(DEFAULTS);
+      applyModeUI();reset();setChips(DEFAULTS);
 
     } catch(e) {if(e.code!=='stale_session')showGate(esc(e.message||'잠시 후 다시 열어 주세요.'));}
   }
 
   // 데스크탑/모바일
-  var VIEW=window.innerWidth<860?'mob':'desk';
-  var modeBtn=document.getElementById('modeBtn'), tabChat=document.getElementById('tabChat'), tabPanel=document.getElementById('tabPanel');
-  function applyView(){ app.classList.toggle('mob',VIEW==='mob'); app.classList.toggle('desk',VIEW==='desk'); modeBtn.textContent=VIEW==='mob'?'데스크탑':'모바일'; }
-  modeBtn.onclick=function(){ VIEW=VIEW==='mob'?'desk':'mob'; applyView(); };
-  function setTab(){} applyView();
+  var compact=matchMedia('(max-width:859px)'), modeBtn=document.getElementById('modeBtn');
+  function applyView(mobile){
+    app.classList.toggle('mob',mobile);
+    modeBtn.querySelector('span').textContent=mobile?'데스크탑':'모바일';
+  }
+  modeBtn.onclick=function(){ applyView(!app.classList.contains('mob')); };
+  compact.addEventListener('change',function(){ applyView(compact.matches); });
+  applyView(compact.matches);
 
   // 모드 전환
   document.getElementById('mCoach').onclick=function(){ switchMode('coach'); };
@@ -115,6 +123,7 @@
     if(draft.text)autosize();else input.style.removeProperty('height');
     kchat.replaceChildren(draft.chat);
     rwrap.replaceChildren(draft.panel);
+    syncPanels();
     kchat.scrollTop=draft.chatScroll;
     rwrap.scrollTop=draft.panelScroll;
     renderAttach();
@@ -123,13 +132,16 @@
     if(draft.fileError){toast(draft.fileError);draft.fileError=null;}
   }
   function applyModeUI(){ var c=MODE==='coach', r=MODE==='roleplay', d=MODE==='diagnostic';
-    document.getElementById('chips').style.display=c?'flex':'none';
-    document.getElementById('rolebar').style.display=r?'flex':'none';
-    document.getElementById('diagbar').style.display=d?'flex':'none';
-    document.getElementById('fileBtn').style.display=c?'block':'none';
-    kchat.style.display=d?'none':'flex';
-    document.querySelector('.inwrap').style.display=d?'none':'block';
-    diagform.style.display=d?'block':'none';
+    reuseNote.textContent='';
+    app.dataset.mode=MODE;
+    document.getElementById('coach-side').hidden=!c;
+    document.getElementById('chatTitle').hidden=!c;
+    document.getElementById('rolebar').hidden=!r;
+    document.getElementById('diagbar').hidden=!d;
+    document.getElementById('fileBtn').hidden=!c;
+    kchat.hidden=d;
+    document.querySelector('.inwrap').hidden=d;
+    diagform.hidden=!d;
     rhead.textContent=c?'분석 · 코칭':(r?'상담 피드백':'영업역량 진단결과');
     input.placeholder=c?'질문 또는 상담 내용':(r?'고객 카톡에 답할 내용을 입력하세요':'번호별 답변을 입력하세요');
     var hint=document.getElementById('hint'); hint.textContent='Enter 전송 · Shift+Enter 줄바꿈';
@@ -140,18 +152,24 @@
   var DEFAULTS=shuffle(POOL).slice(0,8);
   function setChips(list){ var c=document.getElementById('chips'); c.innerHTML='';
     (list&&list.length?list:DEFAULTS).forEach(function(q){
-      var el=document.createElement('button'); el.type='button'; el.className='chip'; el.textContent=q;
+      var el=document.createElement('button'); el.type='button'; el.className='chip'; el.textContent=q; el.insertAdjacentHTML('beforeend',icon('insert'));
       el.onclick=function(){
         if(send.disabled)return;
         var separator=input.value && !input.value.endsWith('\n') ? '\n' : '';
         input.value+=separator+q;
-        autosize();
-        input.focus();
+        focusComposer();
       };
       c.appendChild(el);
     });
   }
-  document.getElementById('startBtn').onclick=function(){ startRoleplay(); };
+  document.getElementById('startBtn').onclick=startRoleplay;
+  practiceAgain.onclick=function(){
+    if(MODE!=='roleplay'||draft.busy||draft.filePending)return;
+    // 피드백 옆에서는 '새로 시작'과 '상담시작'을 한 번에 실행한다.
+    reset();
+    window.scrollTo(0,0);
+    startRoleplay();
+  };
 
   Array.prototype.forEach.call(document.querySelectorAll('.diaganswer'),function(a){ a.addEventListener('input',updateDiagProgress); });
   document.getElementById('diagSubmit').onclick=submitDiagnostic;
@@ -169,29 +187,78 @@
   overlay.addEventListener('close',function(){document.getElementById('adminBtn').focus();});
 
   function reset(){
-    draft=drafts[MODE]={messages:[], files:[], filePending:0, busy:false, sessionId:newSid()};
-    input.value=''; input.style.removeProperty('height'); renderAttach(); updateControls(); kchat.replaceChildren();
+    reuseNote.textContent='';
+    document.getElementById('toast').classList.remove('on');
+    draft=drafts[MODE]={messages:[], recent:[], files:[], filePending:0, busy:false, sessionId:newSid()};
+    input.value=''; input.style.removeProperty('height'); renderAttach(); kchat.replaceChildren();
     if(MODE==='coach'){ addBubble('sys','질문하거나 PDF·이미지·텍스트를 첨부하세요.\n추천 멘트는 대화창에, 피드백은 ‘분석 · 코칭’에 나옵니다.');
       rwrap.innerHTML=''; }
     else if(MODE==='roleplay'){ document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다'; addBubble('sys','설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
       rwrap.innerHTML='<div class="rempty">답변하면 점수·피드백·모범 카톡화법이 여기에 표시됩니다.</div>'; }
     else{ clearDiagnostic(); document.getElementById('diagSubmit').textContent='진단 결과 보기';
       rwrap.innerHTML='<div class="rempty">핵심 6문항에 답한 뒤 ‘진단 결과 보기’를 누르면 총점·강점·보완점·7일 실행과제를 확인할 수 있습니다.</div>'; }
+    syncPanels();
+    updateControls();
+  }
+
+  // 기록은 이 화법 대화의 요청 위치와 수신한 답변만 참조한다. 모드별 초안과 함께 비운다.
+  function syncPanels(){
+    right.hidden=!rwrap.childElementCount;
+    practiceAgain.hidden=MODE!=='roleplay'||!rwrap.querySelector('.score');
+    recent.replaceChildren();
+    recent.parentElement.hidden=!draft.recent.length;
+    draft.recent.forEach(function(entry){
+      var button=document.createElement('button');
+      button.type='button';
+      button.innerHTML=icon('history')+'<span></span>';
+      button.querySelector('span').textContent=entry.request.textContent;
+      button.setAttribute('aria-current',String(entry===draft.selected));
+      button.onclick=function(){
+        showRecord(entry);
+        kchat.focus({preventScroll:true});
+        reveal(left);
+      };
+      recent.appendChild(button);
+    });
+  }
+  function showRecord(entry){
+    if(draft.selected)draft.selected.request.classList.remove('current');
+    entry.request.classList.add('current');
+    draft.selected=entry;
+    renderAnalysis(entry.data);
+    // 첫 추천 문구가 긴 경우에도 그 시작부터 읽는다.
+    kchat.scrollTop+=entry.request.getBoundingClientRect().top-kchat.getBoundingClientRect().top;
+  }
+  function reveal(el){
+    var rect=el.getBoundingClientRect();
+    var nav=document.querySelector('.g-nav').getBoundingClientRect();
+    if(rect.top<nav.bottom||rect.bottom>window.innerHeight)
+      el.scrollIntoView({block:el===left?'start':'nearest',inline:'nearest'});
+  }
+  function focusComposer(){
+    autosize();
+    input.focus({preventScroll:true});
+    reveal(left.offsetHeight+96<=window.innerHeight?left:input.closest('.inwrap'));
   }
 
   // 버블
-  function addReq(text,fileCount){ var d=document.createElement('div'); d.className='req'; d.textContent='요청 · '+text.slice(0,50)+(text.length>50?'…':''); if(fileCount)d.insertAdjacentHTML('beforeend','  '+icon('clip','첨부')+' '+Number(fileCount)+'개'); kchat.appendChild(d); down(); }
+  function addReq(text,fileCount){ var d=document.createElement('div'); d.className='req'; d.textContent='요청 · '+text.slice(0,50)+(text.length>50?'…':''); if(fileCount)d.insertAdjacentHTML('beforeend','  '+icon('clip','첨부')+' '+Number(fileCount)+'개'); draft.request=d; kchat.appendChild(d); down(); }
   function addBubble(kind,text){
     if(kind==='you'){ lab('고객'); } if(kind==='ai'){ lab('AI 추천'); }
     var b=document.createElement('div'); b.className='kb '+kind; var sp=document.createElement('span'); sp.textContent=text; b.appendChild(sp);
     if(kind==='me'||kind==='ai'){ var c=document.createElement('button'); c.type='button'; c.className='kc'; c.textContent='복사'; c.onclick=function(){ copyText(text); }; b.appendChild(c); }
     kchat.appendChild(b); down();
+    return b;
   }
   function lab(t){ var l=document.createElement('div'); l.className='klabel'; l.textContent=t; kchat.appendChild(l); }
   function down(){ kchat.scrollTop=kchat.scrollHeight; }
 
   // 입력/전송
-  function autosize(){ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,130)+'px'; }
+  function autosize(){
+    reuseNote.textContent='';
+    input.style.height='auto';
+    input.style.height=Math.min(input.scrollHeight,130)+'px';
+  }
   input.addEventListener('input',autosize);
   input.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();} });
   send.addEventListener('click',submit);
@@ -199,9 +266,11 @@
 
   function startRoleplay(){
     if(draft.busy||draft.filePending)return;
+    reveal(left);
     if(!draft.messages.length)kchat.replaceChildren();
     draft.messages=[]; draft.sessionId=newSid();
-    addBubble('sys','새 고객을 부르는 중…'); sendToServer('상담시작', []);
+    draft.waiting=addBubble('sys','새 고객을 부르는 중…');
+    sendToServer('상담시작', []);
   }
 
   function submit(){ if(draft.busy||draft.filePending)return;var text=input.value.trim(), attachedFiles=draft.files;
@@ -232,9 +301,11 @@
       if(err.code==='unauthorized'||err.code==='forbidden'){showGate(esc(err.message)+' <a href="/members/#login">로그인하기</a>');}
     }finally{
       clearInterval(stT);t.remove();owner.busy=false;
+      if(owner.waiting){owner.waiting.remove();owner.waiting=null;}
       if(draft===owner&&generation===guard.current()){
         updateControls();showReply();
-        if(ME&&!app.hidden)(MODE==='diagnostic'?document.getElementById('diagSubmit'):input).focus({preventScroll:true});
+        if(ME&&!app.hidden && MODE!=='diagnostic' && document.activeElement===document.body && !matchMedia('(pointer:coarse)').matches)
+          input.focus({preventScroll:true});
       }
     }
   }
@@ -245,16 +316,26 @@
     draft.reply=null;
     if(reply.error){
       if(MODE==='diagnostic'){document.getElementById('diagSubmit').textContent='다시 시도';toast(reply.error);}
-      else{addBubble('sys','⚠ '+reply.error);addRetry();}
+      else{addRetry(addBubble('sys','⚠ '+reply.error));reveal(left);}
       return;
     }
     (MODE==='coach'?renderCoach:(MODE==='roleplay'?renderRole:renderDiagnostic))(reply.data);
     if(MODE==='diagnostic')document.getElementById('diagSubmit').textContent='다시 진단하기';
+    if(MODE==='diagnostic'||(MODE==='roleplay'&&reply.data.feedback)){
+      rwrap.focus({preventScroll:true});
+      right.scrollIntoView({block:'start'});
+    }else reveal(left);
   }
 
   // v32: 실패 시 같은 질문으로 다시 받기(입력 다시 칠 필요 없음)
-  function addRetry(){ var request=draft.lastRequest; if(!request) return; var b=document.createElement('button'); b.className='retrybtn'; b.textContent='↻ 다시 받기';
-    b.onclick=function(){ if(send.disabled) return; b.remove(); sendToServer(request.text, request.files); };
+  function addRetry(warning){ var request=draft.lastRequest; if(!request) return; var b=document.createElement('button'); b.className='retrybtn'; b.textContent='↻ 다시 받기';
+    b.onclick=function(){
+      if(send.disabled)return;
+      if(warning)warning.remove();
+      b.remove();
+      if(MODE==='coach'&&request!==draft.lastRequest)addReq(request.text,request.files.length);
+      sendToServer(request.text, request.files);
+    };
     kchat.appendChild(b); down(); }
 
   function validResult(mode,d) {
@@ -277,16 +358,25 @@
   // 렌더: 화법
   function normScripts(arr){ if(!Array.isArray(arr)) return []; return arr.map(function(x){ return (typeof x==='string')?{len:'',label:'',text:x}:{len:(x&&x.len||''),label:(x&&x.label||''),text:(x&&typeof x.text==='string'?x.text:'')}; }).filter(function(o){return o.text;}); }
   function addScriptBubble(o){
-    if(o.len||o.label){ var l=document.createElement('div'); l.className='klabel mine'; l.textContent=(o.len?'['+o.len+'] ':'')+(o.label||''); kchat.appendChild(l); }
-    var b=document.createElement('div'); b.className='kb me'; var sp=document.createElement('span'); sp.textContent=o.text; b.appendChild(sp);
-    var c=document.createElement('button'); c.type='button'; c.className='kc'; c.textContent='복사'; c.onclick=function(){ copyText(o.text); }; b.appendChild(c);
-    kchat.appendChild(b); down();
+    var b=document.createElement('div'); b.className='kb me';
+    var label=document.createElement('div'); label.className='klabel';
+    label.textContent=(o.len?'['+o.len+'] ':'')+o.label || 'AI 추천';
+    var c=document.createElement('button'); c.type='button'; c.className='kc';
+    c.innerHTML=icon('copy')+'복사'; c.onclick=function(){copyText(o.text);};
+    label.appendChild(c);
+    var sp=document.createElement('span'); sp.textContent=o.text;
+    b.append(label,sp); kchat.appendChild(b);
   }
   function renderCoach(d){
     if(d._parseFail){ addBubble('sys','답변을 받지 못했습니다. 아래 "다시 받기"를 눌러 주세요.'); addRetry(); setPanel('<div class="rempty">답변을 완성하지 못했습니다. 다시 받아 주세요.</div>'); return; }
     var sc=normScripts(d.scripts);
     if(sc.length) sc.forEach(addScriptBubble);
     else if(d.analysis) addBubble('sys', d.analysis);
+    draft.recent.unshift({request:draft.request,data:d});
+    if(draft.recent.length>5)draft.recent.pop();
+    showRecord(draft.recent[0]);
+  }
+  function renderAnalysis(d){
     var html='';
     if(d.recommended) html+='<div class="sec">가장 추천하는 답변</div><div class="scard"><div class="stext">'+esc(d.recommended)+'</div><button class="copyrec">복사</button></div>';
     if(d.summary) html+='<div class="qsum">'+esc(d.summary)+'</div>';
@@ -302,7 +392,11 @@
   // 렌더: 상담연습
   function renderRole(d){
     if(d._parseFail){ addBubble('sys','답변을 받지 못했습니다. 아래 "다시 받기"를 눌러 주세요.'); addRetry(); setPanel('<div class="rempty">답변을 완성하지 못했습니다. 다시 받아 주세요.</div>'); return; }
-    if(d.stage){ document.getElementById('stage').textContent=d.stage; addBubble('sys',d.stage); }
+    if(d.stage){
+      document.getElementById('stage').textContent=d.stage;
+      // 현재 단계는 시작 버튼 옆에, 이전 단계만 대화에 표시한다.
+      addBubble('sys',d.stage).classList.add('phase');
+    }
     var fb=d.feedback;
     if(fb){ var ms=fb.model_script||fb.scripts||[];
       var html='<div class="sec">점수</div><div class="score">'+esc(String(fb.score==null?'-':fb.score))+'</div>'
@@ -333,9 +427,18 @@
   function scards(a){ return a.map(function(s,i){ return '<div class="scard"><div class="stext">'+esc(s)+'</div><button class="suse" data-i="'+i+'">이 답변 입력창에 넣기</button><button class="scopy" data-i="'+i+'">복사</button></div>'; }).join(''); }
   function setPanel(html,scripts){ rwrap.innerHTML=html; var lastScripts=scripts||[];
     Array.prototype.forEach.call(rwrap.querySelectorAll('.scopy'),function(b){ b.onclick=function(){ copyText(lastScripts[+b.getAttribute('data-i')]||''); }; });
-    Array.prototype.forEach.call(rwrap.querySelectorAll('.suse'),function(b){ b.onclick=function(){ input.value=lastScripts[+b.getAttribute('data-i')]||''; autosize(); input.focus(); toast('입력창에 넣었어요. 수정 후 전송하세요'); if(VIEW==='mob'){ try{document.getElementById('left').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}catch(e){} } }; });
+    Array.prototype.forEach.call(rwrap.querySelectorAll('.suse'),function(b){
+      b.onclick=function(){
+        input.value=lastScripts[+b.getAttribute('data-i')]||'';
+        document.getElementById('toast').classList.remove('on');
+        focusComposer();
+        reuseNote.textContent='입력창에 넣었어요. 수정 후 전송하세요';
+      };
+    });
     var ca=rwrap.querySelector('.copyall'); if(ca) ca.onclick=function(){ copyText(lastScripts.join('\n\n')); };
-    rwrap.scrollTop=0; if(VIEW==='mob'){ try{ document.getElementById('right').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}); }catch(e){} } }
+    rwrap.scrollTop=0;
+    syncPanels();
+  }
 
   // 파일
   var fileInput=document.getElementById('fileInput');
@@ -418,9 +521,9 @@
   var toastT;function toast(m){var el=document.getElementById('toast');el.textContent=m;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on');},6000);}
   function updateControls(){
     var b=draft.busy,locked=b||draft.filePending>0;
-    ['send','input','newChat','startBtn','diagSubmit'].forEach(function(id){document.getElementById(id).disabled=locked;});
+    ['send','input','newChat','startBtn','practiceAgain','diagSubmit'].forEach(function(id){document.getElementById(id).disabled=locked;});
     document.getElementById('fileBtn').disabled=b;
-    document.querySelectorAll('.chip').forEach(function(el){el.disabled=locked;});
+    document.querySelectorAll('.chip,#recent button,.suse,.retrybtn').forEach(function(el){el.disabled=locked;});
     document.querySelectorAll('.diaganswer,.attach .x').forEach(function(el){el.disabled=b;});
     app.setAttribute('aria-busy',String(b));
   }
