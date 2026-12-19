@@ -1,8 +1,4 @@
-/* /members/me/: 기존 회원정보 RPC와 승인회원 AI 통계를 연결합니다.
-   2026-12-10 화면 정리(이사님 승인 '2'): 서버 호출·인자·저장 값·권한 판단은 그대로, 배치·문구·키보드만 바꿈.
-   - 승인 대기·이용 정지: 맨 위에 상태 안내와 다음 행동, 아래에 계정 정보만(질문 기록 칸은 원래도 비어 있었음)
-   - 계정 정보: '가입 정보'(직접 수정) · '계정'(관리자가 정하는 값) 두 묶음, 입력 오류는 해당 칸 바로 아래
-   - 질문 기록: 짧은 날짜, '답변 완료'가 아닐 때만 상태 표시, 기록이 없으면 통계 접기 칸 숨김, 오류는 원인과 다시 불러오기 */
+/* /members/me/ 전용. 승인 회원의 질문 기록과 보관함은 각 탭 안에서만 표시한다. */
 (function () {
   'use strict';
   const root = document.getElementById('ask-profile-app');
@@ -10,6 +6,18 @@
   if (!root || !U) return;
   const { el, note, button, card, metrics, count, duration } = U;
   let context = null;
+  function tabIcon(id) {
+    const paths = {
+      'account-info': 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+      'ask-history': 'M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3 2',
+      'art-locker': 'M3 8V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Zm0 2h18'
+    };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'work-icon'); svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', paths[id]); svg.append(path);
+    return svg;
+  }
   const mask = value => window.PA_ASK.maskResidentId(value);
   const answerPlain = value => window.PA_ASK_FORMAT.text(value || '');
   const answerBody = value => { const body = el('div', { class: 'pa-answer-rich' }); body.append(window.PA_ASK_FORMAT.fragment(value || '저장된 답변 없음')); return body; };
@@ -149,13 +157,14 @@
         location.replace('/members/#login');
       } catch (_) { logoutStatus.textContent = '로그아웃하지 못했습니다. 다시 시도해 주세요.'; logout.disabled = false; }
     });
-    const groupHead = (title, action) => el('div', { class: 'me-group-head' }, el('h3', {}, title), action || null);
+    const groupHead = (title, action, hint) => el('div', { class: 'me-group-head' },
+      el('div', {}, el('h3', {}, title), hint ? note(hint) : null), action || null);
     const admin = p.is_admin === true && p.status === 'active';
     return card('계정 정보',
       el('div', { class: 'me-groups' },
         el('div', { class: 'me-group me-group--profile' }, groupHead('가입 정보', edit), form, summary, message),
-        el('div', { class: 'me-group me-group--account' }, groupHead('계정'), account,
-          note('등급·승인 상태는 관리자가 정합니다.'), el('div', { class: 'ask-account-actions' }, logout), logoutStatus)),
+        el('div', { class: 'me-group me-group--account' },
+          groupHead('계정', logout, '등급·승인 상태는 관리자가 정합니다.'), account, logoutStatus)),
       admin ? el('div', { class: 'me-group me-group--admin' }, groupHead('관리자 메뉴'),
         el('div', { class: 'me-links' },
           el('a', { class: 'me-link', href: '/members/admin/' }, '관리자 화면'),
@@ -232,7 +241,14 @@
     const open = button(completed ? '답변 다시 보기' : '진행 상태 확인', () => load(false));
     open.classList.add('me-toggle');
     open.setAttribute('aria-controls', detail.id); open.setAttribute('aria-expanded', 'false');
-    const copy = completed ? copyButton('답변 복사', () => load(true)) : null;
+    const actions = el('div', { class: 'ask-account-actions' }, open);
+    let copy;
+    function enableCopy() {
+      if (copy) return;
+      copy = copyButton('답변 복사', () => load(true));
+      actions.append(copy);
+    }
+    if (completed) enableCopy();
     const meta = el('small', { class: 'me-meta' });
     function drawMeta() {
       const when = new Date(item.createdAt);
@@ -246,15 +262,15 @@
       const sources = Array.isArray(result.sources) ? result.sources : [];
       const sourceStatus = el('p', { class: 'ask-account-status', role: 'status', 'aria-live': 'polite' });
       const refs = sources.map((source, i) => `${i + 1}. ${source.title || '참고 자료'}${source.page ? ' · ' + source.page + '쪽' : ''}${safeLink(source.url) ? '\n' + safeLink(source.url) : ''}`).join('\n');
-      detail.replaceChildren(el('h4', {}, '저장된 답변'), answerBody(result.answer),
-        el('h4', {}, '근거 자료 (' + sources.length + ')'), sources.length ? el('ol', { class: 'ask-profile-sources' }, sources.map(source => {
+      detail.replaceChildren(el('div', { class: 'me-answer-body' }, el('h4', {}, '저장된 답변'), answerBody(result.answer)),
+        el('div', { class: 'me-evidence' }, el('h4', {}, '근거 자료 (' + sources.length + ')'), sources.length ? el('ol', { class: 'ask-profile-sources' }, sources.map(source => {
           const title = mask((source.title || '참고 자료') + (source.page ? ' · ' + source.page + '쪽' : ''));
           const url = safeLink(source.url);
           return el('li', {}, url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title + ' · 새 창 ↗') : title);
         })) : note('저장된 근거 자료가 없습니다.'),
         el('div', { class: 'ask-account-actions' }, copyButton('근거 포함 복사', () => copyText(answerPlain(result.answer) + '\n\n근거 자료\n' + (refs || '근거 자료 없음'), sourceStatus, ctx))),
         sourceStatus,
-        note('내용은 원문과 함께 확인해 주세요.'));
+        note('내용은 원문과 함께 확인해 주세요.')));
       if (false && result.deep && result.deep.status) {  // 2026-11-07 다시답변 화면 제거
         const d = result.deep;
         detail.append(el('h4', {}, '더 깊게 다시 답변'), d.status === 'done' ? answerBody(d.answer) : note(d.status === 'error' ? '다시 답변을 만들지 못했습니다' : '더 깊게 다시 답변하고 있습니다(1~3분)'));
@@ -285,6 +301,7 @@
           item.status = 'done'; item.noEvidence = typeof cached.noEvidence === 'boolean' ? cached.noEvidence : null;
           drawMeta();
           render(cached);
+          enableCopy();
         }
         ctx.check();
         if (copyOnly) return await copyText(answerPlain(cached.answer), status, ctx);
@@ -294,7 +311,33 @@
       } finally { loading = false; open.disabled = false; if (copy) copy.disabled = false; }
     }
     return el('li', {}, el('p', { class: 'ask-profile-question' }, mask(item.question || '질문 내용 없음')), meta,
-      el('div', { class: 'ask-account-actions' }, open, copy), status, detail);   // 2026-11-17 UX: 질문마다 붙던 '응답 시간' 줄 삭제(평균은 상세 통계에 있음)
+      actions, status, detail);
+  }
+  // 이미 표시한 질문과 분야만 찾는다. 답변을 조회하거나 검색어를 저장하지 않는다.
+  function historyList(ctx, recent) {
+    if (!recent.length) return [el('div', { class: 'me-state', 'data-kind': 'empty' },
+      note('아직 질문 기록이 없습니다. 인트라넷에서 첫 질문을 남겨 보세요.'))];
+    const rows = recent.map((item, index) => recentQuestion(ctx, item, index));
+    const list = el('ol', { class: 'ask-account-questions', id: 'me-questions' }, rows);
+    const bar = el('div', { class: 'me-history-bar' }, note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'));
+    if (rows.length === 1) return [bar, list];
+    const search = el('input', { type: 'search', class: 'ask-account-input pa-in work-search', autocomplete: 'off',
+      placeholder: '최근 질문 찾기 (질문·분야)', 'aria-label': '최근 질문 찾기', 'aria-controls': list.id, enterkeyhint: 'search' });
+    const status = el('p', { class: 'ask-account-status', role: 'status' });
+    const norm = text => text.toLocaleLowerCase('ko-KR').replace(/\s/g, '');
+    const keys = recent.map(item => norm(mask(item.question || '질문 내용 없음') + ' ' + mask(item.category || '미분류')));
+    search.addEventListener('input', () => {
+      const terms = search.value.split(/\s+/).filter(Boolean).map(norm);
+      let found = 0;
+      rows.forEach((row, i) => {
+        row.hidden = !terms.every(term => keys[i].includes(term));
+        if (!row.hidden) found++;
+      });
+      list.hidden = !found;
+      status.textContent = !terms.length ? '' : found ? '질문 ' + found + '개 찾음' : '찾는 질문이 없습니다. 검색어를 바꿔 보세요.';
+    });
+    bar.append(search);
+    return [bar, status, list];
   }
   async function loadStats(ctx, container) {
     if (ctx.profile.status !== 'active') { container.replaceChildren(note('가입 승인이 완료되면 AI 질문 기록을 볼 수 있습니다.')); return; }
@@ -326,23 +369,26 @@
         : quotaKnown && Number(quota.remaining) === 0 ? '오늘 질문을 모두 썼습니다 · 자정에 초기화'
         : quotaKnown ? '오늘 ' + (Number(quota.limit) > 0 ? count(quota.limit) + '회 중 ' : '') + count(quota.remaining) + '회 남음 · 자정에 초기화'
         : '남은 질문 수를 확인하지 못했습니다.' + (Number(quota.limit) > 0 ? ' 하루 ' + count(quota.limit) + '회' : '') + ' · 자정에 초기화';
-      const historyRows = recent.length ? [
-        note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'),
-        el('ol', { class: 'ask-account-questions' }, recent.map((item, index) => recentQuestion(ctx, item, index)))
-      ] : [el('div', { class: 'me-state', 'data-kind': 'empty' }, note('아직 질문 기록이 없습니다. 인트라넷에서 첫 질문을 남겨 보세요.'))];
       // 기록이 하나도 없으면 0건뿐인 통계 접기 칸은 보이지 않는다.
-      const details = recent.length || Number(stats.total) > 0 ? el('details', { class: 'ask-profile-details' }, el('summary', {}, '상세 통계 펼쳐 보기'),
+      const details = recent.length || Number(stats.total) > 0 ? el('div', { class: 'ask-profile-details', id: 'me-stats', hidden: true },
         metrics([['총 질문 수', knownCount(stats.total)], ['이번 달', knownCount(stats.month)], ['평균 응답 시간', average]]),
         note(samples == null ? '응답 시간 표본 수를 확인하지 못했습니다.' : '완료 중 응답 시간이 기록된 ' + count(samples) + '건 기준'),
         metrics([['처리 중', knownCount(results.processing)], ['답변 완료', knownCount(results.answered)], ['자료 없음', knownCount(results.noEvidence)], ['처리 실패', knownCount(results.failed)]]),
         note('답변 완료는 정답을 보장하지 않습니다.' + (Number(results.unknown) > 0 ? ' 자료 여부 미확인 ' + count(results.unknown) + '건은 별도로 보관합니다.' : '')),
         el('h3', {}, '분야별 질문'), U.categoryTable(stats)) : null;
+      const toggle = details && el('button', { type: 'button', class: 'me-toggle me-stats-toggle',
+        'aria-expanded': 'false', 'aria-controls': details.id, onclick: () => {
+          details.hidden = !details.hidden;
+          toggle.setAttribute('aria-expanded', String(!details.hidden));
+          toggle.textContent = details.hidden ? '상세 통계 펼쳐 보기' : '상세 통계 접기';
+        } }, '상세 통계 펼쳐 보기');
       container.replaceChildren(
         el('div', { class: 'ask-profile-section-heading' },
-          el('div', { class: 'me-heading-text' }, el('h3', {}, '최근 질문'), el('p', { class: 'me-quota' }, quotaLine)),
+          el('div', { class: 'me-heading-text' },
+            el('div', { class: 'me-history-title' }, el('h3', {}, '최근 질문'), toggle), el('p', { class: 'me-quota' }, quotaLine)),
           el('div', { class: 'ask-account-actions' }, button('기록 새로고침', () => loadStats(ctx, container)),
             canAsk ? el('a', { class: 'g-btn g-btn--pri', href: '/members/#home' }, '새로 질문하기') : null)),
-        ...[...historyRows, details].filter(Boolean));
+        ...[details, ...historyList(ctx, recent)].filter(Boolean));
     } catch (error) {
       if (accessError(ctx, error)) return;
       const detail = error.message && /[가-힣]/.test(error.message) && !/불러오지 못했/.test(error.message)
@@ -365,10 +411,10 @@
         panes.push(['ask-history', '질문 기록', qCard]);
         loadStats(context, body);
         // TASK-ART: 작성글모음에서 보관한 글(내 글 보관함). 쓸 수 없는 등급이고 보관한 글도 없으면 칸이 스스로 숨는다.
-        if (window.PA_ART_LOCKER) panes.push(['art-locker', '보관함', window.PA_ART_LOCKER.mount(context)]);
+        if (window.PA_ART_LOCKER) panes.push(['art-locker', '내 보관함', window.PA_ART_LOCKER.mount(context)]);
       }
       // 주소 해시와 선택한 탭에 맞는 내용만 보여준다.
-      const tabs = el('div', { class: 'me-tabs', role: 'tablist', 'aria-label': '내 정보 메뉴' });
+      const tabs = el('div', { class: 'me-tabs work-tabs', role: 'tablist', 'aria-label': '내 정보 메뉴' });
       const show = (id, push) => {
         const live = panes.filter(([, , n]) => n.isConnected);
         if (!live.length) return;
@@ -376,10 +422,13 @@
         panes.forEach(([k, , n]) => { n.hidden = k !== id; });
         tabs.querySelectorAll('[role=tab]').forEach((b) => { const on = b.dataset.pane === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
         if (push && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+        // 긴 목록 중간에서 고정 탭을 눌러도 새 칸의 첫 동작이 보이게 한다.
+        if (push && root.getBoundingClientRect().top < tabs.getBoundingClientRect().top)
+          window.scrollTo({ top: 0, behavior: 'instant' });
       };
       const tabbed = panes.length > 1;
       panes.forEach(([k, label, n]) => {
-        const b = el('button', { type: 'button', role: 'tab', class: 'me-tab', id: 'me-tab-' + k, 'data-pane': k, 'aria-controls': k }, label);
+        const b = el('button', { type: 'button', role: 'tab', class: 'me-tab', id: 'me-tab-' + k, 'data-pane': k, 'aria-controls': k }, tabIcon(k), label);
         if (tabbed) { n.setAttribute('role', 'tabpanel'); n.setAttribute('aria-labelledby', b.id); }
         b.addEventListener('click', () => show(k, true));
         tabs.append(b);
@@ -394,12 +443,22 @@
       });
       root.replaceChildren(...[stateNotice(context.profile), tabbed ? tabs : null, ...panes.map(([, , n]) => n)].filter(Boolean));
       show((location.hash || '').slice(1), false);
-      window.addEventListener('hashchange', () => show(location.hash.slice(1), false));
+      if (!tabbed) return;
+      const onHash = () => show(location.hash.slice(1), false);
+      window.addEventListener('hashchange', onHash);
       // 보관함 칸이 스스로 숨으면(쓸 수 없는 등급) 탭도 숨긴다
-      new MutationObserver(() => {
-        panes.forEach(([k, , n]) => { const b = tabs.querySelector(`[data-pane="${k}"]`); if (b) b.hidden = !n.isConnected; });
-        const cur = tabs.querySelector('[aria-selected=true]'); if (cur && cur.hidden) show('account-info', false);
-      }).observe(root, { childList: true });
+      const observer = new MutationObserver(() => {
+        if (!tabs.isConnected) {
+          window.removeEventListener('hashchange', onHash);
+          observer.disconnect();
+          return;
+        }
+        panes.forEach(([k, , n]) => {
+          if (!n.isConnected) tabs.querySelector(`[data-pane="${k}"]`)?.remove();
+        });
+        if (!tabs.querySelector('[aria-selected=true]')) show('account-info', false);
+      });
+      observer.observe(root, { childList: true });
     } catch (error) { U.gate(root, '내 정보를 불러오지 못했습니다', error.message || '연결을 확인한 뒤 다시 시도해 주세요.', boot); }
   }
   boot();

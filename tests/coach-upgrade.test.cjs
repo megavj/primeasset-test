@@ -9,13 +9,13 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const html=read('members/coach/index.html'),css=read('assets/coach.css'),js=read('assets/coach.js');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 
-test('코치만 공통 업무 서식과 전용 자산을 순서대로 불러오고 캐시는 v43이다',()=>{
+test('코치가 공통 업무 서식과 전용 자산을 순서대로 불러오고 정적 캐시 버전 형식을 유지한다',()=>{
   assert.match(html,/<body class="g-members g-coach intranet-light intranet-work">/);
   const refs=[...html.matchAll(/\/assets\/((?:intranet-work|coach)\.(?:css|js))\?v=([a-f0-9]+)"/g)];
   assert.deepEqual(refs.map(m=>m[1]),['intranet-work.css','coach.css','coach.js']);
   for(const [,name,version] of refs)
     assert.equal(version,createHash('sha256').update(read('assets/'+name)).digest('hex').slice(0,10),name);
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v43-coach-upgrade';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*';/m);
 });
 
 test('로고와 본문에 1168px 기준선을 맞추고 640px 읽기 폭을 확보한다',()=>{

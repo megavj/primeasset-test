@@ -14,7 +14,6 @@
   const PAGE = 10, SEARCH_FROM = 6;
   const norm = s => String(s || '').toLocaleLowerCase('ko-KR').replace(/\s/g, '');
   function mount(ctx) {
-    ctxRef = ctx;
     const body = el('div', { class: 'art-locker-wrap' }, el('p', { class: 'ask-account-note me-loading' }, '보관한 글을 불러오고 있습니다…'));
     const node = U.card('내 보관함', body);
     node.id = 'art-locker';
@@ -30,17 +29,17 @@
         if (list.error) throw list.error;
         const items = list.data || [], q = (quota.data || [])[0] || null;
         const canMark = !ups.error;   // 올린 글 기능(새 서버 함수)이 있을 때만 두 칸
-        up = new Map((canMark ? ups.data || [] : []).map(u => [u.article_id, u])); upRef = up;
+        up = new Map((canMark ? ups.data || [] : []).map(u => [u.article_id, u]));
         if (!items.length && !(q && q.allowed)) { node.remove(); return; } // 쓸 수 없는 등급이고 보관한 글도 없으면 칸을 숨김
-        const pick = primary => el('a', { class: 'g-btn ' + (primary ? 'g-btn--pri' : 'g-btn--ghost') + ' art-locker-pick', href: '/members/articles/' }, '작성글모음에서 글 고르기');
+        const pick = () => el('a', { class: 'g-btn g-btn--pri art-locker-pick', href: '/members/articles/' }, '작성글모음에서 글 고르기');
         const quotaRow = q && q.allowed ? el('div', { class: 'art-locker-quota' + (q.remaining > 0 ? '' : ' is-full') },
           el('span', { class: 'art-quota-dots', 'aria-hidden': 'true' }, ...Array.from({ length: q.daily_limit }, (_, i) => el('i', { class: i < q.used ? 'is-used' : '' }))),
           el('span', { class: 'art-quota-text' }, ...K.quotaLine(q)),
-          items.length ? pick(false) : null) : null;
+          items.length ? pick() : null) : null;
         const notice = flash ? el('p', { class: 'art-locker-flash', role: 'status' }, flash) : null; flash = '';
         if (!items.length) {
           body.replaceChildren(...[notice, quotaRow, el('div', { class: 'art-empty art-locker-empty' }, el('h3', {}, '아직 보관한 글이 없습니다'),
-            el('p', {}, '작성글모음에서 마음에 드는 글을 보관하면 여기에 모입니다.'), q && q.allowed ? pick(true) : null)].filter(Boolean));
+            el('p', {}, '작성글모음에서 마음에 드는 글을 보관하면 여기에 모입니다.'), q && q.allowed ? pick() : null)].filter(Boolean));
           return;
         }
         // 찾기 · 더 보기
@@ -49,12 +48,12 @@
         const ol = el('ol', { class: 'art-locker', id: 'art-locker-list' });
         const count = el('p', { class: 'art-count', role: 'status', 'aria-live': 'polite' });
         const more = el('button', { type: 'button', class: 'g-btn g-btn--ghost art-more', hidden: true, onclick: () => { const from = shownCount; shownCount += PAGE; draw(from); } });
-        const search = items.length >= SEARCH_FROM ? el('input', { type: 'search', class: 'ask-account-input art-locker-search', placeholder: '보관한 글 찾기 (제목·보험 종류)', 'aria-label': '보관한 글 찾기', enterkeyhint: 'search', autocomplete: 'off' }) : null;
+        const search = items.length >= SEARCH_FROM ? el('input', { type: 'search', class: 'ask-account-input art-locker-search pa-in work-search', placeholder: '보관한 글 찾기 (제목·보험 종류)', 'aria-label': '보관한 글 찾기', 'aria-controls': ol.id, enterkeyhint: 'search', autocomplete: 'off' }) : null;
         if (search) search.addEventListener('input', () => { query = search.value; shownCount = PAGE; draw(0); });
         const nodes = new Map();   // 글마다 한 번만 만든다(받아 둔 본문·복사 결과 표시가 검색 중에도 남게). 올림 표시가 바뀌면 그 글만 다시 만든다
         const nodeOf = x => nodes.get(x.id) || (nodes.set(x.id, item(x, canMark ? moved : null)), nodes.get(x.id));
         const inTab = x => !canMark || (tab === 'done') === up.has(x.id);
-        const tabBtn = (id, label) => el('button', { type: 'button', role: 'tab', class: 'art-locker-tab', id: 'art-locker-tab-' + id, 'data-tab': id, 'aria-controls': 'art-locker-list', onclick: () => { tab = id; shownCount = PAGE; draw(0); } }, label);
+        const tabBtn = (id, label) => el('button', { type: 'button', role: 'tab', class: 'art-locker-tab', id: 'art-locker-tab-' + id, 'data-tab': id, 'aria-controls': 'art-locker-panel', onclick: () => { tab = id; shownCount = PAGE; draw(0); } }, label);
         const tabs = canMark ? el('div', { class: 'art-locker-tabs', role: 'tablist', 'aria-label': '보관한 글 나눠 보기', onkeydown: ev => {
           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(ev.key)) return;
           const list = [...tabs.children], i = list.indexOf(document.activeElement);
@@ -63,17 +62,23 @@
           const next = list[ev.key === 'Home' ? 0 : ev.key === 'End' ? list.length - 1 : (i + (ev.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
           next.focus(); next.click();
         } }, tabBtn('todo', '올릴 글'), tabBtn('done', '올린 글')) : null;
+        const panel = el('div', { id: 'art-locker-panel', role: tabs ? 'tabpanel' : null },
+          count, ol, el('div', { class: 'art-more-wrap' }, more));
         function moved(x, msg) {   // 업로드 완료·완료 취소 뒤: 그 글을 다시 만들고 지금 칸을 다시 그린다
           nodes.delete(x.id); flashLine.textContent = msg; flashLine.hidden = false; draw(0);
+          if (node.isConnected && !node.hidden && document.activeElement === document.body)
+            tabs.querySelector('[aria-selected=true]').focus();
         }
         function draw(from) {
           const terms = query.split(/\s+/).map(norm).filter(Boolean);
           const all = items.filter(x => terms.every(w => hay.get(x.id).includes(w)));
           const found = all.filter(inTab);
           if (tabs) {
-            const nDone = items.filter(x => up.has(x.id)).length;
+            // 검색하는 동안 두 칸 모두 검색 결과 수를 표시한다.
+            const nDone = all.filter(x => up.has(x.id)).length;
+            panel.setAttribute('aria-labelledby', 'art-locker-tab-' + tab);
             for (const b of tabs.children) {
-              const on = b.dataset.tab === tab, n = b.dataset.tab === 'done' ? nDone : items.length - nDone;
+              const on = b.dataset.tab === tab, n = b.dataset.tab === 'done' ? nDone : all.length - nDone;
               b.setAttribute('aria-selected', String(on)); b.classList.toggle('is-on', on); b.tabIndex = on ? 0 : -1;
               b.replaceChildren(b.dataset.tab === 'done' ? '올린 글 ' : '올릴 글 ', el('b', {}, String(n)));
             }
@@ -81,21 +86,23 @@
           const label = !canMark ? '보관한 글' : tab === 'done' ? '올린 글' : '올릴 글';
           count.textContent = terms.length ? `${label} 중 ${found.length}개 찾음` : tabs ? '' : `${label} ${found.length}개`;
           const page = found.slice(from, shownCount).map(nodeOf);
-          if (!found.length) ol.replaceChildren(el('li', { class: 'art-locker-none' }, terms.length ? '찾는 글이 없습니다. 검색어를 바꿔 보세요.'
-            : tab === 'done' ? '아직 올린 글이 없습니다. 블로그에 올린 뒤 [올릴 글] 칸에서 [업로드 완료]를 눌러 주세요.' : '보관한 글을 모두 올렸습니다.'));
-          else if (from > 0) { ol.append(...page); page[0]?.querySelector('h3 a')?.focus({ preventScroll: true }); }
+          if (!found.length) {
+            const other = tab === 'done' ? '올릴 글' : '올린 글';
+            const empty = tab === 'done' ? '아직 올린 글이 없습니다. 블로그에 올린 뒤 [올릴 글] 칸에서 [업로드 완료]를 눌러 주세요.' : '보관한 글을 모두 올렸습니다.';
+            const noMatch = all.length ? '[' + other + ']에만 검색 결과가 있습니다.' : '찾는 글이 없습니다. 검색어를 바꿔 보세요.';
+            ol.replaceChildren(el('li', { class: 'art-locker-none' }, terms.length ? noMatch : empty));
+          } else if (from > 0) { ol.append(...page); page[0]?.querySelector('h3 a')?.focus({ preventScroll: true }); }
           else ol.replaceChildren(...page);
           const rest = found.length - Math.min(found.length, shownCount);
           more.hidden = rest <= 0; more.textContent = `더 보기 (남은 ${rest}개)`;
         }
         const flashLine = el('p', { class: 'art-locker-flash', role: 'status', hidden: true });
         draw(0);
-        body.replaceChildren(...[notice,
+        body.replaceChildren(...[notice, quotaRow,
           el('div', { class: 'art-locker-head' },
             U.note('보관한 글은 나만 볼 수 있습니다. 필요한 부분을 고친 뒤 금소법 심의를 받고 게시하세요.'), K.copyHint()),
-          quotaRow, tabs, flashLine,
-          el('div', { class: 'art-locker-bar' }, count, search),
-          ol, el('div', { class: 'art-more-wrap' }, more)].filter(Boolean));
+          tabs || search ? el('div', { class: 'art-locker-bar' }, tabs, search) : null,
+          flashLine, panel].filter(Boolean));
       } catch (e) {
         if (e && e.code === 'stale_session') return;
         console.debug('[art locker]', e);
@@ -124,19 +131,19 @@
           K.searchMeta(t)),
         el('div', { class: 'art-locker-acts' },
           K.actionButtons(getArticle, status, { copyOnly: true }),   // 2026-11-12 이사님: 그림 내려받기·해시태그 복사·최신내용 반영판 삭제
-          canMark ? uploadBox(x, u, status, moved) : null,
+          canMark && !u ? uploadBox(ctx, up, x, u, status, moved) : null,
           el('div', { class: 'art-locker-sub' }, el('a', { class: 'art-locker-link', href }, '글 보기 · 게시 전 안내 →'),
             K.unclaimButton(ctx.sb, x.id, status, () => { flash = `「${x.title}」 글을 작성글모음으로 되돌렸습니다.`; load(); }, () => ctx.check()))),   // 2026-11-12 이사님: 보관 취소
-        status);
+        canMark && u ? uploadBox(ctx, up, x, u, status, moved) : null, status);
     }
   }
   // ── 올린 글 표시(2026-11-27) ─────────────────────────────
-  function uploadBox(x, u, status, moved) {
+  function uploadBox(ctx, up, x, u, status, moved) {
     const say = t => { status.textContent = t; };
     const call = async (done, url) => {
-      await ctxRef.verify();
-      const r = await ctxRef.sb.rpc('art_set_uploaded', { p_id: x.id, p_done: done, p_url: url });
-      ctxRef.check();
+      await ctx.verify();
+      const r = await ctx.sb.rpc('art_set_uploaded', { p_id: x.id, p_done: done, p_url: url });
+      ctx.check();
       if (r.error) throw r.error;
       return (r.data || [])[0] || null;
     };
@@ -146,7 +153,7 @@
         try {
           const row = await call(true, null);
           if (!row || !row.ok) { say('표시하지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; return; }
-          upRef.set(x.id, { article_id: x.id, uploaded_at: row.uploaded_at, upload_url: row.upload_url });
+          up.set(x.id, { article_id: x.id, uploaded_at: row.uploaded_at, upload_url: row.upload_url });
           moved(x, `「${x.title}」 글을 [올린 글] 칸으로 옮겼습니다. 올린 주소는 [올린 글] 칸에서 적을 수 있습니다(선택).`);
         } catch (e) { if (e && e.code === 'stale_session') return; console.debug('[art upload]', e); say('표시하지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; }
       } }, '업로드 완료');
@@ -159,7 +166,7 @@
       try {
         const row = await call(true, v);
         if (!row || !row.ok) { say(row && row.code === 'bad_url' ? '주소 모양이 올바르지 않습니다.' : '저장하지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; return; }
-        upRef.set(x.id, { article_id: x.id, uploaded_at: row.uploaded_at, upload_url: row.upload_url });
+        up.set(x.id, { article_id: x.id, uploaded_at: row.uploaded_at, upload_url: row.upload_url });
         say(v ? '올린 주소를 저장했습니다.' : '올린 주소를 지웠습니다.'); b.disabled = false; syncLink(row.upload_url);
       } catch (e) { if (e && e.code === 'stale_session') return; console.debug('[art upload url]', e); say('저장하지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; }
     } }, '주소 저장');
@@ -172,13 +179,11 @@
       try {
         const row = await call(false, null);
         if (!row || !row.ok) { say('되돌리지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; return; }
-        upRef.delete(x.id);
+        up.delete(x.id);
         moved(x, `「${x.title}」 글을 [올릴 글] 칸으로 되돌렸습니다.`);
       } catch (e) { if (e && e.code === 'stale_session') return; console.debug('[art upload undo]', e); say('되돌리지 못했습니다. 다시 눌러 주세요.'); b.disabled = false; }
     } }, '완료 취소');
     return el('div', { class: 'art-upload-box' }, el('div', { class: 'art-upload-row' }, input, save), el('div', { class: 'art-upload-row' }, link, undo));
   }
-  let ctxRef = null, upRef = null;
-
   window.PA_ART_LOCKER = { mount };
 })();
