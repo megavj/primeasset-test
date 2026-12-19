@@ -96,6 +96,7 @@
   }
 
   function clearMeeting() {
+    window.B2BCorpInfo?.reset();
     window.B2BCustomers?.closeMeeting();
     window.paB2BTools?.showGap(false);
     $('b2-report').replaceChildren();
@@ -134,6 +135,7 @@
     window.paToolReady = window.paToolReady || {}; window.paToolReady.b2b = true;
     scopeDeviceStorage(); buildForm(); bindTabs(); loadCompany();
     if (window.B2BCustomers) window.B2BCustomers.init(window.B2BCore);
+    window.B2BCorpInfo?.init(window.B2BCore);
     loadNotices(); loadSaved();
     document.addEventListener('visibilitychange', checkDay);
     window.addEventListener('focus', checkDay);
@@ -167,7 +169,7 @@
     $('f-est').max = today().slice(0, 7);
     $('b2-reset').addEventListener('click', () => {
       if (!confirm('입력한 기업 정보를 지울까요?')) return;
-      if (!S.imported) {
+      if (!S.imported && !S.fromDart) {
         try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ }
       }
       clearCompany();
@@ -213,10 +215,12 @@
   function syncCustomerAction() {
     $('b2-save-customer').textContent = $('b2-customer-select').value ? '불러온 고객 보기' : '내 법인고객으로 저장';
     $('b2-device-note').textContent = $('b2-customer-select').value ?
-      '불러온 고객의 조건 변경은 이번 검색에만 반영됩니다.' : '직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.';
+      '불러온 고객의 조건 변경은 이번 검색에만 반영됩니다.' :
+      S.fromDart ? 'DART 조건은 이번 화면에만 반영됩니다. 실제 개업월과 업종을 확인하세요.' :
+      '직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.';
   }
   function clearCompany() {
-    S.imported = null; S.company = null; S.res = null; S.visible = []; S.pendingSearch = false;
+    S.imported = null; S.fromDart = false; S.company = null; S.res = null; S.visible = []; S.pendingSearch = false;
     fillCompany({}); $('b2-customer-select').value = ''; syncCustomerAction();
     $('b2-result').hidden = true; $('b2-company-name').textContent = $('b2-company-summary').textContent = '';
     $('b2-q').value = ''; $('b2-answered').textContent = '';
@@ -279,6 +283,7 @@
       $('f-want').querySelectorAll('input').forEach((x) => { x.checked = (c.want || []).includes(x.value); });
   }
   function useProfile(c, id) {
+    S.fromDart = c.source === 'dart';
     S.imported = id ? { id, est: c.est, profile: JSON.stringify(c) } : null;
     fillCompany(c); $('b2-customer-select').value = id;
     if (S.imported) S.imported.initial = JSON.stringify(company());
@@ -696,7 +701,7 @@
       return;
     }
     syncCustomerAction();
-    if (!S.imported) {
+    if (!S.imported && !S.fromDart) {
       try { localStorage.setItem(LS, JSON.stringify(c)); }
       catch (_) { $('b2-device-note').textContent = '기기에 저장하지 못했어요. 이번 화면에서만 유지됩니다.'; }
     }

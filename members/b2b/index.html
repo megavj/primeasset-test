@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=20261218-4">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261219-8">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261219-9">
 </head>
 <body class="g-members g-b2b intranet-light intranet-work">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -84,6 +84,26 @@
     <section id="b2-pane-customers" role="tabpanel" aria-labelledby="b2-tab-customers" hidden><div id="b2b-customers"></div></section>
 
     <section id="b2-find-area" role="tabpanel" aria-labelledby="b2-tab-find">
+    <section id="b2-corp" class="work-panel" aria-labelledby="b2-corp-title" hidden>
+      <div class="b2-corp-bar">
+        <div>
+          <h2 id="b2-corp-title"><label for="b2-corp-q">회사 이름으로 찾기</label></h2>
+          <p id="b2-corp-hint" class="b2-hint">DART에 공시하는 회사만 나옵니다(상장사·외부감사 대상 등).</p>
+        </div>
+        <div class="b2-corp-input">
+          <input id="b2-corp-q" type="text" role="combobox" class="pa-in work-search" autocomplete="off" spellcheck="false"
+                 maxlength="100" enterkeyhint="search" placeholder="회사 이름 두 글자 이상"
+                 aria-autocomplete="list" aria-haspopup="listbox" aria-controls="b2-corp-list" aria-expanded="false" aria-describedby="b2-corp-hint">
+          <button id="b2-corp-clear" type="button" aria-label="회사 검색 지우기" hidden><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+      </div>
+      <div class="b2-corp-feedback">
+        <p id="b2-corp-live" class="b2-hint" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button id="b2-corp-retry" type="button" class="work-button" hidden>다시 시도</button>
+      </div>
+      <ul id="b2-corp-list" role="listbox" aria-label="회사 검색 결과" hidden></ul>
+      <article id="b2-corp-card" aria-labelledby="b2-corp-name" hidden></article>
+    </section>
     <nav class="b2-view-tabs work-tabs" role="tablist" aria-label="지원사업 보기">
       <button type="button" role="tab" id="b2-view-find" aria-controls="b2-pane-find" aria-selected="true">회사 조건으로 찾기</button>
       <button type="button" role="tab" id="b2-tab-catalog" aria-controls="b2-pane-catalog" aria-selected="false" tabindex="-1">전체 공고</button>
@@ -257,13 +277,14 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
-<script src="/assets/b2b-content.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-consult.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-meeting.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-tools.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-review.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-catalog.js?v=20261219-8" defer></script>
-<script src="/assets/b2b-customers.js?v=20261219-8" defer></script>
-<script src="/assets/b2b.js?v=20261219-8" defer></script>
+<script src="/assets/b2b-content.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-consult.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-meeting.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-tools.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-review.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-catalog.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-customers.js?v=20261219-9" defer></script>
+<script src="/assets/b2b-corpinfo.js?v=20261219-9" defer></script>
+<script src="/assets/b2b.js?v=20261219-9" defer></script>
 </body>
 </html>

@@ -504,7 +504,9 @@
   function organizeReview() {
     const priority = $('bc-priority-fields'), rest = $('bc-other-fields'); if (!priority || !rest) return;
     const needs = fields.filter(([k]) => $('bc-f-' + k).closest('.bc-field').classList.contains('needs-review'));
-    const keys = new Set(needs.length ? needs.map(([k]) => k) : ['name', 'region', 'industry', 'opened_on']);
+    const keys = new Set(state.registration === 'corp' ?
+      ['name', 'business_no', 'representative', 'address', 'region', 'industry'] :
+      needs.length ? needs.map(([k]) => k) : ['name', 'region', 'industry', 'opened_on']);
     if (!$('bc-f-name').value || $('bc-f-name').value === '새 법인고객') keys.add('name');
     fields.forEach(([k]) => { const field = $('bc-f-' + k).closest('.bc-field'); (keys.has(k) ? priority : rest).appendChild(field); });
     $('bc-review-title').textContent = needs.length ? `확인이 필요한 항목 ${needs.length}개` : '기본 정보';
@@ -562,12 +564,36 @@
     }
   }
   function setBusy(busy) { root.querySelectorAll('[data-action="appointment"],#bc-appointment input,#bc-appointment select,#bc-save,#bc-upload,#bc-camera,#bc-new,#bc-edit-cancel,[data-pick],[data-action="delete-customer"],[data-doc-delete],[data-action="back"],[data-action="reload"]').forEach(el => { el.disabled = busy; }); root.querySelectorAll('#bc-form input,#bc-form select,#bc-form textarea').forEach(el => { el.disabled = busy; }); if ($('bc-save')) $('bc-save').disabled = busy || !state.rrnLoaded; if ($('bc-f-rrn')) $('bc-f-rrn').disabled = busy || !state.rrnLoaded; }
+  // DART 카드는 기존 편집기 안에서만 초안을 연다. 사용자가 저장하기 전에는 고객 ID가 없다.
+  function openCorpDraft(seed) {
+    if (state.busy || state.loading || C.S.invalidated) return false;
+    if (!canLeave()) return;
+    ++viewVersion; clearDetail();
+    state.selected = { name: seed.name, business_no: seed.business_no, representative: seed.representative,
+      address: seed.address, industry: seed.ind, region: seed.region, business_entity: '법인', status: '등록' };
+    state.registration = 'corp'; state.detailTab = 'company'; state.editing = true;
+    state.rrnLoaded = true; state.touched.add('name'); state.progressId = null;
+    renderDetail();
+    root.querySelector('.bc-detail-tabs').hidden = true;
+    root.querySelector('.bc-delete-area').hidden = true;
+    $('bc-review-title').textContent = 'DART에서 불러온 정보';
+    $('bc-unsaved').textContent = '아직 등록되지 않았어요. 내용을 확인하고 저장해 주세요.';
+    $('b2-tab-customers').click();
+    revealField($('bc-f-name'));
+    return true;
+  }
+  async function insertBlank() {
+    const c = await checked(C.S.sb.from('b2b_customers').insert({ owner: C.S.uid, name: '새 법인고객', status: '등록' }).select(columns).single());
+    if (!c?.id || c.owner !== C.S.uid) throw new Error('insert_response');
+    state.customers.unshift(c);
+    return c;
+  }
   async function newCustomer(seed) {
     if (state.busy || state.loading || !canLeave()) return;
     ++viewVersion; state.busy = true; setBusy(true);
     try {
-      const c = await checked(C.S.sb.from('b2b_customers').insert({ owner: C.S.uid, name: '새 법인고객', status: '등록' }).select(columns).single());
-      state.customers.unshift(c); updateWork(); await openCustomer(c.id);
+      const c = await insertBlank();
+      updateWork(); await openCustomer(c.id);
       if (state.selected?.id !== c.id) return;
       if (seed) {
         const initial = { name: seed.name, region: seed.region, district: seed.district, industry: seed.ind, products: seed.products, business_entity: ['법인', '개인'].includes(seed.type) ? seed.type : '', opened_on: seed.est ? seed.est + '-01' : '', employees: seed.emp, revenue: seed.rev == null ? '' : Math.round(seed.rev * 100000000), representative_age: seed.ceo, female: seed.female || 'unknown', certifications: seed.certs };
@@ -582,7 +608,7 @@
     if (state.busy || !state.selected || !state.rrnLoaded || !$('bc-form').reportValidity()) return;
     const unconfirmed = Object.keys(state.seedReview).find(k => !state.seedReview[k].confirmed);
     if (unconfirmed) { message('불러온 개업일과 사업자 형태를 확인해 주세요.', true); revealField($('bc-f-' + unconfirmed)); return; }
-    const id = state.selected.id, data = {}, rrn = $('bc-f-rrn').value.trim();
+    const data = {}, rrn = $('bc-f-rrn').value.trim();
     if (rrn && !/^\d{6}-?\d{7}$/.test(rrn)) { message('주민번호는 숫자 13자리로 입력해 주세요.', true); revealField($('bc-f-rrn')); return; }
     for (const [k, , type] of fields) {
       if (k === 'rrn') continue; const v = $('bc-f-' + k).value.trim();
@@ -599,6 +625,8 @@
     if (misplaced) { message('주민번호는 대표 주민번호 칸에만 입력해 주세요.', true); revealField($('bc-f-' + misplaced)); return; }
     data.confirmed_at = new Date().toISOString(); state.busy = true; setBusy(true); message('저장 중…');
     try {
+      if (state.registration === 'corp' && !state.selected.id) state.selected.id = (await insertBlank()).id;
+      const id = state.selected.id;
       // 주민번호는 JSON이나 고객 열에 넣지 않고 소유자 전용 암호화 함수로만 전달한다.
       const response = await checked(C.S.sb.rpc('b2b_save_customer', { customer_id: id, fields: data, rrn: rrn || null }));
       const c = Array.isArray(response) ? response[0] : response;
@@ -904,7 +932,11 @@
       if (!canLeave()) return;
       $('b2-tab-customers').click(); return openCustomer(id);
     },
-    registerProfile(company) { if (!root) return; $('b2-tab-customers').click(); return newCustomer(company); },
+    registerProfile(company) {
+      if (!root) return false;
+      if (company.source === 'dart') return openCorpDraft(company);
+      $('b2-tab-customers').click(); return newCustomer(company);
+    },
     profile
   };
 })();
