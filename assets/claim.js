@@ -4,10 +4,9 @@
 (function () {
   'use strict';
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCChb5Yr2pSC1DNoVLcPlpqg-4I9rAMter-Xnc4z16zzpZUVdc0b9spnHfS4C_RHHlJw/exec';
-  const MB = 1024 * 1024, CHUNK = MB, MAX_FILES = 10, FILE_MAX = 40 * MB, TOTAL_MAX = 120 * MB;
-  const OK_EXT = /\.(pdf|jpe?g|png|tiff?|heic|zip|docx?|xlsx?|pptx?|hwp|hwpx|txt)$/i;
+  const CHUNK = 1024 * 1024;
   const $ = (id) => document.getElementById(id);
-  const S = { sb: null, me: null, files: [], busy: false, answer: '', timer: 0, started: 0, step: -1 };
+  const S = { sb: null, me: null, busy: false, answer: '', timer: 0, started: 0, step: -1 };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -24,13 +23,12 @@
   function formMsg(t) { $('cl-form-msg').textContent = t || ''; }
 
   function clearSession() {
-    if (clearDialog.open) clearDialog.close();
     S.me = null; S.answer = ''; setBusy(false);
     $('cl-q').value = ''; $('cl-result').hidden = true;
     ['cl-answer', 'cl-admin-body', 'cl-originals', 'cl-sources', 'cl-cases', 'cl-followups'].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
     $('cl-admin').hidden = true; $('cl-admin').open = false;
     $('cl-legacy-wrap').hidden = true; $('cl-legacy').removeAttribute('href');
-    S.files = []; renderFiles(); $('cl-file').value = '';
+    editor.reset();
     ['notice','case-badge','manual-badge','sources-count','answer-meta','answer-notes','manuals','links','clarification','progress-text'].forEach((suffix) => { const el = $('cl-' + suffix); if (el) el.replaceChildren(); });
     formMsg(''); gate('로그인 정보가 바뀌어 입력과 답변을 지웠습니다. <a href="">화면 다시 열기</a>');
   }
@@ -98,9 +96,8 @@
   function tick() { const s = Math.floor((Date.now() - S.started) / 1000); $('cl-elapsed').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   function setBusy(on) {
     S.busy = on;
-    ['cl-q', 'cl-file', 'cl-clear'].forEach((id) => { $(id).disabled = on; });
-    document.querySelectorAll('[data-remove], [data-example]').forEach((b) => { b.disabled = on; });
-    $('cl-drop').setAttribute('aria-disabled', String(on));
+    ['cl-q', 'cl-clear'].forEach((id) => { $(id).disabled = on; });
+    editor.setBusy(on);
     $('cl-ask').disabled = on; $('cl-ask').setAttribute('aria-disabled', String(on));
     $('cl-app').setAttribute('aria-busy', String(on));
     if (on) { S.started = Date.now(); S.step = -1; tick(); clearInterval(S.timer); S.timer = setInterval(tick, 1000); $('cl-progress').hidden = false; $('cl-result').hidden = true; }
@@ -119,12 +116,12 @@
     if (S.busy || !S.me) return;
     const q = $('cl-q').value.trim();
     formMsg('');
-    if (!S.files.length && !q) { formMsg('질문을 입력하거나 서류를 첨부해 주세요.'); $('cl-q').focus(); return; }
-    if (S.files.length && !(S.me && S.me.ai && S.me.ai.ready)) { formMsg('서류 분석은 AI 키 등록 후 쓸 수 있어요. 지금은 첨부를 빼고 질문만 보내 주세요.'); return; }
+    if (!editor.files.length && !q) { formMsg('질문을 입력하거나 서류를 첨부해 주세요.'); $('cl-q').focus(); return; }
+    if (editor.files.length && !(S.me && S.me.ai && S.me.ai.ready)) { formMsg('서류 분석은 AI 키 등록 후 쓸 수 있어요. 지금은 첨부를 빼고 질문만 보내 주세요.'); return; }
     const generation = S.guard.current();
     setBusy(true);
     try {
-      const isDoc = !!S.files.length;
+      const isDoc = !!editor.files.length;
       const res = isDoc ? await askDocs(q, generation) : await askText(q, generation);
       S.guard.check(generation);
       setBusy(false);
@@ -155,7 +152,7 @@
   }
   function b64(buf) { let bin = ''; const bytes = new Uint8Array(buf); for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
   async function askDocs(q, generation) {
-    const files = S.files.slice();
+    const files = editor.files.slice();
     step(0, '파일을 안전하게 보내는 중…');
     const meta = files.map((f) => ({ name: f.name, mime: f.type || 'application/octet-stream', size: f.size, chunks: Math.ceil(f.size / CHUNK) }));
     const job = await api('upStart', { files: meta }, generation);
@@ -187,7 +184,7 @@
     if (res.notice) notes.push(res.notice);
     if (res.docMissing) notes.push('보상 기준 문서가 아직 연결되지 않아 판례·자료로만 정리했습니다.');
     $('cl-notice').hidden = !notes.length; $('cl-notice').textContent = notes.join(' ');
-    $('cl-answer').innerHTML = S.answer ? (isDoc ? renderStructured(S.answer) : renderAnswer(S.answer)) : '<p class="cl-empty">답변 문장이 없습니다. 아래 근거를 먼저 확인해 주세요.</p>';
+    $('cl-answer').innerHTML = S.answer ? (isDoc ? renderStructured(S.answer) : renderAnswer(S.answer)) : '<p class="cl-empty">답변 문장이 없습니다. 근거를 먼저 확인해 주세요.</p>';
     $('cl-copy').hidden = !S.answer;
     const cases = Array.isArray(res.cases) ? res.cases.filter((x) => x && typeof x === 'object') : [];
     $('cl-cases').innerHTML = cases.length ? cases.map((c) => '<li><span class="cl-case-title">' + esc(c.title) + '</span><div class="cl-case-meta">' +
@@ -198,9 +195,10 @@
     $('cl-sources').innerHTML = src.map((s) => '<li>' + esc(s.title) + ' <small>' + esc(s.sourceType || '') + '</small></li>').join('') || '<li>표시할 자료가 없습니다.</li>';
     $('cl-originals').innerHTML = (Array.isArray(res.originals) ? res.originals : []).filter((x) => x && /^https:\/\//.test(x.viewUrl || x.downloadUrl || '')).map((x) => '<div class="cl-orig"><span>' + esc(x.name) + ' <small>' + esc(x.type || '') + '</small></span><span><a href="' + esc(x.viewUrl || x.downloadUrl) + '" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a></span></div>').join('');
     if (res.caution) $('cl-caution').textContent = res.caution;
+    $('cl-jump').hidden = !cases.length;
+    if (isDoc) editor.reset();
     $('cl-result').hidden = false;
     const h = $('cl-result-title'); h.focus({ preventScroll: true }); h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    if (S.files.length) { S.files = []; renderFiles(); $('cl-file').value = ''; }
     if (S.me && S.me.user && S.me.user.admin && $('cl-admin').open) loadAdmin();
   }
   /* 원본 답변기와 같은 해석(굵게·목록·표·제목) + 허용된 색 강조 3종만. 어두운 바탕에서 읽히는 색으로 바꿔 보여 준다. */
@@ -246,33 +244,6 @@
     navigator.clipboard.writeText(plain).then(() => { $('cl-copy').textContent = '복사했어요'; setTimeout(() => { $('cl-copy').textContent = '답변 복사'; }, 1800); }, () => { $('cl-copy').textContent = '복사 실패'; });
   }
 
-  /* ---------- 서류(원본과 같은 제한) ---------- */
-  const fileUsage = $('cl-file-usage');
-  const initialFileLimit = fileUsage.textContent;
-  function totalFileBytes() { return S.files.reduce((sum, file) => sum + file.size, 0); }
-  function addFiles(list) {
-    if (S.busy || !S.me) return;
-    const incoming = Array.from(list || []); const msgs = [];
-    const previousLength = S.files.length;
-    for (const f of incoming) {
-      if (S.files.length >= MAX_FILES) { msgs.push('최대 10개까지 첨부할 수 있어요.'); break; }
-      if (f.size > FILE_MAX) { msgs.push(f.name + ': 파일당 40MB를 넘었어요.'); continue; }
-      if (!OK_EXT.test(f.name)) { msgs.push(f.name + ': 지원하지 않는 형식이에요.'); continue; }
-      S.files.push(f);
-    }
-    if (totalFileBytes() > TOTAL_MAX) { S.files.splice(previousLength); msgs.push('전체 첨부 용량은 120MB까지예요.'); }
-    formMsg(msgs.join(' '));
-    renderFiles(true);
-  }
-  function kind(n) { if (/진단|소견/i.test(n)) return '진단서/소견서'; if (/손해사정|심사/i.test(n)) return '손해사정보고서'; if (/약관|증권/i.test(n)) return '약관/증권'; if (/검사|의무기록|진료/i.test(n)) return '의무기록'; return '기타 문서'; }
-  function renderFiles(showUsage = false) {
-    const usedMB = Number((totalFileBytes() / MB).toFixed(1));
-    fileUsage.textContent = showUsage
-      ? `${S.files.length}/${MAX_FILES}개 · ${usedMB}/${TOTAL_MAX / MB}MB`
-      : initialFileLimit;
-    $('cl-files').innerHTML = S.files.map((f, i) => '<li><span><b>' + esc(f.name) + '</b><br>' + (f.size / 1048576).toFixed(1) + 'MB · ' + kind(f.name) + '</span><button type="button" class="g-btn g-btn--ghost cl-btn-sm" data-remove="' + i + '" aria-label="' + esc(f.name) + ' 첨부 빼기">빼기</button></li>').join('');
-  }
-
   /* ---------- 관리자 ---------- */
   const yes = (v) => (v ? '있음' : '없음');
   async function loadAdmin() {
@@ -310,41 +281,13 @@
   /* ---------- 연결 ---------- */
   function clearQuestion() {
     $('cl-q').value = '';
-    S.files = [];
-    renderFiles();
-    $('cl-file').value = '';
+    editor.reset();
     formMsg('');
     $('cl-result').hidden = true;
     $('cl-q').focus();
   }
-  const clearDialog = $('cl-clear-dialog');
+  const editor = window.paAnswerForm('cl', () => S.me && !S.busy, clearQuestion);
   $('cl-form').addEventListener('submit', ask);
-  $('cl-clear').addEventListener('click', () => {
-    if (S.busy) return;
-    if (!$('cl-q').value.trim() && !S.files.length) { clearQuestion(); return; }
-    if (typeof clearDialog.showModal === 'function') {
-      clearDialog.hidden = false;
-      clearDialog.showModal();
-    } else if (window.confirm($('cl-clear-title').textContent)) clearQuestion();
-  });
-  $('cl-clear-cancel').addEventListener('click', () => clearDialog.close());
-  $('cl-clear-confirm').addEventListener('click', () => {
-    clearDialog.close();
-    clearQuestion();
-  });
-  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => {
-    const input = $('cl-q');
-    const separator = input.value && !input.value.endsWith('\n') ? '\n' : '';
-    const next = input.value + separator + b.dataset.example;
-    if (next.length <= input.maxLength) input.value = next;
-    input.focus();
-  }));
-  $('cl-file').addEventListener('change', (e) => addFiles(e.target.files));
-  $('cl-files').addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b && !S.busy) { S.files.splice(Number(b.dataset.remove), 1); renderFiles(true); $('cl-file').focus(); } });
-  const drop = $('cl-drop');
-  ['dragenter', 'dragover'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add('is-drag'); }));
-  ['dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove('is-drag'); }));
-  drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
   $('cl-copy').addEventListener('click', copyAnswer);
   $('cl-admin').addEventListener('toggle', () => { if ($('cl-admin').open) loadAdmin(); });
   $('cl-admin-body').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) adminAction(b.id); });

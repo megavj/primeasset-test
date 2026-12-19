@@ -15,12 +15,18 @@
 
   function gate(html) { const panel = $('it-gate'); panel.hidden = false; $('it-gate-msg').innerHTML = html; $('it-app').hidden = true; /* 12-04 디자인 점검: 연결·확인 실패면 가입 안내 대신 '다시 시도' 버튼 */ const failed = /다시 (시도|열어)/.test(html) && !/<a /.test(html); panel.classList.toggle('pa-gate--error', failed); const oldRetry = panel.querySelector('.pa-gate-retry'); if (oldRetry) oldRetry.remove(); const oldGuide = panel.querySelector('.pa-signup-guide'); if (failed) { if (oldGuide) oldGuide.remove(); const b = document.createElement('button'); b.type = 'button'; b.className = 'g-btn g-btn--gold pa-gate-retry'; b.textContent = '다시 시도'; b.addEventListener('click', () => location.reload()); panel.append(b); return; } if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
   function formMsg(t) { $('it-form-msg').textContent = t || ''; }
+  const selection = $('it-selected'), autoHint = selection.textContent;
   function showSelection() {
-    $('it-selected').textContent = [$('it-insurer').value, $('it-task').value].filter(Boolean).join(' · ');
+    const insurer = $('it-insurer'), task = $('it-task');
+    selection.textContent = insurer.value || task.value
+      ? [insurer, task].map(field => field.value || field.options[0].text).join(' · ')
+      : autoHint;
   }
 
   function clearSession() {
     S.me = null; setBusy(false);
+    editor.reset();
+    $('it-insurer').value = ''; $('it-task').value = ''; showSelection();
     $('it-q').value = ''; closeResult();
     ['it-admin-body', 'it-originals', 'it-sources', 'it-cases', 'it-followups'].forEach((id) => { if ($(id)) $(id).replaceChildren(); });
     $('it-admin').hidden = true; $('it-admin').open = false;
@@ -80,7 +86,8 @@
     S.busy = on;
     $('it-ask').disabled = on; $('it-ask').setAttribute('aria-disabled', String(on));
     ['it-q', 'it-insurer', 'it-task', 'it-clear'].forEach((id) => { $(id).disabled = on; });
-    document.querySelectorAll('[data-example], [data-followup], [data-insurer]').forEach((b) => { b.disabled = on; });
+    editor.setBusy(on);
+    document.querySelectorAll('[data-followup], [data-insurer]').forEach((b) => { b.disabled = on; });
     $('it-app').setAttribute('aria-busy', String(on));
     if (on) { S.started = Date.now(); S.step = -1; tick(); clearInterval(S.timer); S.timer = setInterval(tick, 1000); $('it-progress').hidden = false; closeResult(); }
     else { clearInterval(S.timer); $('it-progress').hidden = true; }
@@ -95,7 +102,7 @@
   /* ---------- 질문 ---------- */
   async function ask(ev) {
     ev.preventDefault();
-    if (S.busy) return;
+    if (S.busy || !S.me) return;
     const q = $('it-q').value.trim();
     formMsg('');
     if (!q) { formMsg('막힌 내용을 입력해 주세요.'); $('it-q').focus(); return; }
@@ -158,7 +165,7 @@
     const detail = res.details || res.answer || '';
     $('it-answer').innerHTML = (res.summary ? '<p class="it-summary">' + inline(res.summary) + '</p>' : '') +
       (steps.length ? '<ol class="it-answer-steps">' + steps.map(s => renderStep(s, steps.length >= 2)).join('') + '</ol>' : '') +
-      (detail ? renderAnswer(detail) : !res.summary && !steps.length ? '<p class="it-empty">아래 관련 매뉴얼을 먼저 확인해 주세요.</p>' : '');
+      (detail ? renderAnswer(detail) : !res.summary && !steps.length ? '<p class="it-empty">관련 매뉴얼을 먼저 확인해 주세요.</p>' : '');
     const notes = items(res.cautions).map((s) => '주의 · ' + s).concat(items(res.fallback).map((s) => '막힐 때 · ' + s));
     if (res.helpdesk) notes.push('문의 · ' + res.helpdesk);
     $('it-answer-notes').hidden = !notes.length;
@@ -171,6 +178,7 @@
     const choices = res.needsClarification ? items(res.clarification && res.clarification.options) : [];
     $('it-clarification').innerHTML = choices.filter((s) => Array.from($('it-insurer').options).some((o) => o.value === s)).map((s) => '<button type="button" class="it-chip" data-insurer="' + esc(s) + '">' + esc(s) + '</button>').join('');
     const manuals = items(res.manuals);
+    $('it-jump').hidden = !manuals.length;
     $('it-manuals').innerHTML = manuals.length ? manuals.map((m) => '<li><span class="it-manual-title">' + esc(m.title || m.name || '전산 매뉴얼') + '</span><div class="it-manual-meta">' +
       [m.insurer, m.docType, m.page ? '쪽: ' + String(m.page) : ''].filter(Boolean).map((s) => '<span>' + esc(s) + '</span>').join('') + '</div>' + (m.summary ? '<p class="it-manual-sum">' + esc(m.summary) + '</p>' : '') + '</li>').join('') : '<li class="it-empty">' + (res.needsClarification ? '보험사를 선택하면 관련 매뉴얼을 확인합니다.' : '표시할 검색 근거가 없습니다. 아래 관련 자료도 확인해 주세요.') + '</li>';
     const src = items(res.sources);
@@ -257,24 +265,25 @@
 
   /* ---------- 연결 ---------- */
   $('it-form').addEventListener('submit', ask);
-  $('it-options').addEventListener('change', showSelection);
-  // 뒤로 가기 등 브라우저가 복원한 선택도 접힌 제목에 표시한다.
+  const options = $('it-options');
+  const wide = matchMedia('(min-width:1152px)');
+  function arrangeOptions() { options.open = wide.matches; }
+  arrangeOptions();
+  wide.addEventListener('change', arrangeOptions);
+  options.addEventListener('change', showSelection);
+  // 뒤로 가기 등 브라우저가 복원한 선택도 질문 아래에서 확인한다.
   window.addEventListener('pageshow', showSelection);
-  $('it-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!S.busy) $('it-form').requestSubmit(); } });
-  $('it-clear').addEventListener('click', () => {
-    if (S.busy) return;
-    $('it-q').value = ''; $('it-insurer').value = ''; $('it-task').value = '';
-    showSelection(); $('it-options').open = false;
-    formMsg(''); closeResult(); $('it-q').focus();
+  $('it-q').addEventListener('input', () => {
+    if ($('it-q').value.trim()) formMsg('');
   });
-  document.querySelectorAll('[data-example]').forEach((b) => b.addEventListener('click', () => {
-    if (S.busy) return;
-    const input = $('it-q');
-    const separator = input.value && !input.value.endsWith('\n') ? '\n' : '';
-    const next = input.value + separator + b.dataset.example;
-    if (next.length <= input.maxLength) input.value = next;
-    input.focus();
-  }));
+  $('it-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (!S.busy) $('it-form').requestSubmit(); } });
+  function clearQuestion() {
+    editor.reset();
+    $('it-q').value = ''; $('it-insurer').value = ''; $('it-task').value = '';
+    showSelection(); arrangeOptions();
+    formMsg(''); closeResult(); $('it-q').focus();
+  }
+  const editor = window.paAnswerForm('it', () => S.me && !S.busy, clearQuestion);
   $('it-copy').addEventListener('click', copyAnswer);
   $('it-followups').addEventListener('click', (ev) => {
     const button = ev.target.closest('[data-followup]');

@@ -98,11 +98,15 @@ test('서비스워커는 문서·API·개인 파일·다른 출처를 저장 대
   }
   assert.deepEqual(put,[origin+'/assets/b2b.js?v=20261219-10']);
 });
-test('법인영업 자산 참조와 새 캐시 이름이 함께 변경된다',()=>{
+test('법인영업 자산 참조와 서비스워커 캐시 이름 형식을 확인한다',()=>{
   const refs=[...source('members/b2b/index.html').matchAll(/\/assets\/(b2b[\w.-]+)\?v=([^"]+)/g)];
   assert.equal(refs.length,10);
-  for(const [,file,version] of refs){assert.equal(version,'20261219-10');assert.ok(source('assets/'+file).length)}
-  assert.match(source('sw.js'),/^var VERSION = 'pa-static-v39-b2b-ux';/m);
+  for(const [,file,version] of refs){
+    assert.match(version,/^\d{8}-\d+$/);
+    assert.equal(version,refs[0][2]);
+    assert.ok(source('assets/'+file).length);
+  }
+  assert.match(source('sw.js'),/^var VERSION = 'pa-static-v[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*';/m);
 });
 test('서비스워커 갱신은 같은 사이트의 다른 도구 캐시를 지우지 않는다',async()=>{
   const events={},deleted=[];

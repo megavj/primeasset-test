@@ -1,5 +1,4 @@
 /* 업무 도구 전용 구조. 밝은 색상·접근성 토큰은 intranet-light.css에서 공통 관리. */
-.cl-wrap{max-width:880px}
 #cl-app{margin:0;border:0;padding:0;min-inline-size:0}
 .cl-hero{margin:8px 0 20px}
 .cl-eyebrow{margin:0 0 6px;font-size:var(--fs-cap);color:var(--gold);letter-spacing:.02em}
@@ -107,12 +106,169 @@
 .cl-status li:not(.is-warn):not(.is-bad){display:none}
 .cl-status:not(:has(li.is-warn,li.is-bad)){display:none}
 
-/* 2026-12-12 우선개선 3번(이사님 승인): 휴대폰(390×844) 첫 화면에 '답변 받기'가 보이도록 안내 단축과 세로 간격 정리.
-   개인정보 문장 16px/24px, 파일 규격 14px/20px(한도는 '파일당 40MB'·'최대 10개(총 120MB)' 단위로만 줄바꿈), 첨부 묶음 아래 16px.
-   intranet-light.css·member-tools.css의 공통 규칙보다 앞서도록 이 화면 body 클래스(g-claim)와 id로만 지정한다.
-   입력칸을 block으로 두어 입력칸 아래 줄 상자 틈(약 9px)을 없앤다(입력칸 최소 높이 160px는 그대로). */
-body.g-claim #cl-q{display:block}
-body.g-claim #cl-q-hint,body.g-claim #cl-file-types + .cl-hint{font-size:16px;line-height:24px}
-body.g-claim #cl-file-types{font-size:14px;line-height:20px}
-body.g-claim #cl-file-types span{white-space:nowrap}
-body.g-claim.intranet-light .cl-upload{margin-bottom:16px}
+/* 두 답변기의 공통 배치. 전산도 이 파일을 불러오며 다른 회원 화면에서는 사용하지 않는다. */
+@media screen {
+  .answer-tool {
+    max-width:1200px;
+    --tool-columns:minmax(0,1fr) 300px;
+    --tool-gap:20px;
+    --tool-inset:32px;
+  }
+  .tool-app {container-type:inline-size}
+  .answer-tool :is(.cl-lead,.it-lead) {color:var(--p7-muted)}
+  .answer-tool :is(button,summary) {min-height:44px;min-width:44px}
+  .answer-tool .pa-profile-prompt {box-shadow:none;color:var(--p7-ink);border-radius:12px}
+  .answer-tool .pa-profile-prompt::backdrop {background:var(--dialog-backdrop)}
+  .answer-tool .pa-profile-later {min-width:80px;font-size:16px;color:var(--p7-muted)}
+  .tool-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .tool-heading .pa-h3 {margin:0}
+  .tool-heading > span,.tool-picked summary span {
+    flex:none;color:var(--p7-muted);font-size:14px;line-height:20px;font-weight:450;font-variant-numeric:tabular-nums;
+  }
+  body.intranet-light .answer-tool .tool-entry > p[class] {font-size:16px;line-height:24px;margin:0 0 12px}
+  .tool-entry textarea.pa-in {display:block;margin:0}
+  .tool-entry .tool-suggestions {margin:12px 0 0}
+  .tool-suggestions:empty {display:none}
+  .tool-submit {margin-top:20px}
+  .tool-submit :is(.cl-actions,.it-actions) {gap:8px}
+  .answer-tool .tool-submit button[type="submit"] {min-width:144px}
+  .answer-tool .tool-submit .tool-examples {margin:16px 0 -8px;border-top:1px solid var(--p7-line)}
+  .tool-examples [role="group"] {margin:4px 0 12px}
+  .tool-form :is(.tool-examples,.tool-picked) summary {
+    cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none;font-weight:600;
+    min-height:48px;padding:0 4px;color:var(--p7-green);line-height:24px;
+  }
+  .tool-form summary::-webkit-details-marker {display:none}
+  .tool-form :is(.tool-examples,.tool-picked) summary::after {
+    content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+    margin:0 4px 0 auto;transform:translateY(-2px) rotate(45deg);
+  }
+  .tool-form :is(.tool-examples,.tool-picked)[open] summary::after {transform:translateY(2px) rotate(225deg)}
+
+  /* 한 칸에서는 입력 → 첨부 → 전송 순서로 이어진다. */
+  body.intranet-light .tool-form .tool-upload {
+    display:grid;grid-template-columns:minmax(0,1fr);margin:16px 0 0;align-items:center;
+  }
+  .tool-upload :is(.tool-heading,.tool-pick-wide,.tool-drag) {display:none}
+  .tool-form .tool-upload .cl-drop {grid-row:1;align-items:center;gap:12px;padding:0}
+  .tool-upload .cl-picker {gap:8px;flex:none;color:var(--p7-ink)}
+  .tool-upload .cl-picker svg {color:var(--p7-green)}
+  body.intranet-light .answer-tool .tool-upload .cl-picker span {line-height:24px}
+  body.intranet-light .answer-tool .tool-upload .cl-drop > span {font-size:14px;line-height:20px;color:var(--p7-muted)}
+  .tool-form .tool-upload p {font-size:16px;line-height:24px;margin:0}
+  .tool-form .tool-upload .tool-types {
+    grid-row:2;margin:8px 0 6px;font-size:14px;line-height:20px;color:var(--p7-muted);font-variant-numeric:tabular-nums;
+  }
+  .tool-types span {display:block}
+  .tool-upload .tool-picked {margin-top:8px}
+  .tool-form .tool-picked summary {min-height:44px;padding-inline:0;border-block:1px solid var(--p7-line)}
+  .tool-picked .cl-files {margin:0}
+  .tool-picked .cl-files li {padding:6px 0}
+  .tool-picked .cl-files b {word-break:break-all;overflow-wrap:anywhere}
+  body.intranet-light .tool-picked .cl-files button {flex:none;white-space:nowrap;padding:8px 12px}
+  .tool-file-error:empty {display:none}
+  .tool-form .tool-upload .tool-file-error,.tool-submit :is(.cl-form-msg,.it-form-msg) {
+    margin:8px 0 0;color:var(--danger);overflow-wrap:anywhere;
+  }
+
+  /* 시간과 진행 문구는 버튼 바로 아래, 단계 목록은 그 뒤에 둔다. */
+  .tool-progress {margin-top:16px;padding-top:16px;border-top:1px solid var(--p7-line)}
+  body.intranet-light .answer-tool .tool-progress h2 {
+    font-size:18px;line-height:26px;justify-content:space-between;margin:0;
+  }
+  body.intranet-light .answer-tool .tool-progress p[role="status"] {font-size:16px;line-height:24px;margin:6px 0 0;color:var(--p7-green)}
+  .tool-progress ol {margin:16px 0 0}
+  .tool-progress ol li {padding-block:7px;border-radius:8px;background:var(--p7-surface)}
+  .tool-progress ol li.is-active {background:var(--accent-soft);color:var(--p7-green);border-color:transparent;font-weight:600}
+
+  /* 문단과 주의문은 읽기 폭을 지키고, 표는 카드 안쪽 너비를 모두 사용한다. */
+  .tool-result {overflow-wrap:anywhere}
+  .tool-result :is(p,ul,.cl-answer ol,.it-answer ol,.it-answer-notes,.cl-case-title,.it-manual-title) {max-width:640px}
+  .tool-result :is(.cl-result-head,.it-result-head) {margin:0 0 4px}
+  .tool-answer :is(.cl-result-head,.it-result-head) h2 {margin:0;scroll-margin-top:118px}
+  .tool-answer :has(> button[hidden]) + .tool-review {display:none}
+  .tool-answer .tool-review {color:var(--p7-muted);font-size:16px;line-height:24px;margin:0 0 12px}
+  .tool-evidence-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:10px;margin-bottom:12px}
+  .tool-evidence-line :is(.cl-badge,.it-badge) {margin:0}
+  .tool-evidence-line a {display:inline-flex;align-items:center;gap:4px;min-height:44px;font-weight:600;color:var(--p7-green);text-underline-offset:4px}
+  .tool-result :is(.cl-table,.it-table) {overflow-wrap:normal;overflow-x:auto}
+  .tool-result :is(.cl-answer,.it-answer) summary {align-content:center}
+  .tool-references {min-width:0}
+  .tool-references h2 {scroll-margin-top:104px}
+  body.intranet-light .answer-tool .tool-references :is(p.cl-hint,p.it-hint) {line-height:24px;color:var(--p7-muted)}
+  body.intranet-light .answer-tool .tool-references :is(p.cl-case-sum,p.it-manual-sum) {line-height:26px;margin-bottom:0}
+  .tool-references :is(.cl-case-meta,.it-manual-meta) span {min-width:0}
+  body.intranet-light .tool-references ol > li:last-child {border:0;padding-bottom:0}
+  .tool-result .tool-references details {padding:12px 24px}
+  .tool-result .tool-references details summary {font-size:16px;gap:6px}
+  .tool-references summary::after {margin-left:auto;margin-right:4px;flex:none}
+  .tool-references summary span {flex:none}
+
+  /* 800 + 20 + 300. 오른쪽 내용이 길어져도 왼쪽 버튼은 그 자리에 둔다. */
+  @container (min-width:1120px) {
+    .answer-tool :is(.tool-form,.tool-result) {
+      display:grid;grid-template-columns:var(--tool-columns);grid-template-rows:auto auto 1fr;
+      column-gap:var(--tool-gap);align-items:start;
+    }
+    body.intranet-light .answer-tool .tool-form {padding:0;background:transparent;border:0}
+    .tool-form :is(.tool-entry,.tool-submit,.tool-side) {
+      min-width:0;background:var(--p7-surface);border:1px solid var(--p7-line);padding:var(--tool-inset);
+    }
+    .tool-entry {grid-area:1/1;border-radius:12px 12px 0 0}
+    .tool-form .tool-entry {border-bottom:0;padding-bottom:0}
+    .tool-submit {grid-area:2/1;border-radius:0 0 12px 12px;margin:0}
+    .tool-form .tool-submit {border-top:0;padding-top:20px}
+    body.intranet-light .tool-form .tool-side {
+      grid-area:1/2/4/3;padding:32px 24px 24px;margin:0;border-radius:12px;align-content:start;
+    }
+    .tool-upload .tool-heading {display:flex}
+    .tool-upload :is(.tool-pick-inline,.tool-optional) {display:none}
+    .tool-upload :is(.tool-pick-wide,.tool-drag) {display:inline}
+    .tool-upload :is(.tool-privacy,.tool-file-note) {text-wrap:balance}
+    .tool-form .tool-upload .cl-drop {
+      grid-row:auto;flex-direction:column;justify-content:center;gap:10px;margin-top:16px;padding:26px 8px;
+      background:#f9faf8;border:1px dashed var(--control-border);border-radius:8px;
+    }
+    .tool-form .tool-upload .tool-types {grid-row:auto;margin:16px 0 12px;line-height:22px}
+    .tool-form .tool-upload .tool-file-note {padding-top:12px;border-top:1px solid var(--p7-line);color:var(--p7-muted)}
+    .tool-upload:has(.cl-files li) .cl-drop {flex-direction:row;border:0;background:transparent;padding:0;margin-top:12px}
+    .tool-upload:has(.cl-files li) .tool-drag {text-wrap:balance}
+    .tool-answer {grid-area:1/1;min-width:0}
+    .tool-references {grid-area:1/2/4/3}
+    .tool-references > div.pa-card {padding:32px 24px 24px}
+    .tool-references .pa-card h2 {margin:8px 0}
+    .tool-result aside {grid-area:2/1}
+    .tool-evidence-line a {display:none}
+  }
+  @container (min-width:800px) {
+    .tool-progress ol {grid-template-columns:.7fr 1.1fr 1.25fr .95fr}
+  }
+  @container (750px <= width < 1120px) {
+    body.intranet-light .tool-form .tool-upload {
+      grid-template-columns:auto max-content minmax(0,1fr);column-gap:12px;border-top:1px solid var(--p7-line);padding-top:16px;
+    }
+    body.intranet-light .tool-form .tool-upload:has(.cl-files li) {padding-top:12px;margin-top:12px}
+    .tool-upload:has(.cl-files li) + .tool-submit {margin-top:12px}
+    .tool-form .tool-upload .tool-types {grid-area:1/2/2/4;margin:0}
+    .tool-types span {display:inline-block}
+    .tool-types span + span::before {content:" · "}
+    .tool-upload > :is(.tool-picked,.tool-file-error) {grid-column:1/-1}
+    .tool-form .tool-upload .tool-privacy {grid-column:1/3;margin-top:8px}
+    .tool-form .tool-upload .tool-file-note {grid-column:3;margin-top:8px}
+    .tool-progress {display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-items:center;margin-top:8px;padding-top:0;border:0}
+    body.intranet-light .answer-tool .tool-progress p[role="status"] {margin:0}
+    .tool-progress ol {grid-column:1/-1}
+  }
+  @media (max-width:640px) {
+    .tool-submit {margin-top:16px}
+    .tool-submit :is(.cl-actions,.it-actions) {display:grid;grid-template-columns:1.35fr 1fr}
+    body.intranet-light .answer-tool .tool-submit button {min-width:44px;padding-inline:8px}
+    .tool-examples button {width:100%;text-align:left}
+    .tool-result .tool-references details {padding-inline:16px}
+    .tool-answer :is(.cl-result-head,.it-result-head) h2 {scroll-margin-top:100px}
+    .tool-form .tool-upload:has(.cl-files li) {margin-top:10px}
+  }
+}
+@media print {
+  .tool-evidence-line a {display:none}
+}

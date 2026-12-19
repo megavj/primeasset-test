@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <link rel="stylesheet" href="/assets/glass.css?v=1d89f77906">
-<link rel="stylesheet" href="/assets/claim.css?v=7a4d4cf077">
+<link rel="stylesheet" href="/assets/claim.css?v=17bcee9738">
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
@@ -27,7 +27,7 @@
   <div class="g-bar"><a class="g-logo" href="/"><img class="g-mark g-mark--shield" src="/assets/logo.svg" alt="" width="30" height="33">프라임에셋 프리미엄</a>
   <noscript><nav aria-label="주요 메뉴"><a href="/">홈</a> · <a href="/members/#home">설계사 인트라넷</a> · <a href="/members/#login">로그인</a></nav></noscript></div>
 </header>
-<main class="g-sec g-sec--app cl-wrap" id="main" tabindex="-1">
+<main class="g-sec g-sec--app cl-wrap answer-tool" id="main" tabindex="-1">
   <header class="cl-hero">
     <p class="cl-eyebrow"><a href="/members/#home">← 설계사 인트라넷</a></p>
     <h1>보험보상답변기</h1>
@@ -41,38 +41,72 @@
   <noscript><p class="pa-card intranet-load-note">답변기를 사용하려면 브라우저에서 자바스크립트를 켜 주세요. <a href="/members/#login">로그인 화면으로 이동</a></p></noscript>
   <p id="cl-load-error" class="pa-card intranet-load-note" role="alert" hidden>화면을 불러오지 못했습니다. 연결을 확인한 뒤 <a href="">새로고침</a>해 주세요. <a href="/members/#home">인트라넷으로 돌아가기</a></p>
 
-  <fieldset id="cl-app" disabled aria-busy="true" aria-label="보상 질문과 답변">
+  <fieldset id="cl-app" class="tool-app" disabled aria-busy="true" aria-label="보상 질문과 답변">
     <ul class="cl-status" aria-label="연결 상태">
       <li id="cl-st-mac"><span class="cl-dot" aria-hidden="true"></span><span>판례 검색 확인 중</span></li>
       <li id="cl-st-ai"><span class="cl-dot" aria-hidden="true"></span><span>AI 답변 확인 중</span></li>
     </ul>
 
-    <form id="cl-form" class="pa-card cl-form" autocomplete="off" novalidate>
-      <h2 class="pa-h3"><label for="cl-q">보상 질문</label></h2>
-      <p class="cl-hint" id="cl-q-hint">가입·진단·치료일, 보험사가 문제 삼는 내용을 적어 주세요. 고객 이름·주민번호·연락처는 적지 마세요.</p>
-      <textarea id="cl-q" class="pa-in cl-q" rows="5" maxlength="6000" aria-describedby="cl-q-hint" placeholder="예) 가입 4개월 뒤 갑상선암 진단을 받았는데, 가입 전 검진 기록 때문에 보험금 지급이 거절됐습니다."></textarea>
-      <div class="cl-examples" role="group" aria-label="예시 질문">
-        <button type="button" class="cl-chip" data-example="고지의무 위반으로 계약 해지 통보를 받았는데, 해지 사유와 상관없는 사고의 보험금도 못 받나요?">고지의무 위반 해지</button>
-        <button type="button" class="cl-chip" data-example="백내장 수술 후 실손 입원의료비를 보험사가 통원으로만 인정한다고 합니다. 다툴 수 있나요?">백내장 입원 인정</button>
-        <button type="button" class="cl-chip" data-example="암 완치 후 재발·전이로 다시 진단받았는데 일반암 진단비가 또 나오나요?">암 재발·전이 진단비</button>
-      </div>
-
-      <div class="cl-upload">
-        <div id="cl-drop" class="cl-drop">
-          <label class="cl-picker" for="cl-file">서류 첨부
-            <input id="cl-file" class="cl-file" type="file" aria-describedby="cl-file-types" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt">
-          </label>
+    <form id="cl-form" class="pa-card cl-form tool-form" autocomplete="off" novalidate>
+      <div class="tool-entry">
+        <div class="tool-heading">
+          <h2 class="pa-h3"><label for="cl-q">보상 질문</label></h2>
+          <span id="cl-q-limit">최대 6,000자</span>
         </div>
-        <ul id="cl-files" class="cl-files" aria-label="첨부한 파일"></ul>
-        <p id="cl-file-types" class="cl-hint">PDF·이미지·TIF·HEIC·ZIP·문서파일 · <span>파일당 40MB</span> · <span id="cl-file-usage" role="status">최대 10개(총 120MB)</span></p>
-        <p class="cl-hint">분석 후 임시 파일을 휴지통으로 이동합니다. 주민번호·주소·연락처는 가리고 올려 주세요.</p>
+        <p class="cl-hint" id="cl-q-hint">가입·진단·치료일, 보험사가 문제 삼는 내용을 적어 주세요. 고객 이름·주민번호·연락처는 적지 마세요.</p>
+        <textarea id="cl-q" class="pa-in cl-q" rows="5" maxlength="6000" aria-describedby="cl-q-hint cl-q-limit" placeholder="예) 가입 4개월 뒤 갑상선암 진단을 받았는데, 가입 전 검진 기록 때문에 보험금 지급이 거절됐습니다."></textarea>
+        <div class="tool-suggestions cl-examples" role="group" aria-label="예시 질문"></div>
       </div>
 
-      <div class="cl-actions">
-        <button type="submit" id="cl-ask" class="g-btn g-btn--pri">답변 받기</button>
-        <button type="button" id="cl-clear" class="g-btn g-btn--ghost">새 질문</button>
+      <section class="cl-upload tool-upload tool-side" aria-label="서류 첨부">
+        <div class="tool-heading">
+          <h2 class="pa-h3">서류 첨부</h2>
+          <span>선택 사항</span>
+        </div>
+        <p id="cl-privacy" class="tool-privacy">주민번호·주소·연락처는 가리고 올려 주세요.</p>
+        <div id="cl-drop" class="cl-drop">
+          <label class="cl-picker" for="cl-file">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m20 11-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4.2 4.2 0 0 1 6 6l-9.1 9.1a2.3 2.3 0 0 1-3.3-3.3l8.6-8.6"/></svg>
+            <span class="tool-pick-wide">파일 선택</span><span class="tool-pick-inline">서류 첨부</span>
+            <input id="cl-file" class="cl-file" type="file" aria-describedby="cl-privacy cl-file-types cl-file-note" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt">
+          </label>
+          <span class="tool-drag">또는 여기에 끌어 놓기</span>
+          <span class="tool-optional">선택 사항</span>
+        </div>
+        <p id="cl-file-types" class="tool-types"><span>PDF·이미지·TIF·HEIC·ZIP·문서파일</span> <span>파일당 40MB · 최대 10개(총 120MB)</span></p>
+        <p id="cl-file-note" class="tool-file-note">분석 후 임시 파일을 휴지통으로 이동합니다.</p>
+        <p id="cl-file-error" class="tool-file-error" role="alert"></p>
+        <details id="cl-picked" class="tool-picked" open hidden>
+          <summary>첨부 목록 <span id="cl-file-usage" role="status"></span></summary>
+          <ul id="cl-files" class="cl-files" aria-label="첨부한 파일"></ul>
+        </details>
+      </section>
+
+      <div class="tool-submit">
+        <div class="cl-actions">
+          <button type="submit" id="cl-ask" class="g-btn g-btn--pri">답변 받기</button>
+          <button type="button" id="cl-clear" class="g-btn g-btn--ghost">새 질문</button>
+        </div>
+        <p id="cl-form-msg" class="cl-form-msg" role="alert"></p>
+        <section id="cl-progress" class="cl-progress tool-progress" hidden aria-labelledby="cl-progress-title">
+          <h2 id="cl-progress-title" class="pa-h3">답변을 만드는 중 <span class="cl-elapsed">경과 <span id="cl-elapsed">00:00</span></span></h2>
+          <p id="cl-progress-text" class="cl-progress-text" role="status" aria-live="polite">질문을 보내는 중…</p>
+          <ol class="cl-steps">
+            <li data-step="0">질문 접수</li>
+            <li data-step="1">판례·분쟁조정 검색</li>
+            <li data-step="2">기준 문서·사례 대조</li>
+            <li data-step="3">답변 작성·검수</li>
+          </ol>
+        </section>
+        <details class="tool-examples">
+          <summary>질문 예시 3개</summary>
+          <div class="cl-examples" role="group" aria-label="예시 질문">
+            <button type="button" class="cl-chip" data-example="고지의무 위반으로 계약 해지 통보를 받았는데, 해지 사유와 상관없는 사고의 보험금도 못 받나요?">고지의무 위반 해지</button>
+            <button type="button" class="cl-chip" data-example="백내장 수술 후 실손 입원의료비를 보험사가 통원으로만 인정한다고 합니다. 다툴 수 있나요?">백내장 입원 인정</button>
+            <button type="button" class="cl-chip" data-example="암 완치 후 재발·전이로 다시 진단받았는데 일반암 진단비가 또 나오나요?">암 재발·전이 진단비</button>
+          </div>
+        </details>
       </div>
-      <p id="cl-form-msg" class="cl-form-msg" role="alert"></p>
     </form>
     <dialog id="cl-clear-dialog" class="pa-profile-prompt" role="alertdialog" aria-labelledby="cl-clear-title" hidden>
       <h2 id="cl-clear-title">작성 중인 질문과 첨부를 지울까요?</h2>
@@ -80,37 +114,32 @@
       <button id="cl-clear-cancel" type="button" class="pa-profile-later" autofocus>취소</button>
     </dialog>
 
-    <section id="cl-progress" class="pa-card cl-progress" hidden aria-labelledby="cl-progress-title">
-      <h2 id="cl-progress-title" class="pa-h3">답변을 만드는 중 <span id="cl-elapsed" class="cl-elapsed">00:00</span></h2>
-      <ol class="cl-steps">
-        <li data-step="0">질문 접수</li>
-        <li data-step="1">판례·분쟁조정 검색</li>
-        <li data-step="2">기준 문서·사례 대조</li>
-        <li data-step="3">답변 작성·검수</li>
-      </ol>
-      <p id="cl-progress-text" class="cl-progress-text" role="status" aria-live="polite">질문을 보내는 중…</p>
-    </section>
-
-    <section id="cl-result" class="cl-result" hidden aria-labelledby="cl-result-title">
-      <div class="pa-card cl-answer-card">
+    <section id="cl-result" class="cl-result tool-result" hidden aria-labelledby="cl-result-title">
+      <div class="pa-card cl-answer-card tool-answer">
         <div class="cl-result-head">
           <h2 id="cl-result-title" class="pa-h3" tabindex="-1">판단 요지</h2>
-          <button type="button" id="cl-copy" class="g-btn g-btn--ghost cl-btn-sm">답변 복사</button>
+          <button type="button" id="cl-copy" aria-describedby="cl-review" class="g-btn g-btn--ghost cl-btn-sm">답변 복사</button>
         </div>
-        <p id="cl-case-badge" class="cl-badge"></p>
+        <p id="cl-review" class="tool-review">실무 검토용 · 지급을 확정해 안내하지 마세요.</p>
+        <div class="tool-evidence-line">
+          <p id="cl-case-badge" class="cl-badge"></p>
+          <a id="cl-jump" href="#cl-evidence" hidden>근거 보기 <span aria-hidden="true">↓</span></a>
+        </div>
         <p id="cl-notice" class="cl-notice" hidden></p>
         <div id="cl-answer" class="cl-answer"></div>
       </div>
-      <div class="pa-card">
-        <h2 class="pa-h3">근거 판례·분쟁조정</h2>
-        <p class="cl-hint">조회한 판례·분쟁조정 중 유사 사례입니다. 현재 사안의 결론을 확정하는 자료가 아닙니다.</p>
-        <ol id="cl-cases" class="cl-cases"></ol>
+      <div class="tool-references">
+        <div class="pa-card">
+          <h2 id="cl-evidence" class="pa-h3" tabindex="-1">근거 판례·분쟁조정</h2>
+          <p class="cl-hint">조회한 판례·분쟁조정 중 유사 사례입니다. 현재 사안의 결론을 확정하는 자료가 아닙니다.</p>
+          <ol id="cl-cases" class="cl-cases"></ol>
+        </div>
+        <details class="pa-card cl-more" id="cl-sources-box">
+          <summary>참고한 기준 문서·자료 <span id="cl-sources-count"></span></summary>
+          <ul id="cl-sources" class="cl-sources"></ul>
+          <div id="cl-originals"></div>
+        </details>
       </div>
-      <details class="pa-card cl-more" id="cl-sources-box">
-        <summary>참고한 기준 문서·자료 <span id="cl-sources-count"></span></summary>
-        <ul id="cl-sources" class="cl-sources"></ul>
-        <div id="cl-originals"></div>
-      </details>
       <aside class="pa-card cl-caution" aria-label="주의">
         <h2 class="pa-h3">주의</h2>
         <p id="cl-caution">본 답변은 실무 검토용입니다. 최종 보험금 지급 여부는 약관, 의무기록, 보험사 심사에 따라 달라질 수 있으니 고객에게 지급을 확정해 안내하지 마세요.</p>
@@ -133,6 +162,7 @@
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
 <script src="/assets/tool-session.js?v=8d8cda22e8" defer></script>
-<script src="/assets/claim.js?v=597a7d0d2f" defer></script>
+<script src="/assets/claim-it.js?v=c91976bf84" defer></script>
+<script src="/assets/claim.js?v=1e85f80a5d" defer></script>
 </body>
 </html>
