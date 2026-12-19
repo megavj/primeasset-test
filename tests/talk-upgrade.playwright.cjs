@@ -1,4 +1,4 @@
-// 로컬 Playwright 전용. 정적 파일은 메모리에서 제공하고, 인증·조회·복사는 가상 값만 쓴다.
+// 로컬 Playwright 전용. 정적 파일은 메모리에서 제공하고, 인증·조회는 가상 값만 쓴다.
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
@@ -57,7 +57,7 @@ function simulate() {
   const profile = {name:'모의',phone:'01000000000',branch:'188본부',consent_at:'demo',
     status:['pending','incomplete','suspended'].includes(mode)?mode:'active',profile_done:mode!=='incomplete'};
   const listeners = new Set();
-  const t = window.trial = {queries:[],clicks:[],copies:[],mode,rows,
+  const t = window.trial = {queries:[],clicks:[],mode,rows,
     logout(){listeners.forEach(cb=>cb('SIGNED_OUT',null));}};
   window.PA_AUTH = {url:location.origin,anonKey:true};
   if (session) localStorage.setItem('sb-127-auth-token',JSON.stringify(session));
@@ -82,11 +82,6 @@ function simulate() {
       }
     };}
   };
-  Object.defineProperty(navigator,'clipboard',{value:{async writeText(s) {
-    if(t.failCopy) throw Error('denied');
-    t.copies.push(s);
-  }}});
-  document.execCommand = ()=>false;
   document.addEventListener('click',e=>{
     const action=e.target.closest('a,button,summary');
     if(action && e.isTrusted)t.clicks.push(action.textContent.trim());
@@ -104,14 +99,14 @@ async function measure(page) {
     const fields={logo:'.g-logo',main:'#main',title:'h1',note:'#wm-msg',toc:'.wm-contents summary',
       search:'#wm-search',firstLink:'.wm-contents a:not([hidden])',first:'.qa-section:not([hidden])',
       heading:'.qa-section:not([hidden]) h2',paragraph:'.qa-section:not([hidden]) p',quote:'blockquote',
-      third:'#talk-03',table:'table',copy:'.qa-section:not([hidden]) .wm-copy',thirdCopy:'#talk-03 .wm-copy',
+      third:'#talk-03',table:'table',thirdHeading:'#talk-03 h2',
       linkedHeading:'#결정-유보 h2'};
     const visible = sel=>[...document.querySelectorAll(sel)].filter(el=>{
       const b=el.getBoundingClientRect(), hit=y=>el.contains(document.elementFromPoint(b.x+b.width/2,y));
       return b.width && b.y>=0 && b.bottom<=innerHeight && hit(b.y+1) && hit(b.bottom-1);
     }).length;
     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-      scroll:Math.round(scrollY),clicks:trial.clicks.slice(),links:visible('.wm-contents a'),copies:visible('.wm-copy'),
+      scroll:Math.round(scrollY),clicks:trial.clicks.slice(),links:visible('.wm-contents a'),
       ...Object.fromEntries(Object.entries(fields).map(([k,s])=>[k,box(s)]).filter(([,v])=>v))};
   });
 }
@@ -207,7 +202,7 @@ async function run(width,height) {
     }
     if(!before)result.checks.noscript=await noScript(width,height);
     assert.deepEqual(errors,[]);
-    console.log(width,phase,'목차',result.home.links,'복사',result.home.copies,'검사',Object.keys(result.checks).length);
+    console.log(width,phase,'목차',result.home.links,'검사',Object.keys(result.checks).length);
     return result;
   } finally {await browser.close();}
 }
@@ -271,18 +266,13 @@ async function check({page,loc,go,press,shot,settle,result}) {
   assert.equal(home.paragraph.width,width===390?326:640);
   assert.equal(home.quote.width,home.paragraph.width);
   assert.equal(home.table.width,home.paragraph.width);
-  assert.ok(home.links>=3 && home.copies>=1 && home.search.bottom<height && home.copy.bottom<height);
+  assert.ok(home.links>=3 && home.search.bottom<height && home.heading.bottom<height);
   assert.deepEqual(read.clicks,['기존 보장 내역 함께 살펴보기']);
-  assert.ok(read.third.y>=home.main.y && read.thirdCopy.bottom<height);
+  assert.ok(read.third.y>=home.main.y && read.thirdHeading.bottom<height);
   assert.ok(await focused('#talk-03 h2'));
   assert.equal(await active(),'#talk-03');
   const original=await loc('#talk-03 .wm-body').innerText();
   assert.match(original,/납입 기간\t보험료/);
-  await press('#talk-03 .wm-copy');
-  await shot('copy');
-  assert.deepEqual(result.copy.clicks,[...read.clicks,'원문 복사']);
-  assert.deepEqual(await page.evaluate(()=>trial.copies),[original]);
-  assert.match(await loc('#talk-03 .wm-copy').innerText(),/복사 완료/);
   if(width===390) {
     assert.equal(await input.isVisible(),false);
     await press('#talk-03 .wm-return');
@@ -338,19 +328,8 @@ async function check({page,loc,go,press,shot,settle,result}) {
   await input.fill('마무리');
   await input.press('Enter');
   assert.ok(await focused('#talk-01 h2'));
-  await page.keyboard.press('Tab');
-  assert.ok(await focused('#talk-01 .wm-copy'));
-  await page.keyboard.press('Enter');
-  assert.ok(await focused('#talk-01 .wm-copy'));
-  assert.deepEqual(await page.evaluate(()=>trial.copies),[await loc('#talk-01 .wm-body').innerText()]);
   assert.equal(new URL(page.url()).search,'?mode=filter');
   assert.deepEqual(await fresh(),[query]);
-  await page.evaluate(()=>trial.failCopy=true);
-  await press('#talk-01 .wm-copy');
-  await shot('copy-denied');
-  assert.match(await loc('#talk-01 .wm-status').innerText(),/직접 복사/);
-  assert.match(await page.evaluate(()=>getSelection().toString()),/마무리/);
-  assert.equal(await page.evaluate(()=>trial.copies.length),1);
   await page.evaluate(()=>trial.logout());
   await loc('#wm-msg button').waitFor();
   assert.equal(await input.inputValue(),'');
@@ -391,7 +370,7 @@ async function check({page,loc,go,press,shot,settle,result}) {
   await go('long');
   await shot('long');
   assert.equal(await count('.wm-body [onclick],.wm-body script,.wm-section-head h2 b'),0);
-  assert.ok(await loc('#talk-02 .wm-copy').isHidden());
+  assert.equal(await loc('#talk-02 .wm-body').innerText(),'');
   assert.ok(await loc('.wm-body table').evaluate(el=>el.scrollWidth>el.clientWidth));
   const wide=loc('.wm-body table');
   await wide.focus();

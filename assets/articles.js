@@ -1,4 +1,4 @@
-/* TASK-ART 작성글모음(/members/articles/, 2026-11-09). 목록 → 글 보기 → [가져가기](내 정보 보관함으로 이동, 다른 설계사 목록에서 사라짐).
+/* TASK-ART 작성글모음(/members/articles/, 2026-11-09). 목록 → 글 보기 → [보관](내 정보 보관함으로 이동, 다른 설계사 목록에서 사라짐).
    권한·하루 3개 한도·동시 보관은 모두 서버 함수(art_list·art_get·art_claim·art_my_quota)가 판정한다. 이 화면은 결과를 보여 줄 뿐이다.
    주소: 목록 = /members/articles/ · 글 = /members/articles/#a=<글 번호> (보관함 글도 같은 주소, 본인 것만 열림). */
 (function () {
@@ -81,7 +81,7 @@
   window.addEventListener('hashchange', () => { if (location.hash === '#guide') return; S.leftAt = lastY; if (S.profile) { const epoch = ++S.epoch; route(epoch).catch(e => { if (epoch === S.epoch) failed(e, '화면을 바꾸지 못했습니다'); }); } });
 
   // 보관함에서 직접 연 글도 목록 이용 권한이 있어야 주제 요청을 표시한다.
-  const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 남음 (하루 ${q.daily_limit}개)` : `오늘 ${q.daily_limit}개를 모두 가져갔어요. 자정부터 다시 가져갈 수 있습니다.`;
+  const quotaText = q => !q ? '' : q.remaining > 0 ? `오늘 ${q.remaining}개 남음 (하루 ${q.daily_limit}개)` : `오늘은 ${q.daily_limit}개를 모두 보관했어요. 자정이 지나면 다시 보관할 수 있어요.`;
   function updateHeader(q) {
     const quota = document.getElementById('art-quota');
     document.getElementById('art-topic-open').hidden = !q?.allowed;
@@ -89,7 +89,7 @@
     quota.replaceChildren();
     if (!q?.allowed) return;
     quota.classList.toggle('is-full', q.remaining <= 0);
-    quota.append(el('span', { class: 'art-sr' }, '가져가기 '), el('strong', {}, `오늘 ${q.remaining}개 남음`),
+    quota.append(el('span', { class: 'art-sr' }, '보관 '), el('strong', {}, `오늘 ${q.remaining}개 남음`),
       el('span', {}, `하루 ${q.daily_limit}개`), q.remaining <= 0 ? el('span', {}, '자정부터 다시 가능') : '');
   }
   function toList(ev) {
@@ -105,18 +105,18 @@
   function updateClaims() {
     root.querySelectorAll('.art-claim').forEach(b => { b.disabled = !!S.claiming || !(S.quota?.remaining > 0); });
   }
-  function claimButton(item) {
+  function claimButton(item, label = '보관') {
     const available = S.quota?.remaining > 0;
     return el('button', { type: 'button', class: 'g-btn g-btn--pri art-claim',
       disabled: !!S.claiming || !available, title: available ? null : quotaText(S.quota),
-      'aria-label': `가져가기: ${item.title}`, onclick: () => claim(item)
-    }, '가져가기');
+      'aria-label': `${label}: ${item.title}`, onclick: () => claim(item)
+    }, label);
   }
   async function claim(item) {
     const q = S.quota, epoch = S.epoch;
     if (S.claiming || !q) return;
     if (q.remaining <= 0) { toast(quotaText(q), true); return; }
-    if (!window.confirm(`이 글을 가져갈까요?\n\n「${item.title}」\n\n내 보관함에 저장되고 다른 설계사 목록에서 사라집니다.\n오늘 남은 개수 ${q.remaining}개 → ${q.remaining - 1}개`)) return;
+    if (!window.confirm(`이 글을 보관할까요?\n\n「${item.title}」\n\n보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.\n오늘 보관할 수 있는 수: ${q.remaining}개 → ${q.remaining - 1}개`)) return;
     S.claiming = epoch;
     updateClaims();
     let received = false;
@@ -143,7 +143,7 @@
       } else if (x.code === 'daily_limit') {
         toast(quotaText(q), true);
       } else {
-        toast('다른 설계사가 먼저 가져간 글입니다. 화면을 새로 고칩니다.', true);
+        toast('방금 다른 설계사가 먼저 보관한 글입니다. 목록을 새로 고칩니다.', true);
         await route(epoch);
         return;
       }
@@ -153,7 +153,7 @@
       if (epoch !== S.epoch) return;
       if (/art_forbidden|42501/.test(errCode(e))) return failed(e);
       if (received) return failed(e, '처리 후 화면을 새로 고치지 못했습니다');
-      toast('가져오지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.', true);
+      toast('보관하지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.', true);
     } finally {
       if (S.claiming === epoch) { S.claiming = null; updateClaims(); }
     }
@@ -321,10 +321,10 @@
       K.actionButtons(() => a, status, { copyOnly: true }), K.copyHint(),
       status, el('div', { class: 'art-row art-row--end' }, K.unclaimButton(S.sb, a.id, status, () => { location.href = '/members/me/#art-locker'; }, () => { if (epoch !== S.epoch || !S.owner) throw new Error('stale_session'); })));
     else if (open) {
-      actions = el('div', { class: 'art-actbar' + (canClaim ? '' : ' is-full') }, el('div', { class: 'art-row' }, claimButton(a), el('span', { class: 'art-quota-inline' }, quotaText(S.quota))),
-        el('p', { class: 'art-lock-note' }, '가져간 뒤에 글을 복사할 수 있습니다.'), status);
-      tail = el('div', { class: 'art-view-tail' }, el('p', {}, canClaim ? '이 글을 가져가면 내 보관함에 저장됩니다.' : quotaText(S.quota)),
-        el('div', { class: 'art-row' }, claimButton(a), el('a', { class: 'g-btn g-btn--ghost', href: '/members/articles/', onclick: toList }, '목록으로')));
+      actions = el('div', { class: 'art-actbar' + (canClaim ? '' : ' is-full') }, el('div', { class: 'art-row' }, claimButton(a, '보관하기'), el('span', { class: 'art-quota-inline' }, quotaText(S.quota))),
+        el('p', { class: 'art-lock-note' }, '복사는 보관한 뒤에 할 수 있습니다.'), status);
+      tail = el('div', { class: 'art-view-tail' }, el('p', {}, canClaim ? '이 글을 쓰시려면 보관해 주세요.' : quotaText(S.quota)),
+        el('div', { class: 'art-row' }, claimButton(a, '보관하기'), el('a', { class: 'g-btn g-btn--ghost', href: '/members/articles/', onclick: toList }, '목록으로')));
     } else actions = el('p', { class: 'art-lock-note' }, '관리자 보기 — 다른 회원이 보관한 글입니다. 보관 기록은 관리자 화면에서 확인합니다.');
     const body = K.render(a);
     if (open) body.classList.add('is-preview');

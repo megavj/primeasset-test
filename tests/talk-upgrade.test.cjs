@@ -10,7 +10,7 @@ const html=read('members/wiki/index.html'), css=read('assets/wiki-member.css'), 
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 
 test('실전 화법 원문에만 전용 서식을 연결하고 변경 자산 해시와 정적 캐시 버전을 갱신한다',()=>{
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v45-talk-upgrade';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v46-intranet-rest';/m);
   assert.match(html,/<body class="[^"]*intranet-work member-wiki">/);
   const refs=[...html.matchAll(/\/assets\/((?:wiki-member|intranet-work|qa)\.(?:js|css))\?v=(\w+)"/g)];
   assert.deepEqual(refs.map(m=>m[1]),['qa.css','intranet-work.css','wiki-member.css','wiki-member.js']);
@@ -34,17 +34,20 @@ test('로고와 제목은 1168px 기준선, 문단·표·인용문은 640px 이�
   assert.match(css,/@media \(max-width:820px\)\s*\{\s*\.wm-layout \{ grid-template-columns:minmax\(0,1fr\)/);
   assert.match(css,/#wm-links a \{ min-height:46px/);
   assert.match(html,/id="wm-contents"[^>]*open hidden/);
+  const section=html.match(/<template id="wm-section">([\s\S]*?)<\/template>/)[1];
+  assert.doesNotMatch(section,/<button\b/);
+  assert.match(section,/<a class="wm-return" href="#wm-contents">목차로/);
   assert.doesNotMatch(js,/\b(?:localStorage|sessionStorage|indexedDB|fetch|innerHTML)\b/);
 });
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function fixture(mode='active',mobile=false) {
-  const state={mode,calls:[],copies:[],clean:[],location:{hash:''}};
+  const state={mode,calls:[],clean:[],location:{hash:''}};
   function node(parts={}) {
     const classes=new Set();
     return {
-      children:[],dataset:{},events:{},isConnected:true,value:'',textContent:'',innerText:'',
-      classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),
+      children:[],dataset:{},events:{},value:'',textContent:'',innerText:'',
+      classList:{contains:x=>classes.has(x),
         toggle:(x,on)=>on?classes.add(x):classes.delete(x)},
       append(...items){this.children.push(...items);this.innerText+=items.filter(x=>typeof x==='string').join('');},
       replaceChildren(...items){this.children=items;},
@@ -61,7 +64,7 @@ async function fixture(mode='active',mobile=false) {
   const summary=node();
   toc.querySelector=()=>summary;
   byId['wm-section'].content={firstElementChild:{cloneNode:()=>node({
-    'h2':node(),'.wm-body':node(),'.wm-status':node(),'.wm-copy':node({span:node()}),'.wm-return':node()
+    'h2':node(),'.wm-body':node(),'.wm-return':node()
   })}};
   const document={readyState:'complete',getElementById:id=>byId[id],querySelector:()=>node(),createElement:()=>node(),createTextNode:String};
   const rows=[
@@ -82,17 +85,11 @@ async function fixture(mode='active',mobile=false) {
   };
   const window={
     paClient:async()=>client,addEventListener:(event,fn)=>state[event]=fn,
-    getSelection:()=>({selectAllChildren:el=>state.selected=el}),
     PA_SIGNUP:{within:fn=>fn(),readProfile:async()=>({data:[{status:state.mode==='pending'?'pending':'active'}]}),
       resolveProfile:async(_,p)=>p,complete:()=>state.mode!=='incomplete',guide:()=>node(),
       cleanArticle(text){state.clean.push(text);return text;}}
   };
-  const navigator={clipboard:{writeText:async text=>{
-    if(state.denied)throw Error('denied');
-    state.copies.push(text);
-  }}};
-  vm.runInNewContext(js,{document,window,navigator,location:state.location,matchMedia:()=>({matches:mobile}),
-    setTimeout(){},clearTimeout(){}});
+  vm.runInNewContext(js,{document,window,location:state.location,matchMedia:()=>({matches:mobile})});
   await tick();
   const fill=value=>{search.value=value;search.events.input();};
   const link=i=>links.children[i].children[0], part=(i,s)=>list.children[i].querySelector(s);
@@ -136,20 +133,6 @@ test('휴대폰에서 세 항목을 먼저 보여 주고 목차 이동, 한글 �
   state.hashchange();
   assert.equal(state.focus,part(1,'h2'));
   assert.equal(search.value,'');
-});
-
-test('버튼 한 번으로 해당 원문만 복사하고 거부 시 선택 범위를 제공한다',async()=>{
-  const {state,part}=await fixture();
-  const button=part(1,'.wm-copy');
-  await Promise.all([button.click(),button.click()]);
-  assert.deepEqual(state.copies,['요점 정리\nQ&A']);
-  assert.equal(button.querySelector('span').textContent,'복사 완료');
-  state.denied=true;
-  await button.click();
-  assert.equal(state.copies.length,1);
-  assert.equal(button['aria-busy'],undefined);
-  assert.equal(state.selected,part(1,'.wm-body'));
-  assert.match(part(1,'.wm-status').textContent,/직접 복사/);
 });
 
 test('로그인·가입·승인 분기, 빈 응답, 오류 재시도, 계정 변경 후 잔여 자료 제거',async()=>{

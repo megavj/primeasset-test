@@ -112,8 +112,20 @@ test('첫 20개에서 오늘 새 글로 바로 좁히고 제목·요약·채널 
   assert.ok(one('art-empty'));
 });
 
-test('가져가기를 취소하면 전송하지 않고, 처리 중에는 한 번만 보내며 하루 한도 응답을 반영한다',async()=>{
-  const {state,one,all}=await fixture();
+test('목록과 노하우는 보관으로 안내하고 금소법 문구는 원문을 유지한다',async()=>{
+  const {ids,one}=await fixture();
+  assert.equal(one('art-claim').children.join(''),'보관');
+  assert.equal(one('art-claim')['aria-label'],'보관: 서류 준비');
+  assert.equal(ids['art-quota'].children[0].children.join(''),'보관 ');
+  assert.equal(ids['art-quota'].children[1].children.join(''),'오늘 2개 남음');
+  assert.match(html,/<p class="geumso" role="note">블로그·카페·SNS처럼 불특정 다수에게 공개하는 자료는 반드시 금소법 심의를 받은 뒤 게시하세요\.<\/p>/);
+  const guide=read('assets/articles-guide.js');
+  assert.ok(guide.includes('**보관하고 복사합니다.** 글을 골라 [보관] → 내 보관함에서 복사'));
+  assert.ok(guide.includes('**보관** — [보관]을 누르면'));
+});
+
+test('보관을 취소하면 전송하지 않고, 처리 중에는 한 번만 보내며 하루 한도 응답을 반영한다',async()=>{
+  const {state,one,all,ids}=await fixture();
   const claims=()=>state.calls.filter(([name])=>name==='art_claim');
   state.confirm=false;
   await one('art-claim').click();
@@ -121,13 +133,14 @@ test('가져가기를 취소하면 전송하지 않고, 처리 중에는 한 번
   state.confirm=true;
   state.reply=()=>new Promise(resolve=>{state.respond=resolve;});
   const first=one('art-claim').click();
-  assert.match(state.message,/2개 → 1개/);
+  assert.equal(state.message,'이 글을 보관할까요?\n\n「서류 준비」\n\n보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.\n오늘 보관할 수 있는 수: 2개 → 1개');
   assert.ok(all('art-claim').every(b=>b.disabled));
   await one('art-claim').click();
   assert.equal(claims().length,1);
   assert.equal(claims()[0][1].p_id,'글0');
   state.respond({data:[{ok:false,code:'daily_limit',remaining:0}]});
   await first;
+  assert.equal(ids['art-toast'].textContent,'오늘은 3개를 모두 보관했어요. 자정이 지나면 다시 보관할 수 있어요.');
   assert.equal(all('art-claim').length,20);
   assert.ok(all('art-claim').every(b=>b.disabled));
 });

@@ -79,7 +79,7 @@
     contents.scrollIntoView({block:'start', behavior:'instant'});
   }
 
-  // 지원하는 브라우저에서는 원문 DOM과 복사할 글을 그대로 둔 채 검색어만 칠한다.
+  // 지원하는 브라우저에서는 원문 DOM을 그대로 둔 채 검색어만 칠한다.
   function highlight(words) {
     if (!window.CSS?.highlights || !window.Highlight) return;
     CSS.highlights.delete('wm-match');
@@ -151,40 +151,6 @@
     showEntry(target);
   }
 
-  function enableCopy(section, body, title) {
-    const button = section.querySelector('.wm-copy'), label = button.querySelector('span');
-    const status = section.querySelector('.wm-status');
-    button.setAttribute('aria-label', '원문 복사 · ' + title);
-    let timer, copying = false;
-    button.addEventListener('click', async () => {
-      if (!section.isConnected || section.hidden || copying) return;
-      clearTimeout(timer);
-      label.textContent = '원문 복사';
-      status.textContent = '';
-      copying = true;
-      button.setAttribute('aria-busy', 'true');
-      try {
-        // 정제된 본문만 일반 텍스트로 복사한다. 표의 셀·행과 문단 구분도 유지한다.
-        await navigator.clipboard.writeText(body.innerText.trim());
-        if (!section.isConnected) return;
-        label.textContent = status.textContent = '복사 완료';
-        status.classList.add('sr');
-        timer = setTimeout(() => {
-          label.textContent = '원문 복사';
-          status.textContent = '';
-        }, 2000);
-      } catch (_) {
-        if (!section.isConnected || section.hidden) return;
-        status.classList.remove('sr');
-        status.textContent = '복사하지 못했습니다. 원문을 직접 복사해 주세요.';
-        window.getSelection()?.selectAllChildren(body);
-      } finally {
-        copying = false;
-        button.removeAttribute('aria-busy');
-      }
-    });
-  }
-
   function renderContents(sections) {
     resetContents();
     contents.open = true;
@@ -210,7 +176,6 @@
         event.preventDefault();
         openContents(entry);
       });
-      enableCopy(section, body, row.title);
       item.append(link);
       links.append(item);
       list.append(section);
@@ -220,7 +185,6 @@
     for (const entry of entries) {
       const text = entry.body.innerText.trim();
       entry.text = normalize(entry.heading.textContent + ' ' + text);
-      if (!text) entry.section.querySelector('.wm-copy').hidden = true;
     }
     filter();
     // 빠른 응답에서는 브라우저의 초기 앵커 이동이 제목 초점을 덮지 않도록 기다린다.

@@ -5,7 +5,7 @@ const {execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
-const shots = path.resolve(root,'../1_작성글모음/shots');
+const shots = path.resolve(process.env.ARTICLE_SHOTS || path.join(root,'../1_작성글모음/shots'));
 const before = process.argv.includes('--before');
 const phase = before ? 'before' : 'after';
 const origin = 'http://127.0.0.1';
@@ -173,7 +173,9 @@ async function run(width,height) {
         const b=el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
       });
-      assert.ok(hit,'첫 가져가기 버튼이 다른 메뉴에 가려짐');
+      assert.ok(hit,'첫 보관 버튼이 다른 메뉴에 가려짐');
+      assert.equal(await loc('.art-claim').getAttribute('aria-label'),'보관: '+fixtures()[0].title);
+      assert.equal(await loc('.art-lead').textContent(),'보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.');
       assert.equal(await page.locator('.art-card').count(),20);
       assert.match(await loc('#art-quota').innerText(),/오늘 2개 남음/);
     }
@@ -183,7 +185,10 @@ async function run(width,height) {
     result.preview=await measure(page);
     if(!before) {
       result.checks.preview=await layout(page,'미리보기');
-      assert.equal(await page.locator('.art-claim').count(),2);
+      assert.deepEqual(await page.locator('.art-claim').allTextContents(),['보관하기','보관하기']);
+      assert.equal(await page.getByRole('button',{name:'보관하기: '+fixtures()[0].title,exact:true}).count(),2);
+      assert.equal(await loc('.art-lock-note').textContent(),'복사는 보관한 뒤에 할 수 있습니다.');
+      assert.equal(await loc('.art-view-tail p').textContent(),'이 글을 쓰시려면 보관해 주세요.');
       assert.equal(await page.locator('.art-actions').count(),0);
       assert.ok(await loc('.art-table-wrap').evaluate(el=>el.scrollWidth<=el.clientWidth),'두 칸짜리 표');
       assert.equal(await loc('.art-body').evaluate(el=>getComputedStyle(el).userSelect),'none');
@@ -271,9 +276,8 @@ async function checkUpgrade({page,loc,shot,width,result}) {
   assert.ok(list.visibleButtons>0 && list.quota.bottom<list.first.y && list.first.bottom<list.visibleEnd);
   assert.ok(preview.first.bottom<preview.visibleEnd);
   assert.equal(result.freshClicks.length,1);
-  assert.deepEqual(result.claimClicks,['가져가기']);
-  assert.match(result.confirm,/2개 → 1개/);
-  assert.ok(result.confirm.includes(rows[0].title));
+  assert.deepEqual(result.claimClicks,['보관']);
+  assert.equal(result.confirm,`이 글을 보관할까요?\n\n「${rows[0].title}」\n\n보관한 글은 내 보관함으로 옮겨지고 다른 설계사 목록에서 사라집니다.\n오늘 보관할 수 있는 수: 2개 → 1개`);
   const calls=name=>page.evaluate(n=>trial.calls.filter(x=>x[0]===n).map(x=>x[1]),name);
   const go=async(mode,selector='.art-card')=>{await page.goto(listURL+'?mode='+mode);await loc(selector).waitFor();};
   const confirm=()=>page.once('dialog',d=>d.accept());
@@ -394,11 +398,12 @@ async function checkUpgrade({page,loc,shot,width,result}) {
   assert.equal((await calls('art_claim')).length,0);
   await page.evaluate(()=>{trial.fail='art_claim';});
   confirm();await loc('.art-claim').click();
-  assert.match(await loc('#art-toast').innerText(),/못했습니다/);
+  assert.equal(await loc('#art-toast').innerText(),'보관하지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요.');
   assert.ok(await loc('.art-claim').isEnabled());
   await page.evaluate(()=>{trial.fail='';trial.result='gone';});
   confirm();await loc('.art-claim').click();
   await page.waitForFunction(()=>trial.gone!==document.querySelector('.art-card')?.dataset.article);
+  assert.equal(await loc('#art-toast').innerText(),'방금 다른 설계사가 먼저 보관한 글입니다. 목록을 새로 고칩니다.');
   assert.equal(await loc('.art-card').getAttribute('data-article'),rows[1].id);
   await page.evaluate(()=>{trial.result='full';});
   confirm();await loc('.art-claim').click();
