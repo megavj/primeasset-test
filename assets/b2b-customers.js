@@ -233,13 +233,34 @@
         const ns = await checked(C.S.sb.from('b2b_notices').select('id,deadline,data,active').in('id', missing.slice(i, i + 100)));
         (ns || []).forEach(n => state.notices.set(n.id, C.prepareNotice(n)));
       }
-      state.customers = customers; state.links = links;
+      // 2026-12-19: '고객 추가'만 누르고 아무것도 입력하지 않은 빈 고객은 10분 뒤 목록을 열 때 정리한다.
+      const stale = Date.now() - 10 * 60 * 1000;
+      const blanks = customers.filter(c => isBlank(c, links) && Date.parse(c.created_at) < stale);
+      blanks.forEach(c => discardBlank(c));
+      state.customers = customers.filter(c => !blanks.includes(c)); state.links = links;
       state.ready = true; message('');
-      loadMasks(customers);
+      loadMasks(state.customers);
     } catch (e) {
       state.loadError = true;
       message('고객을 불러오지 못했어요. 다시 시도해 주세요.', true);
     } finally { state.loading = false; updateWork(); publishCustomers(); }
+  }
+  const BLANK_NAME = '새 법인고객';
+  function isBlank(c, links = state.links) {
+    if (!c || (c.name || BLANK_NAME) !== BLANK_NAME || c.confirmed_at || c.memo || c.next_contact_on || c.consent_on) return false;
+    if (c.status && c.status !== '등록') return false;
+    if (links.some(l => l.customer_id === c.id)) return false;
+    if (state.selected?.id === c.id && state.docs.length) return false;
+    return fields.every(([k]) => k === 'rrn' || k === 'name' || c[k] == null || c[k] === '' || (Array.isArray(c[k]) && !c[k].length) || (k === 'female' && c[k] === 'unknown'));
+  }
+  async function discardBlank(c) {
+    // 서류가 하나라도 있으면 지우지 않는다. 서버에서도 이름·확인일·메모가 비어 있을 때만 지운다.
+    try {
+      const { count, error } = await C.S.sb.from('b2b_customer_docs').select('id', { count: 'exact', head: true }).eq('customer_id', c.id);
+      if (error || count) return;
+      await C.S.sb.from('b2b_customers').delete().eq('id', c.id).eq('owner', C.S.uid).eq('name', BLANK_NAME)
+        .is('confirmed_at', null).is('memo', null).is('next_contact_on', null).is('industry', null).is('rrn_enc', null);
+    } catch (e) { /* 다음에 목록을 열 때 다시 정리한다 */ }
   }
   async function loadMasks(customers) {
     // 목록에서 전체 번호를 요청하지 않는다. 마스킹 전용 함수가 없으면 상세에서만 확인한다.
@@ -653,6 +674,11 @@
     return (!state.touched.size && !changed) || confirm('저장하지 않은 회사 정보나 대행 기록이 있어요. 변경을 버리고 이동할까요?');
   }
   function clearDetail() {
+    // 아무것도 입력·저장하지 않고 빠져나온 새 고객은 바로 지운다.
+    const leaving = state.selected && state.customers.find(x => x.id === state.selected.id);
+    if (leaving && !state.touched.size && isBlank(leaving)) {
+      state.customers = state.customers.filter(x => x !== leaving); discardBlank(leaving); updateWork(); publishCustomers();
+    }
     clearInterval(timer); ++docsVersion;
     state.selected = null; state.rrn = ''; state.docs = []; state.candidates = {};
     state.touched.clear(); state.seedReview = {}; state.detailRows = null;
