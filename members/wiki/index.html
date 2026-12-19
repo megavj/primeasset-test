@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f4f0">
+<meta name="theme-color" content="#f4f7fb">
 <meta name="robots" content="noindex,nofollow">
 <title>실전 화법 원문 · 설계사 전용</title>
 <meta name="description" content="승인된 설계사 전용 자료">
@@ -20,31 +20,76 @@
 <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
-<link rel="stylesheet" href="/assets/member-records.css?v=61cde45125">
+<link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
+<link rel="stylesheet" href="/assets/wiki-member.css?v=f2029aaf31">
 </head>
-<body class="g-qa intranet-light member-wiki">
+<body class="g-qa intranet-light intranet-work member-wiki">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
 <div class="g-bg" aria-hidden="true"></div>
 <header class="g-nav pa-site-nav" data-site-nav>
   <div class="g-bar"><a class="g-logo" href="/"><img class="g-mark g-mark--shield" src="/assets/logo.svg" alt="" width="30" height="33">프라임에셋 프리미엄</a>
   <noscript><nav class="qa-noscript-menu" aria-label="주요 메뉴"><a href="/">홈</a><a href="/performance/">실적보드</a><a href="/qa/" >보험자료</a><a href="/wiki/">보험위키</a><a href="https://open.kakao.com/o/sFMF26y" target="_blank" rel="noopener">합류문의</a><a href="/members/#login">로그인</a></nav></noscript></div>
 </header>
-<main id="main" tabindex="-1">
-<article class="qa-article" id="wm">
-<header class="qa-hero"><p class="qa-eyebrow"><a href="/members/#home">← 설계사 인트라넷</a> · 보험위키</p><h1>실전 화법 원문</h1></header>
-<p id="wm-msg" class="qa-member-note">로그인 상태를 확인하는 중…</p>
-<noscript><p class="qa-member-note">자료를 보려면 브라우저에서 자바스크립트를 켜 주세요. <a href="/members/#login">로그인하기</a></p></noscript>
-<div id="wm-list" class="qa-article-body"></div>
-<p class="qa-disclaimer">회원 전용 내부 자료입니다. 외부 공유·캡처 배포를 금지합니다.</p>
-</article>
+<main class="work-width wm-main" id="main" tabindex="-1">
+  <article id="wm">
+    <header class="wm-header">
+      <p class="wm-back"><a href="/members/#home">← 설계사 인트라넷</a> · 보험위키</p>
+      <h1>실전 화법 원문</h1>
+      <div class="wm-notice">
+        <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+        <p id="wm-msg" role="status">로그인 상태를 확인하는 중…</p>
+      </div>
+    </header>
+    <noscript><p class="qa-member-note">자료를 보려면 브라우저에서 자바스크립트를 켜 주세요. <a href="/members/#login">로그인하기</a></p></noscript>
+    <div class="wm-layout">
+      <details id="wm-contents" class="wm-contents work-panel" open hidden>
+        <summary>
+          <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>
+          목차 <span id="wm-count" role="status"></span>
+        </summary>
+        <div class="wm-find" role="search">
+          <input type="search" class="pa-in work-search" id="wm-search" aria-label="제목 또는 본문 검색" placeholder="제목 또는 본문 검색" autocomplete="off" enterkeyhint="search" aria-controls="wm-links wm-list">
+          <button type="button" id="wm-clear" aria-label="검색어 지우기" hidden>
+            <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <nav aria-label="목차">
+          <ol id="wm-links"></ol>
+          <button type="button" id="wm-more" aria-controls="wm-links" hidden>목차 전체 보기</button>
+        </nav>
+      </details>
+      <div id="wm-list"></div>
+      <div id="wm-empty" class="work-panel" hidden>
+        <p>검색 결과가 없습니다.</p>
+        <button type="button" id="wm-reset" class="g-btn">검색어 지우기</button>
+      </div>
+    </div>
+    <p class="qa-disclaimer">회원 전용 내부 자료입니다. 외부 공유·캡처 배포를 금지합니다.</p>
+  </article>
+  <template id="wm-section">
+    <section class="qa-section work-panel">
+      <div class="wm-section-inner">
+        <header class="wm-section-head">
+          <h2 tabindex="-1"></h2>
+          <button type="button" class="wm-copy g-btn g-btn--pri">
+            <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1"/></svg>
+            <span>원문 복사</span>
+          </button>
+        </header>
+        <div class="wm-status" role="status"></div>
+        <div class="wm-body qa-article-body"></div>
+        <a class="wm-return" href="#wm-contents">목차로 ↑</a>
+      </div>
+    </section>
+  </template>
 </main>
-<footer class="g-foot">프라임에셋 프리미엄사업부 · <a href="/privacy/">개인정보처리방침</a></footer>
+<footer class="g-foot work-width">프라임에셋 프리미엄사업부 · <a href="/privacy/">개인정보처리방침</a></footer>
 <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
 <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
 <script src="/assets/site-nav.js?v=b7addc0f0d" defer></script>
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
-<script src="/assets/wiki-member.js?v=1b07999bef" defer></script>
+<script src="/assets/wiki-member.js?v=b839058d2d" defer></script>
 
 </body>
 </html>

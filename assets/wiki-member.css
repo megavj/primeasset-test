@@ -1,0 +1,191 @@
+/* /members/wiki/ 전용. 상품 통합 분석기와 같은 흰 상단 메뉴와 시작선. */
+body.member-wiki {
+  --work-width:min(1168px,100% - 32px);
+  --work-nav:65px;
+  --signature:#9a793a;
+  --shadow-1:none;
+}
+body.member-wiki .g-nav.pa-site-nav { background:white; border-bottom:1px solid var(--work-rule); color:var(--work-navy); }
+body.member-wiki .g-nav.pa-site-nav .g-bar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:8px 0; min-height:64px; gap:8px;
+}
+body.member-wiki .g-nav .g-logo { color:var(--work-navy); font-size:16px; }
+body.member-wiki .g-nav noscript a { color:var(--work-ink); min-width:44px; }
+body.member-wiki .qa-member-note a { display:inline-flex; align-items:center; min-height:44px; }
+body.member-wiki .g-nav :is(a,button):focus-visible { outline-color:var(--work-active); }
+body.member-wiki .g-nav #pa-nav-menu { border-color:var(--line); }
+body.member-wiki .g-nav #pa-nav-menu > :is(a,button),
+body.member-wiki .g-nav.pa-site-nav #pa-nav-toggle { color:var(--work-ink); padding:8px 12px; }
+body.member-wiki .g-nav.pa-site-nav #pa-nav-menu [data-nav-key=intranet] {
+  color:var(--work-action); text-decoration:underline 2px var(--signature); text-underline-offset:8px;
+}
+body.member-wiki .g-nav #pa-nav-menu > :is(a,button):hover,
+body.member-wiki .g-nav.pa-site-nav #pa-nav-toggle:hover { background:var(--work-head); color:var(--work-navy); }
+@media (min-width:1101px) {
+  body.member-wiki .g-nav.pa-site-nav #pa-nav-toggle { display:none; }
+  body.member-wiki .g-nav.pa-site-nav #pa-nav-menu {
+    display:flex; padding:0; width:auto; gap:2px; margin-left:auto; border:0; overflow:visible;
+  }
+}
+@media (max-width:1100px) {
+  body.member-wiki .g-nav.pa-site-nav .g-bar { flex-wrap:wrap; }
+  body.member-wiki .g-nav.pa-site-nav #pa-nav-toggle { padding-right:0; }
+}
+@media (max-width:720px) {
+  body.member-wiki { --work-nav:57px; }
+  body.member-wiki .g-nav.pa-site-nav .g-bar { min-height:56px; padding:4px 0; }
+  body.member-wiki .g-nav .g-logo { font-size:15px; }
+}
+@media (max-height:560px) {
+  body.member-wiki { --work-nav:0px; }
+}
+
+/* 제목과 회원 전용 안내. 승인 전에는 기존 로그인·재시도 동작을 안내 문구 옆에 둔다. */
+.wm-main.work-width { padding:12px 0 24px; }
+.wm-header { display:grid; grid-template-columns:minmax(0,1fr); gap:4px 12px; margin-bottom:16px; }
+.wm-header h1 { font:760 32px/1.35 var(--font); color:var(--work-navy); letter-spacing:-.035em; }
+.wm-header p { margin:0; }
+.wm-back,.wm-back a,.wm-notice {
+  color:var(--work-muted); font-size:14px; line-height:1.5; font-weight:500;
+}
+.wm-back a,.wm-notice,.wm-notice a,.wm-return { display:inline-flex; align-items:center; min-height:44px; }
+.wm-back a { text-decoration:none; }
+.wm-back a:hover { color:var(--work-navy); text-decoration:underline; }
+.wm-notice { background:white; border:1px solid var(--work-rule); border-radius:var(--work-radius); margin-top:12px; padding:var(--work-pad); }
+.wm-notice .work-icon { display:none; width:16px; height:16px; }
+#wm-msg { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:16px; color:var(--work-ink); }
+#wm-msg a { min-width:44px; color:var(--work-active); font-weight:650; }
+#wm:has(.wm-contents:not([hidden])) .wm-header { grid-template-columns:1fr auto; }
+#wm:has(.wm-contents:not([hidden])) .wm-notice {
+  grid-area:1/2; gap:5px; padding:0; margin:0; border:none; background:none; justify-self:end;
+}
+#wm:has(.wm-contents:not([hidden])) .wm-notice .work-icon { display:block; }
+#wm:has(.wm-contents:not([hidden])) #wm-msg { font-size:14px; color:var(--work-muted); }
+.wm-header h1 { grid-column:1/-1; }
+body.member-wiki .qa-disclaimer,body.member-wiki .g-foot { font-size:14px; color:var(--work-muted); }
+body.member-wiki .g-foot { padding:16px 0 calc(24px + env(safe-area-inset-bottom)); }
+body.member-wiki .g-foot a { color:var(--work-ink); text-decoration:underline; }
+.member-wiki :is(a,input,button,summary,[tabindex]) { scroll-margin-block-end:calc(16px + env(safe-area-inset-bottom)); }
+
+/* 목차를 읽는 위치 옆에 두고 항목이 많을 때만 목록 안에서 스크롤한다. */
+.wm-layout {
+  display:grid; align-items:start; gap:var(--work-gap);
+  grid-template-columns:clamp(268px,50% - 200px,380px) minmax(0,1fr);
+}
+.wm-layout:has(.wm-contents[hidden]) { display:block; }
+.wm-contents,.wm-layout,.wm-layout .qa-section { scroll-margin-block-start:calc(var(--work-nav) + 16px); }
+.wm-contents { position:sticky; top:calc(var(--work-nav) + 16px); padding:10px 0; }
+.wm-contents summary {
+  list-style:none; display:flex; align-items:center; gap:8px; min-height:44px; margin:0 var(--work-pad);
+  font-size:19px; font-weight:710; color:var(--work-action);
+}
+.wm-contents summary::-webkit-details-marker { display:none; }
+.wm-contents summary .work-icon { color:var(--work-active); }
+.wm-contents summary::after,#wm-links a::after,#wm-more::after {
+  content:""; width:8px; height:8px; border:solid var(--work-muted); border-width:0 1.5px 1.5px 0;
+}
+.wm-contents summary::after { margin-left:auto; margin-right:4px; transform:translateY(-2px) rotate(45deg); }
+.wm-contents[open] summary::after { transform:translateY(2px) rotate(225deg); }
+#wm-count { font-size:14px; font-weight:550; color:var(--work-muted); }
+.wm-find { position:relative; margin:10px var(--work-pad) 16px; }
+body.member-wiki .wm-find .work-search { padding-right:44px; }
+#wm-search::-webkit-search-cancel-button { display:none; }
+#wm-clear,#wm-more { background:none; color:var(--work-active); border:0; padding:0; }
+#wm-clear { position:absolute; right:0; top:0; display:grid; place-items:center; }
+#wm-clear:hover { color:var(--work-navy); }
+#wm-links {
+  /* 화면 끝에서도 검색이 상단 메뉴에 가리지 않게 목차 머리(136px)와 하단 안내·여백(168px)을 뺀다. */
+  --wm-room:calc(100dvh - var(--work-nav) - 304px);
+  --wm-row:48px;
+  list-style:none; margin:0; padding:0; overflow-y:auto; scrollbar-width:thin;
+  max-height:var(--wm-room);
+  max-height:round(down,var(--wm-room),var(--wm-row));
+}
+@media (max-height:800px) { #wm-links { --wm-row:44px; } }
+#wm-links li { margin:0; }
+#wm-links a {
+  display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:12px;
+  min-height:var(--wm-row); padding:9px var(--work-pad); border-top:1px solid var(--work-rule);
+  font-size:15px; font-weight:520; color:var(--work-ink); text-decoration:none; scroll-margin:0;
+}
+#wm-links a::before { content:attr(data-number); font-size:14px; color:var(--work-muted); font-weight:540; }
+#wm-links a::after { width:7px; height:7px; transform:translateX(-3px) rotate(-45deg); }
+#wm-links a:hover { background:var(--work-head); }
+#wm-links a[aria-current] {
+  color:var(--work-action); font-weight:710; background:var(--work-current);
+  box-shadow:inset 3px 0 var(--signature);
+}
+#wm-links a[aria-current]::before { color:var(--work-active); font-weight:700; }
+#wm-links a:focus-visible,#wm-clear:focus-visible { outline-offset:-4px; }
+::highlight(wm-match) { background:#ffe7ad; color:#07223d; }
+#wm-more,.wm-return { display:none; }
+#wm-empty { text-align:center; padding:48px 16px; }
+#wm-empty p { margin:0 0 16px; }
+
+/* 원문은 제목·표·인용문도 같은 읽기 폭에 맞춘다. */
+#wm-list { min-width:0; display:grid; gap:var(--work-gap); }
+body.member-wiki .qa-section { padding:var(--work-pad); }
+.wm-section-inner { max-width:640px; margin-inline:auto; }
+.wm-section-head {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center;
+  padding-bottom:16px; margin-bottom:20px; border-bottom:1px solid var(--work-rule);
+}
+.wm-section-head h2 { width:fit-content; max-width:100%; color:var(--work-navy); letter-spacing:-.03em; font:710 22px/1.45 var(--font); }
+body.member-wiki .wm-section-head h2:focus-visible { border-radius:4px; outline-width:2px; outline-offset:3px; }
+.wm-copy { white-space:nowrap; }
+.wm-copy[aria-busy=true] { cursor:progress; }
+.wm-status:not(.sr,:empty) { font-size:15px; color:var(--danger); margin:0 0 16px; }
+.wm-body { color:var(--work-ink); }
+.wm-body :is(h1,h2,h3,h4,h5,h6) { margin:24px 0 8px; font:680 18px/1.5 var(--font); color:var(--work-navy); }
+.wm-body :is(p,pre,ul,ol,dl,table) { margin:0 0 16px; }
+.wm-body :is(b,strong) { color:var(--work-action); font-weight:680; }
+.wm-body blockquote { border-left:3px solid var(--signature); background:#faf8f2; padding:12px 18px; margin:12px 0 20px; }
+.wm-body a[href] { display:inline-block; min-width:44px; min-height:44px; padding:8px 0; max-width:100%; color:var(--work-active); }
+.wm-body :first-child { margin-top:0; }
+.wm-body :last-child { margin-bottom:0; }
+body.member-wiki .wm-body table { width:100%; }
+body.member-wiki .wm-body :is(th,td) { text-align:left; padding:12px; border:0; border-bottom:1px solid var(--work-rule); }
+body.member-wiki .wm-body th { font-weight:650; }
+body.member-wiki .wm-body table:not(:has(tr > :nth-child(3))) { display:table; table-layout:fixed; }
+body.member-wiki .wm-body :is(th,td):first-child:nth-last-child(2) { width:30%; }
+
+@media (max-width:820px) {
+  .wm-layout { grid-template-columns:minmax(0,1fr); }
+  .wm-contents { position:static; padding:4px 0; }
+  .wm-contents summary { font-size:17px; }
+  .wm-find { margin-block:2px 10px; }
+  #wm-links { max-height:none; overflow:visible; }
+  #wm-links a { min-height:46px; padding-block:8px; scroll-margin-top:calc(var(--work-nav) + 8px); }
+  #wm-links.wm-short .wm-extra { display:none; }
+  #wm-more {
+    display:flex; align-items:center; justify-content:center; gap:10px; width:100%; font-size:14px;
+    border-top:1px solid var(--work-rule); border-radius:0;
+  }
+  #wm-more::after { transform:translateY(-2px) rotate(45deg); border-color:currentColor; }
+  #wm-more[aria-expanded=true]::after { transform:translateY(2px) rotate(225deg); }
+  .wm-return { display:flex; justify-content:center; width:fit-content; min-width:64px; margin:12px 0 -6px auto; font-size:14px; color:var(--work-active); text-decoration:none; }
+}
+@media (max-width:720px) {
+  .wm-main.work-width { padding-top:4px; }
+  .wm-header { gap:4px; margin-bottom:12px; }
+  .wm-header h1 { font-size:24px; }
+  .wm-section-head { gap:8px; padding-bottom:12px; margin-bottom:14px; }
+  .wm-section-head h2 { font-size:18px; }
+  .wm-body :is(h1,h2,h3,h4,h5,h6) { font-size:17px; margin-top:20px; }
+  .wm-body blockquote { padding:10px 14px; }
+  body.member-wiki .wm-body :is(th,td) { min-width:96px; padding:10px 8px; font-size:15px; }
+}
+@media (max-width:370px) {
+  #wm:has(.wm-contents:not([hidden])) .wm-header { grid-template-columns:minmax(0,1fr); }
+  #wm:has(.wm-contents:not([hidden])) .wm-notice { grid-area:auto; min-height:24px; justify-self:start; }
+}
+@media (max-height:560px) {
+  .wm-contents { position:static; }
+  #wm-links { max-height:none; }
+}
+@media print {
+  .wm-layout,#wm-list { display:block; }
+  .wm-contents,.wm-copy,.wm-return,.wm-status { display:none!important; }
+  body.member-wiki .qa-section { padding:16px 0; border:0; }
+}

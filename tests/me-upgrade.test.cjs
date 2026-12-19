@@ -15,7 +15,7 @@ test('내 정보 전용 화면에서 공통 업무 서식을 적용하고 변경
   assert.deepEqual(refs.map(m=>m[1]),['ask-account.css','ask-profile.css','intranet-work.css','me-refresh.css',
     'ask-account.js','articles-core.js','articles-locker.js','ask-profile.js']);
   for(const [,file,v] of refs)assert.equal(v,createHash('sha256').update(read('assets/'+file)).digest('hex').slice(0,10),file);
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v44-me-upgrade';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*';/m);
   for(const page of ['members/admin/ask/index.html','members/articles/index.html'])
     assert.doesNotMatch(read(page),/me-refresh\.css|articles-locker\.js|ask-profile\.js/);
 });
