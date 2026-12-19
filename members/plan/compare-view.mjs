@@ -238,7 +238,7 @@ export function createComparison(entries, {jobs, inspect, source, failText, onIm
       const count = results.length;
       $('batch-status').textContent = (count < entries.length ? '제외된 파일을 빼고 완료된 ' + count + '건만 사용합니다. ' : '')
         + '피보험자가 같은 분인지 원문에서 확인하세요. 비교용 이미지는 내려받기만 가능합니다.';
-      if (brochure && count < entries.length) $('batch-status').textContent += ' 일부 설계서가 빠져 AI형은 생략해요.';
+      if (brochure && count < entries.length) $('batch-status').textContent += ' 일부 설계서가 빠져 AI 핵심요약은 생략해요.';
       $('mode-choice').hidden = false;
       onState();
       $('mode-title').focus();

@@ -1,5 +1,5 @@
 import {normalizeTheme} from './theme.mjs?v=design3-20261218';
-import {createComparison} from './compare-view.mjs?v=bro3-20261218';
+import {createComparison} from './compare-view.mjs?v=bro4-20261218';
 import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';
 import {createPlanMail} from './mail.mjs?v=6b48b56bec';
 import {recordTiming} from './timing.mjs?v=5a180e4035';
@@ -9,10 +9,8 @@ import {hasPurpose, purposeChoices, keyItems, secList, view, listNoteOf, syncLis
 
 const $ = id => document.getElementById(id);
 const startTitle = $('page-title').textContent, startIntro = $('page-intro').textContent;
-const startTitleNodes = [...$('page-title').childNodes].map(node => node.cloneNode(true));
 function setTitle(text) {
-  if (text === startTitle) { if ($('page-title').textContent !== startTitle || !$('page-title').children.length) $('page-title').replaceChildren(...startTitleNodes.map(node => node.cloneNode(true))); }
-  else if ($('page-title').textContent !== text) $('page-title').textContent = text;
+  if ($('page-title').textContent !== text) $('page-title').textContent = text;
 }
 // AI 진행 단계(화면 표시용 이름, 2026-12-10). 칸 수·순서는 ai.mjs의 stepOf와 같다: 파일 전달(올리기) → 글자 읽기(대기 포함) → 먼저 확인(빠른 안내) → 전체 분석 → 완성.
 const STEP_NAMES = ['파일 전달','글자 읽기','먼저 확인','전체 분석','완성'];
@@ -171,7 +169,7 @@ async function enableBrochure(sb, owner) {
     const query = sb.rpc('plan_bro',{p_action:'access'});
     const {data,error} = await (query.abortSignal && AbortSignal.timeout ? query.abortSignal(AbortSignal.timeout(3000)) : query);
     if (data !== true || error || jobs !== owner) return;
-    const {createBrochure} = await import('./brochure.mjs?v=bro3-20261218');
+    const {createBrochure} = await import('./brochure.mjs?v=bro4-20261218');
     if (jobs !== owner) return;
     const css = make('link');
     css.rel = 'stylesheet'; css.href = './brochure.css?v=bro3-20261218';
@@ -444,7 +442,7 @@ function tick() {
     waitNote();
   } else if (job?.status === 'queued') {
     const waited = (now - (current.queuedAt || now)) / 1000;
-    $('eta').textContent = '보통 2~3분, 담보가 많으면 5분쯤 걸려요';
+    $('eta').textContent = '요약은 보통 1~3분 걸려요. 담보가 많으면 더 걸릴 수 있어요.';
     waitNote(waited > 25 ? '회사 Mac이 아직 읽기 시작하지 않았어요. 조금 더 기다리거나, ‘AI 없이 바로 만들기’를 누르면 이 기기에서 바로 만들어요(이때 AI 요약은 취소돼요).' : '');
   }
 }
@@ -537,7 +535,7 @@ async function openFile(file, {mode = 'ai', job = null, broPick = null} = {}) {
   const current = run = {controller, file, mode, job, jobId:job?.id || null, opened:Boolean(job), queuedAt:performance.now(), password:null, ai:deferred()};
   current.broPick = broPick;
   feedback(); resetWaiting(current); showWorkspace();
-  if (broPick && !$('mail-me').disabled) $('mail-me-text').textContent = '먼저 완성된 틀 결과를 가입 메일로 받기';
+  if (broPick && !$('mail-me').disabled) $('mail-me-text').textContent = '먼저 완성된 기본 요약을 가입 메일로 받기';
   if (job) renderWaiting(current);
   $('stage-text').focus({preventScroll:true});
   const startedAt = performance.now();

@@ -81,7 +81,7 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
   status.setAttribute('aria-live','polite');
   const controls = element('div','','action-group');
   const gallery = element('div','','bro-gallery');
-  const hint = element('p','이미지를 누르면 크게 볼 수 있어요. 문구는 틀 결과에서 수정하세요.','bro-hint');
+  const hint = element('p','이미지를 누르면 크게 볼 수 있어요. 문구는 기본 요약에서 수정하세요.','bro-hint');
   const body = element('div');
   body.hidden = true;
   body.append(hint,gallery);
@@ -115,7 +115,7 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
         if (!matches(task,task) || task.mode === 'single') continue;
         const entries = task.ids.map(id => rows.find(row => row.id === id && row.status === 'done'));
         if (!entries.every(Boolean)) continue;
-        const state = {passed:'완료',running:'제작 중',queued:'대기',fallback:'틀 결과',canceled:'취소'}[task.state];
+        const state = {passed:'완료',running:'제작 중',queued:'대기',fallback:'기본 요약',canceled:'취소'}[task.state];
         const label = modes[task.mode]+' · '+styles[task.style]+' · '+state+'  /  '+entries.map(r=>r.file_name).join(' + ');
         list.append(button(label, () => open(entries,task),'pl-link'));
       }
@@ -125,9 +125,9 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
 
   function choose(mode, ids) {
     if (disposed || dialog.open || busy()) return Promise.resolve(null);
-    const heading = element('h2',modes[mode] + ' · AI 핵심요약 형 선택');
+    const heading = element('h2',modes[mode] + ' · AI 핵심요약 디자인 선택');
     heading.id = 'bro-title';
-    const help = element('p','틀 결과가 먼저 나와요. 몇 분 뒤 AI 핵심요약 한 장이 점검을 통과하면 자동으로 보여 드려요.');
+    const help = element('p','기본 요약이 먼저 나와요. 몇 분 뒤 AI 핵심요약 한 장이 점검을 통과하면 자동으로 보여 드려요.');
     const note = element('p','그림은 가상 예시입니다. 추가 제작 시 회사 Mac에서 개인정보를 가린 뒤 AI에 보내요.','bro-hint');
     const row = element('div','','bro-options');
     const previous = ids ? api('lookup',{mode,ids}).catch(() => null) : null;
@@ -210,7 +210,7 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
   function fallback(reason) {
     clear();
     panel.hidden = false;
-    status.textContent = (Object.hasOwn(reasons,reason) ? reasons[reason] : reasons.error)+' 틀 결과를 유지합니다.';
+    status.textContent = (Object.hasOwn(reasons,reason) ? reasons[reason] : reasons.error)+' 기본 요약을 유지합니다.';
   }
   function announce() {
     status.textContent = 'AI 핵심요약 한 장이 완성됐어요. 원문과 금액을 확인하세요.';
@@ -232,8 +232,8 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
     if (!matches(latest,key) || latest.state !== 'passed' || latest.reason) return fallback('changed');
     if (busy()) { timer = setTimeout(() => display(key,fresh),500); return; }
     draw();
-    const ai = button('AI형 · '+styles[key.style],() => show(true));
-    const template = button('틀 결과',() => show(false));
+    const ai = button('AI 핵심요약 · '+styles[key.style],() => show(true));
+    const template = button('기본 요약',() => show(false));
     ai.dataset.ai = 'yes';
     template.dataset.ai = 'no';
     controls.replaceChildren(ai,template);
@@ -266,7 +266,7 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
       if (!['queued','running'].includes(task.state)) return fallback(task.reason);
       key.pending = true;
       status.textContent = waiting;
-      const stop = button('AI형만 취소',async () => {
+      const stop = button('AI 핵심요약만 취소',async () => {
         stop.disabled = true;
         clearTimeout(timer);
         try {
@@ -281,7 +281,7 @@ export function createBrochure(sb, {busy, changed, view, disabled}) {
     } catch {
       if (follow !== key) return;
       if (pages.length) return fallback('error');
-      status.textContent = '연결을 다시 확인하고 있어요. 틀 결과를 계속 쓸 수 있어요.';
+      status.textContent = '연결을 다시 확인하고 있어요. 기본 요약을 계속 쓸 수 있어요.';
       timer = setTimeout(() => poll(key),8000);
     }
   }

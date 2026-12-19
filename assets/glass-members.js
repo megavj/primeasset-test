@@ -362,7 +362,9 @@
         const site = SITE_LINKS.find(x => x.name === r.name);
         const url = r.unlocked && r.url ? r.url : site ? site.url : null;
         if (site) return { ...r, key: site.key, unlocked: true, work: r.category || site.work, description: r.description || site.description, url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
-        return { ...r, key: "menu:" + r.id, work: r.category || "자료·지식", description: r.description || "", url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
+        // 예전 메뉴에 붙은 개발 상태만 홈·사이드바·검색에서 빼고, 저장된 이름과 권한은 그대로 둔다.
+        const name = /^설계안요약\s*\((?:미완[^()]*|시험 중)\)$/.test(r.name) ? "설계안요약" : r.name;
+        return { ...r, name, key: "menu:" + r.id, work: r.category || "자료·지식", description: r.description || "", url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
       }),
       ...SITE_LINKS.filter(r => !data.some(m => m.name === r.name || m.url === r.url)).map(r => ({ ...r, unlocked: true, newTab: true, internal: r.url.startsWith("/") }))
     ];

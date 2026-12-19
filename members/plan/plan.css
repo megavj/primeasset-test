@@ -32,7 +32,6 @@ body.plan .g-nav.pa-site-nav .g-bar {max-width:1152px}
 #page-count {white-space:nowrap; font-variant-numeric:tabular-nums}
 #page-count:not(:empty)::before {content:"· "}
 .plan-heading h1 {font-size:30px; line-height:40px; font-weight:700; letter-spacing:-.025em; color:var(--pl-ink); word-break:keep-all}
-.plan-heading h1 .title-note {font-size:16px; line-height:24px; font-weight:600; letter-spacing:0; color:var(--pl-muted); white-space:nowrap}
 #page-intro {max-width:46em; text-wrap:pretty; margin-top:8px; font-size:16px; line-height:24px; color:var(--pl-muted)}
 .plan-heading-side {display:flex; flex:none; flex-wrap:wrap; justify-content:flex-end; gap:8px}
 .action-group {display:flex; flex-wrap:wrap; align-items:center; gap:8px}

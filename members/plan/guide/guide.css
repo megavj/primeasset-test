@@ -26,23 +26,26 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 .guide-gate {padding:20px 24px; border:1px solid var(--g-line); border-radius:8px; background:#fff}
 .guide-gate a {display:inline-flex; align-items:center; min-height:44px; margin-top:8px; padding:10px 16px; border-radius:6px; background:var(--g-accent); color:#fff; font-weight:600; text-decoration:none}
 
-/* ── 머리: 제목 · 한 줄 설명 · 시간·한도·보관 · 시작하기 ── */
-.guide-intro {display:grid; grid-template-columns:minmax(0,1fr) 168px; align-items:start; gap:24px 48px; padding:12px 0 32px; border-bottom:1px solid var(--g-ink)}
+/* ── 머리: 두 결과가 나오는 순서와 AI 핵심요약 예시 ── */
+.guide-intro {display:grid; grid-template-columns:minmax(0,1fr) 44%; align-items:center; gap:24px clamp(28px,5vw,64px); padding:12px 0 32px; border-bottom:1px solid var(--g-ink)}
 .intro-copy h1 {font-size:30px; line-height:40px; font-weight:700; letter-spacing:-.025em; word-break:keep-all}
-.intro-copy h1 .title-note {font-size:16px; line-height:24px; font-weight:600; letter-spacing:0; color:var(--g-muted); white-space:nowrap}
-.intro-lead {max-width:40em; margin-top:12px; color:var(--g-ink)}
+.intro-lead {max-width:40em; margin-top:12px; color:var(--g-ink); text-wrap:pretty}
 .intro-copy strong {font-weight:700}
-.intro-facts {display:grid; gap:8px; margin:20px 0 24px; padding:16px 0; border-block:1px solid var(--g-line)}
-.intro-facts div {display:grid; grid-template-columns:112px minmax(0,1fr); gap:4px 16px}
-.intro-facts dt {font-size:14px; line-height:24px; font-weight:600; color:var(--g-muted)}
-.intro-facts dd {font-variant-numeric:tabular-nums}
+.intro-facts {display:grid; gap:12px; margin:20px 0 24px; padding:16px 0; border-block:1px solid var(--g-line)}
+.intro-facts div {display:grid; grid-template-columns:92px minmax(0,1fr); gap:4px 12px}
+.intro-facts dt {font-weight:700; color:var(--g-accent)}
+.intro-facts dd {text-wrap:pretty}
 .guide-wrap .guide-start {display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:12px 24px; border-radius:6px; background:var(--g-accent); color:#fff; font-weight:700; text-decoration:none}
 .guide-wrap .guide-start:hover {background:var(--g-accent-hover)}
 .intro-actions {display:flex; align-items:center; flex-wrap:wrap; gap:4px 24px}
 .guide-estimates {display:inline-flex; align-items:center; min-height:44px; font-weight:600}
-.intro-sample {text-align:center}
-.intro-sample img {display:block; width:100%; height:auto; border:1px solid var(--g-line); border-radius:4px}
-.intro-sample figcaption {margin-top:8px; font-size:14px; line-height:20px; color:var(--g-muted)}
+.intro-sample {text-align:center; font-size:14px; line-height:20px}
+.style-samples {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,1.2vw,16px)}
+.style-samples a {color:var(--g-ink); font-weight:700; text-decoration:none}
+.style-samples img {display:block; width:100%; height:auto; margin-bottom:10px; border:1px solid var(--g-line); border-radius:6px}
+.style-samples a:is(:focus-visible,:hover) {text-decoration:underline; color:var(--g-accent)}
+.style-samples a:hover img {border-color:var(--g-accent)}
+.intro-sample figcaption {margin-top:12px; color:var(--g-muted); text-wrap:balance}
 
 /* ── 목차(바로가기) ─────────────────────────────────── */
 .guide-layout {display:grid; align-items:start; gap:32px; margin-top:32px}
@@ -75,8 +78,6 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 .guide-figure img {display:block; width:100%; height:auto; border:1px solid var(--g-line); border-radius:6px; background:#fff}
 .guide-figure figcaption {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin-top:4px; font-size:14px; line-height:20px; color:var(--g-muted)}
 .guide-figure figcaption a {display:inline-flex; min-width:44px; align-items:center; min-height:44px; font-weight:600}
-.guide-shot {width:min(100%,390px)}
-.mail-shot {width:min(100%,376px)}
 .guide-note {margin-top:24px; padding:16px 20px; border-radius:8px; background:var(--g-tint)}
 .guide-note h3 {font-size:16px; line-height:24px; color:var(--g-accent)}
 .guide-note p {margin-top:4px}
@@ -87,12 +88,12 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 .result-sequence p {margin-top:4px; font-size:16px}
 .result-sequence .guide-figure {width:min(100%,360px); margin-top:12px}
 .guide-example {margin-top:12px}
-.guide-example summary {display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 4px; color:var(--g-accent); font-weight:600; cursor:pointer}
+.guide-example summary {min-height:44px; padding:10px 4px; color:var(--g-accent); font-weight:600; cursor:pointer}
 .guide-example summary:hover {text-decoration:underline; text-underline-offset:4px}
-.guide-example > img {display:block; width:min(100%,390px); height:auto; margin:8px 0 12px; border:1px solid var(--g-line); border-radius:6px}
+.guide-example + .guide-example {margin-top:0}
 .types-pair {display:grid; gap:12px 24px; align-items:start}
 .types-pair .guide-figure {width:min(100%,360px)}
-.save-reminder {margin-top:20px; padding:16px 20px; border-radius:8px; background:var(--g-tint)}
+.guide-section .save-reminder {max-width:none; margin-top:20px; padding:16px 20px; border-radius:8px; background:var(--g-tint)}
 .section-back {display:inline-flex; align-items:center; min-height:44px; margin-top:12px; font-size:14px; font-weight:600}
 
 /* ── 자주 묻는 질문 ───────────────────────────────── */
@@ -112,6 +113,10 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
   .guide-rows > div {grid-template-columns:148px minmax(0,1fr); align-items:baseline}
   .types-pair {grid-template-columns:repeat(2,minmax(0,360px))}
 }
+@media (max-width:899.98px) {
+  .guide-intro {grid-template-columns:minmax(0,1fr)}
+  .intro-sample {width:min(100%,500px); justify-self:center}
+}
 @media (min-width:900px) {
   .guide-layout {grid-template-columns:196px minmax(0,1fr); gap:48px}
   .guide-index {position:sticky; top:calc(var(--nav-h,64px) + 24px); padding:0; border:0; border-radius:0; background:transparent}
@@ -125,16 +130,12 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 }
 @media (max-width:619.98px) {
   .plan-guide .guide-wrap {width:calc(100% - 32px); padding-top:8px}
-  .guide-intro {grid-template-columns:minmax(0,1fr) 72px; gap:16px; padding:8px 0 24px}
-  .intro-copy {display:contents}
-  .intro-copy h1 {grid-column:1; grid-row:1; font-size:24px; line-height:32px}
-  .intro-sample {grid-column:2; grid-row:1}
-  .intro-sample figcaption {display:none}
-  .intro-lead,.intro-facts,.intro-actions {grid-column:1/-1}
+  .guide-intro {gap:16px; padding:8px 0 24px}
+  .intro-copy h1 {font-size:24px; line-height:32px}
   .intro-actions {justify-content:center}
-  .intro-lead {margin-top:0}
-  .intro-facts {margin:0}
-  .intro-facts div {grid-template-columns:minmax(0,1fr); gap:0}
+  .intro-facts {margin:16px 0}
+  .intro-facts div {grid-template-columns:78px minmax(0,1fr)}
+  .intro-facts dt {font-size:14px}
   .intro-copy .guide-start {width:100%}
   .guide-layout {margin-top:24px; gap:24px}
   .guide-end .guide-start {width:100%}
