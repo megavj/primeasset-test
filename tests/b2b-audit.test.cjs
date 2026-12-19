@@ -102,7 +102,7 @@ test('법인영업 자산 참조와 새 캐시 이름이 함께 변경된다',()
   const refs=[...source('members/b2b/index.html').matchAll(/\/assets\/(b2b[\w.-]+)\?v=([^"]+)/g)];
   assert.equal(refs.length,9);
   for(const [,file,version] of refs){assert.equal(version,'20261219-8');assert.ok(source('assets/'+file).length)}
-  assert.match(source('sw.js'),/pa-static-v34-b2b-consult1/);
+  assert.match(source('sw.js'),/^var VERSION = 'pa-static-v35-growth-tree5';/m);
 });
 test('서비스워커 갱신은 같은 사이트의 다른 도구 캐시를 지우지 않는다',async()=>{
   const events={},deleted=[];

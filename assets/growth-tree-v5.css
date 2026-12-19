@@ -1,0 +1,295 @@
+/* 함께하는 본부 · 성장 나무. 배경과 완성 상태는 정지 화면이다. */
+.gt5 {
+  --gt5-ink: #f1f4fa;
+  --gt5-dim: #b5c2d6;
+  --gt5-gold: #efcd8f;
+  --gt5-rule: rgba(189,211,247,.14);
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  border: 1px solid var(--gt5-rule);
+  border-radius: var(--r-panel,24px);
+  background: radial-gradient(ellipse 63% 74% at 4% 62%,#12334488,transparent),
+              radial-gradient(ellipse 68% 82% at 95% 87%,#28366966,transparent),
+              linear-gradient(165deg,#101a2b,#0a101d 65%);
+  box-shadow: inset 0 1px rgba(255,255,255,.045);
+  color: var(--gt5-ink);
+  font-variant-numeric: tabular-nums;
+}
+h2 + .gt5 { margin-top: 28px }
+.gt5 [hidden] { display: none !important }
+.gt5 button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 1.25;
+  color: inherit;
+  cursor: pointer;
+}
+.gt5 :is(a,button) { scroll-margin-block: 108px; touch-action: manipulation }
+.gt5 :is(a,button):focus-visible { outline: 2px solid #fff; outline-offset: 3px }
+.gt5-skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #19273e;
+  font-size: 15px;
+}
+.gt5-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; padding: 0 }
+.gt5-end { display: block; height: 0; outline: none }
+
+/* 요약의 화살표와, 방향 표시가 없는 아래쪽 연결선은 서로 분리한다. */
+.gt5-head {
+  padding: 24px 36px 18px;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: linear-gradient(110deg,rgba(173,201,239,.055),rgba(173,201,239,.015));
+  border-bottom: 1px solid var(--gt5-rule);
+}
+.gt5-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  max-width: 820px;
+  margin-inline: auto;
+}
+.gt5-point {
+  position: relative;
+  display: inline-flex;
+  gap: 12px;
+  align-items: baseline;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.gt5-year { color: #d4ddea; font-size: 17px; font-weight: 500 }
+.gt5-count { font-size: 19px; font-weight: 550 }
+.gt5-count b { font-size: 38px; letter-spacing: -.04em; margin-right: 3px; font-weight: 580 }
+.gt5-point.is-last .gt5-count { color: var(--gt5-gold) }
+.gt5-track {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  align-items: center;
+  color: #e1ebfa;
+}
+.gt5-track::before,.gt5-track::after,.gt5-track .gt5-point + .gt5-point::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #657893;
+}
+.gt5-track::before { background: linear-gradient(90deg,#657893,#41526b) }
+.gt5-track::after { background: linear-gradient(90deg,#41526b,#93a8c5) }
+.gt5-track + .gt5-point::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -27px;
+  width: 7px;
+  height: 7px;
+  border-top: 1px solid #93a8c5;
+  border-right: 1px solid #93a8c5;
+  transform: translateY(-50%) rotate(45deg);
+}
+.gt5-track .gt5-point { gap: 6px; opacity: .82 }
+.gt5-track .gt5-point + .gt5-point::before { min-width: 20px; align-self: center; margin-right: 8px }
+.gt5-track .gt5-year,.gt5-track .gt5-count { font-size: 14px }
+.gt5-track b { font-size: 20px }
+.gt5-caption { margin-top: 10px; text-align: center; color: #adbcd1; font-size: 13px; line-height: 1.5 }
+.gt5-bar,.gt5-controls,.gt5 .gt5-action,.gt5-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gt5-bar {
+  justify-content: space-between;
+  padding: 10px 24px 0 32px;
+  color: var(--gt5-dim);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.gt5 .gt5-action,.gt5-link {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  white-space: nowrap;
+  color: #d4dfee;
+  font-weight: 500;
+}
+.gt5 .gt5-motion { min-width: 116px }
+.gt5-action::before { content: ""; display: block; box-sizing: border-box }
+.gt5-motion::before { width: 8px; height: 11px; border-inline: 3px solid }
+.gt5[data-state="done"] .gt5-motion::before {
+  width: 12px;
+  height: 13px;
+  border: solid transparent;
+  border-width: 6px 0 6px 10px;
+  border-left-color: currentColor;
+}
+.gt5 .gt5-view { border: 1px solid var(--gt5-rule); background: rgba(195,217,255,.045) }
+.gt5-view::before { width: 14px; height: 10px; border-block: 1.5px solid; background: linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat }
+.gt5-view[aria-expanded="true"]::before { width: 12px; height: 12px; border: 1px solid; border-radius: 50%; background: none }
+
+/* SVG는 관계만 표현한다. 본부 번호와 링크는 모두 독립된 HTML 조작 요소다. */
+.gt5-scene { position: relative; isolation: isolate; background: radial-gradient(circle 130px at var(--cx) var(--cy),#edc98b1c,transparent) }
+.gt5-svg { display: block; overflow: hidden; pointer-events: none; fill: none }
+.gt5-orbit { stroke: #b4c9ed29; stroke-width: 1; stroke-dasharray: 1 7; stroke-linecap: round }
+.gt5-edge { stroke-linecap: round; opacity: .74 }
+.gt5[data-state="idle"] .gt5-edge { opacity: .32 }
+.gt5 .gt5-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--tone);
+  background: #172538;
+  background: linear-gradient(150deg,color-mix(in srgb,var(--tone) 19%,#0d1625),color-mix(in srgb,var(--tone) 6%,#091020));
+  box-shadow: 0 4px 10px #05091347,inset 0 1px 2px #ffffff0f;
+  color: #f3f7ff;
+  font-size: 15px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.gt5 .gt5-node:not(.is-root,.is-related) { border-color: color-mix(in srgb,var(--tone) 76%,transparent) }
+.gt5 .gt5-node.is-root {
+  gap: 1px;
+  border: 2px solid var(--gt5-gold);
+  color: #ffe2a9;
+  font-size: 20px;
+  font-weight: 650;
+  background: linear-gradient(155deg,#393239,#171e2e 78%);
+  box-shadow: 0 0 0 4px #edc98b17,0 0 24px #edc98b21,inset 0 1px 4px #f9d89d21;
+}
+.gt5-node small { font-size: 12px; font-weight: 550 }
+.gt5-light {
+  position: absolute;
+  pointer-events: none;
+  inset: -2px;
+  opacity: 0;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+  box-shadow: 0 0 16px var(--tone),inset 0 0 10px color-mix(in srgb,var(--tone) 42%,transparent);
+}
+.gt5-scene.has-selection .gt5-node:not(.is-related) { opacity: .73 }
+.gt5-scene.has-selection .gt5-edge:not(.is-related) { opacity: .29 }
+.gt5-edge.is-related { stroke: var(--gt5-gold); stroke-width: 3.5; opacity: 1 }
+.gt5-edge.is-child { stroke: #c8dbf2; stroke-width: 2.8 }
+.gt5 .gt5-node.is-related { border: 2px solid var(--gt5-gold) }
+.gt5 .gt5-node[aria-pressed="true"] {
+  color: #171c26;
+  background: var(--gt5-gold);
+  box-shadow: 0 0 0 4px #f2cf9036,0 0 22px #f2cf903d;
+  font-weight: 750;
+}
+
+.gt5-detail,.gt5-item { display: flex; align-items: center; gap: 8px }
+.gt5-detail {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  min-height: 58px;
+  padding: 6px 4px 6px 14px;
+  border: 1px solid #536078;
+  border-radius: 14px;
+  background: #111c2ef7;
+  box-shadow: 0 9px 24px #03081566;
+}
+.gt5-copy { flex: 1; min-width: 0; line-height: 1.4 }
+.gt5-copy strong,.gt5-copy span { display: block }
+.gt5-copy strong { font-size: 15px; font-weight: 600 }
+.gt5-copy span { color: var(--gt5-dim); font-size: 13px; margin-top: 2px }
+.gt5-link { font-size: 14px; padding: 0 9px; text-decoration: underline; text-underline-offset: 4px }
+.gt5 .gt5-close { flex: none; width: 44px; height: 44px; font-size: 22px; font-weight: 350; color: var(--gt5-dim); border-radius: 10px }
+.gt5-list { margin: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 0 32px; padding: 12px 32px 24px }
+.gt5-item { padding: 14px 0; min-height: 72px; border-top: 1px solid var(--gt5-rule) }
+.gt5-empty { padding: 36px 16px; text-align: center; color: var(--gt5-dim); font-size: 16px }
+@media (hover:hover) {
+  .gt5 .gt5-action:hover,.gt5-link:hover,.gt5 .gt5-close:hover { background: #c1d8ff1a; color: white }
+  .gt5 .gt5-node:hover { outline: 2px solid var(--tone); outline-offset: 2px; opacity: 1 }
+}
+
+@container (max-width: 760px) {
+  .gt5-head { padding: 20px 20px 16px }
+  .gt5-point { gap: 8px }
+  .gt5-count b { font-size: 32px }
+  .gt5-year { font-size: 15px }
+  .gt5-bar { padding-inline: 18px }
+  .gt5 .gt5-action { padding-inline: 8px }
+  .gt5-list { padding-inline: 20px }
+}
+@container (max-width: 600px) {
+  .gt5-head { padding: 18px 12px 12px }
+  .gt5-summary { display: grid; grid-template-columns: 1fr minmax(24px,54px) 1fr; gap: 10px 8px; max-width: 362px }
+  .gt5-point { gap: 6px; justify-self: center }
+  .gt5-summary > .gt5-point:first-child { grid-area: 1 / 1 }
+  .gt5-summary > .gt5-point.is-last { grid-area: 1 / 3 }
+  .gt5-summary > .gt5-point:only-child { grid-area: 1 / 1 / 2 / -1 }
+  .gt5-summary:has(.gt5-track)::before { content: ""; grid-area: 1 / 2; height: 1px; background: #93a8c5 }
+  .gt5-summary:has(.gt5-track)::after {
+    content: "";
+    grid-area: 1 / 2;
+    justify-self: end;
+    width: 6px;
+    height: 6px;
+    border: solid #93a8c5;
+    border-width: 1px 1px 0 0;
+    transform: rotate(45deg);
+  }
+  .gt5-track { grid-area: 2 / 1 / 3 / -1; justify-content: center; gap: 12px }
+  .gt5-track:empty,.gt5-track::before,.gt5-track::after,.gt5-track + .gt5-point::before { display: none }
+  .gt5-track .gt5-point + .gt5-point::before { min-width: 14px; margin-right: 6px }
+  .gt5-track .gt5-year,.gt5-track .gt5-count { font-size: 13px }
+  .gt5-track b { font-size: 16px }
+  .gt5-year { font-size: 14px }
+  .gt5-count { font-size: 16px }
+  .gt5-count b { font-size: 29px }
+  .gt5-caption { margin-top: 8px; font-size: 12px }
+  .gt5-bar { flex-direction: column-reverse; gap: 8px; padding: 10px 8px 0; font-size: 13px }
+  .gt5 .gt5-motion { min-width: 106px }
+  .gt5-hint { text-align: center }
+  .gt5.has-root-info .gt5-hint { visibility: hidden; min-height: 46px }
+  .gt5 .gt5-node:not(.is-root) { font-size: 14px }
+  .gt5-detail { gap: 4px; padding-left: 10px }
+  .gt5-copy strong { font-size: 14px }
+  .gt5-detail .gt5-copy span { font-size: 12px; letter-spacing: -.02em }
+  .gt5-link { font-size: 13px; padding-inline: 5px }
+}
+@container (max-width: 320px) {
+  .gt5-summary { grid-template-columns: 1fr 24px 1fr; column-gap: 4px }
+  .gt5-year { font-size: 13px }
+  .gt5-count b { font-size: 26px }
+  .gt5-list { padding-inline: 14px }
+}
+@media (max-width:720px) {
+  h2 + .gt5 { margin-top: 20px }
+  .gt5 { border-radius: var(--r-card,16px) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gt5 .gt5-motion { display: none }
+}
+@media (forced-colors:active) {
+  .gt5 .gt5-node { border-color: ButtonText }
+  .gt5 .gt5-node[aria-pressed="true"] { outline: 3px double Highlight }
+  .gt5 .gt5-edge { stroke: CanvasText; opacity: 1 }
+  .gt5 .gt5-edge.is-related { stroke: Highlight }
+  .gt5 .gt5-orbit { display: none }
+}
+@media print {
+  .gt5 .gt5-controls,.gt5-detail,.gt5-skip { display: none }
+  .gt5 { print-color-adjust: exact; break-inside: avoid }
+}
