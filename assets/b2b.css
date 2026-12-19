@@ -851,3 +851,8 @@ body.g-b2b .bm :is(.b2-f,.g-btn,.bc-text-action) {font-size:16px}
   .bm-sheet li span+span {font-size:9pt; color:#43576e}
   .bm-sheet .b2-foot {border-top:1pt solid #183e65; padding-top:7pt}
 }
+/* 휴대폰: 인증 카드 1열, 작은 링크·지우기 버튼 44px — 2026-12-19 */
+@media (max-width:620px) {
+  body.g-b2b .bm .bm-cert-grid {grid-template-columns:1fr}
+  body.g-b2b .bm-links a, body.g-b2b .bm button.b2-text-button, body.g-b2b .bm [data-action*=reset], body.g-b2b .bm [data-action*=clear] {min-height:44px; display:inline-flex; align-items:center; padding-inline:10px}
+}
