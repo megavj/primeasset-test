@@ -9,8 +9,8 @@
   const arr = v => Array.isArray(v) ? v : [];
   const str = v => v == null ? '' : String(v);
   const sourceList = answer => arr(answer.sources).filter(source => source && typeof source === 'object' && !Array.isArray(source));
-  const scroll = node => { node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'}); };
-  let sequence = 0, active = null, toastTimer, metaBusy = false, metaSignature = '', history = [], answers = new Map();
+  const scroll = (node,block='start') => { node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block}); };
+  let active = null, toastTimer, metaBusy = false, metaSignature = '', history = [], answers = new Map();
   /* 2026-11-21 로그인 필수: 홈페이지 로그인 토큰을 매 요청에 붙이고, 서버(GAS)가 승인 회원인지 확인한다. */
   let SB = null, gated = false;
   const AUTH_CODES = new Set(['login_required','invalid_token','expired','not_active','profile_unavailable','auth_unavailable']);
@@ -100,7 +100,7 @@
         byId('question').value = str(q).slice(0,600);
         // Examples are self-contained: do not silently inherit a previous filter.
         byId('insurer').value = ''; byId('category').value = '';
-        updateComposer(); byId('question').focus(); scroll(byId('question-form'));
+        updateComposer(); focusQuestion();
       });
       byId('examples').append(b);
     });
@@ -131,7 +131,7 @@
       document.querySelector('.px-connection').dataset.state = 'unknown';
       byId('processor-state').textContent = '연결 확인 불가';
       byId('connection-notice').hidden = false;
-      byId('connection-notice').textContent = '분석기에 연결하지 못했습니다. 연결을 확인한 뒤 아래 ‘다시 확인’ 버튼을 눌러 주세요.';
+      byId('connection-notice').textContent = '분석기에 연결하지 못했습니다. 화면 위에서 연결 상태를 다시 확인해 주세요.';
     } finally { metaBusy = false; byId('connection-retry').disabled = false; }
   }
   function composedQuestion() {
@@ -144,8 +144,18 @@
   function updateComposer() {
     const q = composedQuestion();
     byId('question-count').textContent = q.q.length + ' / 600';
-    byId('filter-summary').textContent = [q.insurer,q.product].filter(Boolean).join(' · ') || '선택 사항';
+    const summary = byId('filter-summary');
+    summary.textContent = [q.insurer,q.product].filter(Boolean).join(' · ');
+    summary.parentElement.hidden = !summary.textContent;
     byId('question-error').hidden = true; byId('question').removeAttribute('aria-invalid');
+  }
+  function focusQuestion() {
+    byId('question').focus({preventScroll:true});
+    scroll(byId('question-form'));
+  }
+  function showProgress() {
+    byId('progress-title').focus({preventScroll:true});
+    scroll(byId('progress'),'nearest');
   }
   function setStep(n) {
     [1,2,3].forEach(i => {
@@ -163,7 +173,7 @@
   }
   function setBusy(value) {
     byId('ask-button').disabled = value;
-    byId('ask-button').textContent = value ? '답변 기다리는 중' : '질문 보내기 ↗';
+    byId('ask-button').textContent = value ? '답변 기다리는 중' : '분석하기';
   }
   function beginWaiting(job) {
     job.paused = false;
@@ -207,7 +217,8 @@
   function renderHistory() {
     const host = byId('recent-questions'); host.replaceChildren();
     byId('clear-history').disabled = history.length === 0;
-    if (!history.length) { host.append(el('div','px-empty','아직 질문이 없습니다.\n첫 질문을 보내면 여기에 남습니다.')); return; }
+    byId('history-jump').hidden = history.length === 0;
+    if (!history.length) { host.append(el('p','px-empty','이 탭에 최근 질문을 8개까지 저장합니다.')); return; }
     history.forEach(item => {
       const b = el('button','px-recent'); b.type='button'; b.append(el('span','',item.q));
       b.append(el('small','',new Date(item.date).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' · '+item.status));
@@ -224,7 +235,7 @@
         byId('progress-time').textContent='기존 접수 건';
         byId('progress-message').textContent=item.q;
         setStep(1); byId('stop-waiting').hidden=true; byId('resume-waiting').hidden=false;
-        scroll(byId('progress')); byId('progress-title').focus({preventScroll:true});
+        showProgress();
       });
       host.append(b);
     });
@@ -244,7 +255,7 @@
     byId('progress-time').textContent='0초'; setStep(1);
     byId('stop-waiting').hidden=false; byId('stop-waiting').disabled=true; byId('resume-waiting').hidden=true;
     job.clockTimer=setInterval(() => {if(active===job) byId('progress-time').textContent=timeText(job.started);},1000);
-    scroll(byId('progress')); byId('progress-title').focus({preventScroll:true});
+    showProgress();
     try {
       const r=await api('submit',{q:job.q,insurer:job.insurer,product:job.product,screen:window.innerWidth<700?'mobile':'desktop'});
       if(active!==job) return;
@@ -309,59 +320,181 @@
     return lines.join('\n');
   }
   function openSource(n) {
-    const box=byId('answer-sources'), node=byId('source-'+n);
-    if(!box||!node) return;
-    box.open=true; node.scrollIntoView({block:'center'});
-    const focusable=node.querySelector('button')||node; focusable.focus({preventScroll:true});
-    node.classList.remove('px-flash'); void node.offsetWidth; node.classList.add('px-flash');
+    const box = byId('answer-sources');
+    const node = n ? byId('source-'+n) : box?.querySelector('summary');
+    if (!box || !node) return;
+    box.open = true;
+    const target = node.querySelector('button') || node;
+    target.focus({preventScroll:true});
+    scroll(n ? node : box, n ? 'center' : 'start');
   }
-  /* 본문의 [n] 은 작은 위첨자로 줄이고, 누르면 접혀 있던 근거 목록의 해당 줄로 간다. 숫자는 굵게. */
+  // 응답의 실제 근거 번호에만 이동 버튼을 붙인다. 원문은 근거 행을 누를 때만 조회한다.
   function citeText(host,text,sources) {
     const rich=window.ProductLibrary.rich, parts=str(text).split(/(\[\d{1,2}\])/g);
     parts.forEach(part=>{
       const match=part.match(/^\[(\d{1,2})\]$/);
       if(!match) {rich(host,part);return;}
       if(!sources.some(s=>str(s.n)===match[1])) {host.append(document.createTextNode(part));return;}
-      const sup=el('sup','px-cite-wrap'), b=el('button','px-cite',match[1]); b.type='button'; b.setAttribute('aria-label','근거 '+match[1]+' 보기');
-      b.addEventListener('click',()=>openSource(match[1])); sup.append(b); host.append(sup);
+      const b=el('button','px-cite','['+match[1]+']'); b.type='button'; b.setAttribute('aria-label','근거 '+match[1]+' 보기');
+      b.addEventListener('click',()=>openSource(match[1])); host.append(b);
     });
+  }
+  function renderSources(sources, title) {
+    const box = el('details','px-card px-sources');
+    box.id = 'answer-sources';
+    box.open = true;
+    const heading = el('summary','','답변 근거');
+    heading.append(el('span','px-count',sources.length));
+    box.append(heading);
+    const numbered = new Set();
+    sources.forEach(source => {
+      const {n,insurer,month,page,doc,date,docType} = source;
+      const name = [insurer,doc].filter(Boolean).join(' · ');
+      const line = window.ProductLibrary.row({
+        text:(str(n)?'['+n+'] ':'')+name, plain:true, page, doc, insurer, month,
+        detail:[month?'기준월 '+month:'',date,docType].filter(Boolean).join(' · ')
+      });
+      line.classList.add('px-source-row');
+      if (/^\d{1,2}$/.test(str(n)) && !numbered.has(str(n))) {
+        line.id = 'source-'+n;
+        numbered.add(str(n));
+      }
+      line.tabIndex = -1;
+      box.append(line);
+    });
+    if (box.querySelector('button')) {
+      heading.after(el('p','px-small','‘원문’ 표시가 있는 줄을 눌러 보세요.'));
+    }
+    const back = el('button','px-text-btn px-return','결론으로 돌아가기');
+    back.type = 'button';
+    back.addEventListener('click',()=>{ title.focus({preventScroll:true}); scroll(byId('answer')); });
+    box.append(back);
+    return box;
+  }
+  let tableObserver;
+  function renderComparison(comparison,sources) {
+    const block = el('section','px-section');
+    block.append(el('h3','','핵심 비교표'));
+    const wrap = el('div','px-table-wrap');
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role','region');
+    wrap.setAttribute('aria-label','핵심 비교표 · 좌우로 밀어서 보기');
+    const table = el('table','work-table'), head = el('thead'), row = el('tr');
+    comparison.columns.forEach(column=>{
+      const th = el('th','',column);
+      th.scope = 'col';
+      row.append(th);
+    });
+    head.append(row);
+    const body = el('tbody');
+    comparison.rows.forEach(cells=>{
+      const tr = el('tr');
+      arr(cells).forEach((cell,i)=>{
+        const td = el(i===0?'th':'td');
+        if (i===0) td.scope = 'row';
+        citeText(td,cell,sources);
+        tr.append(td);
+      });
+      body.append(tr);
+    });
+    table.append(el('caption','sr','상품별 비교'),head,body);
+    wrap.append(table);
+    const hint = el('p','px-small px-table-hint','표를 좌우로 밀어서 보세요.');
+    block.append(wrap,hint);
+    if (window.ResizeObserver) {
+      tableObserver = new ResizeObserver(()=>{
+        hint.hidden = wrap.scrollWidth <= wrap.clientWidth;
+        wrap.setAttribute('aria-label',hint.hidden?'핵심 비교표':'핵심 비교표 · 좌우로 밀어서 보기');
+      });
+      tableObserver.observe(wrap);
+      tableObserver.observe(table);
+    }
+    return block;
   }
   function renderAnswer(job,r,arrived) {
-    const a=r.answer||{}, sources=sourceList(a), host=byId('answer');
-    host.replaceChildren(); host.hidden=false;
-    host.append(el('div','px-answer-question','질문 · '+job.q));
-    host.append(el('span','px-eyebrow',arrived?'결론':'최근 답변 · 결론'));
-    const title=el('h2','px-answer-headline'); title.id='answer-title';title.tabIndex=-1;citeText(title,a.headline||'분석 답변',sources);host.append(title);
-    const tags=el('div','px-actions px-answer-tags');if(a.basisMonth) tags.append(el('span','px-tag','기준월 '+a.basisMonth)); tags.append(el('span','px-tag',a.noData?'관련 자료 부족':'근거 '+sources.length+'건'));host.append(tags);
-    if(a.noData||!sources.length) host.append(el('p','px-notice','확인할 수 있는 자료가 부족합니다. 아래의 확인 필요 항목과 원문을 검토해 주세요.'));
-    function section(label,items,tone) { if(!arr(items).length)return;const block=el('section','px-section'+(tone?' px-section--'+tone:''));block.append(el('h3','',label));const ul=el('ul','px-list');items.forEach(text=>{const li=el('li');citeText(li,text,sources);ul.append(li);});block.append(ul);host.append(block); }
-    if(a.comparison&&arr(a.comparison.columns).length&&arr(a.comparison.rows).length) {
-      const block=el('section','px-section');block.append(el('h3','','핵심 표'));
-      const wrap=el('div','px-table-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','핵심 비교표 · 좌우로 밀어서 보기');
-      const table=el('table'),caption=el('caption','sr','상품별 비교'),thead=el('thead'),tr=el('tr');a.comparison.columns.forEach(c=>{const th=el('th','',c);th.scope='col';tr.append(th);});thead.append(tr);table.append(caption,thead);
-      const tbody=el('tbody');a.comparison.rows.forEach(row=>{const tr=el('tr');arr(row).forEach((cell,i)=>{const td=el(i===0?'th':'td');if(i===0)td.scope='row';citeText(td,cell,sources);tr.append(td);});tbody.append(tr);});table.append(tbody);wrap.append(table);
-      block.append(wrap,el('p','px-small px-table-hint','표가 넓으면 좌우로 밀어서 보세요.'));host.append(block);
+    const a = r.answer || {}, sources = sourceList(a), result = byId('answer');
+    const host = el('div','px-card px-answer-main');
+    const top = el('div','px-answer-meta');
+    top.append(el('span','px-eyebrow',arrived?'분석 결과':'최근 답변'));
+    if (a.basisMonth) top.append(el('span','px-tag','기준월 '+a.basisMonth));
+    if (sources.length) {
+      const jump = el('button','px-text-btn','근거 '+sources.length+'건 보기');
+      jump.type = 'button';
+      jump.id = 'source-jump';
+      jump.setAttribute('aria-controls','answer-sources');
+      jump.addEventListener('click',()=>openSource());
+      top.append(jump);
     }
-    section('요약',a.summary);section('가입조건·인수기준',a.conditions);section('이달 변경·시책',a.thisMonth);section('강점',a.pros);section('주의사항',a.cons,'warn');
-    if(a.talk) {const block=el('section','px-talk');block.append(el('h3','','화법'));const p=el('p');citeText(p,a.talk,sources);const b=el('button','px-btn px-btn--small','화법 복사');b.type='button';b.addEventListener('click',()=>copy(str(a.talk).replace(/\s*\[\d{1,2}\]/g,'')));block.append(p,b);host.append(block);}
+    const title = el('h2','px-answer-headline');
+    title.id = 'answer-title';
+    title.tabIndex = -1;
+    citeText(title,a.headline||'분석 답변',sources);
+    host.append(top,title);
+    const question = el('p','px-answer-question','질문 · '+job.q);
+    if (job.q.length > 100) {
+      const full = el('details','px-full-question');
+      full.append(el('summary','','보낸 질문 보기'),question);
+      host.append(full);
+    } else host.append(question);
+    if (a.noData || !sources.length) {
+      host.append(el('p','px-notice',(!sources.length?'제공된 근거가 없습니다.':'관련 자료가 부족합니다.')+' 실제 설계 전 원문과 전산을 확인하세요.'));
+    }
+    const actions = el('div','px-actions px-answer-actions');
+    const buttons = [
+      ['답변 복사',()=>copy(answerText(job,r))],
+      ['공유',()=>share(answerText(job,r),'상품 분석 답변')],
+      ['새 질문',()=>{byId('question').value='';updateComposer();focusQuestion();}]
+    ];
+    buttons.forEach(([label,fn])=>{
+      const button = el('button','px-btn',label);
+      button.type = 'button';
+      button.addEventListener('click',fn);
+      actions.append(button);
+    });
+    host.append(actions,el('p','px-small px-review','등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.'));
+    function section(label,items,tone) {
+      if (!arr(items).length) return;
+      const block = el('section','px-section'+(tone?' px-section--'+tone:''));
+      const ul = el('ul','px-list');
+      items.forEach(text=>{
+        const li = el('li');
+        citeText(li,text,sources);
+        ul.append(li);
+      });
+      block.append(el('h3','',label),ul);
+      host.append(block);
+    }
+    tableObserver?.disconnect();
+    if (arr(a.comparison?.columns).length && arr(a.comparison.rows).length) {
+      host.append(renderComparison(a.comparison,sources));
+    }
+    section('요약',a.summary);
+    section('가입 조건·인수 기준',a.conditions);
+    section('이달 변경·시책',a.thisMonth);
+    section('강점',a.pros);
+    section('주의사항',a.cons,'warn');
+    if (a.talk) {
+      const block = el('section','px-talk'), p = el('p');
+      citeText(p,a.talk,sources);
+      const button = el('button','px-btn','화법 복사');
+      button.type = 'button';
+      button.addEventListener('click',()=>copy(str(a.talk).replace(/\s*\[\d{1,2}\]/g,'')));
+      block.append(el('h3','','상담 화법'),p,button);
+      host.append(block);
+    }
     section('자료 없음 · 확인 필요',a.gaps);
     if(a.followup) host.append(el('p','px-notice','추가 확인 · '+a.followup));
-    /* 근거는 접어 둔다(기본 닫힘). 쪽번호가 있는 근거 줄을 누르면 그 쪽 원문이 펼쳐진다. */
-    const src=el('details','px-sources');src.id='answer-sources';
-    const sum=el('summary','','근거 ');sum.append(el('span','px-count',sources.length),' · 눌러서 펼치기');src.append(sum);
-    sources.forEach(s=>{
-      const line=window.ProductLibrary.row({text:'['+str(s.n)+'] '+[s.insurer,s.doc,s.month?'기준월 '+s.month:'',s.date,s.docType].filter(Boolean).join(' · '),plain:true,page:s.page,doc:s.doc,insurer:s.insurer,month:s.month});
-      line.classList.add('px-source-row');if(/^\d{1,2}$/.test(str(s.n)))line.id='source-'+s.n;line.tabIndex=-1;src.append(line);
-    });
-    if(!sources.length)src.append(el('p','px-small','제공된 출처가 없습니다.'));host.append(src);
-    const actions=el('div','px-actions px-actions--end');
-    [['답변 복사',()=>copy(answerText(job,r))],['공유',()=>share(answerText(job,r),'상품 분석 답변')],['새 질문',()=>{byId('question').value='';updateComposer();byId('question').focus();scroll(byId('question-form'));}]].forEach(([label,fn])=>{const b=el('button','px-btn',label);b.type='button';b.addEventListener('click',fn);actions.append(b);});
-    host.append(actions);
-    host.append(el('p','px-small','등록된 자료를 바탕으로 작성한 답변입니다. 실제 설계·고지 전 원문과 전산을 확인하세요.'));
-    /* 포커스를 먼저 주고, 화면이 그려진 다음 답변 카드(결론)를 화면 위쪽으로 부드럽게 올린다. */
-    title.focus({preventScroll:true});requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!host.hidden)scroll(host);}));announce(arrived?'답변이 도착했습니다. 근거는 아래에 접혀 있습니다.':'최근 답변을 열었습니다.');
+    result.replaceChildren(host);
+    if (sources.length) result.append(renderSources(sources,title));
+    result.hidden = false;
+    // 소식지를 보고 있는 중이면 그 탭의 키보드 초점과 스크롤을 유지한다.
+    if (!byId('panel-product').hidden) {
+      title.focus({preventScroll:true});
+      scroll(result);
+    }
+    announce(arrived?'답변이 도착했습니다.':'최근 답변을 열었습니다.');
   }
-  /* 자주 묻는 질문 버튼: 질문창에 채우고 포커스만 준다. 자동으로 접수하지 않는다 — 질문 보내기는 사용자가 누른다. */
+  // 예시와 소식지를 고르면 입력란만 채우고 전송은 사용자가 결정한다.
   function askPreset(q,insurer) {
     showTab('product',false);
     const select=byId('insurer'); let text=str(q).trim(); insurer=str(insurer);
@@ -369,8 +502,8 @@
     select.value=known?insurer:''; byId('category').value='';
     if(insurer&&!known&&!text.includes(insurer)) text=insurer+' '+text;
     byId('question').value=text.slice(0,600); updateComposer();
-    scroll(byId('question-form')); byId('question').focus({preventScroll:true});
-    announce('질문창에 채웠습니다. 확인한 뒤 질문 보내기를 눌러 주세요.');
+    focusQuestion();
+    announce('질문을 확인한 뒤 분석하기를 눌러 주세요.');
   }
   async function loadFaqChips() {
     let items=[];
@@ -381,6 +514,8 @@
     byId('faq-box').hidden=!items.length;
   }
   function showTab(name,focus) {
+    clearTimeout(toastTimer);
+    byId('toast').hidden = true;
     ['product','news','now'].forEach(key=>{
       const on=key===name,tab=byId('tab-'+key);tab.setAttribute('aria-selected',str(on));tab.tabIndex=on?0:-1;byId('panel-'+key).hidden=!on;
       if(on&&focus)tab.focus();
@@ -396,10 +531,36 @@
   byId('question').addEventListener('input',updateComposer);
   byId('question').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();ask();}});
   ['insurer','category'].forEach(id=>byId(id).addEventListener('change',updateComposer));
-  byId('stop-waiting').addEventListener('click',()=>pauseWaiting());
-  byId('resume-waiting').addEventListener('click',()=>{if(active&&active.id&&active.paused){byId('progress-title').textContent='접수된 답변을 다시 확인합니다';beginWaiting(active);}});
+  byId('reset-filters').addEventListener('click',()=>{
+    byId('insurer').value=''; byId('category').value='';
+    updateComposer();
+    byId('insurer').focus();
+  });
+  byId('history-jump').addEventListener('click',()=>{
+    byId('history-title').focus({preventScroll:true});
+    scroll(byId('history-title'));
+  });
+  byId('stop-waiting').addEventListener('click',()=>{
+    pauseWaiting();
+    byId('resume-waiting').focus();
+  });
+  byId('resume-waiting').addEventListener('click',()=>{
+    if (active && active.id && active.paused) {
+      byId('progress-title').textContent='접수된 답변을 다시 확인합니다';
+      beginWaiting(active);
+      showProgress();
+    }
+  });
   byId('connection-retry').addEventListener('click',loadMeta);
-  byId('clear-history').addEventListener('click',()=>{history=[];answers.clear();if(active)active.forget=true;saveHistory();renderHistory();announce('이 탭의 최근 질문을 지웠습니다.');});
+  byId('clear-history').addEventListener('click',()=>{
+    history=[];
+    answers.clear();
+    if (active) active.forget=true;
+    saveHistory();
+    renderHistory();
+    byId('history-title').focus({preventScroll:true});
+    announce('이 탭의 최근 질문을 지웠습니다.');
+  });
   window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll,ask:askPreset});
   let heartbeat=0;
   (async function boot(){

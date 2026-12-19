@@ -159,7 +159,7 @@
       if (items && items.length) {
         items.forEach(function (item) {
           var block = node('div', 'px-excerpt-item');
-          block.append(node('p', 'px-excerpt-meta', [item.doc, item.page ? 'p.' + item.page : '', item.month ? '기준월 ' + item.month : ''].filter(Boolean).join(' · ')));
+          block.append(node('p', 'px-excerpt-meta', [item.doc, item.page ? item.page + '쪽' : '', item.month ? '기준월 ' + item.month : ''].filter(Boolean).join(' · ')));
           block.append(node('p', 'px-excerpt-text', item.text));
           output.append(block);
         });
@@ -169,7 +169,7 @@
       if (close) { var shut = node('button', 'px-text-btn', '원문 접기'); shut.type = 'button'; shut.addEventListener('click', close); tools.append(shut); }
       if (tools.childNodes.length) output.append(tools);
     }
-    output.replaceChildren(node('p', 'px-excerpt-status', 'p.' + text(ref.page) + ' 원문을 불러오고 있습니다…'));
+    output.replaceChildren(node('p', 'px-excerpt-status', text(ref.page) + '쪽 원문을 불러오고 있습니다…'));
     try {
       var response = await ui.api('page', { insurer: ref.insurer, month: ref.month, page: ref.page, doc: ref.doc || '' });
       if (!active()) return;
@@ -214,11 +214,13 @@
       if (excerpt) excerpt.remove();
       excerpt = null;
       trigger.setAttribute('aria-expanded', 'false');
+      trigger.removeAttribute('aria-controls');
     }
     function open() {
       current += 1;
       var sequence = current;
       var output = node('div', 'px-excerpt');
+      output.tabIndex = 0;
       output.id = 'px-excerpt-' + (++excerptSequence);
       output.setAttribute('role', 'status');
       output.setAttribute('aria-live', 'polite');
@@ -233,7 +235,7 @@
       }
       if (!quote) { load(); return; }
       var item = node('div', 'px-excerpt-item');
-      item.append(node('p', 'px-excerpt-meta', ['원문 발췌', ref.doc, ref.page ? 'p.' + ref.page : ''].filter(Boolean).join(' · ')));
+      item.append(node('p', 'px-excerpt-meta', ['원문 발췌', ref.doc, ref.page ? ref.page + '쪽' : ''].filter(Boolean).join(' · ')));
       item.append(node('p', 'px-excerpt-text', quote));
       output.append(item);
       if (canLoad) {
@@ -265,10 +267,10 @@
     var body = node('span', 'px-row-text');
     if (options.plain) body.textContent = text(options.text); else rich(body, options.text);
     if (options.page) {
-      var page = node('span', 'px-pg', 'p.' + text(options.page));
-      if (canOpen) page.append(node('span', 'sr', quote ? ' 근거 펼치기' : ' 원문 펼치기'));
+      var page = node('span', 'px-pg', text(options.page) + '쪽');
+      if (canOpen) page.append(node('span', 'px-pg-label', quote ? ' 발췌' : ' 원문'));
       body.append(' ', page);
-    } else if (canOpen) body.append(node('span', 'sr', ' 근거 펼치기'));
+    } else if (canOpen) body.append(node('span', 'px-pg', '발췌'));
     main.append(body);
     if (options.detail) main.append(rich(node('span', 'px-row-detail'), options.detail));
     wrapper.append(main);
@@ -547,6 +549,7 @@
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', panel.id);
     var output = node('div', 'px-excerpt');
+    output.tabIndex = 0;
     output.setAttribute('role', 'status');
     output.setAttribute('aria-live', 'polite');
     var label = node('span', 'px-viewer-page');
@@ -556,7 +559,7 @@
     next.type = 'button';
     function show() {
       var sequence = ++state.sequence;
-      label.textContent = 'p.' + state.page;
+      label.textContent = state.page + '쪽';
       previous.disabled = state.page <= 1;
       loadPage(output, { insurer: response.insurer, month: response.month, page: state.page, doc: state.doc }, function () {
         return sequence === state.sequence && !panel.hidden && panel.isConnected && (!alive || alive());
@@ -709,7 +712,7 @@
     var metadata = ['원문 ' + (response.pages || 0) + '쪽', '정리 ' + (response.lines || 0) + '줄'];
     if (response.generatedAt) metadata.push('생성 ' + response.generatedAt);
     if (list(summary.docs).length) metadata.push('문서: ' + summary.docs.join(', '));
-    host.append(node('p', 'px-foot', '쪽번호(p.N)가 있는 줄을 누르면 근거(원문 발췌)가 바로 펼쳐집니다. 보험사 소식지(' + text(month) + ') 기준 · ' + metadata.join(' · ')));
+    host.append(node('p', 'px-foot', '발췌 또는 원문이 표시된 줄을 누르면 해당 내용을 확인할 수 있습니다. 보험사 소식지(' + text(month) + ') 기준 · ' + metadata.join(' · ')));
     title.focus({ preventScroll: true });
   }
 
@@ -824,7 +827,7 @@
     var faq = normalizeFaq(list(report.faq));
     if (faq.length && ui.ask) {
       var faqBlock = block('자주 묻는 질문');
-      faqBlock.append(node('p', 'px-small', '누르면 상품 질문 탭의 질문창에 채워집니다. 확인하고 질문 보내기를 누르세요.'));
+      faqBlock.append(node('p', 'px-small', '질문을 누르면 상품 질문 탭으로 이동합니다. 내용을 확인한 뒤 분석하기를 누르세요.'));
       var chips = node('div', 'px-chips');
       faq.forEach(function (item) {
         var b = faqChip(item);
@@ -838,7 +841,7 @@
     var sections = list(report.sections).filter(function (item) { return list(item.items).length; });
     if (sections.length) {
       var official = block('주제별 · 회사 한눈에');
-      official.append(node('p', 'px-small', '보험사 공식 소식지 기준입니다. 쪽번호가 있는 줄을 누르면 근거(원문 발췌)가 바로 펼쳐집니다.'));
+      official.append(node('p', 'px-small', '보험사 공식 소식지 기준입니다. 발췌 또는 원문이 표시된 줄을 눌러 확인하세요.'));
       var filter = node('div', 'px-jump');
       filter.setAttribute('role', 'group');
       filter.setAttribute('aria-label', '주제 고르기');

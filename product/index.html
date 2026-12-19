@@ -6,76 +6,158 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#f5f7fa">
+  <meta name="theme-color" content="#f4f7fb">
 <link rel="manifest" href="/manifest.webmanifest">
   <title>상품 통합 분석기 | 프라임에셋 프리미엄</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="../assets/glass.css?v=1d89f77906">
-  <link rel="stylesheet" href="../assets/product.css?v=d43aaeb496">
+  <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
+  <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
+  <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
+  <link rel="stylesheet" href="../assets/product.css?v=9ebc9ba9c8">
   <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
   <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
   <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
-  <script src="../assets/product-library.js?v=82587e78ab" defer></script>
-  <script src="../assets/product.js?v=f2dd6b89b6" defer></script>
-<link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
+  <script src="../assets/product-library.js?v=4cc65fee28" defer></script>
+  <script src="../assets/product.js?v=f80f83aa0e" defer></script>
 </head>
-<body class="product-page intranet-light">
+<body class="product-page intranet-light intranet-work">
   <a class="g-skip" href="#main">본문으로 건너뛰기</a>
   <header class="g-nav pa-site-nav" data-site-nav>
   <div class="g-bar"><a class="g-logo" href="/"><img class="g-mark g-mark--shield" src="/assets/logo.svg" alt="" width="30" height="33">프라임에셋 프리미엄</a>
     <noscript><nav aria-label="주요 메뉴"><a href="/">홈</a> · <a href="/performance/">실적보드</a> · <a href="/qa/">보험자료</a> · <a href="/wiki/">보험위키</a> · <a href="https://open.kakao.com/o/sFMF26y" target="_blank" rel="noopener">합류문의</a> · <a href="/members/#login">로그인</a></nav></noscript>
   </div>
 </header>
-  <header class="px-header" role="none">
-    <a class="px-brand" href="../" aria-label="상품 통합 분석기 — 프라임에셋 프리미엄 메인으로"><img src="../assets/favicon.svg" width="28" height="28" alt=""><h1>상품 통합 분석기</h1></a>
-    <nav aria-label="페이지 이동"><a href="/members/">인트라넷으로 돌아가기</a></nav>
+  <header class="px-header work-width" role="none">
+    <div class="px-utility">
+      <a class="px-home" href="/members/">
+        <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>설계사 인트라넷
+      </a>
+      <div class="px-connection">
+        <span class="px-status-dot" aria-hidden="true"></span>
+        <span id="processor-state" role="status">연결 확인 중</span>
+        <button id="connection-retry" class="px-text-btn" type="button" aria-label="자료 조회 연결 다시 확인">
+          <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.4M20 5v6h-6"/></svg><span>다시 확인</span>
+        </button>
+      </div>
+    </div>
+    <h1>상품 통합 분석기</h1>
   </header>
-  <!-- 2026-11-21 로그인 필수: 가입 승인된 설계사만 사용(실제 판정은 서버) -->
-  <section id="px-gate" class="pa-card px-gate" aria-live="polite" style="max-width:720px;margin:24px auto;padding:28px 24px;text-align:center">
-    <p id="px-gate-msg" style="margin:0;font-size:17px;line-height:1.7">로그인 상태를 확인하는 중…</p>
+  <section id="px-gate" class="px-card px-gate work-width" aria-live="polite">
+    <p id="px-gate-msg">로그인 상태를 확인하는 중…</p>
   </section>
-  <main id="main" class="px-workspace" tabindex="-1" hidden>
-    <div class="px-tabs" role="tablist" aria-label="분석기 업무">
+  <main id="main" class="px-workspace work-width" tabindex="-1" hidden>
+    <div class="px-tabs work-tabs" role="tablist" aria-label="분석기 업무">
       <button id="tab-product" role="tab" aria-selected="true" aria-controls="panel-product" tabindex="0">상품 질문</button>
       <button id="tab-news" role="tab" aria-selected="false" aria-controls="panel-news" tabindex="-1">보험사 소식지</button>
       <button id="tab-now" role="tab" aria-selected="false" aria-controls="panel-now" tabindex="-1">지금 중요한 내용</button>
     </div>
+    <div id="connection-notice" class="px-notice" role="status" hidden></div>
     <section id="panel-product" role="tabpanel" aria-labelledby="tab-product">
       <div class="px-layout">
-        <div class="px-main-column">
-          <section class="px-card px-composer" aria-label="상품 질문 입력">
-            <div id="faq-box" class="px-faq" hidden><h2 class="px-faq-title" id="faq-title">자주 묻는 질문 <span class="px-small">누르면 질문창에 채워져요</span></h2><div id="faq-chips" class="px-chips" role="group" aria-labelledby="faq-title"></div></div>
-            <form id="question-form" novalidate>
-              <label class="px-field-label" for="question">질문</label>
-              <textarea id="question" rows="3" maxlength="600" aria-describedby="question-help question-count question-error" placeholder="예) 메리츠화재와 KB손보 암보험의 가입조건과 주의점을 비교해줘" required minlength="2"></textarea>
-              <div class="px-input-meta"><span id="question-help">고객 이름·연락처 등 개인정보는 입력하지 마세요.</span><span id="question-count">0 / 600</span></div>
-              <section class="px-filters" id="filters" aria-labelledby="filters-title"><h3 class="px-filter-heading" id="filters-title">보험사·상품군 선택 <span id="filter-summary">선택 사항</span></h3><div class="px-filter-grid"><label>보험사<select id="insurer"><option value="">전체 보험사</option></select></label><label>상품군<select id="category"><option value="">전체 상품군</option></select></label></div></section>
-              <p id="question-error" class="px-error" role="alert" hidden></p>
-              <div class="px-submit-row"><span class="px-small">Ctrl / ⌘ + Enter로 질문</span><button type="submit" id="ask-button" class="px-btn px-primary">질문 보내기 <span aria-hidden="true">↗</span></button></div>
-            </form>
-            <div class="px-connection"><span class="px-status-dot" aria-hidden="true"></span><span id="processor-state" role="status">연결 확인 중</span><button id="connection-retry" class="px-text-btn" type="button" aria-label="분석기 연결 다시 확인">다시 확인</button></div>
-            <div id="connection-notice" class="px-notice" hidden></div>
+        <section class="px-card px-composer" aria-labelledby="question-title">
+          <form id="question-form" novalidate>
+            <div class="px-section-top">
+              <h2 id="question-title"><label for="question">분석할 질문</label></h2>
+              <span id="question-count" class="px-small">0 / 600</span>
+            </div>
+            <p id="question-help">고객 이름과 연락처 등 개인정보는 빼고 입력해 주세요.</p>
+            <textarea id="question" class="pa-in" rows="4" maxlength="600" aria-describedby="question-help question-count question-error" placeholder="예) 메리츠화재와 KB손보 암보험의 가입 조건과 주의할 점을 비교해 주세요." required minlength="2"></textarea>
+            <div id="filters" class="px-filters" role="group" aria-labelledby="filters-title">
+              <span id="filters-title" class="sr">보험사와 상품군 선택 사항</span>
+              <label>보험사<select id="insurer" class="pa-in"><option value="">전체 보험사</option></select></label>
+              <label>상품군<select id="category" class="pa-in"><option value="">전체 상품군</option></select></label>
+            </div>
+            <div class="px-selection" hidden>
+              <span id="filter-summary" role="status"></span>
+              <button id="reset-filters" class="px-text-btn" type="button">선택 해제</button>
+            </div>
+            <p id="question-error" class="px-error" role="alert" hidden></p>
+            <div class="px-submit-row">
+              <button type="submit" id="ask-button" class="px-btn px-primary" aria-keyshortcuts="Control+Enter Meta+Enter">분석하기</button>
+              <span class="px-small">Ctrl + Enter 또는 ⌘ + Enter로 보내기</span>
+              <button type="button" class="px-text-btn" id="history-jump" hidden>최근 질문</button>
+            </div>
+          </form>
+          <section id="progress" class="px-progress" aria-labelledby="progress-title" hidden>
+            <div class="px-section-top">
+              <h2 id="progress-title" tabindex="-1">질문 전송 중</h2>
+              <span id="progress-time" class="px-small">0초</span>
+            </div>
+            <p id="progress-message" role="status"></p>
+            <ol class="px-steps" aria-label="질문 처리 단계">
+              <li id="step-1">접수</li><li id="step-2">자료 조회</li><li id="step-3">답변 작성</li>
+            </ol>
+            <div class="px-actions">
+              <button id="stop-waiting" class="px-btn" type="button">기다림 멈추기</button>
+              <button id="resume-waiting" class="px-btn" type="button" hidden>답변 다시 확인</button>
+              <span class="px-small" id="progress-note">기다림을 멈춰도 접수된 질문은 취소되지 않습니다.</span>
+            </div>
           </section>
-          <section id="progress" class="px-card px-progress" aria-labelledby="progress-title" hidden>
-            <div class="px-section-top"><h2 id="progress-title" tabindex="-1">질문 전송 중</h2><span id="progress-time" class="px-small">0초</span></div>
-            <ol class="px-steps" aria-label="질문 처리 단계"><li id="step-1">접수</li><li id="step-2">자료 조회</li><li id="step-3">답변 작성</li></ol>
-            <p id="progress-message" role="status"></p><div class="px-actions"><button id="stop-waiting" class="px-btn" type="button">기다림 멈추기</button><button id="resume-waiting" class="px-btn" type="button" hidden>답변 다시 확인</button></div><p class="px-small">기다림을 멈춰도 접수된 질문은 취소되지 않습니다.</p>
+        </section>
+        <article id="answer" class="px-answer" aria-label="분석 답변" hidden></article>
+        <section id="faq-box" class="px-faq" aria-labelledby="faq-title" hidden>
+          <div class="px-section-top">
+            <h2 id="faq-title">자주 묻는 질문</h2>
+            <span class="px-small">누르면 질문창에 들어갑니다.</span>
+          </div>
+          <div id="faq-chips" class="px-chips"></div>
+        </section>
+        <aside class="px-sidebar px-card" aria-label="질문 기록과 예시">
+          <section class="px-history" aria-labelledby="history-title">
+            <div class="px-section-top">
+              <h2 id="history-title" tabindex="-1">
+                <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3 2"/></svg>최근 질문
+              </h2>
+              <button id="clear-history" class="px-text-btn" type="button" aria-label="최근 질문 기록 지우기" disabled>지우기</button>
+            </div>
+            <div id="recent-questions"></div>
+            <p id="storage-notice" class="px-small" hidden>브라우저 저장이 제한되어 새로고침하면 기록이 사라집니다.</p>
           </section>
-          <article id="answer" class="px-card px-answer" aria-label="분석 답변" hidden></article>
-          <section class="px-examples" aria-labelledby="examples-title"><div class="px-section-top"><h2 id="examples-title">이렇게 물어보세요</h2><span class="px-small">선택 후 수정할 수 있어요</span></div><div id="examples" class="px-example-list"></div></section>
-        </div>
-        <aside class="px-sidebar" aria-label="질문 기록">
-          <section class="px-card px-history"><div class="px-section-top"><h2>최근 질문</h2><button id="clear-history" class="px-text-btn" type="button">지우기</button></div><div id="recent-questions"></div><p id="storage-notice" class="px-small" hidden>브라우저 저장이 제한되어 새로고침하면 기록이 사라집니다.</p></section>
+          <section class="px-examples" aria-labelledby="examples-title">
+            <h2 id="examples-title">질문 예시</h2>
+            <div id="examples" class="px-example-list"></div>
+          </section>
         </aside>
       </div>
     </section>
-    <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden><div id="nl-list-card" class="px-card"><div class="px-section-top"><div><h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2></div><button id="news-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">보험사를 누르면 이번 달 상품·시책·인수기준·마감을 한눈에 볼 수 있어요.</p><div id="nl-tools" class="px-tools" hidden><div id="nl-kind" class="px-seg" role="group" aria-label="생명보험·손해보험 구분"><button type="button" class="px-seg-btn" data-kind="all" aria-pressed="true">전체 <span class="px-count"></span></button><button type="button" class="px-seg-btn" data-kind="life" aria-pressed="false">생보 <span class="px-count"></span></button><button type="button" class="px-seg-btn" data-kind="nonlife" aria-pressed="false">손보 <span class="px-count"></span></button></div><label class="sr" for="nl-search">보험사 이름 검색</label><input id="nl-search" class="px-search" type="search" placeholder="보험사 이름 검색" autocomplete="off" enterkeyhint="search" maxlength="30"></div><div id="nl-list"></div></div><div id="nl-detail" class="px-card px-ins-detail" hidden></div></section>
-    <section id="panel-now" role="tabpanel" aria-labelledby="tab-now" hidden><div class="px-card"><div class="px-section-top"><div><h2>지금 중요한 내용 <span id="now-month" class="px-tag"></span></h2></div><button id="now-retry" class="px-btn" type="button">새로고침</button></div><p class="px-muted">꼭 알 것부터 보고, 주제별로 회사를 한눈에 비교하세요. 현장 소식(비공식)은 맨 아래에 따로 있습니다.</p><div id="now-body"></div></div></section>
-    <footer class="px-footer"><span>PREMIUM · 상품 통합 분석기</span><p>자동 생성된 답변은 참고 자료입니다. 원문과 전산을 확인하세요.</p></footer>
+    <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+      <div id="nl-list-card" class="px-card">
+        <div class="px-section-top">
+          <h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2>
+          <button id="news-retry" class="px-btn" type="button">새로고침</button>
+        </div>
+        <p class="px-muted">보험사를 선택해 이번 달 상품과 시책, 인수 기준, 마감일을 확인하세요.</p>
+        <div id="nl-tools" class="px-tools" hidden>
+          <div id="nl-kind" class="px-seg" role="group" aria-label="생명보험·손해보험 구분">
+            <button type="button" class="px-seg-btn" data-kind="all" aria-pressed="true">전체 <span class="px-count"></span></button>
+            <button type="button" class="px-seg-btn" data-kind="life" aria-pressed="false">생보 <span class="px-count"></span></button>
+            <button type="button" class="px-seg-btn" data-kind="nonlife" aria-pressed="false">손보 <span class="px-count"></span></button>
+          </div>
+          <label class="sr" for="nl-search">보험사 이름 검색</label>
+          <input id="nl-search" class="px-search pa-in work-search" type="search" placeholder="보험사 이름 검색" autocomplete="off" enterkeyhint="search" maxlength="30">
+        </div>
+        <div id="nl-list"></div>
+      </div>
+      <div id="nl-detail" class="px-card px-ins-detail" hidden></div>
+    </section>
+    <section id="panel-now" role="tabpanel" aria-labelledby="tab-now" hidden>
+      <div class="px-card">
+        <div class="px-section-top">
+          <h2>지금 중요한 내용 <span id="now-month" class="px-tag"></span></h2>
+          <button id="now-retry" class="px-btn" type="button">새로고침</button>
+        </div>
+        <p class="px-muted">이번 달 주요 소식과 주제별 차이를 확인하세요. 비공식 현장 소식은 맨 아래에 따로 모았습니다.</p>
+        <div id="now-body"></div>
+      </div>
+    </section>
+    <footer class="px-footer">
+      <p>자동으로 작성한 답변은 참고용입니다. 실제 설계 전 원문과 전산을 확인하세요.</p>
+    </footer>
   </main>
   <div id="toast" class="px-toast" role="status" hidden></div>
-  <dialog id="copy-dialog" class="px-copy-dialog"><h2>내용을 선택해 복사하세요</h2><p class="px-muted">자동 복사를 사용할 수 없는 환경입니다.</p><label class="sr" for="copy-content">복사할 내용</label><textarea id="copy-content" readonly rows="10"></textarea><form method="dialog"><button class="px-btn">닫기</button></form></dialog>
+  <dialog id="copy-dialog" class="px-copy-dialog"><h2>내용을 선택해 복사하세요</h2><p class="px-muted">자동 복사를 사용할 수 없는 환경입니다.</p><label class="sr" for="copy-content">복사할 내용</label><textarea class="pa-in" id="copy-content" readonly rows="10"></textarea><form method="dialog"><button class="px-btn">닫기</button></form></dialog>
   <noscript><p class="px-noscript">분석기를 사용하려면 JavaScript를 켜 주세요. <a href="../members/">인트라넷으로 돌아가기</a></p></noscript>
 
 <script src="/assets/site-nav.js?v=b7addc0f0d" defer></script>
