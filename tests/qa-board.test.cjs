@@ -1,0 +1,114 @@
+'use strict';
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createHash } = require('node:crypto');
+const file = name => path.join(__dirname, '..', name);
+const read = name => fs.readFileSync(file(name), 'utf8');
+const js = read('assets/qa-board.js');
+
+class Element {
+  children = [];
+  style = {};
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute() {}
+  addEventListener() {}
+  get textContent() { return this.children.map(n => typeof n === 'string' ? n : n.textContent).join(' '); }
+  set textContent(s) { this.replaceChildren(s); }
+}
+
+const fresh = { slug: 'only-in-database', question: '새 글 제목', body_html: '<p>회원 본문</p>',
+  meta: { date: '2026-12-19', field: '약관', summary3: ['요약'] } };
+
+async function visit(query, { status = 'active', listed = [fresh], exact = [], changed = false, complete = true } = {}) {
+  const app = new Element(), calls = [], clean = [];
+  const document = { getElementById: id => id === 'qa-app' ? app : null, querySelector: () => null,
+    createElement: () => new Element(), createDocumentFragment: () => new Element(), createTextNode: s => s };
+  let reads = 0, onAuth;
+  const sb = {
+    auth: {
+      getSession: async () => ({data: {session: !status ? null : {user: {id: ++reads > 1 && changed ? 'other' : 'me'}, access_token: 'sample'}}}),
+      onAuthStateChange: fn => { onAuth = fn; }
+    },
+    rpc(name) { assert.equal(name, 'qa_can_delete'); return {setHeader: () => ({data: false})}; },
+    from(table) {
+      const call = {table};
+      calls.push(call);
+      return {
+        select(fields) { call.fields = fields; return this; },
+        setHeader(k, v) { call[k] = v; return this; },
+        eq(k, v) { call[k] = v; return this; },
+        limit(n) { call.limit = n; return this; },
+        then(resolve) { resolve({data: [...(call.slug ? exact : listed)]}); }
+      };
+    }
+  };
+  const window = { paClient: async () => sb, addEventListener() {}, scrollTo() {},
+    PA_SIGNUP: { readProfile: async () => ({data: [{status}]}), resolveProfile: async (_, p) => p,
+      complete: () => complete, cleanArticle(html) { clean.push(html); return html.replace(/<[^>]+>/g, ''); } } };
+  vm.runInNewContext(js, { window, document, location: new URL('/qa/' + query, 'https://local.invalid'), URLSearchParams });
+  await new Promise(resolve => setImmediate(resolve));
+  return {app, calls, clean, logout: () => onAuth('SIGNED_OUT', null)};
+}
+
+test('승인 회원이 주소 파일 없는 새 글을 본문 정리 절차를 거쳐 연다', async () => {
+  const hash = createHash('sha256').update(js).digest('hex').slice(0, 10);
+  assert.ok(read('qa/index.html').includes('/assets/qa-board.js?v=' + hash));
+  assert.equal(fs.existsSync(file('qa/2026-12-19-' + fresh.slug)), false);
+  const {app, calls, clean, logout} = await visit('?p=' + fresh.slug);
+  assert.match(app.textContent, /새 글 제목.*요약.*회원 본문/);
+  assert.deepEqual(clean, [fresh.body_html]);
+  assert.equal(calls.length, 1);
+  logout();
+  assert.doesNotMatch(app.textContent, /회원 본문|새 글 제목/);
+});
+
+test('첫 조회 범위 밖이면 같은 권한으로 해당 주소 한 건만 확인한다', async () => {
+  const {app, calls} = await visit('?p=' + fresh.slug, {listed: [], exact: [fresh]});
+  assert.match(app.textContent, /회원 본문/);
+  assert.equal(calls.length, 2);
+  for (const c of calls) {
+    assert.equal(c.table, 'qa_member_posts');
+    assert.equal(c.Authorization, 'Bearer sample');
+    assert.match(c.fields, /body_html/);
+  }
+  assert.equal(calls[1].slug, fresh.slug);
+  assert.equal(calls[1].limit, 1);
+});
+
+test('비로그인·정보 미입력·승인 대기·정지·계정 교체와 숨긴 글에서 본문 노출 없음', async () => {
+  for (const opt of [{status: null}, {complete: false}, {status: 'pending'}, {status: 'suspended'}]) {
+    const {calls, clean} = await visit('?p=' + fresh.slug, opt);
+    assert.deepEqual(calls, []); assert.deepEqual(clean, []);
+  }
+  const changed = await visit('?p=' + fresh.slug, {listed: [], exact: [fresh], changed: true});
+  assert.deepEqual(changed.clean, []);
+  const hidden = await visit('?p=' + fresh.slug, {listed: []});
+  assert.match(hidden.app.textContent, /글을 찾을 수 없습니다/);
+  assert.deepEqual(hidden.clean, []);
+});
+
+test('기존 날짜 주소 267개와 분야 주소 7개의 모든 이동 대상과 파일 유지', async () => {
+  const fields = {'business-method':'사업방법서', 'case-law':'판례', compensation:'보상', disputes:'분쟁사례',
+    products:'상품·비교', summary:'요약서', terms:'약관'};
+  const dated = fs.readdirSync(file('qa')).filter(n => /^\d{4}-\d\d-\d\d-/.test(n));
+  assert.equal(dated.length, 267);
+  assert.deepEqual(fs.readdirSync(file('qa/field')).sort(), Object.keys(fields).sort());
+  const digest = createHash('sha256');
+  const check = (dir, target) => {
+    const name = 'qa/' + dir + '/index.html', html = read(name);
+    digest.update(name).update('\0').update(html);
+    assert.ok(html.includes('content="0;url=' + target + '"'));
+    assert.ok(html.includes('href="' + target + '"'));
+    assert.equal(JSON.parse(html.match(/location\.replace\((.+)\)/)[1]), target);
+  };
+  for (const dir of dated.sort()) check(dir, '/qa/?p=' + dir.slice(11));
+  for (const key of Object.keys(fields).sort()) check('field/' + key, '/qa/?field=' + fields[key]);
+  assert.equal(digest.digest('hex'), '68d75bdd9f7968eba70c5a16e22f53ded453ad228a40213305b44d59dff5f772');
+  const slug = dated[0].slice(11);
+  assert.match((await visit('?p=' + slug, {listed:[{...fresh, slug}]})).app.textContent, /회원 본문/);
+  assert.match((await visit('?field=약관')).app.textContent, /새 글 제목/);
+});

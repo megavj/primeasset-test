@@ -176,11 +176,21 @@
     sbRef = sb; tokenRef = session.access_token; meId = (session.user && session.user.id) || '';
     const cd = await sb.rpc('qa_can_delete').setHeader('Authorization', 'Bearer ' + session.access_token);
     canDelete = !cd.error && cd.data === true;
-    const res = await sb.from('qa_member_posts').select('slug,question,body_html,meta,updated_at').setHeader('Authorization', 'Bearer ' + session.access_token);
+    const posts = () => sb.from('qa_member_posts').select('slug,question,body_html,meta,updated_at')
+      .setHeader('Authorization', 'Bearer ' + session.access_token);
+    const res = await posts();
     if (res.error) { gate('자료를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); return; }
+    // 전체 조회의 반환 상한 밖에 있는 직접 주소도 같은 회원 권한으로 확인한다.
+    const slug = new URLSearchParams(location.search).get('p');
+    const dataRows = res.data || [];
+    if (slug && /^[a-z0-9가-힣-]{1,128}$/.test(slug) && !dataRows.some(r => r.slug === slug)) {
+      const single = await posts().eq('slug', slug).limit(1);
+      if (single.error) { gate('자료를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'); return; }
+      if (single.data?.[0]?.slug === slug) dataRows.push(single.data[0]);
+    }
     const current = await sb.auth.getSession();
     if (current.error || current.data?.session?.user?.id !== meId || !meId) throw new Error('session changed');
-    rows = (res.data || []).filter(r => date(r)).sort((a, b) => (date(b) + (b.meta?.slot === 'pm' ? '2' : '1')).localeCompare(date(a) + (a.meta?.slot === 'pm' ? '2' : '1')));
+    rows = dataRows.filter(r => date(r)).sort((a, b) => (date(b) + (b.meta?.slot === 'pm' ? '2' : '1')).localeCompare(date(a) + (a.meta?.slot === 'pm' ? '2' : '1')));
     if (form) {
       form.hidden = false;
       form.addEventListener('submit', e => { e.preventDefault(); history.pushState(null, '', url({ field: new URLSearchParams(location.search).get('field'), q: input.value.trim() })); route(); });
