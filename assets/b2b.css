@@ -170,7 +170,13 @@ body.g-b2b .b2-search-actions .g-btn {min-width:220px; min-height:48px; font-siz
 /* 결과 안에서 찾기와 분류. 제외된 공고는 검토 건수와 구분한다. */
 #b2-result {padding:0 var(--work-pad)}
 .b2-result-head {display:flex; flex-wrap:wrap; align-items:center; gap:12px; justify-content:space-between; padding-block:var(--work-pad)}
-#b2-result-count {font-size:20px; color:var(--work-active); font-weight:670}
+.b2-result-company,.b2-notice-register {display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0}
+.b2-result-company {flex:1 1 auto}
+#b2-result-register {flex:none}
+.b2-notice-register {background:var(--work-paper); padding:8px 12px; border-radius:8px; margin-top:12px; overflow-wrap:anywhere}
+.b2-result-company button,.b2-notice-register button {flex:none}
+#b2-result-title {min-width:0; overflow-wrap:anywhere; word-break:keep-all}
+#b2-result-count {font-size:20px; color:var(--work-active); font-weight:670; white-space:nowrap}
 .b2-result-tools {display:flex; align-items:center; gap:10px; min-width:0; max-width:100%}
 .b2-search {flex:1; min-width:0; width:clamp(175px,16vw,290px)}
 #b2-sort,#bc-match-sort {width:auto; font-size:15px; flex:none}
@@ -566,6 +572,7 @@ body.g-b2b .b2-tool-nav.work-tabs button {font-size:15px}
 #b2b-customers .bc-heading h3{margin:0}
 .bc-message{margin:12px 0;color:var(--text-3);font-size:15px}
 .bc-message:empty{display:none}
+.bc-message[tabindex]:not(:empty,.is-error){padding:14px var(--work-pad); background:var(--success-soft); color:var(--success); font-size:17px; font-weight:680; border-radius:var(--work-radius); overflow-wrap:anywhere}
 .bc-message.is-error,.bc-low,.bc-conflict{color:#815216}
 body.g-b2b .bc-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px;padding:6px 0;border:0;background:transparent;color:var(--back-color);font-size:14px;cursor:pointer}
 body.g-b2b .bc-back:hover{text-decoration:underline;text-underline-offset:4px}
@@ -592,6 +599,8 @@ body.g-b2b .bc-back:hover{text-decoration:underline;text-underline-offset:4px}
 .bc-docs .bc-actions{margin:0}
 .bc-evidence:empty{display:none}
 .bc-evidence{margin-top:4px;font-size:13px}
+.bc-draft-note {display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--work-muted); font-size:14px; word-break:keep-all}
+.bc-draft-note button {flex:none}
 .bc-compare{position:relative;min-width:0}
 .bc-compare>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;list-style:none;cursor:pointer;color:var(--text-3)}
 .bc-compare>summary::-webkit-details-marker{display:none}
@@ -866,9 +875,13 @@ body.g-b2b .bm :is(.b2-f,.g-btn,.bc-text-action) {font-size:16px}
 body.intranet-work #b2-corp-q {padding-right:46px; height:48px}
 #b2-corp-clear {position:absolute; display:grid; place-items:center; top:2px; right:2px; width:44px; height:44px; background:none; color:var(--work-muted); border:0; border-radius:7px}
 #b2-corp-clear:hover {background:var(--work-head)}
-.b2-corp-feedback {display:flex; gap:10px; align-items:center; justify-content:space-between; margin-inline:var(--work-pad)}
-#b2-corp-live:not(:empty,.qa-sr),#b2-corp-retry {margin-bottom:16px}
-#b2-corp-retry {flex-shrink:0}
+.b2-corp-feedback {display:flex; flex-wrap:wrap; column-gap:12px; align-items:center; margin-inline:var(--work-pad)}
+.b2-corp-feedback > :not(:empty,.qa-sr) {margin-bottom:14px}
+#b2-corp-live:not(.qa-sr) {flex:1 1 270px; word-break:keep-all}
+#b2-corp-elapsed {color:var(--work-active); font-size:15px; font-weight:650}
+.b2-corp-feedback button {margin-left:auto}
+#b2-corp-recent {display:flex; align-items:center; justify-content:space-between; padding:0 var(--work-pad) 5px; font-size:15px}
+#b2-corp-recent small {margin-left:6px; font-size:13px; color:var(--work-muted); font-weight:480}
 #b2-corp-list {margin:0; padding:0; list-style:none; border-top:1px solid var(--work-rule); max-height:min(310px,40vh); overflow-y:auto; overscroll-behavior:contain; border-radius:0 0 var(--work-radius) var(--work-radius)}
 #b2-corp-list li {display:flex; align-items:center; justify-content:space-between; min-height:52px; gap:10px; padding:8px var(--work-pad); cursor:pointer}
 #b2-corp-list li+li {border-top:1px solid var(--work-rule)}
@@ -882,8 +895,12 @@ body.intranet-work #b2-corp-q {padding-right:46px; height:48px}
 #b2-corp-card a {display:inline-flex; min-height:44px; gap:4px; align-items:center; text-decoration:none; color:var(--work-active); font-weight:590}
 #b2-corp-card a:hover {text-decoration:underline; text-underline-offset:4px}
 #b2-corp-card .work-icon {width:17px; height:17px; flex-shrink:0}
-.b2-corp-head,.b2-corp-foot,.b2-corp-heading {display:flex; align-items:center; justify-content:space-between; gap:12px}
+.b2-corp-head,.b2-corp-heading {display:flex; align-items:center; justify-content:space-between; gap:12px}
 .b2-corp-head {background:var(--work-current); padding:19px var(--work-pad); flex-wrap:wrap}
+.b2-corp-main,.b2-corp-meta {min-width:0}
+.b2-corp-meta {text-align:right}
+.b2-corp-actions {display:grid; grid-template-columns:1.16fr 1fr; gap:8px; margin:12px 0 8px; max-width:380px}
+body.intranet-work .b2-corp-actions .g-btn {min-height:48px; font-size:16px; padding-inline:8px}
 .b2-corp-identity {display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap}
 #b2-corp-name {font-size:25px; line-height:1.32; color:var(--work-action); letter-spacing:-.02em; font-weight:740; border-radius:4px}
 .b2-corp-links {display:flex; align-items:center; gap:20px; justify-content:space-between; flex-wrap:wrap}
@@ -892,6 +909,13 @@ body.intranet-work #b2-corp-q {padding-right:46px; height:48px}
 .b2-corp-links [aria-expanded=false]:after {transform:rotate(45deg); margin-block:0 4px}
 .b2-corp-head .work-badge {background:var(--work-surface)}
 .b2-corp-head .b2-hint:not(:empty) {margin-top:5px}
+#b2-corp-match {padding:10px var(--work-pad); color:var(--work-ink); border-block:1px solid var(--work-rule); font-size:14px}
+#b2-corp-match p {margin:3px 0; color:var(--work-muted)}
+#b2-corp-match summary {padding-block:11px; font-weight:630; color:var(--work-active)}
+#b2-corp-match li {padding-block:5px}
+.b2-match-row {display:flex; gap:12px; align-items:center; justify-content:space-between}
+.b2-match-row strong {color:var(--success)}
+.b2-match-row button {flex:none}
 .b2-corp-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.16fr); gap:0 36px; padding-inline:var(--work-pad)}
 .b2-corp-wide {grid-column:1/-1}
 .b2-corp-part {padding:22px 0; border-bottom:1px solid var(--work-rule)}
@@ -920,10 +944,6 @@ body.intranet-work #b2-corp-q {padding-right:46px; height:48px}
 .b2-corp-owners b {font-weight:670}
 .b2-corp-owners strong {font-weight:600}
 #b2-corp-card .b2-corp-reports a {display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:9px; padding:7px 0; font-weight:530}
-.b2-corp-foot {padding:var(--work-pad); flex-wrap:wrap}
-.b2-corp-foot p {flex:1 1 260px; word-break:keep-all}
-.b2-corp-foot > div {display:flex; gap:10px}
-body.intranet-work .b2-corp-foot .g-btn {min-height:48px}
 @media (max-width:940px) {
   .b2-corp-grid {grid-template-columns:minmax(0,1fr)}
   .b2-corp-bar {grid-template-columns:minmax(0,1fr) 42%}
@@ -948,6 +968,10 @@ body.intranet-work .b2-corp-foot .g-btn {min-height:48px}
   .b2-corp-owners b {grid-area:1/2/3/3}
   .b2-corp-owners span {grid-area:2/1}
   .b2-corp-reports time {font-size:13px}
-  .b2-corp-foot > div {display:grid; gap:8px; width:100%}
-  body.intranet-work .b2-corp-foot .g-btn {font-size:16px}
+  .b2-corp-main,.b2-corp-meta {width:100%; text-align:left}
+  .b2-corp-head .b2-hint {font-size:13px}
+  #b2-corp-live:not(.qa-sr) {flex-basis:100%}
 }
+
+/* 고정 메뉴 띠에 안내 첫 줄이 가리지 않게(2026-12-19) */
+#b2-corp, #b2-corp [id], .b2-wrap [id] {scroll-margin-top:calc(var(--work-nav, 64px) + 12px)}

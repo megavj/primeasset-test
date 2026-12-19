@@ -111,11 +111,15 @@
       if (r.error) throw r.error;
       session = r.data?.session;
     } catch (_) { return gate('로그인 상태를 확인하지 못했어요. <a href="">다시 불러오기</a>'); }
-    if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
+    if (!session) {
+      window.B2BCorpInfo?.forgetRecent();
+      return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
+    }
     S.uid = session.user.id;
+    S.signedInAt = session.user.last_sign_in_at;
     S.sb.auth.onAuthStateChange((_ev, s) => {
       if (!s || s.user.id !== S.uid) {
-        S.invalidated = true; $('b2-app').hidden = true; clearMeeting();
+        S.invalidated = true; $('b2-app').hidden = true; window.B2BCorpInfo?.forgetRecent(); clearMeeting();
         location.reload();
       }
     });
@@ -161,7 +165,30 @@
     $('f-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option value="${esc(x)}">${esc(easyLabel(x))}</option>`).join(''));
     $('f-certs').insertAdjacentHTML('beforeend', CERTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"><span>${esc(x)}<small>${esc(CERT_HELP[x])}</small></span></label>`).join(''));
     $('f-want').insertAdjacentHTML('beforeend', WANTS.map((x) => `<label><input type="checkbox" value="${esc(x)}"> ${esc(easyLabel(x))}</label>`).join(''));
-    $('b2-form').addEventListener('submit', (e) => { e.preventDefault(); if ($('b2-form').reportValidity()) { S.skippedQuestions = new Set(); $('b2-question-status').textContent = ''; run(true); } });
+    $('b2-form').addEventListener('input', e => {
+      window.B2BCorpInfo?.cancelPending();
+      if (e.target.closest('#f-certs')) S.absentCerts?.delete(e.target.value);
+      S.edited = true;
+    });
+    $('f-name').addEventListener('change', e => {
+      const old = S.dart?.name ?? S.imported?.name;
+      const name = e.target.value.trim();
+      if (old == null || old === name) return;
+      if (!confirm('회사 이름을 바꾸면 이전 회사 정보와 답변이 지워집니다. 새 조건으로 시작할까요?')) {
+        e.target.value = old;
+        return;
+      }
+      clearCompany();
+      e.target.value = name; S.edited = true;
+      $('b2-advanced').open = true;
+    });
+    $('b2-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!$('b2-form').reportValidity()) return;
+      window.B2BCorpInfo?.cancelPending();
+      S.skippedQuestions = new Set(); $('b2-question-status').textContent = '';
+      run(true);
+    });
     $('b2-form').addEventListener('invalid', (e) => {
       showConditions(true);
       for (let parent = e.target.parentElement; parent; parent = parent.parentElement) if (parent.matches('details')) parent.open = true;
@@ -192,16 +219,13 @@
     }));
     document.querySelectorAll('.b2-list').forEach(list => bindCardQuestions(list));
     $('b2-customer-select').addEventListener('change', e => {
-      syncCustomerAction();
-      if (e.target.value) window.B2BCustomers?.importSaved(e.target.value);
-      else clearCompany();
+      const id = e.target.value;
+      if (id ? !window.B2BCustomers?.importSaved(id) : !beginChange()) {
+        e.target.value = S.imported?.id || '';
+        syncCustomerAction();
+      }
     });
-    $('b2-save-customer').addEventListener('click', () => {
-      if (!window.B2BCustomers) return;
-      const id = $('b2-customer-select').value;
-      if (id) window.B2BCustomers.openSaved(id);
-      else if ($('b2-form').reportValidity()) window.B2BCustomers.registerProfile(company());
-    });
+    $('b2-save-customer').addEventListener('click', registerCompany);
     window.addEventListener('b2b:customers-updated', refreshCustomerSelect);
     bindQuestions();
     buildCatalog(); buildPrep();
@@ -213,17 +237,59 @@
     $('b2-saved-more').addEventListener('click', () => paintSaved(true));
   }
   function syncCustomerAction() {
-    $('b2-save-customer').textContent = $('b2-customer-select').value ? '불러온 고객 보기' : '내 법인고객으로 저장';
+    // 조건이 접혀도 같은 버튼을 계속 쓸 수 있게 결과 제목 옆으로 옮긴다.
+    const button = $('b2-save-customer'), slot = $('b2-result-register');
+    const besideResults = !!S.res && !S.imported;
+    const target = besideResults ? slot : $('b2-condition-actions');
+    if (button.parentElement !== target) target.append(button);
+    slot.hidden = !besideResults;
+    button.className = besideResults ? 'g-btn g-btn--ghost' : 'b2-text-button';
+    button.textContent = S.imported ? '불러온 고객 보기' : '고객 등록';
     $('b2-device-note').textContent = $('b2-customer-select').value ?
       '불러온 고객의 조건 변경은 이번 검색에만 반영됩니다.' :
-      S.fromDart ? 'DART 조건은 이번 화면에만 반영됩니다. 실제 개업월과 업종을 확인하세요.' :
+      S.dart ? '공시 조건은 이번 화면에서만 비교합니다. 실제 개업월과 업종을 확인하세요.' :
+      S.fromDart ? '회사 이름과 조건은 이번 화면에서만 비교합니다.' :
       '직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.';
   }
-  function clearCompany() {
-    S.imported = null; S.fromDart = false; S.company = null; S.res = null; S.visible = []; S.pendingSearch = false;
+  // 카드·조건·공고 모두 현재 입력값을 한 번만 읽는다. 저장된 고객의 임시 답은 별도로 둔다.
+  function registerCompany() {
+    const api = window.B2BCustomers;
+    if (!api || S.invalidated) return false;
+    if (S.imported) return api.openSaved(S.imported.id);
+    window.B2BCorpInfo?.cancelPending();
+    if (!$('b2-form').checkValidity()) {
+      $('b2-tab-find').click(); $('b2-form').reportValidity(); return;
+    }
+    const current = company();
+    const dart = current.name === S.dart?.name ? S.dart : null;
+    const opened = api.registerProfile({ ...current, dart, absentCerts: [...(S.absentCerts || [])] });
+    if (opened === false) {
+      $('b2-device-note').textContent = '고객 정보를 불러오고 있어요. 잠시 후 다시 눌러 주세요.';
+      showConditions(true);
+    }
+    return opened;
+  }
+  // 새 이름을 입력하는 동안은 이전 조건을 유지하고, 다른 회사를 선택한 시점에만 전환한다.
+  function beginChange(keepLookup = false) {
+    if (S.edited && !confirm('이번에 고친 조건과 답변을 지우고 회사를 바꿀까요? 취소하면 그대로 유지합니다.')) return false;
+    clearCompany(keepLookup);
+    return true;
+  }
+  function clearCompany(keepLookup = false) {
+    if (!keepLookup) window.B2BCorpInfo?.reset();
+    S.imported = null; S.dart = null; S.fromDart = false;
+    S.company = null; S.res = null; S.visible = []; S.pendingSearch = S.pendingScroll = false;
+    S.questions = []; S.bucket = 'all'; S.shown = 0;
     fillCompany({}); $('b2-customer-select').value = ''; syncCustomerAction();
     $('b2-result').hidden = true; $('b2-company-name').textContent = $('b2-company-summary').textContent = '';
-    $('b2-q').value = ''; $('b2-answered').textContent = '';
+    $('b2-advanced').open = false;
+    $('b2-q').value = ''; $('b2-sort').value = 'review';
+    $('b2-answered').textContent = $('b2-summary').textContent = $('b2-result-count').textContent = '';
+    $('b2-result-label').textContent = '찾은 결과';
+    $('b2-print').disabled = true; $('b2-print').title = '';
+    $('b2-more').hidden = true; $('b2-more').textContent = '';
+    document.querySelectorAll('.b2-buckets [data-bucket]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bucket === 'all')));
+    for (const key of ['ok', 'near', 'source', 'no', 'check']) $('n-' + key).textContent = '0';
     for (const id of ['b2-questions', 'b2-list', 'b2-report']) $(id).replaceChildren();
     showConditions(true); renderCatalog();
     if (S.savedRows.length) paintSaved();
@@ -269,11 +335,11 @@
   function loadCompany() {
     try {
       const c = JSON.parse(localStorage.getItem(LS) || 'null'); if (!c) return;
-      fillCompany(c);
+      fillCompany(c); S.pendingSearch = true;
     } catch (e) { /* 기기 저장 불가 */ }
   }
   function fillCompany(c) {
-      $('b2-form').reset(); S.skippedQuestions = new Set();
+      $('b2-form').reset(); S.skippedQuestions = new Set(); S.absentCerts = new Set(); S.edited = false;
       $('b2-question-status').textContent = '';
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
       set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est?.slice(0, 7));
@@ -284,13 +350,33 @@
   }
   function useProfile(c, id) {
     S.fromDart = c.source === 'dart';
-    S.imported = id ? { id, est: c.est, profile: JSON.stringify(c) } : null;
+    S.dart = S.fromDart ? c : null;
+    S.imported = id ? { id, name: c.name, est: c.est, profile: JSON.stringify(c) } : null;
     fillCompany(c); $('b2-customer-select').value = id;
     if (S.imported) S.imported.initial = JSON.stringify(company());
     syncCustomerAction();
   }
   function importCompany(c, customerId = '') {
-    useProfile(c, customerId); $('b2-q').value = ''; $('b2-tab-find').click(); run(true);
+    if (customerId && !beginChange()) return false;
+    $('b2-tab-find').click();
+    if (S.dart && c.source === 'dart') {
+      if (!$('b2-form').reportValidity()) return false;
+    } else useProfile(c, customerId);
+    $('b2-q').value = ''; run(true);
+    return true;
+  }
+  function prepareCard(seed) {
+    useProfile(seed, '');
+  }
+  function enterConditions(name) {
+    clearCompany();
+    // 공시 조회를 중단하고 넘긴 이름은 이번 화면에만 둔다.
+    S.fromDart = true;
+    $('f-name').value = name.slice(0, 200);
+    $('b2-tab-find').click(); showConditions(true);
+    $('b2-advanced').open = true;
+    $('b2-device-note').textContent = '회사 이름만 가져왔어요. 이번 화면에서만 조건을 비교합니다.';
+    $('f-region').focus();
   }
   function scopeDeviceStorage() {
     LS = LEGACY_LS + ':' + S.uid;
@@ -341,9 +427,7 @@
       renderCatalog();
       const last = all.reduce((m, n) => (n.updated_at > m ? n.updated_at : m), '');
       $('b2-data-info').textContent = `공고 갱신 ${last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Seoul' }) : '-'}`;
-      let restore = S.pendingSearch || S.imported;
-      try { restore ||= localStorage.getItem(LS); } catch (e) { /* 기기 저장 불가 */ }
-      if (restore && $('b2-form').checkValidity()) run(false);
+      if ((S.pendingSearch || S.imported) && $('b2-form').checkValidity()) run(!!S.pendingScroll && !$('b2-find-area').hidden);
     } catch (e) {
       S.loaded = false; S.noticeError = true;
       $('b2-data-info').textContent = $('b2-catalog-info').textContent = '공고를 불러오지 못했습니다.';
@@ -700,22 +784,30 @@
       $(R.containsRRN(c.name) ? 'f-name' : 'f-products').focus();
       return;
     }
+    S.pendingSearch = !S.loaded;
+    S.pendingScroll = S.pendingSearch && scroll;
+    if (S.loaded) { S.res = evaluate(c); S.company = c; }
     syncCustomerAction();
     if (!S.imported && !S.fromDart) {
       try { localStorage.setItem(LS, JSON.stringify(c)); }
       catch (_) { $('b2-device-note').textContent = '기기에 저장하지 못했어요. 이번 화면에서만 유지됩니다.'; }
     }
-    S.pendingSearch = !S.loaded;
     if (!S.loaded) { if (S.loading) $('b2-data-info').textContent = '공고를 불러온 뒤 검색합니다.'; return; }
-    S.res = evaluate(c); S.company = c;
     if (!keepFilter) S.bucket = 'all';
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bucket === S.bucket)));
     $('b2-company-name').textContent = c.name || '직접 입력한 회사';
-    $('b2-company-summary').textContent = [c.region, easyLabel(c.ind), c.est && c.est.replace(/-/g, '.') + ' 개업', c.emp != null && c.emp + '명'].filter(Boolean).join(' · ');
+    $('b2-company-summary').textContent = [c.region, easyLabel(c.ind), c.est && c.est.replace(/-/g, '.') + (c.est === S.dart?.est ? ' 설립' : ' 개업'), c.emp != null && c.emp + '명'].filter(Boolean).join(' · ');
     const keepOpen = !scroll && (!$('b2-result').hidden || $('b2-fields').contains(document.activeElement)) && !$('b2-fields').hidden;
     $('b2-result').hidden = false; showConditions(keepOpen);
     renderQuestions(); renderList(); renderCatalog();
-    if (scroll) $('b2-result-title').focus();
+    if (scroll) {
+      if (S.dart) window.B2BCorpInfo?.collapse();
+      const title = $('b2-result-title'), fold = $('b2-fold'), first = $('b2-list').firstElementChild;
+      const fits = !fold.hidden && first && first.getBoundingClientRect().bottom - fold.getBoundingClientRect().top
+        + parseFloat(getComputedStyle(fold).scrollMarginTop) <= window.innerHeight;
+      title.focus({ preventScroll: true });
+      (fits ? fold : title).scrollIntoView({ block: 'start' });
+    }
   }
 
   function renderQuestions() {
@@ -733,9 +825,13 @@
     }).join('') : '';
   }
   function applyAnswer(q, value) {
+    S.edited = true;
     if (q.cert) {
       const input = [...$('f-certs').querySelectorAll('input')].find(x => x.value === q.cert);
       input.checked = value === 'yes';
+      S.absentCerts ||= new Set();
+      if (input.checked) S.absentCerts.delete(q.cert);
+      else S.absentCerts.add(q.cert);
     } else $(q.field).value = value;
     (S.skippedQuestions ||= new Set()).add(q.key);
   }
@@ -785,6 +881,7 @@
 
   function bindCardQuestions(list, getCustomer) {
     list.addEventListener('click', e => {
+      if (e.target.closest('[data-register-company]')) return registerCompany();
       const share = e.target.closest('[data-public-link]');
       if (share) return shareNotice(share);
       const button = e.target.closest('[data-question-field],[data-proof]');
@@ -810,7 +907,10 @@
         }
         if (getCustomer) {
           const customer = getCustomer();
-          useProfile(customer.company, customer.id);
+          if (S.imported?.id !== customer.id) {
+            if (!beginChange()) return;
+            useProfile(customer.company, customer.id);
+          } else window.B2BCorpInfo?.reset();
         }
         const sameView = list.id === 'b2-list';
         if (!sameView) { $('b2-q').value = ''; $('b2-tab-find').click(); }
@@ -924,6 +1024,7 @@
       ${opts.action ? `<div class="bc-link-action">${opts.action}</div>` : ''}
       <details class="b2-more-info"><summary>자세히<span class="qa-sr"> · ${esc(d.title)}</span></summary>
         <h4 class="b2-full-title">${esc(d.title)}</h4><p class="b2-detail-meta">${esc(meta)}</p><p class="b2-facts">${typesOf(n).map((x) => `<span class="b2-tag">${esc(x)}</span>`).join('')}</p>
+        ${!opts.customer && !opts.comparing && !S.imported ? `<div class="b2-notice-register"><strong>${esc(S.company?.name || S.dart?.name || '회사 조건')}</strong><button type="button" class="work-button" data-register-company>고객 등록</button></div>` : ''}
         <p class="b2-sub">지원 규모</p><p>${esc(k.support_amount || '원문 확인')}</p>
         <p class="b2-sub">신청기간과 접수 안내</p>
         <p>${esc(d.period || '원문 일정 확인')}${k.deadline_note && k.deadline_note !== d.period ? `<br>${esc(k.deadline_note)}` : ''}</p>
@@ -959,7 +1060,7 @@
     const check = counts.near + counts.source;
     Object.entries({ ...counts, check }).forEach(([key, value]) => { $('n-' + key).textContent = value.toLocaleString(); });
     $('b2-summary').textContent = Object.keys(counts).map(key => R.labels[key] + ' ' + counts[key] + '건').join(' · ');
-    $('b2-result-label').textContent = R.labels[S.bucket] || '찾은 결과';
+    $('b2-result-label').textContent = [S.company?.name, R.labels[S.bucket] || (S.company?.name ? '지원사업' : '찾은 결과')].filter(Boolean).join(' ');
     $('b2-result-count').textContent = list.length.toLocaleString() + '건';
     paintPage('b2-list', visible, start);
     S.shown = visible.length;
@@ -1465,7 +1566,7 @@
     return true;
   }
 
-  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, scopeDeviceStorage };
+  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();

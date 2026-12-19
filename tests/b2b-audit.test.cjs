@@ -91,18 +91,18 @@ test('서비스워커는 문서·API·개인 파일·다른 출처를 저장 대
   const events={},put=[],origin='https://local.invalid';
   vm.runInNewContext(source('sw.js'),{URL,self:{location:{origin},addEventListener:(k,f)=>events[k]=f},
     fetch:async()=>({ok:true,type:'basic',clone:()=>({})}),caches:{open:async()=>({put:async r=>put.push(r.url)})}});
-  for(const [url,method,destination,mode] of [['/members/b2b/','GET','document','navigate'],['/members/b2b/index.html','GET','document'],['/x.json','GET',''],['/secret.png','GET',''],['https://db.invalid/storage/v1/object/authenticated/b2b-docs/a.jpg','GET','image'],['/product/a.js','GET','script'],['/a.css','POST','style'],['/assets/b2b.js?v=20261219-9','GET','script']]){
+  for(const [url,method,destination,mode] of [['/members/b2b/','GET','document','navigate'],['/members/b2b/index.html','GET','document'],['/x.json','GET',''],['/secret.png','GET',''],['https://db.invalid/storage/v1/object/authenticated/b2b-docs/a.jpg','GET','image'],['/product/a.js','GET','script'],['/a.css','POST','style'],['/assets/b2b.js?v=20261219-10','GET','script']]){
     const pending=[];const track=p=>pending.push(p);
     events.fetch({request:{url:new URL(url,origin).href,method,destination,mode},respondWith:track,waitUntil:track});
     await Promise.all(pending);
   }
-  assert.deepEqual(put,[origin+'/assets/b2b.js?v=20261219-9']);
+  assert.deepEqual(put,[origin+'/assets/b2b.js?v=20261219-10']);
 });
 test('법인영업 자산 참조와 새 캐시 이름이 함께 변경된다',()=>{
   const refs=[...source('members/b2b/index.html').matchAll(/\/assets\/(b2b[\w.-]+)\?v=([^"]+)/g)];
   assert.equal(refs.length,10);
-  for(const [,file,version] of refs){assert.equal(version,'20261219-9');assert.ok(source('assets/'+file).length)}
-  assert.match(source('sw.js'),/^var VERSION = 'pa-static-v(3[7-9]|[4-9]\d|\d{3,})-[a-z0-9-]+';/m);
+  for(const [,file,version] of refs){assert.equal(version,'20261219-10');assert.ok(source('assets/'+file).length)}
+  assert.match(source('sw.js'),/^var VERSION = 'pa-static-v39-b2b-ux';/m);
 });
 test('서비스워커 갱신은 같은 사이트의 다른 도구 캐시를 지우지 않는다',async()=>{
   const events={},deleted=[];

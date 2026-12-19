@@ -33,7 +33,7 @@ test('카드가 연결 3개년·억 원·증감·기말 지분·새 창 공시�
   for(const s of ['한빛(주)','HANBIT','코스닥','099991','제조업 · 264','2008-03-21','연결 · 억 원',
     '2025년','2024년','2023년','1,234.56','↑','↓','12.5%','126명','12.4년','6,543만 원','한빛금융',
     '5.32%','공시 &lt;원문&gt;','https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260301000099',
-    'https://example.invalid/hello','DART에서 원문 보기','이 회사로 지원사업 찾기','내 법인고객으로 등록'])
+    'https://example.invalid/hello','DART에서 원문 보기','지원사업 찾기','고객 등록'])
     assert.ok(html.includes(s),s);
   assert.match(html,/<td>0<\/td>/);
   assert.equal([...html.matchAll(/<a /g)].length,3);
@@ -64,11 +64,11 @@ test('조건 찾기에는 검색 필드만 전달하고 등록 편집기에는 �
   const data=ready().data;
   const p=lib.profile(listed,data,today());
   let found, draft;
-  const core={importCompany(c){found=c}}, customers={registerProfile(c){draft=c}};
-  assert.equal(lib.useCard('find',p,core,customers),true);
+  const core={importCompany(c){found=c},registerCompany(){draft=p}};
+  assert.equal(lib.useCard('find',p,core),true);
   assert.deepEqual(found,{source:'dart',type:'법인',name:'한빛(주)',region:'경기',ind:'제조업',emp:126,est:'2008-03'});
   assert.equal(draft,undefined);
-  assert.equal(lib.useCard('register',p,core,customers),true);
+  assert.equal(lib.useCard('register',p,core),true);
   assert.deepEqual([draft.name,draft.business_no,draft.ind,draft.address,draft.representative],
     ['한빛(주)','0000000000','제조업','경기도 수원시','대표자']);
   for(const [address,expected] of [['서울특별시 중구','서울'],['(00000) 충청북도 청주시','충북'],['경상남도','경남'],
@@ -99,7 +99,7 @@ test('검색 영역은 조건 탭 위에 있고 접근성·모듈 순서와 회�
 });
 
 // 가상 시계와 최소 DOM으로 연속 입력, 늦은 응답, 만료 및 인증 해제를 재현한다.
-function harness(reply) {
+function harness(reply,storage=new Map(),uid='u1',signedInAt) {
   const tasks = new Map(), calls=[], actions=[];
   let now=0, number=0;
   function element(id) {
@@ -122,12 +122,15 @@ function harness(reply) {
   }};
   const node = id=>document.getElementById('b2-corp-'+id);
   document.getElementById('b2-find-area').hidden=false;
-  const core={today,S:{uid:'u1',sb:{rpc(name,args){
+  const core={today,S:{uid,signedInAt,sb:{rpc(name,args){
     calls.push([name,{...args}]);
     return reply(name,args);
   }}},importCompany(p){actions.push(['find',p])}};
-  const window={B2BCustomers:{registerProfile(p){actions.push(['register',p])}}};
-  const sandbox={window,document,Date:class extends Date{static now(){return now}},URL,AbortController,
+  const window={};
+  core.prepareCard=p=>core.seed=p;
+  core.registerCompany=()=>actions.push(['register',core.seed]);
+  const sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  const sandbox={window,document,sessionStorage,Date:class extends Date{static now(){return now}},URL,AbortController,
     setTimeout(fn,ms){tasks.set(++number,{at:now+ms,fn});return number},clearTimeout(id){tasks.delete(id)}};
   vm.runInNewContext(read('assets/b2b-corpinfo.js'),sandbox);
   window.B2BCorpInfo.init(core);
@@ -142,7 +145,7 @@ function harness(reply) {
     now=end;
   }
   const input=node('q');
-  return {node,advance,core,calls,actions,reset:window.B2BCorpInfo.reset,
+  return {node,advance,core,calls,actions,reset:window.B2BCorpInfo.reset,collapse:window.B2BCorpInfo.collapse,
     type(value){input.value=value;input.fire('input')}, key(key,opts){input.fire('keydown',{key,...opts})},
     click(action){node('card').fire('click',{target:{closest:()=>({dataset:{corp:action}})}})}};
 }
@@ -222,4 +225,63 @@ test('응답이 계속 대기 상태여도 40초 이후 추가 진행 확인을 
   assert.equal(ui.calls.filter(c=>c[0]==='b2b_corp_poll').length,26);
   assert.equal(ui.calls.filter(c=>c[0]==='b2b_corp_get').length,1);
   assert.equal(ui.node('retry').hidden,false);
+});
+
+test('A1 고객을 바꾸면 진행 중인 조회와 재시도·선택·안내가 모두 초기화된다',async()=>{
+  let deliver;
+  const ui=harness(name=>name==='b2b_corp_search'?{data:[listed]}:new Promise(r=>{deliver=r}));
+  ui.type('한빛');await ui.advance(300);ui.key('Enter');await ui.advance(11000);
+  ui.reset();deliver({data:ready()});await ui.advance(45000);
+  for(const id of ['card','manual','elapsed','list','clear','retry']) assert.ok(ui.node(id).hidden,id);
+  assert.equal(ui.node('live').textContent,'');
+  assert.equal(ui.node('q').value,'');
+  assert.equal(ui.node('q').getAttribute('aria-expanded'),'false');
+  assert.equal(ui.calls.length,2);
+});
+test('A2 회사명 아래 두 동작과 설립월 안내는 접힌 본문 밖에 남는다',async()=>{
+  const html=render(ready()),head=html.slice(html.indexOf('</h3>'),html.indexOf('id="b2-corp-body"'));
+  assert.match(head,/data-corp="find">지원사업 찾기.*data-corp="register">고객 등록.*설립월로 임시 비교/s);
+  assert.equal(html.match(/data-corp="register"/g).length,1);
+  const ui=harness(name=>({data:name==='b2b_corp_search'?[listed]:ready()}));
+  ui.type('한빛');await ui.advance(300);ui.key('Enter');await ui.advance(0);
+  ui.collapse();
+  assert.equal(ui.node('body').hidden,true);
+  assert.equal(ui.node('toggle').getAttribute('aria-expanded'),'false');
+  ui.click('toggle');assert.equal(ui.node('body').hidden,false);
+});
+test('A3 경과 초와 약 10초 안내, 직접 입력 뒤에 도착한 공시 응답은 무시한다',async()=>{
+  let finish,manual;
+  const ui=harness(name=>name==='b2b_corp_search'?{data:[listed]}:new Promise(r=>{finish=r}));
+  ui.core.enterConditions=name=>{manual=name};
+  ui.type('한빛');await ui.advance(300);ui.key('Enter');await ui.advance(9999);
+  assert.match(ui.node('live').textContent,/한빛.*약 10초/);
+  assert.doesNotMatch(ui.node('live').textContent,/%/);
+  assert.equal(ui.node('elapsed').textContent,'9초 경과');
+  assert.ok(ui.node('manual').hidden);
+  await ui.advance(1);assert.equal(ui.node('manual').hidden,false);
+  ui.node('manual').fire('click');assert.equal(manual,'한빛');
+  finish({data:ready()});await ui.advance(45000);
+  assert.ok(ui.node('elapsed').hidden && ui.node('retry').hidden && ui.node('card').hidden);
+  assert.equal(ui.core.seed,undefined);
+});
+test('B 열린 회사만 공시코드로 중복 없이 최근 3곳, 검색어·상세 미보관과 지우기·로그아웃·회원 분리',async()=>{
+  const storage=new Map();
+  const reply=(name,args)=>name==='b2b_corp_search'?{data:[row(Number(args.q.at(-1)),args.q)]}:{data:ready()};
+  const ui=harness(reply,storage);
+  async function visit(i) {
+    ui.type('검색'+i);await ui.advance(300);ui.key('Enter');await ui.advance(0);
+  }
+  ui.type('검색8');await ui.advance(300);assert.equal(storage.size,0);
+  for(const i of [1,2,3,4,2]) await visit(i);
+  const raw=[...storage.values()][0];
+  assert.deepEqual(JSON.parse(raw).rows.map(r=>r.corp_code),['00000002','00000004','00000003']);
+  assert.doesNotMatch(raw,/검색|326|대표자|revenue|business_no|stock_code/);
+  ui.reset();assert.ok(ui.node('recent').hidden);
+  ui.node('q').fire('click');
+  assert.equal(ui.node('list').children.length,3);
+  assert.match(ui.node('list').html,/공시 00000002/);
+  ui.node('forget').fire('click');assert.equal(storage.size,0);
+  await visit(1);harness(reply,storage,'u2');assert.equal(storage.size,0);
+  await visit(1);harness(reply,storage,'u1','다시 로그인');assert.equal(storage.size,0);
+  await visit(2);ui.core.S.invalidated=true;ui.reset();assert.equal(storage.size,0);
 });
