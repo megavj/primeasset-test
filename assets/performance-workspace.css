@@ -129,3 +129,19 @@ body.perf-workspace{--pf-line:#30394a;--pf-muted:var(--text-2);padding-bottom:0;
 .pf-chart-axis{font-size:13px!important;width:30px}
 .pf-bar-value{line-height:20px;letter-spacing:-.02em}
 }
+
+/* 12-20 디자인검수: 휴대폰·태블릿에서 월별 막대 11개를 한 화면에(옆으로 밀지 않게). 글자 14px 유지, 문구 그대로. 세로 눈금(5억~0)은 막대 위 숫자가 있어 휴대폰에서만 숨김 */
+@media(max-width:1050px){
+ .pf-chart-inner{min-width:0!important}
+ .pf-chart-scroll{overflow-x:visible}
+ .pf-month-bar{min-width:0;flex:1 1 0}
+}
+@media(max-width:760px){
+ .pf-chart{padding:20px 12px 20px}
+ .pf-chart-scroll{padding:6px 0 8px}
+ .pf-chart-inner{gap:0}
+ .pf-chart-axis{display:none}
+ .pf-chart-bars{gap:0;justify-content:space-between}
+ .pf-bar-track{left:16%;right:16%}
+ .pf-bar-value,.pf-bar-label{letter-spacing:-.06em;white-space:nowrap}
+}
