@@ -137,3 +137,6 @@ body.g-qa:not(.intranet-light) .qa-member-note{color:#7a5a12;border-color:rgba(1
 body.g-qa:not(.intranet-light) .qa-del-btn{color:#b3261e;border-color:rgba(179,38,30,.5)}
 /* 12-03 보완: 흐림 미지원 브라우저의 메뉴 바탕도 밝게 */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body.g-qa:not(.intranet-light) .g-bar{background:rgba(255,255,255,.97)}}
+
+/* 12-20 디자인검수: 아이폰에서 검색칸을 누르면 화면이 확대되던 것 방지(16px) */
+@media(max-width:760px){.qa-search input{font-size:16px}}

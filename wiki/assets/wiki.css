@@ -526,3 +526,10 @@ body{background:radial-gradient(70% 55% at 72% -8%,rgba(120,150,210,.16),transpa
 .locked .over{background:rgba(255,255,255,.95)}
 .step .bgnum,.step.on .bgnum{color:rgba(16,26,51,.05)}
 .scrim{background:rgba(16,26,51,.35)}
+
+/* 12-20 디자인검수: 휴대폰에서 누르는 곳 44px·검색칸 16px(확대 방지) — 모양·문구 그대로 */
+@media(max-width:760px){
+.al-go,.permalink,.footer-links a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.permalink{margin-top:0}
+#gq,#palInput{font-size:16px}
+}

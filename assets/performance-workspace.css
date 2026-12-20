@@ -122,3 +122,10 @@ body.perf-workspace{--pf-line:#30394a;--pf-muted:var(--text-2);padding-bottom:0;
  .perf-workspace .pf-bar-fill{background:#7b8796!important;border:1px solid #333!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .perf-workspace .pf-month-bar.is-peak .pf-bar-fill{background:#b39863!important}
 }
+
+/* 12-20 디자인검수: 휴대폰에서 이름표·막대 숫자·보험사 건수 12px → 14px (모양·문구 그대로) */
+@media(max-width:760px){
+.pf-metrics dt,.pf-metrics .pf-metric-sub,.pf-bar-value,.pf-bar-label,.pb-chip__meta,.pf-inspector dt,.pf-inspector dd,.pf-inspector dd span{font-size:14px!important}
+.pf-chart-axis{font-size:13px!important;width:30px}
+.pf-bar-value{line-height:20px;letter-spacing:-.02em}
+}
