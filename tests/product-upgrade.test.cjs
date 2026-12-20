@@ -17,7 +17,7 @@ test('상품 화면에서만 업무 스타일을 켜고 정적 파일 버전과 
   assert.match(html,/<body class="product-page intranet-light intranet-work">/);
   const refs=[...html.matchAll(/\/assets\/([\w-]+\.(?:css|js))\?v=([^"]+)"/g)]
     .filter(([,file])=>/^(intranet-|product)/.test(file));
-  assert.deepEqual(refs.map(m=>m[1]),['intranet-light.css','intranet-tokens.css','intranet-work.css','product.css','product-library.js','product.js']);
+  assert.deepEqual(refs.map(m=>m[1]),['intranet-light.css','intranet-tokens.css','intranet-work.css','product.css','intranet-unify.css','product-library.js','product.js']);
   for(const [,file,version] of refs) {
     assert.equal(version,createHash('sha256').update(read('assets/'+file)).digest('hex').slice(0,10),file);
   }
