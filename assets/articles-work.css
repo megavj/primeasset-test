@@ -284,3 +284,10 @@ body.art-page .art-topic-items .art-topic-act { min-width:44px; }
   body.art-page .art-claim { min-width:82px; }
   .art-shortcuts .g-btn { padding-inline:6px; }
 }
+
+/* 12-20 디자인검수: 작성글 목록 작은 그림을 원래 비율(16:9) 그대로 — 그림 속 제목 글자가 양끝에서 잘리지 않게. 문구 그대로. */
+.art-card .art-thumb { width:160px; height:90px; }
+.art-thumb img { object-fit:cover; object-position:center; }
+@media (max-width:930px) { .art-card .art-thumb { width:128px; height:72px; } }
+@media (max-width:760px) { .art-card .art-thumb { width:112px; height:63px; } }
+@media (max-width:370px) { .art-card .art-thumb { width:96px; height:54px; } }

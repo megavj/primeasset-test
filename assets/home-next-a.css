@@ -1078,3 +1078,6 @@ body.nx-a dialog.pa-profile-prompt .pa-profile-later { display: block; width: 10
   .nx-a .pa-chat-welcome { padding: 16px 0 12px; }
   .nx-a .nx-hi-name { display: inline; }
 }
+
+/* 12-20 디자인검수: 첫 화면 '새 작성글' 그림도 원래 비율(16:9) */
+.nx-a .pa-latest-thumb { width:80px; height:45px; }
