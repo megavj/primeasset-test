@@ -165,13 +165,19 @@
       .replace(/`?\b(it_manual|official_notice|current_latest|date_unknown)\b`?/g, (m, v) => WORDS[v])
       .replace(/\btier_\d\b/g, '');
   }
+  /* 매뉴얼 요약 앞에 붙은 파일 정보 줄(source·status·freshness·source_path 등)과 표 ID는 설계사에게 보이지 않게 뺀다. */
+  const META_LINE = /^\s*(source|status|freshness|ingested|keep|model|relevance|source_path|store|visibility\w*|doc_type|tier|ym|tags?)\s*:/i;
+  function cleanSum(x) {
+    if (typeof x !== 'string') return x;
+    return plain(x.split('\n').filter((l) => !META_LINE.test(l)).join('\n').replace(/\s*\|\s*표 ID:\s*\S+/g, '')).trim();
+  }
   const STEP_NUM = /^\s*\d+(?:[-.][0-9A-Za-z가-힣]+)?[.)]\s/;
   function showResult(res) {
     res = Object.assign({}, res);
     ['summary', 'details', 'answer', 'helpdesk', 'notice'].forEach((k) => { res[k] = plain(res[k]); });
     ['cautions', 'fallback'].forEach((k) => { if (Array.isArray(res[k])) res[k] = res[k].map(plain); });
     if (Array.isArray(res.steps)) res.steps = res.steps.map((s) => s && typeof s === 'object' ? Object.assign({}, s, { title: plain(s.title), body: plain(s.body) }) : s);
-    ['sources', 'manuals'].forEach((k) => { if (Array.isArray(res[k])) res[k] = res[k].map((s) => s && typeof s === 'object' ? Object.assign({}, s, { docType: plain(s.docType), sourceType: plain(s.sourceType), freshness: plain(s.freshness) }) : s); });
+    ['sources', 'manuals'].forEach((k) => { if (Array.isArray(res[k])) res[k] = res[k].map((s) => s && typeof s === 'object' ? Object.assign({}, s, { docType: plain(s.docType), sourceType: plain(s.sourceType), freshness: plain(s.freshness), summary: cleanSum(s.summary), excerpt: cleanSum(s.excerpt) }) : s); });
     const search = res.manualSearch || {}, steps = items(res.steps);
     const ownNum = steps.some((s) => STEP_NUM.test(String(s.title || '')));
     const badge = $('it-manual-badge');
