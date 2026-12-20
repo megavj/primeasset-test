@@ -742,3 +742,7 @@ body .g-nav.pa-site-nav .pa-nav-bar{gap:12px;flex-wrap:nowrap;border-radius:24px
   transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),height .38s cubic-bezier(.22,1,.36,1),opacity .25s ease}
 .tc-nav-ind.is-on{opacity:1}
 @media (prefers-reduced-motion:reduce){.tc-nav-ind{display:none}}
+
+/* 12-20 디자인검수 마무리: 휴대폰 '메뉴' 글자 14px, 바닥글 링크 누르는 높이 44px */
+#pa-nav-toggle span{font-size:14px}
+.g-foot--full p a{display:inline-flex;align-items:center;min-height:44px}

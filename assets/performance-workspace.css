@@ -145,3 +145,8 @@ body.perf-workspace{--pf-line:#30394a;--pf-muted:var(--text-2);padding-bottom:0;
  .pf-bar-track{left:16%;right:16%}
  .pf-bar-value,.pf-bar-label{letter-spacing:-.06em;white-space:nowrap}
 }
+
+/* 12-20 디자인검수 마무리: 휴대폰 실적보드 보조 글자 12px → 14px */
+@media(max-width:760px){
+ .perf-workspace .pf-chart-heading span,.perf-workspace .pb-card__stats dt,.perf-workspace dd small{font-size:14px}
+}

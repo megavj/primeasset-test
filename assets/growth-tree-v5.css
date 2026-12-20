@@ -294,3 +294,10 @@ h2 + .gt5 { margin-top: 28px }
   .gt5 { print-color-adjust: exact; break-inside: avoid }
 }
 .gt5 .gt5-motion { display: none !important } /* 반복 재생: 버튼 없음 2026-12-19 */
+
+/* 12-20 디자인검수 마무리: 휴대폰 본부 성장 도식의 작은 글자 12~13px → 14px */
+@media(max-width:760px){
+ .gt5 .gt5-caption,.gt5 .gt5-hint,.gt5 .gt5-action.gt5-view{font-size:14px}
+ .gt5 .gt5-track .gt5-year,.gt5 .gt5-track .gt5-count{font-size:14px}
+ .gt5 .gt5-node small{font-size:14px}
+}
