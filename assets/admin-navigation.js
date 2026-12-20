@@ -105,6 +105,11 @@
   }
   document.addEventListener('click', event => { if (event.target.closest('[data-admin-command]')) openCommand(); });
   document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') { if (document.querySelector('.admin-navigation')) { event.preventDefault(); openCommand(); } } });
-  window.PA_ADMIN_NAV = { create, openCommand, updateRequests };
-  document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-admin-navigation]').forEach(node => node.replaceChildren(create(node.dataset.adminNavigation || 'ask'))));
+  // 2026-12-21 기능검수 7번: [data-admin-navigation] 자리(AI 질문·비용 화면)는 관리자 권한이 확인된 뒤에만 채운다.
+  //   예전에는 화면이 열리자마자 채워서, 로그인하지 않았거나 권한 없는 계정에도 펼침 단추와 메뉴 이름이 보였다.
+  //   채우고 비우는 때는 권한을 확인하는 화면 코드(ask-admin.js)가 정한다. 메뉴가 없으면 '메뉴 찾기'(⌘/Ctrl K)도 열리지 않는다.
+  const slots = () => document.querySelectorAll('[data-admin-navigation]');
+  function mount() { slots().forEach(node => node.replaceChildren(create(node.dataset.adminNavigation || 'ask'))); }
+  function unmount() { slots().forEach(node => node.replaceChildren()); document.querySelector('dialog.admin-command[open]')?.close(); }
+  window.PA_ADMIN_NAV = { create, openCommand, updateRequests, mount, unmount };
 })();

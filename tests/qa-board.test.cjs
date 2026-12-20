@@ -105,9 +105,26 @@ test('기존 날짜 주소 267개와 분야 주소 7개의 모든 이동 대상�
     assert.ok(html.includes('href="' + target + '"'));
     assert.equal(JSON.parse(html.match(/location\.replace\((.+)\)/)[1]), target);
   };
-  for (const dir of dated.sort()) check(dir, '/qa/?p=' + dir.slice(11));
+  // 2026-12-21 기능검수 10번: 글이 지워져 '글을 찾을 수 없습니다'로 가던 옛 주소 7개는 같은 주제의 지금 글(없으면 검색 목록)로 보낸다.
+  const moved = {
+    'db-insurance-occupation-change-endorsement': '/qa/?q=' + encodeURIComponent('직업 변경'),
+    'nh-nonghyup-mobile-e-signature-process': '/qa/?p=nh-nonghyup-mobile-esignature-steps',
+    'nh-children-insurance-esign-payment': '/qa/?p=nh-nonghyup-mobile-esignature-steps',
+    'nh-imom-children-insurance-riders-surrender-value': '/qa/?p=nh-imom-children-insurance-key-summary',
+    'nh-nonghyup-child-insurance-summary-substitute': '/qa/?p=nh-imom-children-insurance-key-summary',
+    'nh-nonghyup-children-insurance-key-features': '/qa/?p=nh-imom-children-insurance-key-summary',
+    'nh-nonghyup-children-insurance-summary-check': '/qa/?p=nh-imom-children-insurance-key-summary'
+  };
+  const slugs = new Set(dated.map(dir => dir.slice(11)));
+  assert.equal(Object.keys(moved).filter(slug => slugs.has(slug)).length, 7);
+  for (const target of Object.values(moved)) {                 // 넘겨 받는 글의 옛 주소는 자기 글을 그대로 가리킨다
+    const to = new URLSearchParams(target.split('?')[1]).get('p');
+    if (to) assert.ok(slugs.has(to) && !moved[to], to);
+  }
+  for (const dir of dated.sort()) check(dir, moved[dir.slice(11)] || '/qa/?p=' + dir.slice(11));
   for (const key of Object.keys(fields).sort()) check('field/' + key, '/qa/?field=' + fields[key]);
-  assert.equal(digest.digest('hex'), '68d75bdd9f7968eba70c5a16e22f53ded453ad228a40213305b44d59dff5f772');
+  // 옛 주소 파일 내용 전체의 지문. 2026-12-21 에 위 7개 주소의 이동 대상을 바꾸면서 새로 계산했다(나머지 260개·분야 7개는 그대로).
+  assert.equal(digest.digest('hex'), 'd79de458bb11040b93bd21f11091c57303e79747e1f6b4ecd0e0f2e57eb6aaf7');
   const slug = dated[0].slice(11);
   assert.match((await visit('?p=' + slug, {listed:[{...fresh, slug}]})).app.textContent, /회원 본문/);
   assert.match((await visit('?field=약관')).app.textContent, /새 글 제목/);

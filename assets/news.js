@@ -69,12 +69,22 @@
       tr.append(source, cat, content, score, date); body.append(tr);
     }); table.append(head, body); return table;
   }
+  const inCategory = (item, name) => name === '전체' || (name === '뉴스포트' ? item.newsSource === 'newsport' : (item.category || '기타') === name);
+  // 2026-12-21 기능검수 25번: 글이 한 건도 없는 분류 단추는 숨긴다. 받은 자료로 그릴 때마다 다시 세므로 글이 생기면 저절로 다시 보인다.
+  //   '전체'와 지금 고른 분류는 늘 보이고, 자료를 받기 전에는 모두 보인다.
+  function syncCategoryButtons() {
+    $('news-filters').querySelectorAll('button').forEach(button => {
+      const name = button.textContent;
+      button.hidden = !!data && name !== '전체' && name !== category && !data.news.some(item => inCategory(item, name));
+    });
+  }
   function renderNews() {
     const host = $('news-list');
+    syncCategoryButtons();
     host.setAttribute('aria-busy', String(loading));
     if (!data) { setText('news-count', loading ? '불러오는 중' : '연결 확인 필요'); host.replaceChildren(node('p', 'nw-empty', loading ? '최신 보험뉴스를 불러오는 중입니다.' : '뉴스를 불러오지 못했습니다. 위의 다시 불러오기 버튼을 눌러 주세요.')); return; }
     const query = $('news-search').value.toLowerCase().trim();
-    const matched = data.news.filter(item => (category === '전체' || (category === '뉴스포트' ? item.newsSource === 'newsport' : (item.category || '기타') === category)) && (!query || [item.title, item.source, item.category].some(value => text(value).toLowerCase().includes(query))));
+    const matched = data.news.filter(item => inCategory(item, category) && (!query || [item.title, item.source, item.category].some(value => text(value).toLowerCase().includes(query))));
     const promos = matched.filter(item => item.isPromo === true), items = matched.filter(item => item.isPromo !== true).sort((a, b) => text(b.date).localeCompare(text(a.date)));
     if (promos.length) items.splice(Math.min(3, items.length), 0, promos[0]);
     setText('news-count', items.length + '건 · 최신순' + (failed ? ' · 이전 표시 자료' : ''));
@@ -87,7 +97,8 @@
     const query = $('insurer-search').value.toLowerCase().trim(), insurers = data && data.insurers || {};
     const all = [...(insurers.손해보험 || []).map(item => ({ ...item, type: '손해보험' })), ...(insurers.생명보험 || []).map(item => ({ ...item, type: '생명보험' }))];
     const items = all.filter(item => (insurerType === '전체' || item.type === insurerType) && (!query || text(item.name).toLowerCase().includes(query)));
-    setText('insurer-count', data ? items.length + '개 보험사 · 전체 ' + all.length + '개' : loading ? '불러오는 중' : '자료 연결 확인 필요');
+    // 2026-12-21 기능검수 17번: 무엇을 센 숫자인지 적는다(이 표에 연락처가 등록된 보험사 수. 숫자는 받은 목록의 실제 개수).
+    setText('insurer-count', data ? '연락처가 등록된 보험사 ' + all.length + '개 중 ' + items.length + '개 표시' : loading ? '불러오는 중' : '자료 연결 확인 필요');
     const rows = items.map(item => { const row = node('tr'); [item.type, item.name, item.tel, item.fax, item.helpdesk, item.incall || '-', item.card, item.cardAuto ? '자동이체O' : '-', item.multiChild || '-', item.iDate || '-'].forEach((value, i) => { const cell = node('td', '', value || '-'); cell.dataset.label = INSURER_COLS[i]; row.append(cell); }); return row; });
     if (!rows.length) { const row = node('tr'), cell = node('td', '', !data ? (loading ? '보험사 정보를 불러오는 중입니다.' : '보험사 정보를 불러오지 못했습니다.') : all.length ? '검색 조건에 맞는 보험사가 없습니다.' : '등록된 보험사 정보가 없습니다.'); cell.colSpan = 10; row.append(cell); rows.push(row); }
     $('insurer-rows').replaceChildren(...rows);
@@ -117,7 +128,25 @@
       if (!data) setText('updated-at', '연결을 확인해 주세요.');
     } finally { clearTimeout(timeout); if (sequence === loadId) { loading = false; if ($('refresh-data')) $('refresh-data').disabled = false; renderNews(); renderInsurers(); renderExtras(); } }
   }
-  // 원래 포털의 날짜 해석 및 보험나이 계산식을 유지합니다.
+  // 날짜 해석은 원래 포털 방식을 유지합니다.
+  // 보험나이(2026-12-21 기능검수 27번) = 만 나이 + (마지막 생일에서 6개월 이상 지났으면 1).
+  //   '몇 개월 지났는지'는 생년월일과 기준일의 날짜 차이(○년 ○개월 ○일)로 센다: 달이 바뀌고 '일'이 생일의 '일' 이상이 되어야 한 달이 찬다.
+  //   그래서 6개월 뒤 달에 같은 날짜가 없으면(31일생의 2·4·6·9·11월, 29·30일생의 2월) 그 달 말일이 아니라 다음 달 1일에 6개월이 차고,
+  //   2월 29일생은 평년에도 8월 29일에 6개월이 찬다. (예전 계산은 말일생을 하루 일찍, 2월 29일생을 평년에 사흘 늦게 올렸다.)
+  const daysIn = (year, month) => new Date(year, month, 0).getDate(); // month: 1~12
+  // 생일에서 k개월이 '꽉 차는' 첫날
+  function monthMark(by, bm, bd, k) {
+    const index = bm - 1 + k, year = by + Math.floor(index / 12), month = index % 12 + 1;
+    return bd <= daysIn(year, month) ? new Date(year, month - 1, bd) : new Date(year, month, 1);
+  }
+  function insuranceAge(birth, ref) {
+    const by = birth.getFullYear(), bm = birth.getMonth() + 1, bd = birth.getDate();
+    const months = (ref.getFullYear() - by) * 12 + (ref.getMonth() + 1 - bm) - (ref.getDate() < bd ? 1 : 0); // 꽉 찬 개월 수
+    const age = Math.floor(months / 12), over = months - age * 12;
+    const halfPoint = monthMark(by, bm, bd, age * 12 + 6);
+    return { age, months: over, insuranceAge: age + (over >= 6 ? 1 : 0), halfPoint, daysToHalf: Math.round((halfPoint - ref) / 86400000) };
+  }
+  window.PA_INSURANCE_AGE = Object.freeze({ compute: insuranceAge }); // 시험(tests/funcinfo-3-4.test.cjs)에서 같은 계산을 확인한다
   function todayYmd() { const date = new Date(); return '' + date.getFullYear() + String(date.getMonth() + 1).padStart(2, '0') + String(date.getDate()).padStart(2, '0'); }
   function parseDate(raw, birth) {
     const value = text(raw).replace(/[^0-9]/g, ''); let year, month, day;
@@ -131,12 +160,8 @@
     $('age-error').hidden = true; $('age-result').hidden = true; $('birth-date').removeAttribute('aria-invalid'); $('reference-date').removeAttribute('aria-invalid');
     const invalid = !birth ? ['birth-date', '생년월일을 확인해 주세요. 예: 19800101 또는 800101'] : !ref ? ['reference-date', '기준일은 연도를 포함한 8자리로 입력해 주세요. 예: ' + todayYmd()] : birth > ref ? ['birth-date', '생년월일은 기준일보다 이전이어야 합니다.'] : null;
     if (invalid) { setText('age-error', invalid[1]); $('age-error').hidden = false; $(invalid[0]).setAttribute('aria-invalid', 'true'); $(invalid[0]).focus(); return; }
-    let age = ref.getFullYear() - birth.getFullYear(); const md = ref.getMonth() - birth.getMonth(), dd = ref.getDate() - birth.getDate(); if (md < 0 || (md === 0 && dd < 0)) age--;
-    // 보험나이: 마지막 생일에서 6개월(달력 기준)이 지나면 만 나이 + 1
-    const lastBirth = new Date(birth.getFullYear() + age, birth.getMonth(), birth.getDate());
-    const halfPoint = new Date(lastBirth.getFullYear(), lastBirth.getMonth() + 6, 1); halfPoint.setDate(Math.min(lastBirth.getDate(), new Date(halfPoint.getFullYear(), halfPoint.getMonth() + 1, 0).getDate()));
-    const insuranceAge = ref >= halfPoint ? age + 1 : age, daysToHalf = Math.round((halfPoint - ref) / 86400000);
-    setText('age-main', '만 ' + age + '세 → 보험나이 ' + insuranceAge + '세'); setText('age-tip', ref >= halfPoint ? '생일 6개월 이후 — 현재 보험나이 ' + insuranceAge + '세 적용 중' : '생일 6개월 이전 — ' + daysToHalf + '일 후 ' + (insuranceAge + 1) + '세로 올라갑니다'); $('age-result').hidden = false;
+    const result = insuranceAge(birth, ref), age = result.age, passed = result.months >= 6;
+    setText('age-main', '만 ' + age + '세 → 보험나이 ' + result.insuranceAge + '세'); setText('age-tip', passed ? '생일 6개월 이후 — 현재 보험나이 ' + result.insuranceAge + '세 적용 중' : '생일 6개월 이전 — ' + result.daysToHalf + '일 후 ' + (result.insuranceAge + 1) + '세로 올라갑니다'); $('age-result').hidden = false;
   });
   function recordVisit() {
     // 로컬 검증에서 실제 방문 기록을 늘리지 않습니다. 기존과 같은 네 항목만 전송합니다. 2026-11-21: 주소는 검색어·# 제외, 이전 사이트는 도메인만.

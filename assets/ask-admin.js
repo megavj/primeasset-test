@@ -224,7 +224,8 @@
     if (['forbidden', 'unauthorized', 'expired', 'invalid_token', 'not_active', 'login_required', 'stale_session'].includes(error.code)) {
       sequence++; detailSequence++; closeDialog(); snapshot = null; stats = null;
       if (ctx) ctx.dispose();
-      U.gate(root, '관리자 권한을 확인해 주세요', '로그인 또는 이용 권한이 바뀌어 기록을 비웠습니다. 승인된 관리자 계정으로 다시 로그인한 뒤 열어 주세요.'); return true;
+      hideNav();
+      U.gate(root, '관리자 권한을 확인해 주세요', '로그인 또는 이용 권한이 바뀌어 기록을 비웠습니다. 승인된 관리자 계정으로 다시 로그인한 뒤 열어 주세요.', null, 'home', false); return true;
     }
     return false;
   }
@@ -331,10 +332,14 @@
     } catch (error) { if (ticket !== sequence || accessError(error)) return; filterSummary.textContent = status.textContent = '통계 불러오기 실패'; content.replaceChildren(card('통계를 불러오지 못했습니다', note(errorMessage(error)), button('다시 불러오기', load))); }
     finally { if (ticket === sequence) { content.removeAttribute('aria-busy'); Array.from(filterForm.elements).forEach(control => { control.disabled = false; }); } }
   }
+  // 2026-12-21 기능검수 7번: 관리자 메뉴(펼침 단추·메뉴 이름)는 관리자 권한이 확인된 동안에만 보인다.
+  const hideNav = () => { try { window.PA_ADMIN_NAV?.unmount(); } catch (_) { /* 메뉴 없이도 안내는 보인다 */ } };
   async function boot() {
     if (ctx) ctx.dispose();
+    hideNav();
     try {
-      ctx = await U.connect(root, true, () => { sequence++; closeDialog(); }); if (!ctx) return;
+      ctx = await U.connect(root, true, () => { sequence++; closeDialog(); hideNav(); }); if (!ctx) return;
+      window.PA_ADMIN_NAV?.mount();
       root.removeAttribute('aria-busy'); root.classList.add('ask-account-stack'); content = el('div', { class: 'ask-account-stack' });
       root.replaceChildren(buildFilters(), content, makeDialog()); await load();
       if (['#questions', '#users', '#pricing'].includes(location.hash)) openFold(location.hash.slice(1));

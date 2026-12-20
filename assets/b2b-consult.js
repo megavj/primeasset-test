@@ -176,7 +176,8 @@
   const certifications = [
     { name: '벤처기업', cost: '혁신성장유형 일반 경로 · 기업 부담 455,000원', step: '신청 유형과 기술의 성장성을 보여줄 자료를 확인하세요.', period: '결과 안내는 접수 완료일(수수료 납부일)부터 45일 이내', url: 'https://www.smes.go.kr/venturein/institution/requireGuide?rgCd=C' },
     { name: '이노비즈', cost: '신규 평가 770,000원', step: '기술혁신 활동과 평가 자료를 준비하세요.', url: 'https://www.innobiz.net/authen/authen1.asp', renewal: 'https://www.innobiz.net/authen/authen3_1.asp' },
-    { name: '메인비즈', cost: '신규 평가 550,000원', step: '경영혁신 활동과 성과 자료를 확인하세요.', url: 'https://www.mainbiz.or.kr/business/mainbiz.asp' },
+    // 2026-12-21 기능검수 8번: 옛 주소(mainbiz.or.kr/business/mainbiz.asp)가 서버 오류로 열리지 않아, '읽어볼 자료'와 같은 인증시스템(smes.go.kr)의 '절차 및 방법' 안내로 바꿈.
+    { name: '메인비즈', cost: '신규 평가 550,000원', step: '경영혁신 활동과 성과 자료를 확인하세요.', url: 'https://www.smes.go.kr/mainbiz/usr/mainbizInfo/mainbizGuide.do' },
     { name: '기업부설연구소', cost: '신고 비용은 기관 확인 필요', step: '연구 인력과 전용 공간 요건을 갖춘 뒤 신고하세요.', url: 'https://www.rnd.or.kr/user/info/outline.do' }
   ];
   const compact = s => String(s).replace(/\s/g, '');

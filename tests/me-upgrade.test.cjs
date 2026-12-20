@@ -50,7 +50,7 @@ test('회원 정보와 통신 범위 유지, 브라우저에 별도 기록을 �
 
 // 실제 화면 생성 코드를 실행한다. HTML 파서 없이 노드, 속성, 이벤트만 제공한다.
 async function fixture(status='active',hash='#account-info'){
-  const calls=[],location={hash};
+  const calls=[],location={hash},visits=[],listeners={};
   function node(tagName){
     return {
       tagName,nodeType:1,isConnected:true,children:[],events:{},dataset:{},className:'',classList:{add(){},toggle(){}},
@@ -76,8 +76,10 @@ async function fixture(status='active',hash='#account-info'){
   }
   const root=node('main');
   const document={getElementById:()=>root,createElement:node,createElementNS:(_,tag)=>node(tag),createTextNode:String};
-  const window={addEventListener(){},PA_SIGNUP:{fillBranches(){}},PA_ASK:{maskResidentId:s=>s.replace(/000000-1234567/g,'000000-*******')}};
-  const scope=vm.createContext({window,document,location,history:{replaceState(_,__,hash){location.hash=hash;}},
+  const window={addEventListener(type,fn){listeners[type]=fn;},removeEventListener(){},PA_SIGNUP:{fillBranches(){}},PA_ASK:{maskResidentId:s=>s.replace(/000000-1234567/g,'000000-*******')}};
+  // 방문 기록 흉내: 바꾸기(replace)와 더하기(push)를 구분해 적어 둔다.
+  const history={replaceState(_,__,hash){location.hash=hash;visits.push('replace '+hash);},pushState(_,__,hash){location.hash=hash;visits.push('push '+hash);}};
+  const scope=vm.createContext({window,document,location,history,
     MutationObserver:class {observe(){}},URL});
   for(const file of ['ask-account','articles-core','articles-locker'])vm.runInContext(read('assets/'+file+'.js'),scope);
   const recent=Array.from({length:12},(_,i)=>({id:i,status:'done',question:i?'일반 질문':'보험료 000000-1234567',category:i?'기타':'계약 관리'}));
@@ -93,7 +95,7 @@ async function fixture(status='active',hash='#account-info'){
   vm.runInContext(profile,scope);
   await new Promise(resolve=>setImmediate(resolve));
   const all=s=>root.querySelectorAll(s),one=s=>all(s)[0];
-  return {one,all,calls,location};
+  return {one,all,calls,location,visits,listeners};
 }
 
 test('승인 대기와 이용 정지는 계정만 그리며 보관함과 질문 요청을 하지 않는다',async()=>{
@@ -125,6 +127,29 @@ test('질문 바로가기와 통계 접기, 최근 10건 안에서 가려진 번
   assert.equal(location.hash,'#art-locker');
   assert.equal(one('#ask-history').hidden,true);
   assert.deepEqual(calls,['askMyStats','art_my_locker','art_my_quota','art_my_uploads']);
+});
+
+// 2026-12-21 기능검수 11번
+test('탭을 바꾸면 방문 기록에 남고 뒤로가기로 앞 탭에 돌아온다. 처음 열 때와 같은 탭 재선택은 기록을 늘리지 않는다',async()=>{
+  const {one,location,visits,listeners}=await fixture('active','');
+  assert.equal(one('#account-info').hidden,false);          // 주소에 탭이 없으면 첫 탭
+  assert.deepEqual(visits,[]);                              // 처음 열 때는 기록을 건드리지 않는다
+  one('#me-tab-account-info').click();                      // 같은 탭 재선택 → 주소만 맞춤
+  assert.deepEqual(visits,['replace #account-info']);
+  one('#me-tab-ask-history').click();
+  one('#me-tab-art-locker').click();
+  one('#me-tab-art-locker').click();                        // 같은 탭을 또 눌러도 그대로
+  assert.deepEqual(visits,['replace #account-info','push #ask-history','push #art-locker']);
+  assert.equal(typeof listeners.popstate,'function');
+  location.hash='#ask-history';listeners.popstate();        // 뒤로가기
+  assert.equal(one('#ask-history').hidden,false);
+  assert.equal(one('#art-locker').hidden,true);
+  assert.equal(one('#me-tab-ask-history')['aria-selected'],'true');
+  location.hash='#account-info';listeners.popstate();listeners.hashchange(); // 두 알림이 함께 와도 한 번 연 것과 같다
+  assert.equal(one('#account-info').hidden,false);
+  assert.equal(visits.length,3);                            // 뒤로가기는 기록을 늘리지 않는다
+  one('#me-tab-art-locker').click();                        // 돌아온 자리에서 다른 탭으로 → 다시 기록
+  assert.equal(visits[3],'push #art-locker');
 });
 
 test('보관함 분류별 검색 개수, 더 보기, 검색 초기화는 이미 받은 목록을 사용한다',async()=>{

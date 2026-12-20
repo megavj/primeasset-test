@@ -158,7 +158,8 @@
       if (naming) item.style.viewTransitionName = 'nx-t-' + slug(tool.key);
       return item;
     }
-    const toolsTitle = el('h3', { id: 'nx-tools-title', tabindex: '-1' }, '업무 도구', el('span', { class: 'nx-count' }, tools.length + '개'));
+    const toolsCount = el('span', { class: 'nx-count' });
+    const toolsTitle = el('h3', { id: 'nx-tools-title', tabindex: '-1' }, '업무 도구', toolsCount);
     const bento = el('ul', { class: 'nx-bento' }), groups = el('div', { class: 'nx-groups' });
     const quick = el('ul', { class: 'nx-quick' });
     const quickHint = ['보험사 전화·팩스·메일', '보험사 전산 바로 열기'];
@@ -175,6 +176,8 @@
         el('span', { class: 'nx-q-ico' }, glyph ? glyph.cloneNode(true) : icon(PATH.tool)),
         el('span', { class: 'nx-q-text' }, el('b', {}, guide.textContent.trim()), el('span', {}, '이용 방법 안내')), el('span', { class: 'sr' }, '(새 창)'))));
     }
+    // 2026-12-21 기능검수 19번: 숫자는 이 구역에 실제로 보이는 칸 수로 센다(업무 도구 + 연락망·전산접속·가이드 같은 빠른 칸).
+    toolsCount.textContent = (tools.length + quick.childElementCount) + '개';
     const toolsSection = el('section', { class: 'nx-tools', id: 'nx-tools', 'aria-labelledby': 'nx-tools-title' },
       el('div', { class: 'nx-sec-head' }, toolsTitle,
         el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', onclick: () => openPalette() }, icon(PATH.search), '도구 찾기')),

@@ -101,6 +101,9 @@ body.g-b2b:has(#b2-app[hidden]) .b2-caution {display:none}
 .b2-search-actions {display:flex; align-items:center; gap:12px; margin-top:10px}
 body.g-b2b .b2-search-actions .g-btn {min-width:220px; min-height:48px; font-size:16px}
 .b2-device {display:flex; align-items:center; gap:6px; margin:8px 0 0; font-size:14px; color:var(--text-3)}
+/* 2026-12-21 기능검수 12번: 조건 없이 '지원사업 찾기'를 눌렀을 때의 안내 */
+#b2-form-status {margin:0; font-size:15px; line-height:1.5; color:var(--work-ink); overflow-wrap:anywhere}
+#b2-form-status:not(:empty) {margin-top:10px; padding:10px 12px; border-left:3px solid var(--work-gold); background:var(--work-paper)}
 .b2-device .work-icon {width:16px; height:16px}
 #b2-fold {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; padding:14px var(--work-pad);

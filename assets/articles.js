@@ -10,6 +10,9 @@
   const S = { claiming: null, sb: null, owner: null, profile: null, quota: null, list: null, filter: { q: '', ins: '', ch: '', fresh: false }, epoch: 0, view: '', back: null, leftAt: 0, shown: null, prefOwner: undefined };
   const isUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || '');
   const routeId = () => { const m = location.hash.match(/^#a=([0-9a-f-]{36})$/i); return m && isUuid(m[1]) ? m[1] : null; };
+  // 2026-12-21 기능검수 9번: 주소가 글 번호 모양(#a=…)인데 번호 형식이 틀리면 서버에 묻지 않고(art_get 호출 없음) 바로 안내한다.
+  //   예전에는 안내 없이 목록이 열렸다. 형식이 맞는 번호만 서버에 묻는다.
+  const badRouteId = () => /^#a=/i.test(location.hash) && !routeId();
   const busy = on => on ? root.setAttribute('aria-busy', 'true') : root.removeAttribute('aria-busy');
   let toastTimer = 0;
   const toast = (text, bad) => { clearTimeout(toastTimer); toastBox.className = 'art-toast is-on' + (bad ? ' is-bad' : ''); toastBox.textContent = text; toastTimer = setTimeout(() => { toastBox.className = 'art-toast'; }, 6000); };
@@ -71,6 +74,7 @@
       return viewArticle(id, epoch);
     }
     if (!q || !q.allowed) return failed({ message: 'art_forbidden' });
+    if (badRouteId()) return gate('글을 찾을 수 없습니다', '주소의 글 번호가 올바르지 않습니다. 목록에서 다시 열어 주세요.', el('div', { class: 'art-row' }, link('/members/articles/', '작성글모음 목록', true), link('/members/me/#art-locker', '내 보관함')));
     return listView(epoch);
   }
   // 글을 보고 목록으로 돌아오면 보던 자리로(목록은 서버에서 다시 받아 그리므로 브라우저 자동 복원 대신 직접 맞춘다)

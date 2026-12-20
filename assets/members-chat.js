@@ -209,7 +209,10 @@
         } catch (_) { /* A failed optional list must never block the composer. */ if (alive) { latestList.replaceChildren(); latest.hidden = true; } }
       }
       const onPageShow = event => { if (event.persisted) loadLatest(); };
-      const searchEmpty = el('p', { class: 'pa-side-note pa-side-searchempty', role: 'status', hidden: '' }, '맞는 도구·자료·질문이 없습니다.');
+      // 2026-12-21 기능검수 4번: 찾는 말에 맞는 것이 하나도 없을 때의 안내. 보이는 문장은 이 줄이고, 낭독은 늘 화면에 있는 알림 칸(announce)으로 한 번 전한다
+      //   (숨겨 둔 칸을 보이게만 하면 화면 읽기 프로그램이 읽지 않을 수 있다).
+      const SEARCH_EMPTY = '맞는 도구·자료·질문이 없습니다. 다른 말로 찾아 보세요.';
+      const searchEmpty = el('p', { class: 'pa-side-note pa-side-searchempty', hidden: '' }, SEARCH_EMPTY);
       const postSection = section('news', '최근 등록 보험자료', postBody, el('a', { class: 'pa-side-all', href: '/qa/' }, '전체 보기'));
       const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '최근 질문 10개'));
       const newChat = el('button', { type: 'button', class: 'pa-side-new', onclick: () => {
@@ -342,7 +345,7 @@
       }
       const searchTerms = () => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(choRx);
       const hits = (text, terms) => { const t = String(text || '').toLowerCase(); return terms.every(rx => rx.test(t) || rx.test(t.replace(/\s/g, ''))); };
-      let postsLoaded = false, historyLoaded = false;
+      let postsLoaded = false, historyLoaded = false, postsFailed = false, historyFailed = false;
       function drawPosts() {
         postsLoaded = true;
         const terms = searchTerms();
@@ -365,8 +368,14 @@
       }
       function syncSearchEmpty() {
         const terms = searchTerms();
-        const any = !terms.length || !toolsSection.hidden || !postSection.hidden || !historySection.hidden;
-        searchEmpty.hidden = any;
+        // 아직 불러오는 중인 목록은 기다린다. 불러오지 못한 목록('다시 시도'가 보이는 칸)은 맞는 것이 없는 것으로 센다
+        // — 예전에는 그 칸이 보인다는 이유로 '없음' 안내가 나오지 않았다.
+        const none = (loaded, failed, section) => loaded ? section.hidden : failed;
+        const empty = terms.length > 0 && toolsSection.hidden && none(postsLoaded, postsFailed, postSection) && none(historyLoaded, historyFailed, historySection);
+        if (searchEmpty.hidden === !empty) return;
+        searchEmpty.hidden = !empty;
+        if (empty) announce.textContent = SEARCH_EMPTY;
+        else if (announce.textContent === SEARCH_EMPTY) announce.textContent = '';
       }
       function drawTools() {
         const terms = searchTerms();
@@ -395,6 +404,7 @@
           const rows = Array.isArray(response.stats?.recent) ? response.stats.recent : [];
           recent = rows.filter(item => item && (!item.userId || item.userId === owner)).slice(0, 10);
           ask.setRecentHistory(recent);
+          historyFailed = false;
           drawHistory(); syncSearchEmpty();
           drawPins();
         } catch (error) {
@@ -402,6 +412,7 @@
           ask.setRecentHistory([]);
           if (authError(error)) return;
           historyBody.replaceChildren(el('p', { class: 'pa-side-note' }, '질문 내역을 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: refreshHistory }, '다시 시도'));
+          historyFailed = true; syncSearchEmpty();
         }
       }
       async function loadPosts() {
@@ -410,10 +421,11 @@
           if (response.error) throw response.error;
           if (!alive) return;
           posts = (response.data || []).filter(x => x.slug && x.question).sort((a,b) => (Date.parse(b.meta?.datePublished || b.meta?.date) || 0) - (Date.parse(a.meta?.datePublished || a.meta?.date) || 0));
+          postsFailed = false;
           drawPosts(); syncSearchEmpty();
           drawPins();
         } catch (_) {
-          if (alive) postBody.replaceChildren(el('p', { class: 'pa-side-note' }, '보험자료를 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: loadPosts }, '다시 시도'));
+          if (alive) { postBody.replaceChildren(el('p', { class: 'pa-side-note' }, '보험자료를 불러오지 못했습니다.'), el('button', { class: 'pa-side-all', type: 'button', onclick: loadPosts }, '다시 시도')); postsFailed = true; syncSearchEmpty(); }
         }
       }
       function onKey(e) {

@@ -10,7 +10,7 @@ const html=read('members/wiki/index.html'), css=read('assets/wiki-member.css'), 
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 
 test('실전 화법 원문에만 전용 서식을 연결하고 변경 자산 해시와 정적 캐시 버전을 갱신한다',()=>{
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v(4[6-9]|[5-9][0-9])-[a-z-]+';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v(4[6-9]|[5-9][0-9])-[a-z0-9-]+';/m);
   assert.match(html,/<body class="[^"]*intranet-work member-wiki">/);
   const refs=[...html.matchAll(/\/assets\/((?:wiki-member|intranet-work|qa)\.(?:js|css))\?v=(\w+)"/g)];
   assert.deepEqual(refs.map(m=>m[1]),['qa.css','intranet-work.css','wiki-member.css','wiki-member.js']);
@@ -42,7 +42,7 @@ test('로고와 제목은 1168px 기준선, 문단·표·인용문은 640px 이�
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function fixture(mode='active',mobile=false) {
-  const state={mode,calls:[],clean:[],location:{hash:''}};
+  const state={mode,calls:[],clean:[],location:{hash:''},pushed:[]};
   function node(parts={}) {
     const classes=new Set();
     return {
@@ -89,7 +89,9 @@ async function fixture(mode='active',mobile=false) {
       resolveProfile:async(_,p)=>p,complete:()=>state.mode!=='incomplete',guide:()=>node(),
       cleanArticle(text){state.clean.push(text);return text;}}
   };
-  vm.runInNewContext(js,{document,window,location:state.location,matchMedia:()=>({matches:mobile})});
+  // 방문 기록 흉내: 더한 주소를 적어 둔다(2026-12-21 기능검수 11번).
+  const history={pushState(_,__,hash){state.pushed.push(hash);state.location.hash=hash;}};
+  vm.runInNewContext(js,{document,window,history,location:state.location,matchMedia:()=>({matches:mobile})});
   await tick();
   const fill=value=>{search.value=value;search.events.input();};
   const link=i=>links.children[i].children[0], part=(i,s)=>list.children[i].querySelector(s);
@@ -129,10 +131,22 @@ test('휴대폰에서 세 항목을 먼저 보여 주고 목차 이동, 한글 �
   assert.equal(state.focus,summary);
   search.events.keydown({key:'Enter',preventDefault(){}});
   assert.equal(state.focus,part(3,'h2'));
+  assert.deepEqual(state.pushed,['#four']);   // 목차에서 고르면 기록 1번, 같은 항목을 검색으로 다시 골라도 늘지 않는다
   state.location.hash='#'+encodeURIComponent('두 번째');
   state.hashchange();
   assert.equal(state.focus,part(1,'h2'));
   assert.equal(search.value,'');
+  // 뒤로가기: 항목이 있는 주소면 그 항목으로, 처음 주소(항목 없음)면 고르기 전처럼 목차를 펼친다. 기록은 늘지 않는다.
+  link(0).click();
+  assert.deepEqual(state.pushed,['#four','#one']);
+  assert.equal(toc.open,false);
+  state.location.hash='#four';state.popstate();
+  assert.equal(state.focus,part(3,'h2'));
+  state.location.hash='';state.popstate();
+  assert.equal(toc.open,true);
+  assert.equal(link(0)['aria-current'],'location');   // 처음 열었을 때처럼 첫 항목 표시
+  assert.equal(link(3)['aria-current'],undefined);
+  assert.equal(state.pushed.length,2);
 });
 
 test('로그인·가입·승인 분기, 빈 응답, 오류 재시도, 계정 변경 후 잔여 자료 제거',async()=>{

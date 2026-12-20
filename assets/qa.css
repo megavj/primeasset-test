@@ -58,6 +58,11 @@
 .qa-related a{display:inline-flex;min-height:44px;align-items:center;color:var(--text-2);line-height:1.7;text-decoration:none}
 .qa-related a:hover{color:var(--gold-hi)}
 .qa-related p{font-size:15px;color:var(--text-3);margin:0;line-height:1.8}
+/* 2026-12-21 기능검수 21번: 글 끝 '같은 주제 다른 글' */
+.qa-related-list{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.qa-related-list a{display:block;padding:16px 20px;border:1px solid var(--line);border-radius:12px;color:var(--text);text-decoration:none;font-size:16px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.qa-related-list a:hover{border-color:var(--line-2);background:var(--glass)}
+.qa-related-list a span{display:block;margin-top:4px;font-size:14px;color:var(--text-3)}
 .qa-post-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:32px 0}
 .qa-post-nav a{padding:20px;border:1px solid var(--line);border-radius:12px;color:var(--text);text-decoration:none;font-size:15px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
 .qa-post-nav a:hover{border-color:var(--line-2);background:var(--glass)}

@@ -176,7 +176,8 @@
         list.length ? '' : el('p', { class: 'pa-qp-note' }, '맞는 보험사가 없습니다.'));
     }
     ui.on(draw); draw();
-    ui.foot.append(el('span', {}, '보험사 ' + all.length + '곳'));   // 2026-11-17 UX: '새 탭으로 엽니다'는 창 제목 아래에 이미 있어 한 번만
+    // 2026-12-21 기능검수 17번: 무엇을 센 숫자인지 적는다(화면마다 보험사 수가 달라 보이던 것). 숫자는 이 목록의 실제 개수.
+    ui.foot.append(el('span', {}, '전산접속 주소가 등록된 보험사 ' + all.length + '곳'));   // 2026-11-17 UX: '새 탭으로 엽니다'는 창 제목 아래에 이미 있어 한 번만
   }
 
   window.PA_QUICK = Object.freeze({ openContacts, openPortals });

@@ -141,6 +141,23 @@
     search.focus();
   }
 
+  // 2026-12-21 기능검수 11번: 목차에서 항목을 고르면 방문 기록에 남겨(pushState) '뒤로가기'로 앞에 보던 항목이나 목차로 돌아온다.
+  //   처음 열 때와 같은 항목을 다시 고를 때는 기록을 늘리지 않는다.
+  function pickEntry(entry) {
+    if (!entry) return;
+    const hash = '#' + encodeURIComponent(entry.section.id);
+    if (location.hash !== hash) history.pushState(null, '', hash);
+    showEntry(entry);
+  }
+  // 뒤로·앞으로 가기: 주소에 항목이 있으면 그 항목으로, 없으면 고르기 전처럼 목차를 펼쳐 둔다.
+  //   스크롤 자리는 브라우저가 되돌리고, 그때 생기는 스크롤 알림으로 '지금 읽는 항목' 표시도 따라온다.
+  function onTraverse() {
+    if (!entries.length) return;
+    if (location.hash) { followHash(); return; }
+    contents.open = true;
+    markCurrent(matches[0]); // 처음 열었을 때와 같은 표시로
+  }
+
   function followHash() {
     if (!location.hash || !entries.length) return;
     let key = location.hash.slice(1);
@@ -169,7 +186,7 @@
       link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        showEntry(entry);
+        pickEntry(entry);
       });
       section.querySelector('.wm-return').addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -199,7 +216,7 @@
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter' && matches.length) {
       event.preventDefault();
-      showEntry(matches[0]);
+      pickEntry(matches[0]);
     } else if (event.key === 'Escape' && search.value) {
       event.preventDefault();
       clearSearch();
@@ -214,6 +231,7 @@
     else contents.scrollIntoView({block:'start', behavior:'instant'});
   });
   window.addEventListener('hashchange', followHash);
+  window.addEventListener('popstate', onTraverse);
   window.addEventListener('scroll', trackReading, {passive:true});
   window.addEventListener('resize', trackReading);
 

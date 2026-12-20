@@ -31,36 +31,44 @@
       list.scrollTop = 0;
       focusItem(items()[0] || panel);
     }
+    // 2026-12-21 기능검수 23번: 홈페이지가 있는 본부만 위에 링크 칸으로 보이고, 준비 중인 본부는 '준비 중'을 칸마다 되풀이하지 않고
+    //   이름만 한 줄로 묶는다("홈페이지 준비 중: 227본부 · 236본부 …"). 본부 이름은 하나도 빼지 않는다.
+    const waitingLine = document.createElement('p');
+    waitingLine.className = 'premium-branches__pending';
+    waitingLine.hidden = true;
+    list.after(waitingLine);
     function render(branches) {
       const active = document.activeElement;
       const hadFocus = list.contains(active);
       const activeNo = hadFocus ? active.getAttribute('data-branch-no') : null;
       const scrollTop = list.scrollTop;
-      list.replaceChildren(...branches.map(branch => {
+      const ready = branches.filter(branch => branch.url), waiting = branches.filter(branch => !branch.url);
+      list.replaceChildren(...ready.map(branch => {
         const row = document.createElement('li');
-        const item = document.createElement(branch.url ? 'a' : 'span');
+        const item = document.createElement('a');
         item.className = 'premium-branches__item';
         item.setAttribute('data-branch-no', branch.no);
-        if (branch.url) {
-          item.href = branch.url;
-          item.target = '_blank';
-          item.rel = 'noopener noreferrer';
-          item.setAttribute('aria-label', branch.no + '본부 홈페이지 (새 창)');
-        } else {
-          item.setAttribute('role', 'link');
-          item.setAttribute('aria-disabled', 'true');
-          item.tabIndex = -1;
-        }
+        item.href = branch.url;
+        item.target = '_blank';
+        item.rel = 'noopener noreferrer';
+        item.setAttribute('aria-label', branch.no + '본부 홈페이지 (새 창)');
         const label = document.createElement('b');
         label.textContent = branch.no + '본부';
         const hint = document.createElement('small');
-        hint.textContent = branch.url ? '홈페이지 ↗' : '준비 중';
+        hint.textContent = '홈페이지 ↗';
         item.append(label, hint);
         row.append(item);
         return row;
       }));
       if (!branches.length) {
         const empty = document.createElement('li'); empty.textContent = '공개된 본부가 없습니다.'; list.append(empty);
+      }
+      waitingLine.replaceChildren();
+      waitingLine.hidden = !waiting.length;
+      if (waiting.length) {
+        const lead = document.createElement('b');
+        lead.textContent = '홈페이지 준비 중:';
+        waitingLine.append(lead, ' ' + waiting.map(branch => branch.no + '본부').join(' · '));
       }
       count.textContent = String(branches.length);
       list.scrollTop = scrollTop;

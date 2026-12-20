@@ -135,7 +135,10 @@ test('인증 추가 수는 기존 판정기로 현재 공고만 재계산하고 
   assert.equal(M.additions([],company,'기업부설연구소',core.judge).ok,0);
 });
 test('인증 기관 링크 네 곳과 이노비즈만의 연장 구간, 윤년 날짜를 확인한다',()=>{
-  assert.deepEqual(M.certifications.map(c=>new URL(c.url).hostname),['www.smes.go.kr','www.innobiz.net','www.mainbiz.or.kr','www.rnd.or.kr']);
+  assert.deepEqual(M.certifications.map(c=>new URL(c.url).hostname),['www.smes.go.kr','www.innobiz.net','www.smes.go.kr','www.rnd.or.kr']);
+  // 2026-12-21 기능검수 8번: 메인비즈는 서버 오류가 나던 옛 주소 대신 '읽어볼 자료'와 같은 인증시스템의 안내로 연결한다.
+  assert.equal(M.certifications.find(c=>c.name==='메인비즈').url,'https://www.smes.go.kr/mainbiz/usr/mainbizInfo/mainbizGuide.do');
+  assert.ok(M.certifications.every(c=>!/mainbiz\.or\.kr/.test(c.url)));
   assert.equal(M.certifications.filter(c=>c.renewal).length,1);
   assert.match(M.certifications[0].period,/45일 이내/);
   assert.equal(M.before('2027-04-01',90),'2027-01-01');assert.equal(M.before('2027-04-01',35),'2027-02-25');

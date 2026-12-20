@@ -415,13 +415,18 @@
       }
       // 주소 해시와 선택한 탭에 맞는 내용만 보여준다.
       const tabs = el('div', { class: 'me-tabs work-tabs', role: 'tablist', 'aria-label': '내 정보 메뉴' });
+      // 2026-12-21 기능검수 11번: 탭을 바꾸면 방문 기록에 남겨(pushState) '뒤로가기'로 앞 탭에 돌아온다.
+      //   처음 열 때와 같은 탭을 다시 누를 때는 기록을 늘리지 않고 주소만 맞춘다(replaceState).
+      let shown = null;
       const show = (id, push) => {
         const live = panes.filter(([, , n]) => n.isConnected);
         if (!live.length) return;
         if (!live.some(([k]) => k === id)) id = live[0][0];
         panes.forEach(([k, , n]) => { n.hidden = k !== id; });
         tabs.querySelectorAll('[role=tab]').forEach((b) => { const on = b.dataset.pane === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-        if (push && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+        const changed = shown !== null && shown !== id;
+        shown = id;
+        if (push && location.hash !== '#' + id) history[changed ? 'pushState' : 'replaceState'](null, '', '#' + id);
         // 긴 목록 중간에서 고정 탭을 눌러도 새 칸의 첫 동작이 보이게 한다.
         if (push && root.getBoundingClientRect().top < tabs.getBoundingClientRect().top)
           window.scrollTo({ top: 0, behavior: 'instant' });
@@ -446,10 +451,12 @@
       if (!tabbed) return;
       const onHash = () => show(location.hash.slice(1), false);
       window.addEventListener('hashchange', onHash);
+      window.addEventListener('popstate', onHash); // 뒤로·앞으로 가기: 주소의 탭을 다시 보여 준다(기록은 늘리지 않음)
       // 보관함 칸이 스스로 숨으면(쓸 수 없는 등급) 탭도 숨긴다
       const observer = new MutationObserver(() => {
         if (!tabs.isConnected) {
           window.removeEventListener('hashchange', onHash);
+          window.removeEventListener('popstate', onHash);
           observer.disconnect();
           return;
         }

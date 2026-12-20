@@ -33,6 +33,26 @@
     if (form) form.hidden = true;
   }
 
+  // 2026-12-21 기능검수 21번: 주제가 겹치는 글 묶음(글 주소). 글을 지우거나 합치지 않고, 글 끝에 '같은 주제 다른 글'로 서로 잇는다.
+  //   새로 겹치는 글이 생기면 여기에 한 줄을 더한다. 글 자료의 meta.related(글 주소 목록)에 적어도 같은 구역에 나온다(발행 쪽에서 넣을 때).
+  const RELATED = [
+    ['indemnity-medical-claim-documents-by-amount', 'indemnity-medical-claim-required-documents', 'indemnity-medical-claim-required-documents-09e9', 'indemnity-insurance-claim-documents-guide'], // 실손 청구 서류
+    ['health-insurance-80-vs-100-maturity-choice', 'health-insurance-maturity-80-vs-100'], // 건강보험 80세·100세 만기
+    ['dental-insurance-implant-waiting-reduction-by-insurer', 'dental-implant-waiting-reduction-by-insurer'], // 치아보험 임플란트 면책·감액
+    ['pre-contract-disclosure-duty-written-notice', 'pre-contract-disclosure-duty-written-notice-termination'], // 계약 전 알릴 의무를 말로 알리면
+    ['claim-documents-by-coverage-type', 'insurance-claim-documents-by-type'], // 청구서류 종류별
+    ['ischemic-heart-disease-diagnosis-claim-documents', 'ischemic-heart-diagnosis-claim-documents'] // 허혈성 심장질환 진단비 청구 서류
+  ];
+  function relatedPosts(r) {
+    const slugs = new Set();
+    RELATED.forEach(group => { if (group.includes(r.slug)) group.forEach(s => slugs.add(s)); });
+    const mine = r.meta && r.meta.related;
+    if (Array.isArray(mine)) mine.forEach(s => { if (typeof s === 'string') slugs.add(s); });
+    rows.forEach(x => { if (x.meta && Array.isArray(x.meta.related) && x.meta.related.includes(r.slug)) slugs.add(x.slug); }); // 다른 글이 이 글을 가리키면 서로 잇는다
+    slugs.delete(r.slug);
+    return rows.filter(x => slugs.has(x.slug)); // 지금 있는 글만, 목록과 같은 최신순
+  }
+
   const clean = html => window.PA_SIGNUP.cleanArticle(html);
   const plain = r => { const d = document.createElement('div'); d.append(clean(r.body_html)); return d.textContent; };
 
@@ -118,6 +138,13 @@
       const s = el('section', 'qa-section'); s.append(el('h2', '', '설계사 실무 포인트')); const ul = el('ul', 'qa-practice'); m.practice_points.forEach(x => ul.append(el('li', '', x))); s.append(ul);
       if (Array.isArray(m.tags) && m.tags.length) { const tg = el('div', 'qa-tags'); m.tags.forEach(x => tg.append(el('span', '', '#' + x))); s.append(tg); }
       art.append(s);
+    }
+    const related = relatedPosts(r);
+    if (related.length) {
+      const s = el('section', 'qa-section qa-related'); s.append(el('h2', '', '같은 주제 다른 글'));
+      const ul = el('ul', 'qa-related-list');
+      related.forEach(x => { const li = el('li'); const a = link(url({ ...listParams, p: x.slug }), x.question); a.append(el('span', '', fmt(date(x)))); li.append(a); ul.append(li); });
+      s.append(ul); art.append(s);
     }
     const nav = el('nav', 'qa-post-nav'); nav.setAttribute('aria-label', '이전 글과 다음 글');
     const older = rows[idx + 1], newer = rows[idx - 1];

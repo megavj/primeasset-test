@@ -169,6 +169,7 @@
       window.B2BCorpInfo?.cancelPending();
       if (e.target.closest('#f-certs')) S.absentCerts?.delete(e.target.value);
       S.edited = true;
+      $('b2-form-status').textContent = '';
     });
     $('f-name').addEventListener('change', e => {
       const old = S.dart?.name ?? S.imported?.name;
@@ -186,6 +187,15 @@
       e.preventDefault();
       if (!$('b2-form').reportValidity()) return;
       window.B2BCorpInfo?.cancelPending();
+      // 2026-12-21 기능검수 12번: 조건을 하나도 고르지 않았으면 찾지 않고 안내한다(예전에는 안내 없이 전체 공고가 '원문 확인'으로 나왔다).
+      //   전체 목록은 '전체 공고' 탭에서 그대로 볼 수 있다. 앞서 찾은 결과가 있으면 건드리지 않는다.
+      if (!hasCondition(company())) {
+        showConditions(true);
+        $('b2-form-status').textContent = '조건을 하나 이상 골라 주세요. 전체 목록은 ‘전체 공고’에서 볼 수 있습니다.';
+        $('f-region').focus();
+        return;
+      }
+      $('b2-form-status').textContent = '';
       S.skippedQuestions = new Set(); $('b2-question-status').textContent = '';
       run(true);
     });
@@ -335,12 +345,12 @@
   function loadCompany() {
     try {
       const c = JSON.parse(localStorage.getItem(LS) || 'null'); if (!c) return;
-      fillCompany(c); S.pendingSearch = true;
+      fillCompany(c); S.pendingSearch = hasCondition(company()); // 조건 없이 저장된 옛 입력은 자동으로 찾지 않는다
     } catch (e) { /* 기기 저장 불가 */ }
   }
   function fillCompany(c) {
       $('b2-form').reset(); S.skippedQuestions = new Set(); S.absentCerts = new Set(); S.edited = false;
-      $('b2-question-status').textContent = '';
+      $('b2-question-status').textContent = $('b2-form-status').textContent = '';
       const set = (id, val) => { if (val != null && $(id)) $(id).value = val; };
       set('f-name', c.name); set('f-region', c.region); set('f-ind', c.ind); set('f-type', c.type || ''); set('f-est', c.est?.slice(0, 7));
       set('f-products', typeof c.products === 'string' ? c.products.slice(0, 200) : '');
@@ -943,6 +953,10 @@
   function hasCompany(c) {
     return !!(c && (c.region || c.ind || productList(c).length || c.type || c.est || c.emp != null || c.rev != null || c.ceo != null || c.female === 'yes' || c.female === 'no' || (c.certs || []).length));
   }
+  // '지원사업 찾기'에 쓸 조건을 하나라도 골랐는지. 회사 이름만으로는 공고를 가릴 수 없고, 관심 분야는 순서에 반영되므로 조건으로 센다.
+  function hasCondition(c) {
+    return hasCompany(c) || !!(c && (c.want || []).length);
+  }
   function deadlineLabel(n) {
     const { label, deadline } = n.schedule;
     return `<span>${esc(label)}</span>${deadline ? `<time datetime="${esc(deadline)}">${esc(deadline.replace(/-/g, '.'))} 마감</time>` : ''}`;
@@ -1446,6 +1460,9 @@
     const main = ['find', 'customers', 'resources'];
     const findViews = ['find', 'catalog', 'saved'], resourceViews = ['prep', 'guide'];
     const findButton = (n) => $(n === 'find' ? 'b2-view-find' : 'b2-tab-' + n);
+    // 2026-12-21 기능검수 11번: 탭을 바꾸면 방문 기록에 남겨(pushState) '뒤로가기'로 앞 탭에 돌아온다.
+    //   처음 열 때와 같은 탭을 다시 누를 때는 기록을 늘리지 않고 주소만 맞춘다(replaceState).
+    let current = 'find'; // 지금 열린 탭. 처음 화면은 '회사 조건으로 찾기'
     function open(name, updateHash = true) {
       const area = findViews.includes(name) ? 'find' : resourceViews.includes(name) || name === 'resources' ? 'resources' : 'customers';
       main.forEach((n) => {
@@ -1458,7 +1475,8 @@
         if (name === 'resources') name = 'prep';
         resourceViews.forEach((n) => { const active = n === name, tab = $('b2-tab-' + n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
       }
-      if (updateHash) history.replaceState(null, '', '#' + name);
+      if (updateHash) history[name !== current ? 'pushState' : 'replaceState'](null, '', '#' + name);
+      current = name;
       window.B2BCustomers?.closeTasks();
       if (name !== 'customers') window.B2BCustomers?.closeMeeting();
       window.paB2BTools?.showGap(name === 'prep');
@@ -1476,15 +1494,17 @@
         if (next != null) { e.preventDefault(); buttons[next].click(); buttons[next].focus(); }
       }));
     });
+    // 주소(#탭)에 맞춰 탭을 연다. 기록은 늘리지 않는다. 이미 그 탭이면 다시 열지 않는다(뒤로가기 때 popstate·hashchange 가 함께 와도 한 번만 처리).
     const fromHash = () => {
       const hash = location.hash.slice(1), name = hash.split('=')[0].replace(/^b2-(?:tab|pane)-/, '');
-      if (['finance', 'glossary', 'links', 'checklist', 'gap', 'experts'].includes(name)) { open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
+      if (['finance', 'glossary', 'links', 'checklist', 'gap', 'experts'].includes(name)) { if (current !== 'prep') open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
       else if ([...main, ...findViews, ...resourceViews].includes(name)) {
-        open(name, false);
+        if ((name === 'resources' ? 'prep' : name) !== current) open(name, false);
         if (name === 'guide' && hash.includes('=') && S.guides.length) { try { openGuide(decodeURIComponent(hash.slice(hash.indexOf('=') + 1))); } catch (e) { /* 잘못된 주소 */ } }
       }
+      else if (!hash && current !== 'find') open('find', false); // 뒤로가기로 탭 표시가 없는 처음 주소에 돌아온 경우
     };
-    window.addEventListener('hashchange', fromHash); fromHash();
+    window.addEventListener('hashchange', fromHash); window.addEventListener('popstate', fromHash); fromHash();
   }
 
   /* ---------- 업종별 첫 방문 준비(이 기기만) ---------- */
@@ -1568,7 +1588,7 @@
     return true;
   }
 
-  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
+  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();
