@@ -103,3 +103,25 @@ a.nw-news-title:hover{color:var(--gold-hi);text-decoration:underline;text-underl
  .nw-filters{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 16px;padding:0 16px;scrollbar-width:none}.nw-filters::-webkit-scrollbar{display:none}.nw-filters>button{flex:none;white-space:nowrap}
  .nw-list-heading{margin-bottom:12px}
 }
+
+/* 12-20 디자인검수: 원수사정보 — 휴대폰은 회사별 카드(옆으로 밀지 않게), 컴퓨터는 칸 간격을 줄여 한 화면에. 문구·순서 그대로 */
+.nw-insurer-table{min-width:0;font-size:15px}
+.nw-insurer-table :is(th,td){white-space:nowrap;word-break:keep-all}
+.nw-insurer-table :is(td:nth-child(2),td:nth-child(9)){white-space:normal}
+.nw-insurer-table th:is(:nth-child(5),:nth-child(6)){white-space:normal}
+.nw-insurer-table td:nth-child(10){white-space:nowrap}
+.nw-insurer-table :is(th,td){padding:14px 8px}
+@media(max-width:768px){
+ .nw-table-scroll{overflow:visible;border:0;border-radius:0}
+ .nw-insurer-table{min-width:0;background:none;font-size:15px}
+ .nw-insurer-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .nw-insurer-table tbody{display:grid;gap:12px}
+ .nw-insurer-table tr{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:16px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-1)}
+ .nw-insurer-table td{display:contents;border:0;padding:0;white-space:normal}
+ .nw-insurer-table td[data-label]::before{content:attr(data-label);color:var(--text-2);font-size:14px;white-space:nowrap}
+ .nw-insurer-table td:nth-child(1)::before,.nw-insurer-table td:nth-child(2)::before{content:none}
+ .nw-insurer-table td:nth-child(2){display:block;grid-column:1/-1;order:-2;font-size:18px;font-weight:700;min-width:0}
+ .nw-insurer-table td:nth-child(1){display:block;grid-column:1/-1;order:-3;font-size:14px;color:var(--text-2)}
+ .nw-insurer-table td[colspan]{display:block;grid-column:1/-1}
+ .nw-insurer-table td:nth-child(3){white-space:normal}
+}

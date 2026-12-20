@@ -74,12 +74,14 @@
     if (!items.length) { host.replaceChildren(node('p', 'nw-empty', data.news.length ? '검색 조건에 맞는 뉴스가 없습니다. 검색어나 분류를 바꿔 보세요.' : '아직 등록된 뉴스가 없습니다. 잠시 후 새로고침해 주세요.')); return; }
     if (mobile.matches || cardView) { const grid = node('div', 'nw-card-grid'); grid.append(...items.map(newsCard)); host.replaceChildren(grid); } else host.replaceChildren(newsTable(items));
   }
+  // 휴대폰 카드 모양에서 칸 이름을 보여 주려고 표 머리글과 같은 이름을 칸마다 붙인다(표 문구 그대로).
+  const INSURER_COLS = ['구분', '회사명', '고객센터', '청구팩스', '전산헬프데스크', '인콜모니터링', '카드납', '자동이체', '다자녀할인', '자동이체일'];
   function renderInsurers() {
     const query = $('insurer-search').value.toLowerCase().trim(), insurers = data && data.insurers || {};
     const all = [...(insurers.손해보험 || []).map(item => ({ ...item, type: '손해보험' })), ...(insurers.생명보험 || []).map(item => ({ ...item, type: '생명보험' }))];
     const items = all.filter(item => (insurerType === '전체' || item.type === insurerType) && (!query || text(item.name).toLowerCase().includes(query)));
     setText('insurer-count', data ? items.length + '개 보험사 · 전체 ' + all.length + '개' : loading ? '불러오는 중' : '자료 연결 확인 필요');
-    const rows = items.map(item => { const row = node('tr'); [item.type, item.name, item.tel, item.fax, item.helpdesk, item.incall || '-', item.card, item.cardAuto ? '자동이체O' : '-', item.multiChild || '-', item.iDate || '-'].forEach(value => row.append(node('td', '', value || '-'))); return row; });
+    const rows = items.map(item => { const row = node('tr'); [item.type, item.name, item.tel, item.fax, item.helpdesk, item.incall || '-', item.card, item.cardAuto ? '자동이체O' : '-', item.multiChild || '-', item.iDate || '-'].forEach((value, i) => { const cell = node('td', '', value || '-'); cell.dataset.label = INSURER_COLS[i]; row.append(cell); }); return row; });
     if (!rows.length) { const row = node('tr'), cell = node('td', '', !data ? (loading ? '보험사 정보를 불러오는 중입니다.' : '보험사 정보를 불러오지 못했습니다.') : all.length ? '검색 조건에 맞는 보험사가 없습니다.' : '등록된 보험사 정보가 없습니다.'); cell.colSpan = 10; row.append(cell); rows.push(row); }
     $('insurer-rows').replaceChildren(...rows);
   }
