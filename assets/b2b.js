@@ -1402,7 +1402,9 @@
   }
   /* 작은 마크다운 변환기(우리 자료 전용): 먼저 전부 이스케이프한 뒤 허용 문법만 태그로 바꾼다. */
   function md(src) {
-    const inline = (s) => esc(s).replace(/`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<)]+|\*\*(.+?)\*\*/g, (m, code, title, url, bold) => {
+    // [이름](<주소>) 꺾쇠 링크 표기(마크다운 표준)도 이름에 링크를 건다(2026-12-21 기능검수 1번).
+    const inline = (s) => esc(s).replace(/`([^`]+)`|\[([^\]]+)\]\(&lt;(https?:\/\/[^\s]+?)&gt;\)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<)]+|\*\*(.+?)\*\*/g, (m, code, atitle, aurl, ptitle, purl, bold) => {
+      const title = atitle || ptitle; const url = aurl || purl;
       if (code != null) return `<code>${code}</code>`;
       if (bold != null) return `<b>${bold}</b>`;
       const raw = (url || m).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

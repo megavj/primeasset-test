@@ -19,7 +19,7 @@
   function showSelection() {
     const insurer = $('it-insurer'), task = $('it-task');
     selection.textContent = insurer.value || task.value
-      ? [insurer, task].map(field => field.value || field.options[0].text).join(' · ')
+      ? [insurer, task].map(field => field.value ? field.options[field.selectedIndex].text : field.options[0].text).join(' · ')
       : autoHint;
   }
 
