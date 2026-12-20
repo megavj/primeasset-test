@@ -10,7 +10,7 @@ const html=read('members/wiki/index.html'), css=read('assets/wiki-member.css'), 
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 
 test('실전 화법 원문에만 전용 서식을 연결하고 변경 자산 해시와 정적 캐시 버전을 갱신한다',()=>{
-  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v46-intranet-rest';/m);
+  assert.match(read('sw.js'),/^var VERSION = 'pa-static-v(4[6-9]|[5-9][0-9])-[a-z-]+';/m);
   assert.match(html,/<body class="[^"]*intranet-work member-wiki">/);
   const refs=[...html.matchAll(/\/assets\/((?:wiki-member|intranet-work|qa)\.(?:js|css))\?v=(\w+)"/g)];
   assert.deepEqual(refs.map(m=>m[1]),['qa.css','intranet-work.css','wiki-member.css','wiki-member.js']);

@@ -59,6 +59,8 @@
     /* 휴대폰 폭에서는 본문·입력란을 가리지 않게 2초 뒤 사라진다. 누르면 바로 닫힌다. */
     if (!node.dataset.tap) { node.dataset.tap = '1'; node.addEventListener('click', () => { clearTimeout(toastTimer); node.hidden = true; }); }
     toastTimer = setTimeout(() => { node.hidden = true; }, window.matchMedia('(max-width: 480px)').matches ? 2000 : 5000);
+    /* 표를 읽으려고 화면을 움직이면 알림이 바로 비켜난다(표 머리글 가림 방지). */
+    setTimeout(() => window.addEventListener('scroll', () => { clearTimeout(toastTimer); node.hidden = true; }, { passive:true, once:true }), 900);
   }
   async function copy(text) {
     try {

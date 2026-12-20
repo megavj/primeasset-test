@@ -587,7 +587,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
   .nx-a .nx-tile { padding: 16px 16px 14px; gap: 10px; }
   .nx-a .nx-bento > .nx-cell:first-child .nx-tile { padding: 20px 20px 18px; }
   .nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { right: -18px; bottom: -30px; width: 150px; height: 150px; }
-  .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
   .nx-a .nx-quick { gap: 8px; margin-top: 8px; }
   .nx-a .nx-q { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 104px; padding: 14px; }
   .nx-a .nx-q-ico { width: 40px; height: 40px; }
@@ -611,7 +611,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
     .nx-a .nx-tile { padding: 16px 16px 14px; gap: 10px; }
     .nx-a .nx-bento > .nx-cell:first-child .nx-tile { padding: 20px 20px 18px; }
     .nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { right: -18px; bottom: -30px; width: 150px; height: 150px; }
-    .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
     .nx-a .nx-quick { gap: 8px; margin-top: 8px; }
     .nx-a .nx-q { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 104px; padding: 14px; }
     .nx-a .nx-q-ico { width: 40px; height: 40px; }
