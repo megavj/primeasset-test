@@ -975,3 +975,16 @@ body.intranet-work .b2-corp-actions .g-btn {min-height:48px; font-size:16px; pad
 
 /* 고정 메뉴 띠에 안내 첫 줄이 가리지 않게(2026-12-19) */
 #b2-corp, #b2-corp [id], .b2-wrap [id] {scroll-margin-top:calc(var(--work-nav, 64px) + 12px)}
+
+/* 12-20 디자인검수: 법인영업 탭 정리 — 문구·기능 그대로.
+   1) 고객이 아직 없을 때 나오는 '직접 입력·고객 등록·전체 공고' 줄은 아래 탭·버튼과 같은 일이라 숨김(고객이 생기면 '오늘 할 일' 숫자 줄은 그대로 보임)
+   2) 안쪽 보기 탭(회사 조건으로 찾기·전체 공고·관심 공고 / 상담에 쓰는 도구·읽어볼 자료)을 '단추 묶음' 모양으로 — 맨 위 큰 탭과 한눈에 구분 */
+#b2-today:has(.b2-task-bar [data-start="find"]){display:none}
+body.intranet-work .b2-view-tabs.work-tabs{display:inline-flex;gap:4px;min-height:0;padding:4px;margin:0 0 var(--work-gap);border:1px solid #d3dce7;border-radius:12px;background:#eef2f7}
+body.intranet-work .b2-view-tabs.work-tabs button{min-height:44px;padding:0 18px;border-radius:9px;color:var(--work-muted,#52607a);font-weight:600}
+body.intranet-work .b2-view-tabs.work-tabs [aria-selected=true]{background:#fff;color:#092541;font-weight:720;box-shadow:0 1px 3px rgba(9,37,65,.14)}
+body.intranet-work .b2-view-tabs.work-tabs [aria-selected=true]::after{display:none}
+@media (max-width:760px){
+ body.intranet-work .b2-view-tabs.work-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;justify-content:stretch}
+ body.intranet-work .b2-view-tabs.work-tabs button{padding:0 4px;font-size:15px;word-break:keep-all}
+}

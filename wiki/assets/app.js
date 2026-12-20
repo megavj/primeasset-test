@@ -164,7 +164,7 @@ function wireAtlas(){
   svg.addEventListener('focusout',function(){setHov(null);});
   var dragging=false,moved=false,sx=0,sy=0,vb=[0,0,AT.W,0],base=[0,0,AT.W,0],scale=1;
   var vbs=svg.getAttribute('viewBox').split(' ').map(Number);vb=vbs.slice();base=vbs.slice();
-  function apply(){svg.setAttribute('viewBox',vb.join(' '));box.classList.toggle('zoomed',scale>1.01);}
+  function apply(){svg.setAttribute('viewBox',vb.join(' '));box.classList.toggle('zoomed',scale>1.01);markDrag();}
   function zoomTo(ns,cx,cy){ns=Math.max(1,Math.min(3,ns));var w=base[2]/ns,h=base[3]/ns;
     var fx=cx==null?.5:(cx-vb[0])/vb[2],fy=cy==null?.5:(cy-vb[1])/vb[3];
     var nx=(cx==null?vb[0]+vb[2]/2:cx)-fx*w,ny=(cy==null?vb[1]+vb[3]/2:cy)-fy*h;
@@ -175,6 +175,15 @@ function wireAtlas(){
   box.querySelector('[data-z="out"]').addEventListener('click',function(){zoomTo(scale/1.35);});
   box.querySelector('[data-z="reset"]').addEventListener('click',function(){zoomTo(1);});
   svg.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();var p=pt(e);zoomTo(scale*(e.deltaY<0?1.15:1/1.15),p[0],p[1]);},{passive:false});
+  // 12-20: 화면이 지도보다 좁으면 지도 칸을 옆으로 밀어 보게 하고, 처음엔 가운데(보험 카테고리)를 보여 준다. 마우스로 끌어도 밀린다.
+  var frame=svg.parentElement,panning=false,px=0;
+  function scrollable(){return frame&&frame.scrollWidth>frame.clientWidth+1;}
+  function centerFrame(){if(!scrollable())return;var k=frame.scrollWidth/AT.W;frame.scrollLeft=Math.max(0,AT.CX*k-frame.clientWidth/2);}
+  function markDrag(){if(frame)frame.classList.toggle('can-drag',scrollable()&&scale<=1.01);}
+  centerFrame();markDrag();window.addEventListener('resize',markDrag);
+  svg.addEventListener('pointerdown',function(e){if(scale<=1.01&&e.button===0&&e.pointerType==='mouse'&&scrollable()){panning=true;moved=false;px=e.clientX;}});
+  svg.addEventListener('pointermove',function(e){if(!panning)return;var dx=e.clientX-px;if(!moved&&Math.abs(dx)>4){moved=true;svg.setPointerCapture(e.pointerId);}if(moved){frame.scrollLeft-=dx;px=e.clientX;}});
+  svg.addEventListener('pointerup',function(){panning=false;});
   svg.addEventListener('pointerdown',function(e){if(scale<=1.01||e.button!==0)return;dragging=true;moved=false;sx=e.clientX;sy=e.clientY;});
   svg.addEventListener('pointermove',function(e){if(!dragging)return;var r=svg.getBoundingClientRect(),dx=(e.clientX-sx)/r.width*vb[2],dy=(e.clientY-sy)/r.height*vb[3];if(!moved&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>4){moved=true;svg.setPointerCapture(e.pointerId);}vb[0]=clamp(vb[0]-dx,0,base[2]-vb[2]);vb[1]=clamp(vb[1]-dy,0,base[3]-vb[3]);sx=e.clientX;sy=e.clientY;apply();});
   svg.addEventListener('pointerup',function(){dragging=false;});
