@@ -110,6 +110,7 @@
 .qa-board-sub{display:none}
 .qa-pager a[aria-current="page"]{color:var(--gold-hi);font-weight:600}
 .qa-pager{gap:4px 6px}
+@media(max-width:480px){.qa-pg-near{display:none!important}} /* 휴대폰: 쪽 번호를 한 줄에 */
 .qa-pg-gap{display:inline-flex;align-items:center;min-height:44px;color:var(--text-3)}
 @media(max-width:700px){.qa-board thead,.qa-board .qa-col-no,.qa-board .qa-col-field,.qa-board .qa-col-date{display:none}.qa-board,.qa-board tbody,.qa-board tr,.qa-board td{display:block;width:auto}.qa-board td.qa-col-title{padding:16px 4px}.qa-board-link{font-size:16px}.qa-board-sub{display:block;margin-top:6px;font-size:14px;color:var(--text-3)}.qa-board tr{position:relative}.qa-board td.qa-col-del{position:absolute;right:0;bottom:12px;padding:0;width:auto}.qa-board tr:has(.qa-col-del) td.qa-col-title{padding-right:70px}}
 

@@ -85,7 +85,7 @@
         if (page > 1) pg.append(go(page - 1, '‹ 이전', '이전 쪽'));
         const show = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
         let last = 0;
-        [...show].sort((x, y) => x - y).forEach((n) => { if (n - last > 1) pg.append(el('span', 'qa-pg-gap', '…')); const a = go(n, String(n), n + '쪽'); if (n === page) a.setAttribute('aria-current', 'page'); pg.append(a); last = n; });
+        [...show].sort((x, y) => x - y).forEach((n) => { if (n - last > 1) pg.append(el('span', 'qa-pg-gap', '…')); const a = go(n, String(n), n + '쪽'); if (n === page) a.setAttribute('aria-current', 'page'); else if (Math.abs(n - page) === 1 && n !== 1 && n !== pages) a.classList.add('qa-pg-near'); pg.append(a); last = n; });
         if (page < pages) pg.append(go(page + 1, '다음 ›', '다음 쪽'));
         frag.append(pg);
       }
