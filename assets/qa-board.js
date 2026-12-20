@@ -80,7 +80,13 @@
       table.append(tb); frag.append(table);
       if (pages > 1) {
         const pg = el('nav', 'qa-pager'); pg.setAttribute('aria-label', '페이지');
-        for (let n = 1; n <= pages; n++) { const a = link(url({ field: f, q: params.q, page: n }), String(n)); if (n === page) a.setAttribute('aria-current', 'page'); pg.append(a); }
+        /* 12-20 검수: 휴대폰에서 누르기 쉽게 — 현재 쪽 주변 번호만 + 이전·다음, 누르는 자리 44px 이상 */
+        const go = (n, text, label) => { const a = link(url({ field: f, q: params.q, page: n }), text, 'qa-pg'); if (label) a.setAttribute('aria-label', label); return a; };
+        if (page > 1) pg.append(go(page - 1, '‹ 이전', '이전 쪽'));
+        const show = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+        let last = 0;
+        [...show].sort((x, y) => x - y).forEach((n) => { if (n - last > 1) pg.append(el('span', 'qa-pg-gap', '…')); const a = go(n, String(n), n + '쪽'); if (n === page) a.setAttribute('aria-current', 'page'); pg.append(a); last = n; });
+        if (page < pages) pg.append(go(page + 1, '다음 ›', '다음 쪽'));
         frag.append(pg);
       }
     }
@@ -199,6 +205,7 @@
       if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const a = e.target.closest('a'); if (!a || a.target || !a.href.startsWith(location.origin + '/qa/')) return;
       e.preventDefault(); history.pushState(null, '', a.href); route();
+      if (a.closest('.qa-pager')) window.scrollTo(0, 0); /* 12-20: 쪽을 바꾸면 새 목록 첫 글부터 */
     });
     window.addEventListener('popstate', route);
     // 2026-12-04 검수: 로그아웃·다른 계정으로 바뀌면 이전 회원의 자료·삭제 권한을 바로 지운다

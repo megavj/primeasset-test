@@ -126,7 +126,7 @@
   async function askText(q, insurer, task, generation) {
     step(0, '질문을 보내는 중…');
     const sub = await api('submit', { question: q, insurer, task }, generation);
-    step(1, sub.processor && !sub.processor.online ? '매뉴얼 검색이 연결되지 않았어요. 최대 25초 기다린 뒤 기존 전산 자료로 확인합니다.' : '전산 매뉴얼을 찾는 중…');
+    step(1, sub.processor && !sub.processor.online ? '매뉴얼 검색이 연결되지 않았어요. 조금 기다린 뒤 기존 전산 자료로 확인합니다.' : '전산 매뉴얼을 찾는 중…');
     const t0 = Date.now();
     while (Date.now() - t0 < 27000) {
       await sleep(2000); S.guard.check(generation);
@@ -134,9 +134,9 @@
       try { st = await api('status', { id: sub.id }, generation); } catch (e) { if (e.code === 'stale_session' || e.code === 'unauthorized' || e.code === 'forbidden') throw e; break; }
       if (st.status === '근거완료') { progress('전산 매뉴얼 근거 ' + st.evidenceCount + '건을 찾았어요(검색 ' + st.searchSec + '초).'); break; }
       if (st.status === '오류') { progress('전산 매뉴얼 검색이 되지 않았어요. 기존 전산 자료로 답합니다.'); break; }
-      progress('전산 매뉴얼을 찾는 중… ' + Math.min(Number(st.waitedSec) || 0, 25) + '초 / 최대 25초');
+      progress('전산 매뉴얼을 찾는 중… ' + Math.max(Number(st.waitedSec) || 0, Math.round((Date.now() - t0) / 1000)) + '초 지났어요');
     }
-    step(2, '기존 전산 자료와 매뉴얼을 대조하는 중…');
+    step(2, '검색을 마무리하고 기존 전산 자료와 매뉴얼을 대조하는 중…');
     const later = setTimeout(() => { if (generation === S.guard.current() && S.busy && S.step === 2) step(3, '답변을 쓰고 검수하는 중… (보통 1~3분)'); }, 4000);
     try { return await api('answer', { id: sub.id }, generation); } finally { clearTimeout(later); }
   }
@@ -155,8 +155,25 @@
       (step.menuPath ? '<p class="it-menu-path">' + esc(step.menuPath) + '</p>' : '') +
       renderAnswer(step.body || '') + '</li>';
   }
+  /* 12-20 검수: 답에 섞여 나오던 내부 이름(doc_type·freshness 등)을 쉬운 말로 바꾼다. */
+  const WORDS = { it_manual: '전산 매뉴얼', official_notice: '공식 공지', reference: '참고 자료', memo: '메모', archive: '지난 자료', current_latest: '최신 자료', date_unknown: '작성일 미확인' };
+  function plain(x) {
+    if (typeof x !== 'string') return x;
+    const w = (v) => WORDS[v] || (/^\d{4}-?\d{2} basis$/.test(v) ? v.replace(' basis', ' 기준') : v);
+    return x.replace(/\(\s*(?:doc_type|freshness)\s*[:=]\s*`?([a-z_]+|\d{4}-?\d{2} basis)`?\s*\)/g, (m, v) => '(' + w(v) + ')')
+      .replace(/`?\b(?:doc_type|freshness)\b`?\s*[:=]\s*`?([a-z_]+|\d{4}-?\d{2} basis)`?/g, (m, v) => w(v))
+      .replace(/`?\b(it_manual|official_notice|current_latest|date_unknown)\b`?/g, (m, v) => WORDS[v])
+      .replace(/\btier_\d\b/g, '');
+  }
+  const STEP_NUM = /^\s*\d+(?:[-.][0-9A-Za-z가-힣]+)?[.)]\s/;
   function showResult(res) {
+    res = Object.assign({}, res);
+    ['summary', 'details', 'answer', 'helpdesk', 'notice'].forEach((k) => { res[k] = plain(res[k]); });
+    ['cautions', 'fallback'].forEach((k) => { if (Array.isArray(res[k])) res[k] = res[k].map(plain); });
+    if (Array.isArray(res.steps)) res.steps = res.steps.map((s) => s && typeof s === 'object' ? Object.assign({}, s, { title: plain(s.title), body: plain(s.body) }) : s);
+    ['sources', 'manuals'].forEach((k) => { if (Array.isArray(res[k])) res[k] = res[k].map((s) => s && typeof s === 'object' ? Object.assign({}, s, { docType: plain(s.docType), sourceType: plain(s.sourceType), freshness: plain(s.freshness) }) : s); });
     const search = res.manualSearch || {}, steps = items(res.steps);
+    const ownNum = steps.some((s) => STEP_NUM.test(String(s.title || '')));
     const badge = $('it-manual-badge');
     badge.className = 'it-badge' + (search.ok ? '' : ' is-miss');
     badge.textContent = res.needsClarification ? '보험사 확인이 필요해요' : search.ok ? '전산 매뉴얼 근거 ' + (Number(search.count) || 0) + '건 · 검색 ' + (Number(search.searchSec) || 0) + '초' : '전산 매뉴얼 검색 안 됨' + (search.reason ? ' — ' + search.reason : '');
@@ -164,13 +181,13 @@
     $('it-answer-meta').textContent = [res.insurer, res.task, res.confidence === 'insufficient' ? '근거 부족' : ''].filter(Boolean).join(' · ');
     const detail = res.details || res.answer || '';
     $('it-answer').innerHTML = (res.summary ? '<p class="it-summary">' + inline(res.summary) + '</p>' : '') +
-      (steps.length ? '<ol class="it-answer-steps">' + steps.map(s => renderStep(s, steps.length >= 2)).join('') + '</ol>' : '') +
+      (steps.length ? '<ol class="it-answer-steps' + (ownNum ? ' is-own-num' : '') + '">' + steps.map(s => renderStep(s, steps.length >= 2)).join('') + '</ol>' : '') +
       (detail ? renderAnswer(detail) : !res.summary && !steps.length ? '<p class="it-empty">관련 매뉴얼을 먼저 확인해 주세요.</p>' : '');
     const notes = items(res.cautions).map((s) => '주의 · ' + s).concat(items(res.fallback).map((s) => '막힐 때 · ' + s));
     if (res.helpdesk) notes.push('문의 · ' + res.helpdesk);
     $('it-answer-notes').hidden = !notes.length;
     $('it-answer-notes').innerHTML = notes.map((s) => '<p>' + esc(s) + '</p>').join('');
-    S.answer = [res.summary, ...steps.map((s, i) => (i + 1) + '. ' + (s.title || '처리') + '\n' + (s.body || '') + (s.menuPath ? '\n' + s.menuPath : '')), detail, ...notes].filter(Boolean).join('\n\n').replace(/<span[^>]*>|<\/span>/g, '').replace(/\*\*/g, '');
+    S.answer = [res.summary, ...steps.map((s, i) => (ownNum ? '' : (i + 1) + '. ') + (s.title || '처리') + '\n' + (s.body || '') + (s.menuPath ? '\n' + s.menuPath : '')), detail, ...notes].filter(Boolean).join('\n\n').replace(/<span[^>]*>|<\/span>/g, '').replace(/\*\*/g, '');
     $('it-copy').hidden = !S.answer;
     if (res.insurer && Array.from($('it-insurer').options).some((o) => o.value === res.insurer)) S.lastInsurer = res.insurer;
     if (res.task && Array.from($('it-task').options).some((o) => o.value === res.task)) S.lastTask = res.task;

@@ -1,3 +1,5 @@
+/* 12-20 검수: 화면이 다 열리기 전에 다른 쪽으로 넘어가면 페이지 넘김 효과를 건너뛴다(전환 오류 기록 방지). */
+globalThis.addEventListener?.('pageswap', (e) => { if (e.viewTransition && document.readyState !== 'complete') e.viewTransition.skipTransition(); });
 import {normalizeTheme} from './theme.mjs?v=design3-20261218';
 import {createComparison} from './compare-view.mjs?v=bro4-20261218';
 import {storeZip, jpgName} from './zip.mjs?v=996f184ac2';

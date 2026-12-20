@@ -136,17 +136,17 @@
   async function askText(q, generation) {
     step(0, '질문을 보내는 중…');
     const sub = await api('submit', { question: q }, generation);
-    step(1, sub.processor && !sub.processor.online ? '판례 조회가 지연되고 있습니다. 최대 25초 후 기준 문서로 답변합니다.' : '판례·분쟁조정 사례를 찾는 중…');
+    step(1, sub.processor && !sub.processor.online ? '판례 조회가 늦어지고 있어요. 조금 기다린 뒤 기준 문서로 답변합니다.' : '판례·분쟁조정 사례를 찾는 중…');
     const t0 = Date.now();
     while (Date.now() - t0 < 27000) {
       await sleep(2000); S.guard.check(generation);
       let st;
       try { st = await api('status', { id: sub.id }, generation); } catch (e) { if (e.code === 'stale_session' || e.code === 'unauthorized' || e.code === 'forbidden') throw e; break; }
-      if (st.status === '근거완료') { progress('판례·분쟁조정 근거 ' + st.evidenceCount + '건을 찾았어요(검색 ' + st.searchSec + '초).'); break; }
+      if (st.status === '근거완료') { progress('근거 자료 ' + st.evidenceCount + '건을 찾았어요(검색 ' + st.searchSec + '초).'); break; }
       if (st.status === '오류') { progress('판례 검색이 되지 않았어요. 기준 문서로 답합니다.'); break; }
-      progress('판례·분쟁조정 사례를 찾는 중… ' + Math.min(st.waitedSec, 25) + '초 / 최대 25초');
+      progress('판례·분쟁조정 사례를 찾는 중… ' + Math.max(Number(st.waitedSec) || 0, Math.round((Date.now() - t0) / 1000)) + '초 지났어요');
     }
-    step(2, '기준 문서와 판례를 대조하는 중…');
+    step(2, '검색을 마무리하고 기준 문서와 판례를 대조하는 중…');
     const later = setTimeout(() => { if (generation === S.guard.current() && S.busy && S.step === 2) step(3, '답변을 쓰고 검수하는 중… (보통 1~3분)'); }, 4000);
     try { return await api('answer', { id: sub.id, question: q }, generation); } finally { clearTimeout(later); }
   }
@@ -173,6 +173,13 @@
   }
 
   /* ---------- 결과 ---------- */
+  function caseKind(c) {
+    const t = String(c.title || '') + ' ' + String(c.sourceType || c.type || '');
+    if (c.caseNo || /판결|판례|법원|분쟁조정|조정결정|조정위원회|금융감독원|금감원|선고|결정례|심판/.test(t)) return '판례·분쟁조정';
+    if (/약관/.test(t)) return '약관';
+    if (/매뉴얼|전산/.test(t)) return '전산 매뉴얼';
+    return '참고 자료';
+  }
   function showResult(res, isDoc) {
     if (!res || typeof res.answer !== 'string' || (!res.answer.trim() && res.noKey !== true)) throw new Error('답변을 완성하지 못했습니다. 잠시 후 다시 이용해 주세요.');
     S.answer = res.answer;
@@ -187,8 +194,13 @@
     $('cl-answer').innerHTML = S.answer ? (isDoc ? renderStructured(S.answer) : renderAnswer(S.answer)) : '<p class="cl-empty">답변 문장이 없습니다. 근거를 먼저 확인해 주세요.</p>';
     $('cl-copy').hidden = !S.answer;
     const cases = Array.isArray(res.cases) ? res.cases.filter((x) => x && typeof x === 'object') : [];
-    $('cl-cases').innerHTML = cases.length ? cases.map((c) => '<li><span class="cl-case-title">' + esc(c.title) + '</span><div class="cl-case-meta">' +
-      (c.caseNo ? '<span class="cl-no">' + esc(c.caseNo) + '</span>' : '<span>사건·결정번호 표기 없음</span>') + (c.date ? '<span>' + esc(c.date) + '</span>' : '') + (c.page ? '<span>' + esc(String(c.page).split(',').map((p) => p + '쪽').join(' · ')) + '</span>' : '') +
+    /* 12-20 검수: 약관·매뉴얼이 '판례·분쟁조정'으로 표시되던 문제 — 자료 종류를 나눠 보여 준다. */
+    const kinds = cases.map(caseKind), others = kinds.filter((k) => k !== '판례·분쟁조정').length;
+    if (cs.ok && others) badge.textContent = '근거 자료 ' + cs.count + '건(약관·매뉴얼 등 ' + others + '건 포함) · 검색 ' + cs.searchSec + '초';
+    $('cl-evidence').textContent = others ? '근거 자료' : '근거 판례·분쟁조정';
+    $('cl-evidence-hint').textContent = others ? '찾은 판례·분쟁조정과 약관·매뉴얼 자료입니다. 자료마다 종류를 확인하세요. 현재 사안의 결론을 확정하는 자료가 아닙니다.' : '조회한 판례·분쟁조정 중 유사 사례입니다. 현재 사안의 결론을 확정하는 자료가 아닙니다.';
+    $('cl-cases').innerHTML = cases.length ? cases.map((c, i) => '<li><span class="cl-case-title">' + esc(c.title) + '</span><div class="cl-case-meta">' +
+      '<span class="cl-kind">' + kinds[i] + '</span>' + (c.caseNo ? '<span class="cl-no">' + esc(c.caseNo) + '</span>' : kinds[i] === '판례·분쟁조정' ? '<span>사건·결정번호 표기 없음</span>' : '') + (c.date ? '<span>' + esc(c.date) + '</span>' : '') + (c.page ? '<span>' + esc(String(c.page).split(',').map((p) => p + '쪽').join(' · ')) + '</span>' : '') +
       '</div>' + (c.summary ? '<p class="cl-case-sum">' + esc(c.summary) + '</p>' : '') + '</li>').join('') : '<li class="cl-empty">' + (cs.ok ? '화면에 보여 줄 수 있는 판례가 없습니다(비공개 출처 자료는 답변 참고에만 사용).' : '이번 질문은 판례 검색이 되지 않았습니다. 기준 문서와 기존 자료로만 답했습니다.') + '</li>';
     const src = Array.isArray(res.sources) ? res.sources.filter((x) => x && typeof x === 'object') : [];
     $('cl-sources-count').textContent = src.length ? '(' + src.length + ')' : '';

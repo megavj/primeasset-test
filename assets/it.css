@@ -102,6 +102,7 @@
 .it-answer .it-answer-steps{margin:14px 0;padding-left:26px}
 .it-answer-steps>li{padding:8px 0 10px 8px;border-bottom:1px solid var(--line)}
 .it-answer-steps h3{margin:0 0 6px}
+.it-answer .it-answer-steps.is-own-num{list-style:none;padding-left:0} /* 12-20: 답 제목에 이미 번호(1·2-A)가 있으면 자동 번호를 숨겨 두 겹 번호를 막는다 */
 .it-step-check {
   display:flex;
   align-items:center;
