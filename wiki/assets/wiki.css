@@ -549,3 +549,6 @@ body{background:radial-gradient(70% 55% at 72% -8%,rgba(120,150,210,.16),transpa
 .menu-toggle,.menu-toggle span{font-size:14px}
 .al-kids a.al-item{min-height:44px;display:flex;align-items:center}
 .al-parts a{display:inline-flex;align-items:center;min-height:44px}
+
+/* 12-20: 영어 머리표를 한글로 바꿔 글자 사이 간격을 한글에 맞게 */
+.eyebrow{letter-spacing:.04em}
