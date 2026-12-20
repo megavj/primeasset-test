@@ -1,9 +1,10 @@
 /* 설계안요약 안내서. 본문은 14·16·20px, 제목은 화면 폭에 따라 30·24px. */
-html:has(> body.plan-guide) {background:#fcfbf8}
+html:has(> body.plan-guide) {background:#f4f7fb}
 body.plan-guide {
-  --g-ink:#131824; --g-muted:#5e636e; --g-line:#e0ded8;
-  --g-accent:#1043a8; --g-accent-hover:#012f8c; --g-tint:#edf2fd;
-  --bg-0:#fcfbf8; --bg-2:#f6f4f0; --text:var(--g-ink); --text-3:var(--g-muted); --line:var(--g-line);
+  /* 12-20 재검수 후속: 인트라넷 공통색(남색 버튼·푸른 회색 바탕·흰 카드·금색 포인트). 값은 assets/intranet-unify.css 와 같다. */
+  --g-ink:#152d46; --g-muted:#52657a; --g-line:#dce3ec;
+  --g-accent:#092541; --g-accent-hover:#183e65; --g-tint:#ecf3fd; --g-card:#fff; --g-gold:#d8b688;
+  --bg-0:#f4f7fb; --bg-2:#eff2f7; --text:var(--g-ink); --text-3:var(--g-muted); --line:var(--g-line);
   --accent:var(--g-accent); --accent-soft:var(--g-tint); --accent-hover:var(--g-accent-hover);
   background:var(--bg-0); color:var(--g-ink);
 }
@@ -73,12 +74,12 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 .guide-rows > div {display:grid; gap:4px 20px; padding:14px 0}
 .guide-rows > div + div {border-top:1px solid var(--g-line)}
 .guide-rows dt {font-weight:700; color:var(--g-ink)}
-.guide-rows dd {color:#424853}
+.guide-rows dd {color:#2d4258}
 .guide-figure {margin-top:20px}
 .guide-figure img {display:block; width:100%; height:auto; border:1px solid var(--g-line); border-radius:6px; background:#fff}
 .guide-figure figcaption {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin-top:4px; font-size:14px; line-height:20px; color:var(--g-muted)}
 .guide-figure figcaption a {display:inline-flex; min-width:44px; align-items:center; min-height:44px; font-weight:600}
-.guide-note {margin-top:24px; padding:16px 20px; border-radius:8px; background:var(--g-tint)}
+.guide-note {margin-top:24px; padding:16px 20px; border:1px solid var(--g-line); border-radius:8px; background:var(--g-card)}
 .guide-note h3 {font-size:16px; line-height:24px; color:var(--g-accent)}
 .guide-note p {margin-top:4px}
 .result-sequence {display:grid; gap:24px; margin-top:20px; padding:0; list-style:none; counter-reset:seq}
@@ -93,7 +94,7 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
 .guide-example + .guide-example {margin-top:0}
 .types-pair {display:grid; gap:12px 24px; align-items:start}
 .types-pair .guide-figure {width:min(100%,360px)}
-.guide-section .save-reminder {max-width:none; margin-top:20px; padding:16px 20px; border-radius:8px; background:var(--g-tint)}
+.guide-section .save-reminder {max-width:none; margin-top:20px; padding:16px 20px; border:1px solid var(--g-line); border-radius:8px; background:var(--g-card)}
 .section-back {display:inline-flex; align-items:center; min-height:44px; margin-top:12px; font-size:14px; font-weight:600}
 
 /* ── 자주 묻는 질문 ───────────────────────────────── */
@@ -123,7 +124,7 @@ body.plan-guide .g-nav.pa-site-nav .g-bar {max-width:1152px}
   .guide-index h2 {padding:0 0 8px 8px; border-bottom:1px solid var(--g-line)}
   .guide-index ol {grid-template-columns:1fr; margin-top:8px}
   .guide-index a {padding:4px 8px; border-radius:6px}
-  .guide-index a[aria-current] {background:var(--g-tint)}
+  .guide-index a[aria-current] {background:var(--g-card); box-shadow:inset 3px 0 0 var(--g-gold)}
   .section-back {display:none}
   .result-sequence {grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px}
   .result-sequence p {min-height:72px}

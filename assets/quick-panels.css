@@ -48,6 +48,11 @@
 .pa-qp-tel, .pa-qp-link { color:var(--accent, #2563eb); text-decoration:none; font-variant-numeric:tabular-nums; }
 .pa-qp-tel:hover, .pa-qp-link:hover { text-decoration:underline; }
 .pa-qp-chip { padding:0 4px; border:0; border-bottom:1px dashed currentColor; background:transparent; font:inherit; color:var(--text, #111); cursor:copy; font-variant-numeric:tabular-nums; }
+/* 12-20 재검수 후속: 창 안 내용이 창·카드 폭을 넘지 않게 — 칸 최소 폭 0, 긴 주소·메일·번호 줄은 칸 안에서 줄바꿈 */
+.pa-qp-card :is(dl, dt, dd, .pa-qp-val, .pa-qp-block, .pa-qp-line) { min-width:0; }
+.pa-qp-card :is(dd, .pa-qp-line) { overflow-wrap:anywhere; }
+.pa-qp-tel, .pa-qp-link, .pa-qp-chip { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.pa-qp-chip { text-align:left; }
 .pa-qp mark { background:#fde68a; color:inherit; border-radius:2px; }
 .pa-qp-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 24px; border-top:1px solid var(--line, #e5e7eb); font-size:13px; color:var(--text-3, #6b7280); }
 .pa-qp-dl { height:36px; padding:0 14px; border:1px solid var(--control-border, #d1d5db); border-radius:10px; background:#fff; font:inherit; font-size:13px; color:var(--text, #111); cursor:pointer; }

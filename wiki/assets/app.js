@@ -32,7 +32,7 @@ function lockBlock(title,desc,inner){
 /* 노드 {t:글자, k:모양(M/S/s/t), u:상세 페이지 주소, parts:[[글자,주소]], ch:하위} — 빌더가 content/site2.json에서 생성 */
 var MAP=WIKI.map;
 
-var AT={W:1876,ROW:22,FS:{M:20,S:15,s:14,t:13.5},H:{M:46,S:30,s:26},PAD:{M:36,S:20,s:18},GAP:{pill:24,txt:13},CX:795,CR:62,LX:765,RX:825,FX:1404,TOP:64};
+var AT={W:1876,ROW:22,FS:{M:20,S:15,s:14,t:13.5},H:{M:46,S:30,s:26},PAD:{M:36,S:20,s:18},GAP:{pill:24,txt:13},CX:795,CR:62,LX:765,RX:825,FX:1404,TOP:64,BOX:{w:182,h:190,row:18}};
 var _mctx=null,_mcache={};
 function tw(s,fs,bold){
   var key=fs+'|'+(bold?'b':'n')+'|'+s;if(_mcache[key])return _mcache[key];
@@ -103,7 +103,7 @@ function buildAtlas(){
   var best=null;for(var i=0;i<=allc.length;i++){var g0=i?allc[i-1]:AT.TOP-200,g1=i<allc.length?allc[i]:Math.max(L.bottom,R.bottom)+200,sz=g1-g0,c=(g0+g1)/2;if(sz<need)continue;var d=Math.abs(c-mid);if(!best||d<best.d)best={c:c,d:d};}
   var cy=Math.round(best?best.c:mid);
   var salesY=Math.max(L.bottom,R.bottom,F.bottom)+54;
-  var H=salesY+70+22+172+40;
+  var H=salesY+70+22+AT.BOX.h+40;
   var s='<svg class="atlas-svg" viewBox="0 0 '+AT.W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="보험 카테고리 지식지도">';
   s+='<defs><linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6b97e"/><stop offset="1" stop-color="#d6b97e"/></linearGradient>'+
      '<radialGradient id="gC" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#d6b97e"/><stop offset=".45" stop-color="#d6b97e"/><stop offset="1" stop-color="#d6b97e"/></radialGradient>'+
@@ -116,26 +116,26 @@ function buildAtlas(){
   R.cys.forEach(function(y){s+='<line x1="'+AT.CX+'" y1="'+y+'" x2="'+AT.RX+'" y2="'+y+'"/>';});
   s+='</g>';
   /* title block */
-  s+='<g class="atlas-title"><text class="eyeb" x="60" y="'+(AT.TOP-22)+'">Prime Asset Premium · Insurance Wiki</text></g>';
+  s+='<g class="atlas-title"><text class="eyeb" x="60" y="'+(AT.TOP-22)+'">프라임에셋 보험위키</text></g>';
   /* branches */
   var g='';MAP.left.forEach(function(n){g+=aRender(n,null);});MAP.right.forEach(function(n){g+=aRender(n,null);});MAP.far.forEach(function(n){g+=aRender(n,null);});
   s+='<g class="nodes">'+g+'</g>';
   /* center */
   s+='<g class="center" tabindex="0" role="button" aria-label="검색 열기"><circle cx="'+AT.CX+'" cy="'+cy+'" r="'+(AT.CR*2.1)+'" fill="url(#gHalo)"/><circle class="ring" cx="'+AT.CX+'" cy="'+cy+'" r="'+(AT.CR+8)+'"/><circle class="ring r2" cx="'+AT.CX+'" cy="'+cy+'" r="'+(AT.CR+8)+'"/>'+
      '<circle class="core" cx="'+AT.CX+'" cy="'+cy+'" r="'+AT.CR+'" fill="url(#gC)"/>'+
-     '<text class="ct" x="'+AT.CX+'" y="'+(cy-6)+'" text-anchor="middle">보험</text><text class="ct" x="'+AT.CX+'" y="'+(cy+22)+'" text-anchor="middle">카테고리</text><text class="cs" x="'+AT.CX+'" y="'+(cy-30)+'" text-anchor="middle">PRIME · v3.0</text></g>';
+     '<text class="ct" x="'+AT.CX+'" y="'+(cy-6)+'" text-anchor="middle">보험</text><text class="ct" x="'+AT.CX+'" y="'+(cy+22)+'" text-anchor="middle">카테고리</text></g>';
   /* sales process */
   var bx=60,by=salesY,bw=236,bh=66;
-  s+='<g class="sales"><g class="nd kB" data-id="sp" tabindex="0" role="link" aria-label="세일즈 프로세스"><g class="lbl"><rect class="sh" x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh+'" rx="12"/><text class="tx" x="'+(bx+bw/2)+'" y="'+(by+28)+'" text-anchor="middle" font-size="17">세일즈 프로세스</text><text class="tx2" x="'+(bx+bw/2)+'" y="'+(by+50)+'" text-anchor="middle" font-size="12.5">Sales Process</text></g></g>';
+  s+='<g class="sales"><g class="nd kB" data-id="sp" tabindex="0" role="link" aria-label="세일즈 프로세스"><g class="lbl"><rect class="sh" x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh+'" rx="12"/><text class="tx" x="'+(bx+bw/2)+'" y="'+(by+28)+'" text-anchor="middle" font-size="17">세일즈 프로세스</text><text class="tx2" x="'+(bx+bw/2)+'" y="'+(by+50)+'" text-anchor="middle" font-size="13.5">세일즈 과정</text></g></g>';
   s+='<line class="chain-ln" x1="'+(bx+bw)+'" y1="'+(by+bh/2)+'" x2="'+(bx+bw+18)+'" y2="'+(by+bh/2)+'"/>';
   s+='<text class="chain" x="'+(bx+bw+26)+'" y="'+(by+bh/2+5)+'" font-size="13.5">'+esc(MAP.chain)+'</text>';
   ANODES.sp={t:'세일즈 프로세스',u:MAP.sales};
-  var x=bx+bw+26,w=170,gapx=8,y0=by+bh+20;
+  var x=bx+bw+26,w=AT.BOX.w,gapx=8,y0=by+bh+20;
   MAP.boxes.forEach(function(b,i){
     var id='sb'+i;ANODES[id]={t:b[0],u:b[2]};
-    s+='<g class="nd kX" data-id="'+id+'" tabindex="0" role="link" aria-label="'+(i+1)+'단계 '+esc(b[0])+'"><g class="lbl"><rect class="sh" x="'+x+'" y="'+y0+'" width="'+w+'" height="172" rx="12"/>';
-    s+='<text class="bn" x="'+(x+14)+'" y="'+(y0+22)+'" font-size="11">STEP '+(i+1)+' · '+esc(b[0]).toUpperCase()+'</text>';
-    b[1].forEach(function(l,j){s+='<text class="bl'+(l.charAt(0)==='-'?' sub':'')+'" x="'+(x+14+(l.charAt(0)==='-'?10:0))+'" y="'+(y0+44+j*16.5)+'" font-size="12.5">'+esc(l.replace(/^- /,''))+'</text>';});
+    s+='<g class="nd kX" data-id="'+id+'" tabindex="0" role="link" aria-label="'+(i+1)+'단계 '+esc(b[0])+'"><g class="lbl"><rect class="sh" x="'+x+'" y="'+y0+'" width="'+w+'" height="'+AT.BOX.h+'" rx="12"/>';
+    s+='<text class="bn" x="'+(x+14)+'" y="'+(y0+24)+'" font-size="13.5">'+(i+1)+'단계 · '+esc(b[0])+'</text>';
+    b[1].forEach(function(l,j){s+='<text class="bl'+(l.charAt(0)==='-'?' sub':'')+'" x="'+(x+14+(l.charAt(0)==='-'?10:0))+'" y="'+(y0+47+j*AT.BOX.row)+'" font-size="13.5">'+esc(l.replace(/^- /,''))+'</text>';});
     s+='</g></g>';x+=w+gapx;
   });
   s+='</g></svg>';
@@ -153,40 +153,67 @@ function buildAtlasList(){
   var sales='<details class="al-M"><summary><span>세일즈 프로세스</span><a class="al-go" href="'+pageUrl(MAP.sales)+'">열기 →</a></summary><div class="al-kids">'+MAP.boxes.map(function(b,i){return '<a class="al-item" href="'+pageUrl(b[2])+'">'+(i+1)+'. '+esc(b[0])+'</a>';}).join('')+'</div></details>';
   return '<div class="atlas-list">'+all.map(aList).join('')+sales+'</div>';
 }
+// 초점이 탭 키로 옮겨졌는지 기억한다(마우스·손가락으로 누른 초점과 구분).
+var tabKey=false;
+document.addEventListener('keydown',function(e){if(e.key==='Tab')tabKey=true;},true);
+document.addEventListener('pointerdown',function(){tabKey=false;},true);
 function wireAtlas(){
   var box=document.getElementById('atlas');if(!box)return;
   var svg=box.querySelector('svg');if(!svg)return;
+  var frame=svg.parentElement,view=frame.parentElement,hint=box.querySelector('.atlas-hint'),homeBtn=box.querySelector('[data-atlas-home]');
   var hov=null;
   function setHov(el){if(hov===el)return;if(hov)hov.classList.remove('hv');hov=el;if(hov){hov.classList.add('hv');svg.classList.add('hov');}else svg.classList.remove('hov');}
   svg.addEventListener('mouseover',function(e){var nd=e.target.closest('.nd');setHov(nd);});
   svg.addEventListener('mouseleave',function(){setHov(null);});
-  svg.addEventListener('focusin',function(e){var nd=e.target.closest('.nd');setHov(nd);});
-  svg.addEventListener('focusout',function(){setHov(null);});
-  var dragging=false,moved=false,sx=0,sy=0,vb=[0,0,AT.W,0],base=[0,0,AT.W,0],scale=1;
-  var vbs=svg.getAttribute('viewBox').split(' ').map(Number);vb=vbs.slice();base=vbs.slice();
-  function apply(){svg.setAttribute('viewBox',vb.join(' '));box.classList.toggle('zoomed',scale>1.01);markDrag();}
-  function zoomTo(ns,cx,cy){ns=Math.max(1,Math.min(3,ns));var w=base[2]/ns,h=base[3]/ns;
-    var fx=cx==null?.5:(cx-vb[0])/vb[2],fy=cy==null?.5:(cy-vb[1])/vb[3];
-    var nx=(cx==null?vb[0]+vb[2]/2:cx)-fx*w,ny=(cy==null?vb[1]+vb[3]/2:cy)-fy*h;
-    scale=ns;vb=[clamp(nx,0,base[2]-w),clamp(ny,0,base[3]-h),w,h];apply();}
-  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
-  function pt(e){var r=svg.getBoundingClientRect();return [vb[0]+(e.clientX-r.left)/r.width*vb[2],vb[1]+(e.clientY-r.top)/r.height*vb[3]];}
-  box.querySelector('[data-z="in"]').addEventListener('click',function(){zoomTo(scale*1.35);});
-  box.querySelector('[data-z="out"]').addEventListener('click',function(){zoomTo(scale/1.35);});
-  box.querySelector('[data-z="reset"]').addEventListener('click',function(){zoomTo(1);});
-  svg.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();var p=pt(e);zoomTo(scale*(e.deltaY<0?1.15:1/1.15),p[0],p[1]);},{passive:false});
-  // 12-20: 화면이 지도보다 좁으면 지도 칸을 옆으로 밀어 보게 하고, 처음엔 가운데(보험 카테고리)를 보여 준다. 마우스로 끌어도 밀린다.
-  var frame=svg.parentElement,panning=false,px=0;
-  function scrollable(){return frame&&frame.scrollWidth>frame.clientWidth+1;}
-  function centerFrame(){if(!scrollable())return;var k=frame.scrollWidth/AT.W;frame.scrollLeft=Math.max(0,AT.CX*k-frame.clientWidth/2);}
-  function markDrag(){if(frame)frame.classList.toggle('can-drag',scrollable()&&scale<=1.01);}
-  centerFrame();markDrag();window.addEventListener('resize',markDrag);
-  svg.addEventListener('pointerdown',function(e){if(scale<=1.01&&e.button===0&&e.pointerType==='mouse'&&scrollable()){panning=true;moved=false;px=e.clientX;}});
+  // 초점 듣기는 지도 칸(div)에 건다. 그림(svg)에 직접 걸면 일부 브라우저가 그림 전체를 탭 이동 대상으로 만든다.
+  frame.addEventListener('focusin',function(e){var nd=e.target.closest('.nd');setHov(nd);if(tabKey)reveal(e.target);});
+  frame.addEventListener('focusout',function(){setHov(null);});
+  // 지도는 실제 크기 그대로 두고(확대·축소 없음), 화면이 지도보다 좁으면 지도 칸을 옆으로 밀어 본다. 처음엔 가운데(보험 카테고리)를 보여 주고, 마우스로 끌어도 밀린다.
+  var panning=false,moved=false,px=0;
+  function scrollable(){return frame.scrollWidth>frame.clientWidth+1;}
+  function homeLeft(){var k=frame.scrollWidth/AT.W;return Math.max(0,AT.CX*k-frame.clientWidth/2);}
+  function centerFrame(){if(scrollable())frame.scrollLeft=homeLeft();}
+  // 넘칠 때만: 안내 한 줄을 보이고, 더 볼 것이 남은 쪽 가장자리만 옅게 흐린다(끝에 닿은 쪽은 흐림 없음).
+  function edges(){
+    var on=scrollable(),max=frame.scrollWidth-frame.clientWidth,x=frame.scrollLeft;
+    if(hint)hint.hidden=!on;
+    frame.classList.toggle('can-drag',on);
+    view.classList.toggle('more-left',on&&x>2);
+    view.classList.toggle('more-right',on&&x<max-2);
+    view.style.setProperty('--atlas-bar',Math.max(0,frame.offsetHeight-frame.clientHeight-2)+'px');
+  }
+  centerFrame();edges();
+  frame.addEventListener('scroll',edges,{passive:true});
+  if('ResizeObserver' in window){var ro=new ResizeObserver(edges);ro.observe(frame);observers.push(ro);}
+  else window.addEventListener('resize',edges);
+  if(homeBtn)homeBtn.addEventListener('click',function(){
+    if(!scrollable())return;
+    try{frame.scrollTo({left:homeLeft(),behavior:REDUCED?'auto':'smooth'});}catch(_){frame.scrollLeft=homeLeft();}
+  });
+  // 탭 키로 가지에 초점이 가면 그 가지가 지도 칸 안, 머리 메뉴 아래에 다 보이도록 칸과 화면을 옮긴다(마우스로 누를 때는 옮기지 않는다).
+  function nudge(dx,dy){
+    if(dx){try{frame.scrollBy({left:dx,top:0,behavior:'instant'});}catch(_){frame.scrollLeft+=dx;}}
+    if(dy){try{window.scrollBy({left:0,top:dy,behavior:'instant'});}catch(_){window.scrollBy(0,dy);}}
+  }
+  function place(el){
+    if(!el.isConnected||!frame.isConnected)return;
+    var t=el.classList.contains('nd')?(el.querySelector('.lbl')||el):el.classList.contains('center')?(el.querySelector('.core')||el):el;
+    var r=t.getBoundingClientRect(),f=frame.getBoundingClientRect(),dx=0,dy=0;
+    if(scrollable()){
+      var pad=Math.min(72,f.width*.12);
+      if(r.width>f.width-pad*2||r.left<f.left+pad)dx=r.left-(f.left+pad);
+      else if(r.right>f.right-pad)dx=r.right-(f.right-pad);
+    }
+    var bar=document.querySelector('.topbar-in'),top=(bar?Math.max(0,bar.getBoundingClientRect().bottom):0)+16,bottom=window.innerHeight-24;
+    if(r.top<top)dy=r.top-top;
+    else if(r.bottom>bottom)dy=Math.min(r.bottom-bottom,r.top-top);
+    if(Math.abs(dx)>=1||Math.abs(dy)>=1)nudge(Math.round(dx),Math.round(dy));
+  }
+  function reveal(el){place(el);if(window.requestAnimationFrame)requestAnimationFrame(function(){if(document.activeElement===el)place(el);});}
+  svg.addEventListener('pointerdown',function(e){if(e.button===0&&e.pointerType==='mouse'&&scrollable()){panning=true;moved=false;px=e.clientX;}});
   svg.addEventListener('pointermove',function(e){if(!panning)return;var dx=e.clientX-px;if(!moved&&Math.abs(dx)>4){moved=true;svg.setPointerCapture(e.pointerId);}if(moved){frame.scrollLeft-=dx;px=e.clientX;}});
   svg.addEventListener('pointerup',function(){panning=false;});
-  svg.addEventListener('pointerdown',function(e){if(scale<=1.01||e.button!==0)return;dragging=true;moved=false;sx=e.clientX;sy=e.clientY;});
-  svg.addEventListener('pointermove',function(e){if(!dragging)return;var r=svg.getBoundingClientRect(),dx=(e.clientX-sx)/r.width*vb[2],dy=(e.clientY-sy)/r.height*vb[3];if(!moved&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>4){moved=true;svg.setPointerCapture(e.pointerId);}vb[0]=clamp(vb[0]-dx,0,base[2]-vb[2]);vb[1]=clamp(vb[1]-dy,0,base[3]-vb[3]);sx=e.clientX;sy=e.clientY;apply();});
-  svg.addEventListener('pointerup',function(){dragging=false;});
+  svg.addEventListener('pointercancel',function(){panning=false;});
   svg.addEventListener('click',function(e){
     if(moved){moved=false;e.preventDefault();return;}
     if(e.target.closest('.center')){openPal();return;}
@@ -198,7 +225,7 @@ function wireAtlas(){
 
 /* ================= VIEWS ================= */
 function categoryCards(){return CATS.map(function(c){return '<a class="category-card glass" href="'+WIKI.base+'categories/'+c.id+'/"><span class="eyebrow">'+GROUP_KO[c.g]+'</span><h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'</p><span class="card-link">살펴보기 <span aria-hidden="true">↗</span></span></a>';}).join('');}
-function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">프라임에셋 보험위키</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p><button class="btn" data-pal>궁금한 내용 찾기 <span aria-hidden="true">↗</span></button></div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">지식지도</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" data-z="out" aria-label="축소">−</button><button class="ztool" data-z="reset">맞춤</button><button class="ztool" data-z="in" aria-label="확대">+</button></div></div><div class="atlas-frame">'+buildAtlas()+'</div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">기초부터 살펴보기</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">회원 전용</span><h2>경험이 쌓이는 설계사 라운지</h2><p>승인된 설계사는 실전 화법 원문을 볼 수 있습니다.</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
+function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">프라임에셋 보험위키</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p><button class="btn" data-pal>궁금한 내용 찾기 <span aria-hidden="true">↗</span></button></div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">지식지도</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" type="button" data-atlas-home>처음 위치로</button></div></div><p class="atlas-hint" hidden>옆으로 밀어 더 보기</p><div class="atlas-view"><div class="atlas-frame">'+buildAtlas()+'</div></div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">기초부터 살펴보기</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">회원 전용</span><h2>경험이 쌓이는 설계사 라운지</h2><p>승인된 설계사는 실전 화법 원문을 볼 수 있습니다.</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
 function viewSales(){
   var rail=STEPS.map(function(s){return '<a href="#sales" data-target="step-'+s.n+'" data-rail="'+s.n+'"><span class="d">'+s.n+'</span>'+s.short+'</a>';}).join('');
   var steps=STEPS.map(function(s){
@@ -212,7 +239,7 @@ function viewSales(){
     var scripts='';
     if(s.n>=2&&s.n<=7){
       var inner='<div class="scripts">'+s.scripts.map(function(x){return '<div class="script"><b>'+x[0]+'</b><p>'+x[1]+'</p></div>';}).join('')+'</div>';
-      scripts=lockBlock('실전 화법 · Members only','설계사 전용 · 통합페이지 로그인 후 열람',inner);
+      scripts=lockBlock('실전 화법 · 회원 전용','설계사 전용 · 통합페이지 로그인 후 열람',inner);
     }
     return '<section class="step glass rv" id="step-'+s.n+'" data-step="'+s.n+'"><span class="bgnum" aria-hidden="true">'+(s.n<10?'0':'')+s.n+'</span>'+
       '<span class="step-k">Step '+s.n+' · '+s.k+'</span><h2>'+s.name+'</h2><div class="quote"><span class="gt">'+s.quote+'</span></div><p class="intro">'+s.intro+'</p>'+checks+diag+scripts+

@@ -386,7 +386,7 @@ body.product-page .px-row--lead .px-row-main { font-weight:650; }
   #connection-retry span,.px-submit-row .px-small { display:none; }
   .px-connection { gap:5px; }
   .px-utility { column-gap:6px; }
-  .px-home,.px-connection { font-size:13px; }
+  .px-home,.px-connection { font-size:14px; }
   #connection-retry { margin-right:-10px; }
   .px-workspace h2 { font-size:18px; }
   .px-btn { padding-inline:12px; }

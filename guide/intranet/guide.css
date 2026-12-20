@@ -1,15 +1,15 @@
-/* 회원 홈과 업무 화면의 Pretendard, 중간색, 녹색 조작 요소를 안내서에도 사용한다. */
+/* 회원 홈과 업무 화면의 Pretendard 와 인트라넷 공통색(남색 버튼·푸른 회색 바탕·흰 카드·금색 포인트)을 안내서에도 사용한다. (12-20 재검수 후속: 녹색 → 남색) */
 :root{
-  --ink:#292d29; --muted:#626760; --line:#dcddd7; --control-border:#858b82;
-  --green:#246349; --green-hover:#194c37; --green-soft:#e7f0e9;
-  --canvas:#f5f4f0; --paper:#fff; --r:12px;
+  --ink:#152d46; --muted:#52657a; --line:#dce3ec; --control-border:#8191a5;
+  --accent:#092541; --accent-hover:#183e65; --accent-soft:#ecf3fd; --gold:#8a6a2c;
+  --canvas:#f4f7fb; --paper:#fff; --r:12px;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   color:var(--ink);background:var(--paper);line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;font-size:17px}
 img{max-width:100%;height:auto;display:block}
-a{color:var(--green)}
+a{color:var(--accent)}
 b{font-weight:700;color:var(--ink)}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px 12px;z-index:9;border-radius:8px}
 .wrap{width:min(1080px,100% - 40px);margin-inline:auto}
@@ -19,7 +19,7 @@ b{font-weight:700;color:var(--ink)}
 /* 상단 */
 .hero{background:var(--canvas);border-bottom:1px solid var(--line);
   padding:clamp(48px,8vw,84px) 0 clamp(48px,7vw,72px);text-align:center}
-.eyebrow{margin:0 0 16px;color:var(--green);font-size:.9rem;font-weight:700}
+.eyebrow{margin:0 0 16px;color:var(--gold);font-size:.9rem;font-weight:700}
 .hero h1{margin:0;font-size:clamp(2rem,6vw,3.3rem);line-height:1.25;letter-spacing:-.035em;font-weight:750}
 .hero h1 span{display:inline-block;margin-top:8px;font-size:.54em;font-weight:600;letter-spacing:-.02em}
 .lead{margin:20px auto 0;max-width:34em;color:var(--muted);font-size:clamp(1rem,2.4vw,1.12rem)}
@@ -27,12 +27,12 @@ b{font-weight:700;color:var(--ink)}
 .url{margin:12px 0 0;font-size:.875rem;color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:8px;
   font-weight:650;text-decoration:none;font-size:1rem}
-.btn-primary{background:var(--green);color:#fff}
-.btn-primary:hover{background:var(--green-hover)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
 .btn-line{border:1px solid var(--control-border);color:var(--ink);background:var(--paper)}
-.btn-line:hover{background:var(--green-soft)}
+.btn-line:hover{background:var(--accent-soft)}
 .btn.big{min-height:52px;padding:0 30px;font-size:1.06rem}
-:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* 바로가기 */
 .toc{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:-24px;position:relative;
@@ -44,7 +44,7 @@ b{font-weight:700;color:var(--ink)}
 /* 섹션 */
 .sec{padding:clamp(52px,8vw,84px) 0}
 .band{background:var(--canvas);border-block:1px solid var(--line)}
-.kicker{margin:0 0 6px;color:var(--green);font-weight:700;font-size:.85rem;letter-spacing:.08em}
+.kicker{margin:0 0 6px;color:var(--gold);font-weight:700;font-size:.85rem;letter-spacing:.08em}
 h2{margin:0 0 10px;font-size:clamp(1.55rem,4vw,2.2rem);letter-spacing:-.02em;line-height:1.3;color:var(--ink)}
 .sub{margin:0 0 34px;color:var(--muted)}
 h3{margin:0 0 8px;font-size:1.18rem;letter-spacing:-.01em;color:var(--ink)}
@@ -55,14 +55,14 @@ h3{margin:0 0 8px;font-size:1.18rem;letter-spacing:-.01em;color:var(--ink)}
 .card p{margin:0;color:var(--muted);font-size:.96rem}
 .tool-tips{margin:0;padding-left:1.1em;color:var(--muted);font-size:.96rem}
 .tool-tips li+li{margin-top:8px}
-.tool-tips li::marker{color:var(--green)}
-.ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--green-soft);color:var(--green);margin-bottom:14px}
+.tool-tips li::marker{color:var(--accent)}
+.ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent);margin-bottom:14px}
 
 /* 가입 단계 */
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:28px}
 .step{display:grid;gap:22px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
 @media(min-width:860px){.step{grid-template-columns:.85fr 1.15fr}}
-.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;margin-bottom:12px}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;margin-bottom:12px}
 .step-text p{margin:0 0 8px}
 .tip{color:var(--muted);font-size:.93rem;padding-left:12px;border-left:3px solid var(--line)}
 .tip.warn{border-left-color:#c9735a}
@@ -70,7 +70,7 @@ h3{margin:0 0 8px;font-size:1.18rem;letter-spacing:-.01em;color:var(--ink)}
 /* 화면 사진 */
 .shot{margin:0;min-width:0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--paper)}
 .shot a{display:block;cursor:zoom-in}
-.shot:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.shot:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .shot figcaption{font-size:.875rem;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line)}
 .shot.mobile{width:min(100%,300px);margin-inline:auto;border-radius:16px}
 
@@ -80,8 +80,8 @@ h3{margin:0 0 8px;font-size:1.18rem;letter-spacing:-.01em;color:var(--ink)}
 @media(min-width:860px){.feature{grid-template-columns:.8fr 1.2fr;gap:48px}.feature.rev{grid-template-columns:1.2fr .8fr}.feature.rev .f-text{order:2}.feature.phone{grid-template-columns:auto 300px;justify-content:center;gap:72px}}
 .f-text ul{margin:0;padding:0;list-style:none}
 .f-text li{position:relative;padding-left:22px;margin:0 0 8px;color:var(--ink)}
-.f-text li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--green)}
-.tag{display:block;width:fit-content;margin-bottom:8px;padding:3px 10px;border-radius:6px;background:var(--green-soft);color:var(--green);font-size:.78rem;font-weight:700}
+.f-text li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.tag{display:block;width:fit-content;margin-bottom:8px;padding:3px 10px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:.78rem;font-weight:700}
 .note{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:var(--canvas);border-left:3px solid var(--line);color:var(--ink);font-size:.9rem}
 
 /* 왼쪽 메뉴와 검색 결과 */
@@ -106,7 +106,7 @@ h3{margin:0 0 8px;font-size:1.18rem;letter-spacing:-.01em;color:var(--ink)}
 details{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin:10px 0;padding:0 20px}
 summary{cursor:pointer;list-style:none;padding:16px 28px 16px 0;font-weight:700;color:var(--ink);position:relative}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";position:absolute;right:0;top:12px;font-size:1.4rem;color:var(--green);font-weight:400}
+summary::after{content:"+";position:absolute;right:0;top:12px;font-size:1.4rem;color:var(--accent);font-weight:400}
 details[open] summary::after{content:"−"}
 details p{margin:0 0 18px;color:var(--muted)}
 
@@ -123,3 +123,6 @@ details p{margin:0 0 18px;color:var(--muted)}
 .geumso{margin:14px 0 0;padding:12px 16px;border-left:4px solid #c62828;border-radius:10px;background:#fdecec;color:#c62828;font-weight:700}
 .note.geumso-note{background:#fdecec;border-color:#f3c4c4;color:#c62828;font-weight:700}
 .red{color:#c62828}
+
+/* 12-20 재검수 후속: 휴대폰에서 14px 미만이던 꼬리표(12.5px)·단계 표시(13.6px) → 14px */
+@media(max-width:760px){.tag,.kicker{font-size:.875rem}}

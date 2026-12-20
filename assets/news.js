@@ -27,6 +27,13 @@
       const selected = button.dataset.panel === name; button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1;
       $('panel-' + button.dataset.panel).hidden = !selected; if (selected && focus) button.focus();
     });
+    syncScrollHint();
+  }
+  // 표가 칸보다 넓어 실제로 옆으로 밀 수 있을 때만 '좌우로 움직이면…' 안내문을 보인다(휴대폰 카드 모양·넓은 화면에서는 숨김).
+  function syncScrollHint() {
+    const scroller = document.querySelector('.nw-table-scroll'), hint = document.querySelector('.nw-scroll-hint');
+    if (!scroller || !hint) return;
+    hint.hidden = !(/auto|scroll/.test(getComputedStyle(scroller).overflowX) && scroller.scrollWidth > scroller.clientWidth + 1);
   }
   const tabs = Array.from(document.querySelectorAll('[data-panel]'));
   tabs.forEach((button, index) => {
@@ -84,6 +91,7 @@
     const rows = items.map(item => { const row = node('tr'); [item.type, item.name, item.tel, item.fax, item.helpdesk, item.incall || '-', item.card, item.cardAuto ? '자동이체O' : '-', item.multiChild || '-', item.iDate || '-'].forEach((value, i) => { const cell = node('td', '', value || '-'); cell.dataset.label = INSURER_COLS[i]; row.append(cell); }); return row; });
     if (!rows.length) { const row = node('tr'), cell = node('td', '', !data ? (loading ? '보험사 정보를 불러오는 중입니다.' : '보험사 정보를 불러오지 못했습니다.') : all.length ? '검색 조건에 맞는 보험사가 없습니다.' : '등록된 보험사 정보가 없습니다.'); cell.colSpan = 10; row.append(cell); rows.push(row); }
     $('insurer-rows').replaceChildren(...rows);
+    syncScrollHint();
   }
   function renderExtras() {
     const tip = data && data.tip, stats = data && data.stats;
@@ -143,6 +151,8 @@
   filterGroup('insurer-filters', ['전체', '손해보험', '생명보험'], insurerType, value => { insurerType = value; renderInsurers(); });
   $('news-search').addEventListener('input', renderNews); $('insurer-search').addEventListener('input', renderInsurers);
   $('view-toggle').addEventListener('click', () => { cardView = !cardView; $('view-toggle').setAttribute('aria-pressed', String(cardView)); setText('view-toggle', cardView ? '표형으로 보기' : '카드형으로 보기'); renderNews(); });
+  window.addEventListener('resize', syncScrollHint);
+  if ('ResizeObserver' in window) { const table = document.querySelector('.nw-insurer-table'); if (table) new ResizeObserver(syncScrollHint).observe(table); }
   mobile.addEventListener('change', renderNews); if ($('refresh-data')) $('refresh-data').addEventListener('click', load); $('retry-data').addEventListener('click', load);
   $('reference-date').value = todayYmd();  recordVisit(); load();
 })();

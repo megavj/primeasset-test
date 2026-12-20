@@ -928,6 +928,11 @@ html:has(> body.nx-palette-open) { overflow: hidden; } /* 찾기 창이 열린 �
 .nx-a .pa-qp-chip { padding: 0 2px; border: 0; border-bottom: 1px dashed var(--nx-line); background: none; cursor: copy; font-variant-numeric: tabular-nums; }
 .nx-a :is(.pa-qp-tel, .pa-qp-link, .pa-qp-chip) { display: inline-block; padding-block: 10px; margin-block: -6px; }
 .nx-a .pa-qp mark { padding: 0 1px; border-radius: 2px; background: var(--nx-mark); color: inherit; }
+/* 12-20 재검수 후속: 연락망 창 안 내용이 창·카드 폭을 넘지 않게 — 칸 최소 폭 0, 긴 주소·메일·번호 줄은 칸 안에서 줄바꿈(누르는 높이·기호는 그대로) */
+.nx-a .pa-qp-card :is(dl, dt, dd, .pa-qp-val, .pa-qp-block, .pa-qp-line) { min-width: 0; }
+.nx-a .pa-qp-card :is(dd, .pa-qp-line) { overflow-wrap: anywhere; }
+.nx-a :is(.pa-qp-tel, .pa-qp-link, .pa-qp-chip) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.nx-a .pa-qp-chip { text-align: left; }
 .nx-a .pa-qp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 28px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nx-rule); color: var(--nx-ink-3); font-size: var(--nx-t-meta); min-height: 64px; }
 .nx-a .pa-qp-dl { min-height: 44px; padding: 0 16px; border: 1px solid var(--nx-line); border-radius: 12px; background: var(--nx-card); color: var(--nx-ink); font-weight: 500; cursor: pointer; }
 .nx-a .pa-qp-dl:hover { border-color: var(--nx-ink); }

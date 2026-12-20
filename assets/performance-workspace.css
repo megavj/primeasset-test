@@ -150,3 +150,22 @@ body.perf-workspace{--pf-line:#30394a;--pf-muted:var(--text-2);padding-bottom:0;
 @media(max-width:760px){
  .perf-workspace .pf-chart-heading span,.perf-workspace .pb-card__stats dt,.perf-workspace dd small{font-size:14px}
 }
+
+/* 12-20 재검수 후속(이사님 승인): 휴대폰 실적보드 — 컴퓨터 폭 모습은 그대로.
+   1) 막대 위 숫자는 가장 높은 달과 고른 달만 보인다(나머지 달의 값은 누르면 아래 '선택 월' 칸에 나옴). 자리는 그대로 두어 막대가 움직이지 않는다.
+   2) 위쪽 숫자 3칸은 좁은 화면(520px 이하)에서 2칸 + 1칸으로 놓아 금액·이름표가 두 줄로 갈리지 않게 한다. */
+@media(max-width:760px){
+ .pf-month-bar .pf-bar-value{visibility:hidden}
+ .pf-month-bar:is(.is-peak,.is-active,:focus-visible) .pf-bar-value{visibility:visible}
+ /* 고른 달이 최고 달 바로 옆이면 두 숫자가 붙어 보이지 않게 고른 달 숫자만 4px 비켜 놓는다 */
+ .pf-month-bar.is-peak + .pf-month-bar.is-active .pf-bar-value{transform:translateX(4px)}
+ .pf-month-bar.is-active:has(+ .pf-month-bar.is-peak) .pf-bar-value{transform:translateX(-4px)}
+ .pf-metrics dd:has(#pf-average),.pf-metrics dd:has(#pf-peak-value){white-space:nowrap}
+}
+@media(max-width:520px){
+ .pf-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 12px}
+ .pf-metrics dt{min-height:0;white-space:nowrap}
+ .pf-metrics>div:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--pf-line);padding:16px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+ .pf-metrics>div:last-child dt{margin:0}
+ .pf-metrics>div:last-child .pf-metric-sub{margin:0}
+}
