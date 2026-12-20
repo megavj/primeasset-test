@@ -269,7 +269,7 @@
   }
   function start() {
     subscription?.unsubscribe();
-    msg.textContent = '회원 정보를 확인하고 있습니다…';
+    msg.textContent = '로그인 상태를 확인하는 중…';
     run().catch(() => gate('회원 정보를 확인하지 못했습니다. 연결을 확인해 주세요.'));
   }
   start();

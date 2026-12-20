@@ -24,7 +24,7 @@
     message.textContent = text; retry.hidden = !canRetry; gate.hidden = false;
   }
   function conceal() {
-    showGate('회원 정보를 확인하고 있습니다…', false);
+    showGate('로그인 상태를 확인하는 중…', false);
     return ++revision;
   }
   function reveal() {

@@ -218,6 +218,6 @@
     });
     ready = true; route();
   }
-  gate('회원 정보를 확인하고 있습니다…');
+  gate('로그인 상태를 확인하는 중…');
   start().catch(() => gate('회원 정보를 확인하지 못했습니다. 잠시 후 다시 열어 주세요.', location.pathname + location.search, '다시 시도'));
 })();
