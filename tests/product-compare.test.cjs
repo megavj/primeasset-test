@@ -15,6 +15,7 @@ const js = read('assets/product-compare.js');
 const css = read('assets/product-compare.css');
 const productJs = read('assets/product.js');
 const library = read('assets/product-library.js');
+const MAC_BASE = 'https://pa-compare.tail205942.ts.net';
 const core = (()=>{ const window={}; vm.runInNewContext(js,{window}); return window.ProductCompare.core; })();
 
 /* 시험용 목록: A+에셋 생명보험 라인업 12월(최신)·10월(지난 달), A+에셋 손해보험 라인업 11월(이 자료의 최신), 인카금융 11월 */
@@ -204,9 +205,11 @@ test('비교자료 스크립트는 글자만 넣고(HTML 조립·인라인 스�
   assert.doesNotMatch(code,/\.style\b|setAttribute\('style'|cssText/);
   assert.doesNotMatch(code,/localStorage|sessionStorage|indexedDB|document\.cookie|caches\./);
   assert.doesNotMatch(code,/console\./);
-  assert.doesNotMatch(code,/access_token|service_role|apikey|eyJ[A-Za-z0-9_-]{10,}/);   // 키·세션값을 직접 다루지 않는다
+  assert.doesNotMatch(code,/service_role|apikey|eyJ[A-Za-z0-9_-]{10,}/);   // 키를 직접 다루지 않는다
+  assert.equal((code.match(/access_token/g)||[]).length,1);                 // 로그인 토큰은 맥미니 확인용 한 곳에서만 읽는다
+  assert.match(code,/const MAC = 'https:\/\/pa-compare\.tail205942\.ts\.net';/);
+  assert.match(code,/fetch\(MAC \+ path, \{ headers: \{ Authorization: 'Bearer ' \+ await macToken\(from\) \}/);   // 토큰은 맥미니 주소로만 보낸다
   assert.match(code,/const BUCKET = 'compare-docs';/);
-  assert.match(code,/\.createSignedUrl\(page\.pdf, PDF_SECONDS\)/);
   assert.match(productJs,/if \(window\.ProductCompare\) window\.ProductCompare\.reset\(\);/);     // 로그아웃·승인 대기 때 비운다
   assert.match(productJs,/if\(name==='compare'&&window\.ProductCompare\)window\.ProductCompare\.show\(\);/);
 });
@@ -319,6 +322,20 @@ async function open({profile='active',session=true,index=sample,fail=false,obser
     clearInterval(id){ if (state.timers[id-1]) state.timers[id-1].on=false; },
     sessionStorage:{getItem:()=>null,removeItem(){},setItem(){}},
     fetch:async(url,init)=>{
+      if (String(url).startsWith(MAC_BASE)) {                                   // 맥미니: 큰 그림·원문 PDF 서명 주소
+        const path = String(url).slice(MAC_BASE.length);
+        storage.push('mac '+path);
+        assert.equal(init.headers.Authorization,'Bearer offline');
+        assert.equal(init.credentials,'omit');
+        const file = path.startsWith('/f/') ? path.slice(3) : decodeURIComponent(path.split('p=')[1]||'');
+        if (state.hold && path.startsWith('/f/')) await new Promise(resolve=>state.held.push({file,resolve}));   // 서명 주소는 예전처럼 붙잡지 않는다
+        if (path.startsWith('/sign')) {
+          if (state.signFail) return {ok:false,status:500};
+          return {ok:true,json:async()=>({url:MAC_BASE+'/s/'+file+'?e=1&s=signed'+(++state.signs)})};
+        }
+        if (state.fail) return {ok:false,status:500};
+        return {ok:true,blob:async()=>({file})};
+      }
       const action = JSON.parse(init.body).action;
       const response = action==='meta' ? {ok:true,insurers:['한빛생명'],categories:['암보험'],processor:{online:true}} : {ok:true,report:{faq:[]}};
       return {text:async()=>JSON.stringify(response)};
@@ -434,24 +451,24 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   assert.equal(t.get('cmp-viewer-page').textContent,'2 / 3쪽');
   const ends = ()=>[t.get('cmp-prev').attrs['aria-disabled'],t.get('cmp-next').attrs['aria-disabled']];
   assert.deepEqual(ends(),['false','false']);
-  assert.deepEqual(t.storage.slice(before),['download compare-docs/docs/aaa111/p/002.webp','sign compare-docs/docs/aaa111/doc.pdf 3600',
-    'download compare-docs/docs/aaa111/p/003.webp']);                        // 큰 그림 + 원문 주소 + 다음 쪽 미리 받기
+  assert.deepEqual(t.storage.slice(before),['mac /f/docs/aaa111/p/002.webp','mac /sign?p=docs%2Faaa111%2Fdoc.pdf',
+    'mac /f/docs/aaa111/p/003.webp']);                        // 큰 그림 + 원문 주소 + 다음 쪽 미리 받기
   assert.match(t.get('cmp-img').src,/^blob:test\//);
   assert.equal(t.get('cmp-img').alt,'A+에셋 생명보험 라인업 2쪽');
-  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=2');
+  assert.equal(t.get('cmp-pdf').href,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed1#page=2');
   assert.equal(t.get('cmp-pdf').hidden,false);
   assert.equal(t.state.focus,t.get('cmp-viewer-title'));
   assert.equal(t.window.history.state.cmpViewer,1);
   await t.get('cmp-next').fire('click'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'3 / 3쪽');
   assert.deepEqual(ends(),['false','true']);
-  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=3');
+  assert.equal(t.get('cmp-pdf').href,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed1#page=3');
   await t.get('cmp-next').fire('click'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'3 / 3쪽');             // 마지막 쪽에서는 더 넘어가지 않는다
   await t.key('ArrowLeft'); await t.key('ArrowLeft'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'1 / 3쪽');
   assert.deepEqual(ends(),['true','false']);
-  assert.equal(t.storage.filter(line=>line.startsWith('sign ')).length,1);   // 같은 자료의 원문 주소는 한 번만 받는다
+  assert.equal(t.storage.filter(line=>line.startsWith('mac /sign')).length,1);   // 같은 자료의 원문 주소는 한 번만 받는다
   assert.equal(t.storage.filter(line=>line.endsWith('/p/003.webp')).length,1);   // 받아 둔 그림은 다시 받지 않는다
   assert.equal(await t.key('Escape'),true); await tick();
   assert.equal(viewer.open,false);
@@ -657,14 +674,14 @@ test('크게 보기에서 넘긴 쪽의 큰 그림은 기다리는 작은 그림
   await find(t,'치매');                                                      // 작은 그림 2~7쪽 받는 중, 8~20쪽 대기
   await t.list.fire('click',{target:t.cards()[4]}); await tick();            // 5쪽 크게 보기
   await t.release(1);                                                        // 한 자리가 비면 큰 그림부터
-  assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/p/005.webp');
+  assert.equal(t.storage.at(-1),'mac /f/docs/turn01/p/005.webp');
   await t.release(file=>file.endsWith('/p/005.webp'));                       // 5쪽 큰 그림 도착 → 6쪽을 미리 받으려고 줄 끝에 선다
   assert.match(t.get('cmp-img').src,/^blob:test\//);
   assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/t/008.webp');
   assert.ok(!t.storage.some(line=>line.endsWith('/p/006.webp')));
   await t.get('cmp-next').fire('click'); await tick();                       // 6쪽으로 넘긴다
   await t.release(1);
-  assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/p/006.webp');   // 대기 중이던 작은 그림보다 먼저
+  assert.equal(t.storage.at(-1),'mac /f/docs/turn01/p/006.webp');   // 대기 중이던 작은 그림보다 먼저
 });
 
 test('크게 보기 글쇠: 확대 중 좌우 넘침·수식 글쇠는 건드리지 않고, Tab 은 안에서 돌고, 닫으면 보던 내용을 지운다',async()=>{
@@ -720,28 +737,28 @@ test('원문 PDF 주소는 20분이 지나면 새로 받고, 이미 죽은 주�
   const t = await open(), minute = 60*1000;
   await t.get('tab-compare').fire('click'); await tick();
   await find(t,'간병인');
-  const link = t.get('cmp-pdf'), signs = ()=>t.storage.filter(line=>line.startsWith('sign ')).length;
+  const link = t.get('cmp-pdf'), signs = ()=>t.storage.filter(line=>line.startsWith('mac /sign')).length;
   const timers = ()=>t.state.timers.filter(timer=>timer.on && timer.ms===5*minute);
   const click = async()=>{ let stopped = false; await link.fire('click',{preventDefault(){ stopped = true; }}); await tick(); return stopped; };
   assert.equal(timers().length,0);
   await t.list.fire('click',{target:t.cards()[0]}); await tick();
-  assert.equal(link.href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=2');
+  assert.equal(link.href,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed1#page=2');
   assert.equal(timers().length,1);                                           // 열어 둔 동안 5분마다 살핀다
   const check = timers()[0].fn;
   t.state.now += 19*minute; check(); await tick();
   assert.equal(signs(),1);                                                   // 20분 전에는 그대로
   t.state.now += 2*minute; check(); await tick();
   assert.equal(signs(),2);
-  assert.deepEqual([link.href,link.hidden],['https://files.example/docs/aaa111/doc.pdf?token=signed2#page=2',false]);
+  assert.deepEqual([link.href,link.hidden],['https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed2#page=2',false]);
   await t.get('cmp-next').fire('click'); await tick();                       // 쪽을 넘기면 주소는 그대로, 쪽 번호만 바뀐다
-  assert.deepEqual([signs(),link.href],[2,'https://files.example/docs/aaa111/doc.pdf?token=signed2#page=3']);
+  assert.deepEqual([signs(),link.href],[2,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed2#page=3']);
   assert.equal(await click(),false);                                         // 살아 있는 주소는 그대로 연다
   t.state.now += 25*minute; t.state.signFail = true; check(); await tick();  // 새로 받지 못해도 살아 있는 주소는 그대로 둔다
-  assert.deepEqual([signs(),link.href,link.hidden],[3,'https://files.example/docs/aaa111/doc.pdf?token=signed2#page=3',false]);
+  assert.deepEqual([signs(),link.href,link.hidden],[3,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed2#page=3',false]);
   t.state.signFail = false;
   t.state.now += 40*minute;                                                  // 65분이 지났다(살피는 타이머가 멈춰 있었던 경우)
   assert.equal(await click(),true);                                          // 죽은 주소로는 열지 않고 새로 받는다
-  assert.deepEqual([signs(),link.href,link.hidden],[4,'https://files.example/docs/aaa111/doc.pdf?token=signed3#page=3',false]);
+  assert.deepEqual([signs(),link.href,link.hidden],[4,'https://pa-compare.tail205942.ts.net/s/docs/aaa111/doc.pdf?e=1&s=signed3#page=3',false]);
   assert.equal(await click(),false);
   t.state.now += 30*minute; await t.tell('visibilitychange'); await tick();  // 다른 창에 다녀왔을 때도 살핀다
   assert.equal(signs(),5);

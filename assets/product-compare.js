@@ -17,6 +17,25 @@
   const PDF_FRESH = 20 * 60 * 1000;      // 이보다 오래된 주소는 새로 받는다
   const PDF_ALIVE = (PDF_SECONDS - 60) * 1000;   // 이보다 오래된 주소는 죽은 것으로 본다
   const PDF_CHECK = 5 * 60 * 1000;       // 크게 보기를 열어 둔 동안 주소가 낡았는지 보는 간격
+  /* 큰 그림·원문 PDF 는 맥미니에서 바로 받는다(2026-12-22 이사님 승인 '1'). 맥미니도 로그인 토큰으로 승인 회원인지 확인한다.
+     맥미니가 응답하지 않으면 큰 그림 대신 작은 그림을 보여 준다. */
+  const MAC = 'https://pa-compare.tail205942.ts.net';
+  const MAC_WAIT = 15000;
+  async function macToken(from) {
+    const res = from && from.auth && await from.auth.getSession();
+    const token = res && res.data && res.data.session && res.data.session.access_token;
+    if (!token) throw new Error('no session');
+    return token;
+  }
+  async function macGet(from, path) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), MAC_WAIT) : 0;
+    try {
+      const res = await fetch(MAC + path, { headers: { Authorization: 'Bearer ' + await macToken(from) }, signal: ctl ? ctl.signal : undefined, credentials: 'omit' });
+      if (!res.ok) throw new Error('mac ' + res.status);
+      return res;
+    } finally { clearTimeout(timer); }
+  }
 
   /* ── 찾기 규칙(화면 없이도 쓸 수 있는 순수 함수) ───────────────────────────── */
   const text = value => value == null ? '' : String(value);
@@ -257,10 +276,15 @@
     const entry = { kind, url: '', wants: [want], used: ++clock, imgs: new Set(holder ? [holder] : []) }, mine = epoch, from = client;
     entry.promise = new Promise((done, fail) => {
       const job = { entry, path, done, fail, run: async () => {
-        const res = await from.storage.from(use.bucket).download(path);
-        if (res.error || !res.data) throw res.error || new Error('no data');
+        let blob = null;
+        if (kind === 'big' && MAC) blob = await (await macGet(from, '/f/' + path)).blob();
+        else {
+          const res = await from.storage.from(use.bucket).download(path);
+          if (res.error || !res.data) throw res.error || new Error('no data');
+          blob = res.data;
+        }
         if (mine !== epoch) return '';
-        entry.url = URL.createObjectURL(res.data);
+        entry.url = URL.createObjectURL(blob);
         return entry.url;
       } };
       if (first) waiting.unshift(job); else waiting.push(job);
@@ -504,9 +528,15 @@
     put();
     if (!page.pdf || !client || pdfAge(page.pdf) < PDF_FRESH) return;
     try {
-      const mine = epoch, res = await client.storage.from(use.bucket).createSignedUrl(page.pdf, PDF_SECONDS);
-      const url = res && res.data && res.data.signedUrl;
-      if (res.error || !/^https:\/\//.test(text(url)) || mine !== epoch) return;
+      const mine = epoch;
+      let url = '';
+      if (MAC) url = text((await (await macGet(client, '/sign?p=' + encodeURIComponent(page.pdf))).json()).url);
+      else {
+        const res = await client.storage.from(use.bucket).createSignedUrl(page.pdf, PDF_SECONDS);
+        if (!res || res.error) return;
+        url = text(res.data && res.data.signedUrl);
+      }
+      if (!/^https:\/\//.test(url) || mine !== epoch) return;
       pdfUrls.set(page.pdf, { url, at: Date.now() });
       if (turn === viewTurn) put();
     } catch (_) { /* 주소를 못 받으면 지금 상태(숨김 또는 살아 있는 주소) 그대로 둔다 */ }
