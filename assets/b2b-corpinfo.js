@@ -374,7 +374,7 @@
         if (!current(id)) return;
         rows = candidates(result, query);
         stop();
-        if (!rows.length) return announce('검색 결과가 없습니다. 다른 회사 이름으로 찾아보세요.');
+        if (!rows.length) return announce('검색 결과가 없습니다. 이 검색은 DART에 공시하는 회사만 나와요. 작은 비상장 법인은 ‘내 법인 고객’에서 사업자등록증을 올리거나 직접 입력해 주세요.');
         showList(rows);
       } catch (_) {
         fail(id, '회사 이름을 검색하지 못했습니다.');
