@@ -146,18 +146,21 @@ test('탭은 네 개: 보험사 소식지 오른쪽에 상품비교자료, 기�
   assert.match(productJs,/const TABS = \['product','news','compare','now'\];/);
 });
 
-test('상품비교자료 화면 요소: 찾기 칸, 낱말 버튼 7개, 지난 달 보기, 크게 보기 — 인라인 스타일 없음',()=>{
+test('상품비교자료 화면 요소: 찾기 칸, 큰 버튼·세부 담보 자리, 자료 종류 5칸, 대리점·보종, 지난 달 보기, 크게 보기 — 인라인 스타일 없음',()=>{
   const panel = html.slice(html.indexOf('<section id="panel-compare"'),html.indexOf('<section id="panel-now"'));
   const viewerAt = html.indexOf('<dialog id="cmp-viewer"'), viewer = html.slice(viewerAt,html.indexOf('</dialog>',viewerAt)+9);
   assert.ok(panel.length>0 && viewer.length>0);
-  for (const id of ['cmp-month','cmp-form','cmp-q','cmp-chips','cmp-all','cmp-count','cmp-list','cmp-source']) assert.ok(panel.includes(' id="'+id+'"'),id);
+  for (const id of ['cmp-month','cmp-form','cmp-q','cmp-same','cmp-groups','cmp-subs','cmp-kinds','cmp-co','cmp-bj','cmp-all','cmp-count','cmp-list','cmp-source']) assert.ok(panel.includes(' id="'+id+'"'),id);
   for (const id of ['cmp-viewer-title','cmp-viewer-page','cmp-pdf','cmp-close','cmp-viewer-body','cmp-zoom','cmp-img','cmp-viewer-note','cmp-prev','cmp-next'])
     assert.ok(viewer.includes(' id="'+id+'"'),id);
-  assert.deepEqual([...panel.matchAll(/<button type="button" class="px-jump-btn" data-q="([^"]+)" aria-pressed="false">([^<]+)<\/button>/g)].map(m=>m[1]+'|'+m[2]),
-    ['간병인','암 비급여','순환계','치매','유병자','운전자','종신'].map(word=>word+'|'+word));
+  assert.deepEqual([...panel.matchAll(/<button type="button" class="px-seg-btn" data-kind="([^"]*)" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(m=>m[1]+'|'+m[2]+'|'+m[3]),
+    ['|true|전체','회사별 비교|false|회사별 비교','라인업·순위|false|라인업·순위','상품 플랜|false|상품 플랜','인수·한도|false|인수·한도']);
+  assert.match(panel,/<div id="cmp-subs" class="cmp-subs" role="group" aria-label="세부 담보" hidden><\/div>/);
+  assert.match(panel,/<label class="sr" for="cmp-co">대리점<\/label>/);
+  assert.match(panel,/<label class="sr" for="cmp-bj">보종<\/label>/);
   assert.match(panel,/<label class="cmp-past"><input id="cmp-all" type="checkbox">지난 달 자료도 보기<\/label>/);
   assert.match(panel,/<label class="sr" for="cmp-q">[^<]+<\/label>/);
-  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 암 비급여, 순환계, 레켐비"/);
+  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 표적항암, 순환계, 유병자 인수"/);
   assert.match(panel,/<button class="px-btn px-primary" type="submit">찾기<\/button>/);
   assert.match(panel,/<span id="cmp-count" class="px-small" role="status"><\/span>/);
   assert.match(viewer,/^<dialog id="cmp-viewer" class="cmp-viewer" aria-labelledby="cmp-viewer-title">/);
@@ -174,7 +177,10 @@ test('상품비교자료 화면 요소: 찾기 칸, 낱말 버튼 7개, 지난 �
   const sizes = [...rules.matchAll(/font-size:\s*([\d.]+)px/g)].map(m=>Number(m[1]));
   assert.ok(sizes.length>0 && sizes.every(size=>size>=14),'글자 14px 이상');
   assert.doesNotMatch(rules,/font-size:\s*[\d.]+(?:em|rem|%)|font:\s/);
-  assert.match(rules,/\.cmp-chips \.px-jump-btn \{[^}]*min-height:44px/);
+  assert.match(rules,/\.cmp-subs \.px-jump-btn \{[^}]*min-height:44px/);
+  assert.match(rules,/\.cmp-group \{[^}]*min-height:52px/);
+  assert.match(rules,/\.cmp-kinds \.px-seg-btn \{[^}]*min-height:44px/);
+  assert.match(rules,/\.cmp-select \{[^}]*min-height:44px/);
   assert.match(rules,/\.cmp-past \{[^}]*min-height:44px/);
   assert.match(rules,/\.cmp-past input \{[^}]*width:44px; height:44px/);
 });
@@ -266,7 +272,7 @@ async function open({profile='active',session=true,index=sample,fail=false,obser
   const get = id => elements.get(id);
   for (const key of ['insurer','category']) get(key).append(new Node('option'));
   for (const [,word] of html.matchAll(/class="px-jump-btn" data-q="([^"]+)"/g)) {
-    const chip = new Node('button'); chip.dataset.q=word; chip.attrs['aria-pressed']='false'; get('cmp-chips').append(chip);
+    const chip = new Node('button'); chip.dataset.q=word; chip.attrs['aria-pressed']='false'; if (get('cmp-chips')) get('cmp-chips').append(chip);
   }
   const connection = new Node('div'), root = new Node('html');
   const document = {getElementById:get,createElement:tag=>new Node(tag),createTextNode:textNode,documentElement:root,
@@ -278,9 +284,9 @@ async function open({profile='active',session=true,index=sample,fail=false,obser
     storage:{from:bucket=>({
       async download(file) {
         storage.push('download '+bucket+'/'+file);
-        if (state.hold && (file!=='index.json' || state.holdIndex)) await new Promise(resolve=>state.held.push({file,resolve}));   // 시험이 놓아 줄 때까지 붙잡아 둔다
+        if (state.hold && (file!=='tables.json' || state.holdIndex)) await new Promise(resolve=>state.held.push({file,resolve}));   // 시험이 놓아 줄 때까지 붙잡아 둔다
         if (state.fail) return {data:null,error:{message:'fail'}};
-        if (file==='index.json') return {data:{text:async()=>JSON.stringify(state.index)},error:null};
+        if (file==='tables.json') return {data:{text:async()=>JSON.stringify(state.index)},error:null};
         return {data:{file},error:null};
       },
       async createSignedUrl(file,seconds) {
@@ -380,7 +386,7 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   const t = await open(), list = t.list;
   assert.deepEqual(t.storage,[]);                                          // 탭을 열기 전에는 아무것도 받지 않는다
   await t.get('tab-compare').fire('click'); await tick();
-  assert.deepEqual(t.storage,['download compare-docs/index.json','download compare-docs/docs/aaa111/t/001.webp',
+  assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/docs/aaa111/t/001.webp',
     'download compare-docs/docs/ddd444/t/001.webp','download compare-docs/docs/ccc333/t/001.webp']);
   assert.equal(t.get('cmp-month').textContent,'최신 2026년 12월');
   assert.equal(t.get('cmp-count').textContent,'최신 자료 표지');
@@ -389,7 +395,7 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   assert.ok(t.cards().every(card=>/^blob:test\/\d+$/.test(card.children[0].src)));
   assert.equal(list.attrs['aria-busy'],'false');
   await t.get('tab-product').fire('click'); await t.get('tab-compare').fire('click'); await tick();
-  assert.equal(t.storage.filter(line=>line.endsWith('/index.json')).length,1);   // 다른 탭에 다녀와도 목록은 다시 받지 않는다
+  assert.equal(t.storage.filter(line=>line.endsWith('/tables.json')).length,1);   // 다른 탭에 다녀와도 목록은 다시 받지 않는다
 
   t.get('cmp-q').value = '간병인';
   await t.get('cmp-form').fire('submit'); await tick();
@@ -400,10 +406,8 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   assert.deepEqual(body.children[0].children.map(node=>[node.tag,node.textContent]),[['mark','간병인'],['#text',' 사용 입원 일당']]);
   assert.equal(body.children[1].textContent,'A+에셋 · 12월 · 2/3쪽');
   assert.deepEqual(body.children[2].children.map(node=>node.textContent),['간병인','입원']);
-  const chips = t.get('cmp-chips').children;
-  assert.deepEqual(chips.filter(chip=>chip.attrs['aria-pressed']==='true').map(chip=>chip.dataset.q),['간병인']);
-  await t.get('cmp-chips').fire('click',{target:chips[5]}); await tick();   // 낱말 버튼 '운전자'
-  assert.equal(t.get('cmp-q').value,'운전자');
+  t.get('cmp-q').value = '운전자';
+  await t.get('cmp-form').fire('submit'); await tick();
   assert.deepEqual(t.cardIds(),['ccc333-2']);
 
   t.get('cmp-q').value = '간병인'; t.get('cmp-all').checked = true;
@@ -487,7 +491,7 @@ test('목록을 못 받으면 안내와 다시 불러오기를 보여 주고, �
   await list.children[1].fire('click'); await tick();
   assert.equal(t.get('cmp-month').textContent,'최신 2026년 12월');
   assert.deepEqual(t.cardIds(),['aaa111-1','ddd444-1','ccc333-1']);
-  assert.equal(t.storage.filter(line=>line.endsWith('/index.json')).length,2);
+  assert.equal(t.storage.filter(line=>line.endsWith('/tables.json')).length,2);
   const empty = await open({index:{pages:[]}});
   await empty.get('tab-compare').fire('click'); await tick();
   assert.deepEqual(empty.list.children.map(node=>[node.className,node.textContent]),[['px-empty','저장된 상품비교자료가 아직 없습니다.']]);
@@ -518,7 +522,7 @@ test('결과가 많으면 30쪽씩 보여 주고, 몇 쪽 안 남았으면 한�
       assert.equal(t.state.focus,list.children[shown]);                     // 새로 나온 첫 쪽으로 초점이 간다
     }
     assert.deepEqual(t.cardIds(),Array.from({length:count},(_,i)=>'big001-'+(i+1)));
-    assert.deepEqual(t.storage,['download compare-docs/index.json']);       // 그림 경로가 없으면 그림을 받지 않는다
+    assert.deepEqual(t.storage,['download compare-docs/tables.json']);       // 그림 경로가 없으면 그림을 받지 않는다
   }
 });
 
@@ -748,4 +752,72 @@ test('원문 PDF 주소는 20분이 지나면 새로 받고, 이미 죽은 주�
   assert.equal(timers().length,0);                                           // 닫으면 살피기를 멈춘다
   t.state.now += 30*minute; check(); await t.tell('visibilitychange'); await tick();
   assert.equal(signs(),5);
+});
+
+/* 2026-12-22 표 찾기 개편(이사님 승인 '1'): tables.json 의 꼬리표·버튼표 */
+const tagged = {tax:[
+  {group:'암',pages:2,subs:[{name:'표적항암약물치료',pages:2,syn:['표적항암치료비','표적항암']},{name:'유사암진단',pages:1,syn:['갑상선암']}]},
+  {group:'간병·치매',pages:2,subs:[{name:'간병인사용일당',pages:2,syn:['간병인지원일당','간병인일당']}]}],
+  bojong:[{name:'간병',pages:5},{name:'암',pages:4},{name:'적은보종',pages:1}],
+  pages:[
+  {id:'t1-3',co:'A+에셋',month:'2026-12',doc:'손보 비교',page:3,pages:9,head:'표적항암 보험사 비교',kind:'회사별 비교',g:['암'],d:['표적항암약물치료'],bj:['암'],text:'KB 삼성'},
+  {id:'t1-5',co:'A+에셋',month:'2026-12',doc:'손보 비교',page:5,pages:9,head:'간병 한도',kind:'인수·한도',g:['간병·치매'],d:['간병인사용일당'],bj:['간병'],text:''},
+  {id:'t2-2',co:'인카금융',month:'2026-12',doc:'주력',page:2,pages:4,head:'간병인지원 플랜',kind:'상품 플랜',g:['간병·치매','암'],d:['간병인사용일당','유사암진단'],bj:['간병'],text:''},
+  {id:'t3-1',co:'인카금융',month:'2026-11',doc:'주력',page:1,pages:4,head:'지난달 간병',kind:'회사별 비교',g:['간병·치매'],d:['간병인사용일당'],bj:['간병'],text:''}]};
+
+test('표 목록: 큰 버튼·세부 담보·자료 종류·대리점·보종으로 좁히고, 같은 뜻 낱말로도 찾는다',()=>{
+  const pages = core.prepare(tagged), tax = core.taxonomy(tagged);
+  const ids = (query,pick,all) => Array.from(core.search(pages,query,all,pick,tax).items,item=>item.page.id);
+  assert.deepEqual(pages.map(p=>[p.kind,p.kw.join('/')])[2],['상품 플랜','간병인사용일당/유사암진단']);   // 세부 담보가 꼬리표
+  assert.deepEqual(ids('',{}),['t1-3','t1-5','t2-2']);                          // 낱말이 없어도 최신 자료의 모든 표(표지만이 아님)
+  assert.deepEqual(ids('',{},true),['t1-3','t1-5','t2-2','t3-1']);
+  assert.deepEqual(ids('',{g:'암'}),['t1-3','t2-2']);
+  assert.deepEqual(ids('',{g:'암',d:'유사암진단'}),['t2-2']);
+  assert.deepEqual(ids('',{kind:'인수·한도'}),['t1-5']);
+  assert.deepEqual(ids('',{co:'인카금융'}),['t2-2']);
+  assert.deepEqual(ids('',{bj:'간병'}),['t1-5','t2-2']);
+  assert.deepEqual(ids('간병인일당',{}),['t1-5','t2-2']);                       // 제목에 없어도 같은 뜻 세부 담보로 찾는다
+  assert.deepEqual(ids('갑상선암',{}),['t2-2']);
+  assert.deepEqual(ids('표적항암',{}),['t1-3']);
+  assert.deepEqual(ids('삼성',{}),['t1-3']);                                    // 본문(회사 이름)
+  assert.deepEqual(Array.from(core.expand(tax,'간병인')),['간병인사용일당']);
+  assert.equal(core.expand(tax,'암').size,0);                                   // 한 글자는 넓히지 않는다
+  assert.equal(core.sameLine(tax,'간병인일당'),'같은 뜻으로 함께 찾음: 간병인사용일당');
+  assert.equal(core.sameLine(tax,'없는말'),'');
+  assert.equal(core.countLabel('',3,false,false,true),'3쪽');
+});
+
+test('표 목록을 열면 큰 버튼·대리점·보종 칸을 만들고, 큰 버튼 → 세부 담보 → 자료 종류로 좁힌다',async()=>{
+  const t = await open({index:tagged});
+  await t.get('tab-compare').fire('click'); await tick();
+  assert.deepEqual(t.cardIds(),['t1-3','t1-5','t2-2']);
+  assert.equal(t.get('cmp-count').textContent,'3쪽');
+  const groups = t.get('cmp-groups').children;
+  assert.deepEqual(groups.map(b=>b.textContent),['암2쪽','간병·치매2쪽']);
+  assert.deepEqual(t.get('cmp-co').children.map(o=>[o.value,o.textContent]),[['','전체 대리점'],['A+에셋','A+에셋'],['인카금융','인카금융']]);
+  assert.deepEqual(t.get('cmp-bj').children.map(o=>o.value),['','간병','암']);   // 4쪽 미만 보종은 뺀다
+  assert.equal(t.get('cmp-subs').hidden,true);
+  await t.get('cmp-groups').fire('click',{target:groups[0]}); await tick();
+  assert.equal(groups[0].attrs['aria-pressed'],'true');
+  assert.equal(t.get('cmp-subs').hidden,false);
+  const subs = t.get('cmp-subs').children;
+  assert.deepEqual(subs.map(b=>b.textContent),['전체 암','표적항암약물치료1']);   // 버튼표에서 2쪽 미만은 빼고, 쪽 수는 지금 조건(최신 달) 기준
+  assert.deepEqual(t.cardIds(),['t1-3','t2-2']);
+  await t.get('cmp-subs').fire('click',{target:subs[1]}); await tick();
+  assert.deepEqual(t.cardIds(),['t1-3']);
+  t.get('cmp-all').checked = true; await t.get('cmp-all').fire('change'); await tick();
+  assert.deepEqual(t.get('cmp-groups').children.map(b=>b.textContent),['암2쪽','간병·치매3쪽']);   // 지난 달까지 세면 늘어난다
+  t.get('cmp-all').checked = false; await t.get('cmp-all').fire('change'); await tick();
+  assert.equal(t.get('cmp-subs').children[1].attrs['aria-pressed'],'true');
+  await t.get('cmp-groups').fire('click',{target:groups[0]}); await tick();    // 다시 누르면 풀린다
+  assert.deepEqual([t.get('cmp-subs').hidden,t.cardIds().length],[true,3]);
+  const kind = new (t.get('cmp-list').constructor)('button'); kind.dataset.kind='인수·한도';
+  await t.get('cmp-kinds').fire('click',{target:kind}); await tick();
+  assert.deepEqual(t.cardIds(),['t1-5']);
+  assert.match(t.cards()[0].children[1].children[1].textContent,/^인수·한도 · A\+에셋 · /);
+  t.get('cmp-q').value = '간병인일당';
+  await t.get('cmp-form').fire('submit'); await tick();
+  assert.equal(t.get('cmp-same').textContent,'같은 뜻으로 함께 찾음: 간병인사용일당');
+  t.state.auth('SIGNED_OUT',null); await tick();
+  assert.deepEqual([t.get('cmp-groups').children.length,t.get('cmp-co').children.length,t.get('cmp-same').textContent],[0,0,'']);
 });

@@ -1,4 +1,5 @@
-/* 상품비교자료 탭 (2026-12-21 이사님 승인 시안2).
+/* 상품비교자료 탭 (2026-12-21 이사님 승인 시안2, 2026-12-22 표 찾기 개편 — 이사님 승인 '1': 큰 버튼 + 세부 담보 + 같은 뜻 찾기).
+   목록은 tables.json(v2): 대리점 자료에서 비교표 쪽만 골라 꼬리표(큰 버튼 g, 세부 담보 d, 보종 bj, 자료 종류 kind)를 붙인 것.
    자료는 Supabase 비공개 버킷 compare-docs 에 있고 승인 회원만 읽는다.
    - 목록(index.json)은 탭을 처음 열 때 한 번 받는다.
    - 쪽 그림은 화면에 보일 때만 로그인 세션으로 받아 그 자리에서만 쓴다(그림 주소에 토큰을 싣지 않는다).
@@ -44,14 +45,16 @@
       if (!/^[\w-]{1,80}-\d{1,4}$/.test(id) || !Number.isInteger(page) || page < 1 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;
       if (seen.has(id)) continue;                              // 같은 쪽이 두 번 적혀 있으면 처음 것만
       seen.add(id);
-      const kw = (Array.isArray(item.kw) ? item.kw : []).map(text).filter(Boolean).slice(0, 12);
+      const list = value => (Array.isArray(value) ? value : []).map(text).filter(Boolean).slice(0, 12);
+      const d = list(item.d), kw = d.length ? d : list(item.kw);
       const head = text(item.head).trim() || page + '쪽';
       const co = text(item.co).trim() || '기타', name = text(item.doc).trim();
       pages.push({
         id, key: id.replace(/-\d+$/, ''), co, month, doc: name, group: co + '\n' + norm(name),
         page, pages: Number.isInteger(total) && total >= page ? total : page,
         img: safePath(item.img), thumb: safePath(item.thumb) || safePath(item.img), pdf: safePath(item.pdf),
-        head, kw, n: { head: norm(head), kw: kw.map(norm), text: norm(item.text) }
+        head, kw, kind: text(item.kind), g: list(item.g), d, bj: list(item.bj),
+        n: { head: norm(head), kw: kw.map(norm), text: norm(text(item.text) + ' ' + list(item.bj).join(' ') + ' ' + list(item.cos).join(' ')) }
       });
     }
     const top = newest(pages);
@@ -76,12 +79,32 @@
     for (const page of pages) if (!latest.has(page.group) || latest.get(page.group) < page.month) latest.set(page.group, page.month);
     return latest;
   }
-  /* 점수: 낱말마다 쪽 제목 +10(제목이 그 낱말로 시작하면 +2 더), 키워드 +4, 본문 +1.
-     낱말 하나라도 어디에도 없으면 0(결과에서 뺀다). */
-  function score(page, words) {
+  /* 버튼표(tables.json 의 tax) → 세부 담보마다 [이름, 같은 뜻 낱말들]. */
+  function taxonomy(index) {
+    const groups = [];
+    for (const group of (index && Array.isArray(index.tax) ? index.tax : [])) {
+      if (!group || !text(group.group)) continue;
+      const subs = (Array.isArray(group.subs) ? group.subs : []).filter(sub => sub && text(sub.name))
+        .map(sub => ({ name: text(sub.name), pages: Number(sub.pages) || 0, n: [norm(sub.name), ...(Array.isArray(sub.syn) ? sub.syn : []).map(norm)].filter(Boolean) }));
+      groups.push({ group: text(group.group), pages: Number(group.pages) || 0, subs });
+    }
+    return groups;
+  }
+  /* 같은 뜻 찾기: 낱말이 세부 담보 이름이나 같은 뜻 낱말에 들어 있으면 그 세부 담보. 두 글자 이상만. */
+  function expand(tax, word) {
+    const out = new Set();
+    if (!word || word.length < 2) return out;
+    for (const group of tax || []) for (const sub of group.subs) if (sub.n.some(n => n.includes(word))) out.add(sub.name);
+    return out;
+  }
+  /* 점수: 낱말마다 쪽 제목 +10(제목이 그 낱말로 시작하면 +2 더), 키워드 +4, 같은 뜻 세부 담보 +4, 본문 +1.
+     낱말 하나라도 어디에도 없으면 0(결과에서 뺀다). same: 낱말마다 같은 뜻 세부 담보 묶음(없으면 생략). */
+  function score(page, words, same) {
     let total = 0;
-    for (const word of words) {
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
       let hit = 0;
+      if (same && same[i] && same[i].size && page.d && page.d.some(name => same[i].has(name)) && !page.n.kw.some(k => k === word || k.includes(word))) hit += 4;
       if (page.n.head.includes(word)) hit += page.n.head.startsWith(word) ? 12 : 10;
       if (page.n.kw.some(k => k === word || k.includes(word) || (k.length >= 2 && word.includes(k)))) hit += 4;
       if (page.n.text.includes(word)) hit += 1;
@@ -90,13 +113,18 @@
     }
     return total;
   }
-  /* 기본은 회사·자료별 최신 달만. 낱말이 없으면 자료의 표지(1쪽)만 보여 준다. */
-  function search(pages, query, all) {
-    const words = queryWords(query), latest = latestByDoc(pages), items = [];
+  /* 기본은 회사·자료별 최신 달만. pick: 큰 버튼(g)·세부 담보(d)·자료 종류(kind)·대리점(co)·보종(bj)으로 좁힌다.
+     낱말도 고른 것도 없으면 자료의 표지(1쪽)만 보여 준다(옛 목록). 표 목록(꼬리표 있음)은 고른 것이 없어도 모든 쪽. */
+  function search(pages, query, all, pick, tax) {
+    const words = queryWords(query), latest = latestByDoc(pages), items = [], f = pick || {};
+    const same = tax ? words.map(word => expand(tax, word)) : null;
+    const tagged = pages.some(page => page.kind);
     for (const page of pages) {
       if (!all && latest.get(page.group) !== page.month) continue;
-      if (!words.length) { if (page.page === 1) items.push({ page, score: 0 }); continue; }
-      const points = score(page, words);
+      if ((f.g && !page.g.includes(f.g)) || (f.d && !page.d.includes(f.d)) || (f.kind && page.kind !== f.kind)
+        || (f.co && page.co !== f.co) || (f.bj && !page.bj.includes(f.bj))) continue;
+      if (!words.length) { if (tagged || page.page === 1) items.push({ page, score: 0 }); continue; }
+      const points = score(page, words, same);
       if (points > 0) items.push({ page, score: points });
     }
     items.sort((a, b) => b.score - a.score || byOrder(b.page.month, a.page.month) || byOrder(a.page.co, b.page.co)
@@ -149,15 +177,24 @@
   }
   const metaLine = page => page.co + ' · ' + (page.when || monthLabel(page.month)) + ' · ' + page.page + '/' + page.pages + '쪽';
   const viewerTitle = page => page.co + ' · ' + page.doc + ' (' + (page.when || monthLabel(page.month)) + ') — ' + page.head;
-  function countLabel(query, count, hasWords, all) {
+  function countLabel(query, count, hasWords, all, picked) {
     if (hasWords) return '‘' + text(query).trim() + '’ 관련 ' + count + '쪽';
+    if (picked) return count + '쪽';
     return all ? '전체 자료 표지' : '최신 자료 표지';
   }
-  const core = { norm, queryWords, prepare, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel };
+  /* 같은 뜻으로 함께 찾은 세부 담보 안내 */
+  function sameLine(tax, query) {
+    const names = new Set();
+    for (const word of queryWords(query)) expand(tax, word).forEach(name => names.add(name));
+    const list = [...names];
+    return list.length ? '같은 뜻으로 함께 찾음: ' + list.slice(0, 6).join(', ') + (list.length > 6 ? ' 외 ' + (list.length - 6) + '개' : '') : '';
+  }
+  const metaKind = page => page.kind ? page.kind + ' · ' : '';
+  const core = { norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
 
   /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
   const use = {
-    bucket: BUCKET, index: 'index.json', panel: 'panel-compare',
+    bucket: BUCKET, index: 'tables.json', panel: 'panel-compare',
     prepare, search, tag: latestTag, source: sourceLine, meta: metaLine, title: viewerTitle, count: countLabel,
     loading: '상품비교자료를 불러오는 중입니다.',
     failed: '상품비교자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.',
@@ -184,6 +221,8 @@
   let listTurn = 0;       // 결과 목록을 새로 그릴 때마다 올라간다
   let viewTurn = 0;       // 크게 보기의 쪽이 바뀔 때마다 올라간다
   let found = [], drawn = 0, words = [];
+  const pick = { g: '', d: '', kind: '', co: '', bj: '' };
+  let counts = new Map();
   let current = null, returnTo = null, pushed = false, skipPop = false;
 
   /* 쪽 그림: 로그인 세션으로 받아 blob 주소로 만든다. 같은 그림은 한 번만 받는다. */
@@ -273,18 +312,21 @@
     const host = byId('cmp-list'), mine = ++epoch;
     data = null; found = []; drawn = 0;
     host.setAttribute('aria-busy', 'true');
-    setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', '');
+    setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', ''); setText('cmp-same', '');
     message(host, use.loading);
     loading = (async () => {
       try {
         const sb = await window.paClient();
         const res = await sb.storage.from(use.bucket).download(use.index);
         if (res.error || !res.data) throw res.error || new Error('no data');
-        const pages = use.prepare(JSON.parse(await res.data.text()));
+        const blob = res.data;
+        const pages = use.prepare(JSON.parse(await blob.text()));
         if (mine !== epoch) return;
         client = sb;
-        data = { pages, byId: new Map(pages.map(page => [page.id, page])), docs: byDoc(pages) };
+        const raw = JSON.parse(await blob.text());
+        data = { pages, byId: new Map(pages.map(page => [page.id, page])), docs: byDoc(pages), tax: taxonomy(raw) };
         setText('cmp-month', use.tag(pages));
+        drawPickers(raw);
         run();
       } catch (_) {
         if (mine !== epoch) return;
@@ -306,12 +348,19 @@
   function run() {
     if (!data) { if (!loading) load(); return; }
     const input = byId('cmp-q'), all = byId('cmp-all').checked, host = byId('cmp-list');
-    const result = use.search(data.pages, input.value, all);
+    const result = use.search(data.pages, input.value, all, pick, data.tax);
     words = result.words; found = result.items.map(item => item.page); drawn = 0; listTurn++;
+    /* 버튼 옆 쪽 수: 지금 고른 조건(낱말·자료 종류·대리점·보종·지난 달)에서 큰 버튼·세부 담보만 뺀 결과로 센다. */
+    counts = new Map();
+    if (data.tax.length) for (const item of use.search(data.pages, input.value, all, { ...pick, g: '', d: '' }, data.tax).items) {
+      for (const name of item.page.g) counts.set('g:' + name, (counts.get('g:' + name) || 0) + 1);
+      if (item.page.g.includes(pick.g)) for (const name of item.page.d) counts.set('d:' + name, (counts.get('d:' + name) || 0) + 1);
+    }
     syncChips();
+    setText('cmp-same', sameLine(data.tax, input.value));
     setText('cmp-source', use.source(data.pages, all));
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
-    setText('cmp-count', use.count(input.value, found.length, words.length > 0, all));
+    setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
     if (!found.length) { message(host, '찾는 쪽이 없습니다. 다른 낱말로 찾아보세요.'); return; }
     host.replaceChildren();
     more();
@@ -338,7 +387,7 @@
     button.type = 'button'; button.dataset.id = page.id;
     img.alt = ''; img.decoding = 'async';                     // 제목이 바로 옆에 있어 그림 설명은 비운다
     markParts(page.head, words).forEach(part => title.append(part.hit ? el('mark', '', part.t) : document.createTextNode(part.t)));
-    body.append(title, el('span', 'cmp-meta', use.meta(page)));
+    body.append(title, el('span', 'cmp-meta', metaKind(page) + use.meta(page)));
     if (page.kw.length) {
       const tags = el('span', 'cmp-kw');
       page.kw.slice(0, 4).forEach(word => tags.append(el('span', 'px-badge px-badge--gold', word)));
@@ -349,8 +398,50 @@
     return button;
   }
   function syncChips() {
-    const now = norm(byId('cmp-q').value);
-    byId('cmp-chips').querySelectorAll('button[data-q]').forEach(chip => chip.setAttribute('aria-pressed', String(norm(chip.dataset.q) === now)));
+    const chips = byId('cmp-chips');
+    if (chips) { const now = norm(byId('cmp-q').value); chips.querySelectorAll('button[data-q]').forEach(chip => chip.setAttribute('aria-pressed', String(norm(chip.dataset.q) === now))); }
+    const groups = byId('cmp-groups'), subs = byId('cmp-subs'), kinds = byId('cmp-kinds');
+    if (groups) groups.querySelectorAll('button[data-g]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.g === pick.g));
+      const n = b.querySelector('.cmp-n');
+      if (n) n.textContent = (counts.get('g:' + b.dataset.g) || 0) + '쪽';
+    });
+    if (kinds) kinds.querySelectorAll('button[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === pick.kind)));
+    if (subs) {
+      subs.replaceChildren();
+      const group = pick.g && data && data.tax.find(item => item.group === pick.g);
+      subs.hidden = !group;
+      if (group) {
+        const chip = (name, label, count) => {
+          const b = el('button', 'px-jump-btn cmp-sub', label); b.type = 'button'; b.dataset.d = name;
+          b.setAttribute('aria-pressed', String(pick.d === name));
+          if (count) b.append(el('span', 'cmp-n', count));
+          return b;
+        };
+        subs.append(chip('', '전체 ' + group.group, ''), ...group.subs.filter(sub => sub.pages >= 2 && (counts.get('d:' + sub.name) || pick.d === sub.name))
+          .map(sub => chip(sub.name, sub.name, counts.get('d:' + sub.name) || 0)));
+      }
+    }
+  }
+  /* 큰 버튼·대리점·보종 고르기 칸을 목록에서 만든다(글자만 넣는다). */
+  function drawPickers(raw) {
+    const groups = byId('cmp-groups');
+    if (groups) groups.replaceChildren(...data.tax.filter(group => group.pages > 0).map(group => {
+      const b = el('button', 'cmp-group', group.group); b.type = 'button'; b.dataset.g = group.group; b.setAttribute('aria-pressed', 'false');
+      b.append(el('span', 'cmp-n', group.pages + '쪽'));
+      return b;
+    }));
+    const fillSelect = (id, first, values) => {
+      const box = byId(id); if (!box) return;
+      const keep = box.value;
+      const option = (value, label) => { const node = el('option', '', label); node.value = value; return node; };
+      box.replaceChildren(option('', first), ...values.map(([value, label]) => option(value, label)));
+      box.value = values.some(([value]) => value === keep) ? keep : '';
+    };
+    fillSelect('cmp-co', '전체 대리점', [...new Set(data.pages.map(page => page.co))].sort().map(co => [co, co]));
+    const bojong = (raw && Array.isArray(raw.bojong) ? raw.bojong : []).filter(item => item && text(item.name) && Number(item.pages) >= 4);
+    fillSelect('cmp-bj', '전체 보종', bojong.map(item => [text(item.name), text(item.name)]));
+    syncChips();
   }
 
   /* ── 크게 보기 ─────────────────────────────────────────────────────────────── */
@@ -494,12 +585,33 @@
     byId('cmp-form').addEventListener('submit', event => { event.preventDefault(); run(); });
     byId('cmp-q').addEventListener('input', () => { if (!byId('cmp-q').value.trim()) run(); else syncChips(); });
     byId('cmp-all').addEventListener('change', run);
-    byId('cmp-chips').addEventListener('click', event => {
+    const on = (id, type, fn) => { const node = byId(id); if (node) node.addEventListener(type, fn); };
+    on('cmp-chips', 'click', event => {
       const chip = event.target.closest('button[data-q]');
       if (!chip) return;
       byId('cmp-q').value = chip.dataset.q;
       run();
     });
+    on('cmp-groups', 'click', event => {
+      const b = event.target.closest('button[data-g]');
+      if (!b) return;
+      pick.g = pick.g === b.dataset.g ? '' : b.dataset.g; pick.d = '';
+      run();
+    });
+    on('cmp-subs', 'click', event => {
+      const b = event.target.closest('button[data-d]');
+      if (!b) return;
+      pick.d = b.dataset.d;
+      run();
+    });
+    on('cmp-kinds', 'click', event => {
+      const b = event.target.closest('button[data-kind]');
+      if (!b) return;
+      pick.kind = b.dataset.kind;
+      run();
+    });
+    on('cmp-co', 'change', () => { pick.co = byId('cmp-co').value; run(); });
+    on('cmp-bj', 'change', () => { pick.bj = byId('cmp-bj').value; run(); });
     byId('cmp-list').addEventListener('click', event => {
       const button = event.target.closest('button[data-id]');
       if (button) openViewer(button.dataset.id, button);
@@ -539,7 +651,10 @@
     closeViewer();
     byId('cmp-list').replaceChildren();
     byId('cmp-q').value = ''; byId('cmp-all').checked = false;
-    setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', '');
+    Object.keys(pick).forEach(key => { pick[key] = ''; }); counts = new Map();
+    ['cmp-co', 'cmp-bj'].forEach(id => { const box = byId(id); if (box) box.replaceChildren(); });
+    ['cmp-groups', 'cmp-subs'].forEach(id => { const box = byId(id); if (box) box.replaceChildren(); });
+    setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', ''); setText('cmp-same', '');
     syncChips();
   }
 

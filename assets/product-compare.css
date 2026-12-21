@@ -11,6 +11,28 @@ body.product-page .cmp-search .pa-in { flex:1; min-width:0; height:48px; font-si
 .cmp-chips .px-jump-btn { flex:none; justify-content:center; min-height:44px; min-width:56px; }
 .cmp-chips .px-jump-btn:hover { border-color:var(--work-active); }
 
+/* 큰 버튼(보장 분야) → 세부 담보 → 자료 종류·대리점·보종 (2026-12-22 이사님 승인 '1') */
+.cmp-same { margin:-2px 0 6px; color:var(--work-active); }
+.cmp-same:empty { display:none; }
+.cmp-groups { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:6px 0 0; }
+body.product-page .cmp-group {
+  display:flex; justify-content:space-between; align-items:center; gap:6px; min-height:52px; padding:0 14px;
+  border:1px solid var(--work-rule); border-radius:12px; background:var(--work-surface); color:var(--work-ink);
+  font-size:16px; font-weight:650; text-align:left; cursor:pointer;
+}
+body.product-page .cmp-group:hover { border-color:var(--work-active); }
+body.product-page .cmp-group[aria-pressed=true] { background:var(--work-action); border-color:var(--work-action); color:#fff; }
+.cmp-n { color:var(--work-muted); font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; }
+.cmp-group[aria-pressed=true] .cmp-n { color:#d5e0ee; }
+.cmp-subs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; padding:12px; border-radius:12px; background:var(--work-head); }
+.cmp-subs[hidden] { display:none; }
+.cmp-subs .px-jump-btn { min-height:44px; border-radius:999px; }
+.cmp-subs .px-jump-btn[aria-pressed=true] { border-color:var(--work-active); background:var(--work-current); color:var(--work-active); font-weight:650; }
+.cmp-sub .cmp-n { margin-left:2px; }
+.cmp-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0 0; }
+.cmp-kinds .px-seg-btn { min-height:44px; font-size:14px; white-space:nowrap; }
+body.product-page .cmp-select { width:auto; min-width:150px; min-height:44px; font-size:15px; }
+
 /* 지난 달 보기 · 결과 수 */
 .cmp-opts { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 12px; margin:10px 0 8px; }
 .cmp-past { display:inline-flex; align-items:center; min-height:44px; padding-right:6px; color:var(--work-ink); font-size:15px; cursor:pointer; }
@@ -85,6 +107,12 @@ body.product-page .cmp-viewer :is(a,button,[tabindex]):focus-visible { outline-c
 }
 @media (max-width:1100px) {
   .cmp-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:900px) {
+  .cmp-groups { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cmp-kinds { width:100%; overflow-x:auto; scrollbar-width:none; }
+  .cmp-kinds .px-seg-btn { flex:1 0 auto; }
+  body.product-page .cmp-select { flex:1 1 140px; min-width:0; }
 }
 @media (max-width:640px) {
   .cmp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
