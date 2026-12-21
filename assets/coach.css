@@ -127,7 +127,7 @@ body.g-coach .coach-app .kb.sys,.coach-app .stage,body.g-coach .coach-app .rempt
 .kchat:has(.req ~ .req) .req.current { box-shadow:inset 3px 0 var(--signature); }
 .coach-app .klabel { font-size:15px; font-weight:660; color:var(--work-active); }
 [data-mode=coach] .klabel { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
-body.g-coach [data-mode=coach] .kb.me { border-radius:0; }
+body.g-coach .coach-app[data-mode=coach] .kb.me { border-radius:0; }
 [data-mode=coach] .kb.me + .kb.me { margin-top:4px; padding-top:10px; border-top:1px solid var(--work-rule); }
 .g-coach .kc { flex:none; margin-left:auto; }
 body.g-coach .kchat .kc:focus-visible { outline-offset:-3px; }
@@ -278,4 +278,34 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
 @media print {
   body.g-coach #coach-side { display:none; }
   body.g-coach .coach-app[data-mode] .kchat { max-height:none; overflow:visible; }
+}
+
+/* 카톡형 말풍선(2026-12-21 이사님 요청): 내가 쓴 말=오른쪽 금색, 상대(고객·AI)=왼쪽 흰색, 안내=가운데. 모양만 바꾸고 복사·다시 받기·입력 보관 기능은 그대로. */
+body.g-coach .coach-app { --talk-me:#f7edd3; --talk-me-line:#e4d2a4; }
+body.g-coach .coach-app .kchat { gap:8px; padding:16px 14px; background:var(--bg-0); border-radius:10px; }
+body.g-coach .coach-app .kb {
+  max-width:80%; padding:11px 14px; font-size:16px; line-height:1.7;
+  border:1px solid var(--line-2); border-radius:16px;
+}
+/* 상대 말: 상담코치의 AI 추천 답변, 역할연습의 고객 */
+body.g-coach .coach-app:is([data-mode=coach],[data-mode=roleplay]) .kb:is(.you,.ai),
+body.g-coach .coach-app[data-mode=coach] .kb.me {
+  align-self:flex-start; background:var(--bg-1); color:var(--text); border:1px solid var(--line-2); border-radius:16px; border-top-left-radius:4px; padding:11px 14px;
+}
+body.g-coach .coach-app[data-mode=coach] .kb.me + .kb.me { margin-top:0; padding-top:11px; border-top:1px solid var(--line-2); }
+/* 내 말: 상담코치에 보낸 질문, 역할연습에서 내가 한 답 */
+body.g-coach .coach-app[data-mode=roleplay] .kb.me,
+body.g-coach .coach-app .req {
+  align-self:flex-end; max-width:80%; text-align:left; font-size:16px; line-height:1.7; color:var(--text);
+  background:var(--talk-me); border:1px solid var(--talk-me-line); border-radius:16px; border-top-right-radius:4px; padding:11px 14px; margin:10px 0 2px;
+}
+body.g-coach .coach-app .kchat:has(.req ~ .req) .req.current { box-shadow:none; }
+body.g-coach .coach-app .kb.sys {
+  align-self:center; max-width:100%; background:transparent; border:0; text-align:center; font-size:14px; padding:2px 8px; margin:4px 0;
+}
+body.g-coach .coach-app[data-mode=coach] .kb.me .klabel { color:var(--work-active); }
+@media (max-width:760px) {
+  body.g-coach .coach-app .kchat { padding:12px 10px; }
+  body.g-coach .coach-app :is(.kb,.req) { max-width:86%; }
+  body.g-coach .coach-app[data-mode=roleplay] .kb.me, body.g-coach .coach-app .req { max-width:86%; }
 }

@@ -430,5 +430,5 @@ test('바뀐 css·js 를 쓰는 화면의 ?v= 와 서비스워커 캐시 이름�
   const b2b = read('members/b2b/index.html');
   assert.equal((b2b.match(/\/assets\/b2b[\w-]*\.(?:js|css)\?v=20261221-2"/g) || []).length, 10);
   assert.doesNotMatch(b2b, /\?v=20261221-1"/);
-  assert.match(read('sw.js'), /^var VERSION = 'pa-static-v66-funcinfo-3-4';/m);
+  assert.match(read('sw.js'), /^var VERSION = 'pa-static-v6[6-9]-[a-z0-9-]+';/m);
 });

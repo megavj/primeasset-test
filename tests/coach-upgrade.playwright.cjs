@@ -158,8 +158,8 @@ async function run(width,height) {
       if(!before){
         assert.equal(result.answer.firstCopyVisible,true);
         assert.equal(result.answer.sendVisible,true);
-        assert.equal(result.answer.analysis.width,result.answer.script.width);
-        if(width===1440)assert.equal(result.answer.script.width,640);
+        assert.ok(result.answer.script.width<result.answer.analysis.width); // 카톡형 말풍선(12-21): 추천 답변은 말풍선 폭
+        if(width===1440)assert.ok(result.answer.script.width<=640);
       }
       await loc('.kb.me .kc').click();
       assert.equal(await page.evaluate(()=>trial.copied===trial.coach.scripts[0].text),true);
