@@ -388,6 +388,7 @@ body.g-b2b .b2-toc button[aria-current="true"]{background:var(--work-current);co
 .b2-table table {table-layout:auto}
 .b2-tool-nav.work-tabs {flex-wrap:wrap; min-height:48px; gap:4px 16px}
 body.g-b2b .b2-tool-nav.work-tabs button {font-size:15px}
+.b2-finance-loader{max-width:420px;margin:16px 0 6px}
 .b2-finance-group{min-width:0;margin:24px 0;padding:0;border:0}
 .b2-finance-group legend{margin-bottom:12px;padding:0;font-size:17px;font-weight:600}
 .b2-finance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
@@ -618,6 +619,7 @@ body.g-b2b .bc-back:hover{text-decoration:underline;text-underline-offset:4px}
   .bc-compare-body{position:absolute;inset-inline:0;top:100%;z-index:1;max-height:300px;overflow:auto;overscroll-behavior:contain}
 }
 .bc-conflict{font-weight:600;margin-bottom:6px}
+#bc-detail .bc-pick-note{margin:0 0 6px;font-size:14px;line-height:1.5}
 .bc-source{padding:8px 0;border-bottom:1px solid var(--line)}
 #b2b-customers .bc-source .g-btn{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:14px;min-height:44px;padding:8px 10px;margin-bottom:4px}
 .bc-source>span{display:block;color:var(--text-3);font-size:12px}

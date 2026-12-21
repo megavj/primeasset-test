@@ -1,4 +1,5 @@
 /* 상담 도구 — 승인 확인 뒤 paB2BTools.init()으로 시작. 재무 입력은 전송·저장하지 않는다.
+   '저장된 고객 불러오기'(2026-12-21 법인영업 검수 제안 11)는 이미 저장된 숫자를 읽어 와 화면에만 넣는다.
    산식 확인: 한국은행 「계정과목 및 분석지표 해설」(2020년 제주지역 기업경영분석 첨부),
    「2021년 강원지역 기업경영분석」 분석지표 해설. 확인일 2026-12-17.
    출처: https://www.bok.or.kr/portal/bbs/P0000797/view.do?menuNo=201088&nttId=10068131
@@ -30,6 +31,32 @@
   ];
   const labelOf = (key) => FIELDS.find((f) => f.key === key).label;
   let initialized = false;
+  // 이 화면의 칸 → 고객 정보·서류의 항목 이름. 고객 정보는 원 단위, 이 화면은 백만 원 단위다.
+  const SAVED_KEYS = { assets: 'assets', liabilities: 'liabilities', equity: 'equity', 'current-assets': 'current_assets', 'current-liabilities': 'current_liabilities',
+    revenue: 'revenue', 'operating-profit': 'operating_profit', 'net-profit': 'net_profit', interest: 'interest_expense' };
+  const toMillion = (won) => String(won / 1000000);
+  // facts: B2BConsult.finances()의 결과(저장한 값이 먼저, 없으면 서류에서 읽은 값). 넣은 칸과 비운 칸을 돌려준다.
+  function savedFinance(facts) {
+    const values = {}, empty = [];
+    let differ = false;
+    FIELDS.forEach((f) => {
+      const key = SAVED_KEYS[f.key], item = facts.items[key];
+      const value = item ? item.value : facts.extracted[key];
+      if (Number.isSafeInteger(value) && (f.negative || value >= 0)) {
+        values[f.key] = toMillion(value);
+        if (item && item.conflict) differ = true; // 서류와 다른데 저장한 값을 넣은 칸이 있을 때만 알린다
+      } else empty.push(f.label);
+    });
+    return { values, empty, differ, year: facts.year };
+  }
+  const topic = (word) => ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '은' : '는'); // 받침에 맞춘 조사
+  function loadedText({ values, empty, differ, year }) {
+    const count = Object.keys(values).length;
+    if (!count) return '저장된 재무 숫자가 없어요. 고객 정보에 먼저 저장하거나 아래에 직접 입력해 주세요.';
+    return (year ? year + '년 결산 ' : '') + '숫자 ' + count + '개를 백만 원으로 바꿔 넣었어요.' +
+      (empty.length ? ' ' + empty.join('·') + topic(empty[empty.length - 1]) + ' 저장된 값이 없어 비워 뒀어요.' : '') +
+      (differ ? ' 서류와 저장한 값이 다른 항목은 저장한 값을 넣었어요.' : '');
+  }
 
   function showGap(active) {
     const host = $('b2-tool-gap');
@@ -73,6 +100,8 @@
     const field = (f) => `<label class="b2-f"><span>${f.label}</span><input class="pa-in" id="fin-${f.key}" type="number" inputmode="${f.negative ? 'text' : 'decimal'}" step="any" ${f.negative ? '' : 'min="0"'} autocomplete="off" aria-describedby="b2-finance-unit" placeholder="백만 원"></label>`;
     $('b2-tool-finance').innerHTML = `<div class="b2-section-head"><h2 class="pa-h3">재무제표 간이 점검</h2><span class="b2-hint">입력값 저장 안 함</span></div>
       <p class="b2-hint" id="b2-finance-unit">단위: 모두 백만 원 · 같은 결산기의 재무제표 기준</p>
+      <label class="b2-f b2-finance-loader"><span>저장된 고객 불러오기</span><select id="b2-finance-customer" class="pa-in" autocomplete="off" aria-describedby="b2-finance-loaded"></select></label>
+      <p id="b2-finance-loaded" class="b2-hint" role="status"></p>
       <form id="b2-finance-form" autocomplete="off">
         <fieldset class="b2-finance-group"><legend>재무상태표</legend><div class="b2-finance-grid">${FIELDS.filter((f) => f.group === 'balance').map(field).join('')}</div></fieldset>
         <fieldset class="b2-finance-group"><legend>손익계산서</legend><div class="b2-finance-grid">${FIELDS.filter((f) => f.group === 'income').map(field).join('')}</div></fieldset>
@@ -83,7 +112,31 @@
     const form = $('b2-finance-form');
     form.addEventListener('submit', (e) => { e.preventDefault(); updateFinance(); if (form.reportValidity()) $('b2-finance-title').focus(); });
     form.addEventListener('input', updateFinance);
-    $('b2-finance-reset').addEventListener('click', () => { form.reset(); updateFinance(); $('fin-assets').focus(); });
+    $('b2-finance-reset').addEventListener('click', () => { form.reset(); picker.value = ''; $('b2-finance-loaded').textContent = ''; updateFinance(); $('fin-assets').focus(); });
+    const picker = $('b2-finance-customer');
+    let loading = 0;
+    const listCustomers = () => {
+      const customers = window.B2BCustomers ? window.B2BCustomers.getSaved() : [], current = picker.value;
+      picker.innerHTML = '<option value="">' + (customers.length ? '선택 없이 직접 입력' : '저장된 고객이 없습니다') + '</option>' +
+        customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name || '이름 없는 고객')}</option>`).join('');
+      if (customers.some((c) => c.id === current)) picker.value = current;
+    };
+    picker.addEventListener('change', async () => {
+      const id = picker.value, turn = ++loading, note = $('b2-finance-loaded');
+      note.textContent = id ? '불러오는 중…' : '';
+      if (!id) return;
+      let facts = null;
+      try { facts = await window.B2BCustomers.financeOf(id); } catch (_) { /* 아래에서 안내 */ }
+      if (turn !== loading) return;
+      if (!facts) { note.textContent = '고객 정보를 불러오지 못했어요. 다시 골라 주세요.'; picker.value = ''; return; }
+      const loaded = savedFinance(facts);
+      form.reset();
+      Object.entries(loaded.values).forEach(([key, value]) => { $('fin-' + key).value = value; });
+      updateFinance();
+      note.textContent = loadedText(loaded);
+    });
+    window.addEventListener('b2b:customers-updated', listCustomers);
+    listCustomers();
     updateFinance();
   }
   function updateFinance() {
@@ -134,5 +187,5 @@
     };
     $('b2-glossary-q').addEventListener('input', render); render();
   }
-  window.paB2BTools = Object.freeze({ init, showGap });
+  window.paB2BTools = Object.freeze({ init, showGap, savedFinance, loadedText });
 })();

@@ -428,7 +428,7 @@ test('바뀐 css·js 를 쓰는 화면의 ?v= 와 서비스워커 캐시 이름�
   for (const [page, files] of Object.entries(uses)) for (const file of files)
     assert.ok(read(page).includes('assets/' + file + '?v=' + hash('assets/' + file) + '"'), page + ' ← ' + file);
   const b2b = read('members/b2b/index.html');
-  assert.equal((b2b.match(/\/assets\/b2b[\w-]*\.(?:js|css)\?v=20261221-2"/g) || []).length, 10);
-  assert.doesNotMatch(b2b, /\?v=20261221-1"/);
+  assert.equal((b2b.match(/\/assets\/b2b[\w-]*\.(?:js|css)\?v=20261221-3"/g) || []).length, 10);
+  assert.doesNotMatch(b2b, /\?v=20261221-[12]"/);
   assert.match(read('sw.js'), /^var VERSION = 'pa-static-v6[6-9]-[a-z0-9-]+';/m);
 });

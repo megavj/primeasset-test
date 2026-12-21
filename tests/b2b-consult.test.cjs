@@ -38,13 +38,17 @@ test('각 빈칸·미상·음수·소수·잘못된 쉼표·정밀도 초과·�
   assert.match(M.gap({...scenario,spend:Number.MAX_SAFE_INTEGER}).error,/범위/);
   assert.equal(M.gap({spend:0,collect:0,cash:0,once1:'0',once3:'0'}).three,0);
 });
-test('서류에서 확인한 연간 금액만 원 단위 월 추정으로 쓰고 자산·보험금은 가용 현금으로 쓰지 않는다',()=>{
+test('서류에서 확인한 연간 금액을 먼저, 없으면 고객 정보에 저장한 금액을 월 추정으로 쓴다. 자산·보험금은 가용 현금으로 쓰지 않는다',()=>{
   const values={financial_year:2025,revenue:600000000,operating_profit:120000000,assets:250000000,insurance:50000000};
   const r=M.finances(values,[doc(values)]);
   const start=M.startValues(r);
   assert.equal(start.spend[0],40000000);assert.equal(start.collect[0],50000000);
   assert.equal(start.cash,undefined);assert.equal(start.once1,undefined);
-  assert.deepEqual(M.startValues(M.finances(values,[])),{});
+  assert.deepEqual([start.spend[2],start.collect[2]],['서류','서류']);
+  // 2026-12-21 법인영업 검수 제안 11(이사님 승인): 서류가 없어도 고객 정보에 저장한(손으로 넣은) 값이 시작값이 된다.
+  // 이전에는 여기서 빈 값({})을 기대했다.
+  assert.deepEqual(M.startValues(M.finances(values,[])),
+    {spend:[40000000,'저장한 (연매출 − 영업이익) ÷ 12','저장'],collect:[50000000,'저장한 연매출 ÷ 12','저장']});
   assert.deepEqual(M.startValues(M.finances({},[{...doc(values),status:'working'}])),{});
   const given=M.startValues(M.finances({},[doc({monthly_essential:33,monthly_collectible:0,available_cash:2})]));
   assert.deepEqual([given.spend[0],given.collect[0],given.cash[0]],[33,0,2]);

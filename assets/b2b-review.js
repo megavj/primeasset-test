@@ -114,12 +114,30 @@
   const group = j => j.bucket === 'check' ? j.checkGroup : j.bucket;
   const agency = d => [...new Set([d.agency, d.executor].map(s => (s || '').trim()).filter(Boolean))].join(' · ');
   const byDeadline = (a, b) => (a.schedule.deadline || '9999').localeCompare(b.schedule.deadline || '9999');
+  // '우리 회사와 맞는 순'(2026-12-21 법인영업 검수 제안 8). 판정 묶음 순서는 그대로 두고 같은 묶음 안에서만 줄을 세운다:
+  // 뒤로 미룬 공고(다른 지역·개인 대상으로 보임)는 맨 뒤 → 우리 지역·전국 → 종목·제품 낱말이 겹치는 정도 → 우리 지역 먼저 → 마감순.
+  // fit 값은 b2b.js의 fit()이 만든다. 없으면(옛 호출) 판정별 마감순과 같은 결과가 된다.
+  const plain = { far: false, tier: 0, match: 0, local: 0 };
+  function byFit(a, b) {
+    const x = a.fit || plain, y = b.fit || plain;
+    return Number(x.far) - Number(y.far) || x.tier - y.tier || y.match - x.match || x.local - y.local;
+  }
   function compare(sort) {
     return (a, b) => {
       const rank = order.indexOf(group(a.j)) - order.indexOf(group(b.j));
-      return (sort === 'deadline' ? byDeadline(a.n, b.n) || rank : rank || byDeadline(a.n, b.n))
+      return (sort === 'deadline' ? byDeadline(a.n, b.n) || rank :
+        rank || (sort === 'fit' ? byFit(a, b) : 0) || byDeadline(a.n, b.n))
         || (b.score || 0) - (a.score || 0);
     };
+  }
+  // 목록 머리말. 묶음이 바뀔 때, 그리고 '맞는 순'에서 뒤로 미룬 공고가 시작될 때 한 번씩 붙인다.
+  const farLabel = '다른 지역·대상으로 보이는 공고';
+  function heading(prev, row, sort, grouped = true) {
+    if (sort === 'deadline') return '';
+    const key = group(row.j), first = !prev || group(prev.j) !== key;
+    const far = sort === 'fit' && !!row.fit?.far;
+    if (far && (first || !prev.fit?.far)) return labels[key] + ' · ' + farLabel;
+    return grouped && first ? labels[key] : '';
   }
   function results(rows, q, bucket, sort, limit) {
     const counts = { ok: 0, near: 0, source: 0, no: 0 };
@@ -190,7 +208,7 @@
   }
 
   const containsRRN = value => /(?:^|\D)\d{6}\s*[-‐‑–—]?\s*[1-8]\d{6}(?!\d)/.test(String(value || ''));
-  const review = { schedule, labels, group, agency, compare, byDeadline, results, inProgress, tasks, acknowledge, saveLink, containsRRN };
+  const review = { schedule, labels, group, agency, compare, byDeadline, heading, farLabel, results, inProgress, tasks, acknowledge, saveLink, containsRRN };
   if (typeof module === 'object' && module.exports) module.exports = review;
   else window.B2BReview = review;
 })();

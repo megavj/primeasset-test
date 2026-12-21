@@ -54,7 +54,7 @@
       for (const input of inputs) {
         const k = input.dataset.gap;
         raw[k] = input.value;
-        if (input.dataset.estimate) origins[k] = '서류 기반 추정';
+        if (input.dataset.estimate) origins[k] = input.dataset.estimate === '저장' ? '저장값 기반 추정' : '서류 기반 추정';
       }
       return { ...M.gap(raw), origins, pending: Object.keys(origins).length > 0 && !consent.checked };
     }
@@ -84,7 +84,7 @@
       const seed = start[input.dataset.gap];
       if (seed) {
         input.value = seed[0].toLocaleString('ko-KR');
-        input.dataset.estimate = '1';
+        input.dataset.estimate = seed[2] === '저장' ? '저장' : '서류';
         input.nextElementSibling.textContent = '추정 시작값 · ' + seed[1];
       }
       input.addEventListener('input', () => {
@@ -142,7 +142,7 @@
     if (!facts.year) unknown.unshift('재무 기준연도');
     const comparison = gap?.values && !gap.pending ? M.gap(gap.values) : null;
     const amounts = comparison?.values ? `<h2>부재 시 자금 추정</h2><div class="bm-print-amounts">${Object.entries(M.gapFields).map(([k, label]) =>
-      `<span>${label} ${M.won(comparison.values[k])} (${gap.origins[k] ? '서류 기반 추정' : '직접 입력'})</span>`).join('')}</div>
+      `<span>${label} ${M.won(comparison.values[k])} (${gap.origins[k] === '저장값 기반 추정' ? '저장값 기반 추정' : gap.origins[k] ? '서류 기반 추정' : '직접 입력'})</span>`).join('')}</div>
       <p class="bm-print-balance">1달 뒤 ${M.balance(comparison.one)}　·　3달 뒤 ${M.balance(comparison.three)}</p>
       <p>월별 변동과 실제 지급일에 따라 달라질 수 있습니다.</p>` : '';
     if (!amounts) unknown.push('부재 중 지출과 회수 가능액');

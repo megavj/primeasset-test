@@ -293,7 +293,7 @@
     fillCompany({}); $('b2-customer-select').value = ''; syncCustomerAction();
     $('b2-result').hidden = true; $('b2-company-name').textContent = $('b2-company-summary').textContent = '';
     $('b2-advanced').open = false;
-    $('b2-q').value = ''; $('b2-sort').value = 'review';
+    $('b2-q').value = ''; $('b2-sort').value = 'fit';
     $('b2-answered').textContent = $('b2-summary').textContent = $('b2-result-count').textContent = '';
     $('b2-result-label').textContent = '찾은 결과';
     $('b2-print').disabled = true; $('b2-print').title = '';
@@ -777,13 +777,96 @@
     const result = { pass, fail, ask: [...new Set(ask)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
     result.checkGroup = reviewGroup(result, k); return result;
   }
+  /* ---------- '우리 회사와 맞는 순' 재료 (2026-12-21 법인영업 검수 제안 8) ----------
+     판정(judge)과 묶음은 바꾸지 않는다. 같은 묶음 안에서 보여 주는 순서만 정하고, 공고를 지우거나 빼지 않는다. */
+  // 어느 회사·어느 공고에나 붙는 말. 판정기가 '흔한 말'로 보는 낱말(PRODUCT_GENERIC)도 함께 뺀다.
+  const FIT_STOP = /^(?:제조|가공|생산|도매|소매|도소매|판매|유통|서비스|기타|일반|사업|관련|전문|제품|상품|용품|운영|그외|지원|관리|공급|산업|분야|각종)$/;
+  // 정렬에만 쓰는 낱말 묶음: 사업자등록증의 종목 낱말 → 공고가 흔히 쓰는 말. 판정에는 쓰지 않는다.
+  const FIT_FAMILIES = [...PRODUCT_FAMILIES,
+    [['겉옷', '속옷', '의복', '의류', '봉제', '셔츠', '정장', '한복', '니트', '패션', '섬유'], ['의류', '패션', '섬유', '봉제']],
+    [['전자상거래', '통신판매', '쇼핑몰', '온라인쇼핑'], ['전자상거래', '쇼핑몰', '이커머스', '온라인판로', '온라인판매', '온라인쇼핑', '온라인마케팅', '라이브커머스']],
+    [['식육', '식료품', '식자재', '즉석', '농산물', '수산물', '축산물'], ['식품']],
+    [['화장품'], ['코스메틱']]
+  ].map(([terms, parents]) => [new Set(terms.map(productText)), parents.map(productText)]);
+  // 종목·제품 글에서 낱말만 고른다. 쉼표뿐 아니라 ' · ', '/', 괄호로 나뉜 값(서류에서 읽은 종목)도 받는다.
+  function fitTerms(...parts) {
+    const out = new Set();
+    const text = parts.filter((x) => typeof x === 'string').join(' ').slice(0, 600).normalize('NFKC').toLocaleLowerCase();
+    for (const raw of text.split(/[^0-9a-z가-힣]+/)) {
+      let w = raw.replace(/(?:사업|업)$/, '');
+      for (let i = 0; i < 3; i++) w = w.replace(/(?:제조|가공|생산|판매|도매|소매|도소매|유통)$/, '');
+      // 한 글자, 숫자, 짧은 영문(it·ai 등은 다른 낱말 속에 섞여 나온다), 어느 회사에나 붙는 말은 버린다.
+      if (w.length < 2 || FIT_STOP.test(w) || PRODUCT_GENERIC.test(w) || /^\d+$/.test(w) || (/^[0-9a-z]+$/.test(w) && w.length < 4)) continue;
+      out.add(w);
+      FIT_FAMILIES.forEach(([terms, parents]) => { if (terms.has(w)) parents.forEach((p) => out.add(p)); });
+    }
+    return [...out];
+  }
+  // c: 판정에 쓰는 회사 조건 그대로. more.item: 고객 정보의 종목(있을 때만).
+  function fitProfile(c, more = {}) {
+    return { region: c.region || '', type: c.type || '', ind: c.ind || '',
+      district: String(c.district || '').split(/\s+/).filter((x) => /[시군구]$/.test(x)),
+      words: fitTerms(c.products, more.item) };
+  }
+  const PERSONAL_TARGETS = ['개인', '농어업인', '예비창업자'];
+  const PROVINCE_WORD = new RegExp('^(?:' + REGIONS.map((r) => r + '(?:특별시|광역시|특별자치시|특별자치도|시|도)?|' + REGION_ALIASES[r]).join('|') + ')$');
+  const TOWN_STOP = /^(?:도시|상시|수시|전시|임시|연구|가구|기구|완구|도구|인구)$/;
+  const fitTexts = new WeakMap();
+  function fit(n, j, w) {
+    const d = n.data || {}, k = d.cond || {};
+    if (!rules.has(n)) rules.set(n, regionRule(n));
+    const rr = rules.get(n), declared = rr.regions || [];
+    const head = String(d.title || '').match(/^\[([^\]]+)\]\s*(\S*)/);
+    const heading = regionNames(head && head[1]);
+    const tags = [...(d.regions || []), ...(k.regions || [])];
+    // 판정기가 정한 대상 지역이 있으면 그것을, 없으면 제목 머리와 수집 태그의 지역을 본다.
+    const named = declared.length ? declared : [...new Set([...heading, ...regionNames(tags.join(' '))])];
+    const national = tags.includes('전국');
+    let far = false, tier = 0, local = 2; // local: 0 우리 시·군·구, 1 우리 시·도, 2 전국
+    if (named.length) {
+      if (!w.region) tier = 1;
+      else if (named.includes(w.region)) {
+        local = 1;
+        // 제목이 '[경기] 부천시 …'처럼 시·군·구 이름으로 시작하고 기관·세부지역에도 그 이름이 있으면 그 시·군·구의 공고로 본다.
+        const place = [d.agency, d.executor, k.region_detail].join(' ');
+        const towns = head && heading.includes(w.region) && /^[가-힣ㆍ·]+[시군구]$/.test(head[2]) && !PROVINCE_WORD.test(head[2])
+          ? head[2].split(/[ㆍ·]/).map((t) => t.replace(/특례시$/, '시')) : [];
+        const real = towns.length && towns.every((t) => !TOWN_STOP.test(t) && place.includes(t.length > 2 ? t.slice(0, -1) : t));
+        if (real && w.district.length) {
+          if (towns.some((t) => w.district.includes(t))) local = 0;
+          else far = true;
+        }
+      } else if (!declared.length && (national || rr.open)) tier = 1; // 제목은 다른 지역인데 태그·근거는 전국: 어느 쪽인지 몰라 중간에 둔다
+      else far = true;
+    } else if (rr.issue && !rr.assumed && !national) tier = 1; // 지역을 알 수 없는 공고
+    // 대상이 개인·농어업인·예비창업자뿐이고 이 회사가 그중 어느 것도 될 수 없을 때.
+    const t = k.targets || [];
+    const possible = (x) => x === '개인' ? w.type !== '법인' : x === '예비창업자' ? (!w.type || w.type === '예비') : (!w.ind || w.ind === '농림·어업·식품');
+    if (t.length && t.every((x) => PERSONAL_TARGETS.includes(x)) && !t.some(possible)) far = true;
+    // 낱말 겹침: 3 제목 · 2 대상 업종 칸이나 요약 · 1 업종이 맞음 · 0 업종 조건 없음 · -1 다른 업종만 적힘
+    // 기관 이름과 태그는 보지 않는다('대한무역투자진흥공사'의 무역, '농림축산식품부'의 식품처럼 회사와 무관하게 걸린다).
+    // 두 글자 낱말은 다른 말 속에 섞여 나오기 쉬워(임대차·탄소섬유) 요약에서는 세지 않는다.
+    const include = k.industries_include || [];
+    if (!fitTexts.has(n)) fitTexts.set(n, [d.title, include.join(' '), [d.summary, k.summary].join(' ')].map(productText));
+    const [title, target, summary] = fitTexts.get(n);
+    let match = 0;
+    if (w.words.some((x) => title.includes(x))) match = 3;
+    else if (w.words.some((x) => target.includes(x) || (x.length > 2 && summary.includes(x)))) match = 2;
+    else if ((j && j.pass.some((x) => /^업종:/.test(x))) || include.some((x) => broadMatch(x, w.ind))) match = 1;
+    else if (include.length && w.ind && !include.some((x) => (INDS[w.ind] || []).some((word) => String(x).includes(word)))) match = -1;
+    return { far, tier, match, local };
+  }
   function evaluate(c) {
     const want = new Set(c.want);
+    // 불러온 고객의 시·군·구는 시·도를 그대로 둔 동안에만 정렬에 쓴다.
+    let district = '';
+    try { const saved = S.imported && JSON.parse(S.imported.profile); if (saved && saved.region === c.region) district = saved.district; } catch (_) { /* 시·군·구 없이 정렬 */ }
+    const words = fitProfile({ ...c, district });
     return S.notices.map((n) => {
       const j = judge(n, c);
       const types = (n.data.cond && n.data.cond.support_types) || [];
       const score = (types.some((x) => want.has(x)) ? 2 : 0) + (j.pass.length * 0.1) - (j.ask.length * 0.05);
-      return { n, j, score, types };
+      return { n, j, score, types, fit: fit(n, j, words) };
     });
   }
   function run(scroll, keepFilter = false) {
@@ -1057,10 +1140,9 @@
     return ({ regions: '지역', region_detail: '세부지역', targets: '대상', biz_age_max_years: '업력', biz_age_min_years: '업력', employees_min: '근로자', employees_max: '근로자', revenue_min_eok: '매출', revenue_max_eok: '매출', industries_include: '업종', industries_exclude: '제외업종', ceo_age_max: '대표나이', ceo_female_only: '여성대표', certs_required: '인증', other_required: '기타자격', support_types: '지원내용', support_amount: '지원규모', deadline: '마감' })[f] || '근거';
   }
   function paintPage(id, rows, start) {
-    const grouped = id === 'b2-list' && S.bucket === 'all' && $('b2-sort').value === 'review';
+    const sort = id === 'b2-list' ? $('b2-sort').value : 'deadline';
     const html = rows.slice(start, start + S.PAGE).map((r, offset) => {
-      const prev = rows[start + offset - 1];
-      const heading = grouped && (!prev || R.group(prev.j) !== R.group(r.j)) ? R.labels[R.group(r.j)] : '';
+      const heading = R.heading(rows[start + offset - 1], r, sort, S.bucket === 'all');
       return card(r, { heading, catalog: id === 'b2-catalog-list' });
     }).join('');
     if (start) $(id).insertAdjacentHTML('beforeend', html);
@@ -1588,7 +1670,7 @@
     return true;
   }
 
-  window.B2BCore = { S, judge, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
+  window.B2BCore = { S, judge, fit, fitProfile, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();

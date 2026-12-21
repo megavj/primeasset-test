@@ -41,7 +41,7 @@
   }
 
   // 원 단위 숫자만 읽는다. 파일명·근거 문장·고객 메모·개인 식별 필드는 가져오지 않는다.
-  const numeric = [...Object.keys(finance), 'current_assets', 'current_liabilities',
+  const numeric = [...Object.keys(finance), 'current_assets', 'current_liabilities', 'interest_expense',
     'monthly_essential', 'monthly_collectible', 'available_cash'];
   const money = (k, v) => ['operating_profit', 'net_profit', 'equity'].includes(k) ? integer(v) : amount(v);
   function finances(customer, docs) {
@@ -70,14 +70,20 @@
       items, extracted, mixed, mismatch };
   }
 
-  function startValues({ extracted: f }) {
-    const costs = f.revenue != null && f.operating_profit != null ? amount(f.revenue - f.operating_profit) : null;
+  // 시작값 = [금액, 계산식, 출처]. 서류에서 읽은 값을 먼저 쓰고, 없으면 고객 정보에 저장한 값(손으로 넣은 값 포함)을 쓴다.
+  // 서류와 저장한 값이 서로 다른 항목은 쓰지 않는다(2026-12-21 법인영업 검수 제안 11).
+  function startValues({ extracted: f, items = {} }) {
+    const pick = k => f[k] != null ? [f[k], '서류'] : items[k] && !items[k].conflict && items[k].value != null ? [items[k].value, '저장'] : null;
+    const revenue = pick('revenue'), profit = pick('operating_profit');
+    const costs = revenue && profit ? amount(revenue[0] - profit[0]) : null;
+    const from = (...used) => used.some(x => x[1] === '저장') ? '저장' : '서류';
+    const label = (text, origin) => (origin === '저장' ? '저장한 ' : '') + text;
     const start = {};
-    if (f.monthly_essential != null) start.spend = [f.monthly_essential, '서류의 월 필수 지출'];
-    else if (costs != null) start.spend = [Math.round(costs / 12), '(연매출 − 영업이익) ÷ 12'];
-    if (f.monthly_collectible != null) start.collect = [f.monthly_collectible, '서류의 월 회수 가능액'];
-    else if (f.revenue != null) start.collect = [Math.round(f.revenue / 12), '연매출 ÷ 12'];
-    if (f.available_cash != null) start.cash = [f.available_cash, '서류의 가용 현금'];
+    if (f.monthly_essential != null) start.spend = [f.monthly_essential, '서류의 월 필수 지출', '서류'];
+    else if (costs != null) start.spend = [Math.round(costs / 12), label('(연매출 − 영업이익) ÷ 12', from(revenue, profit)), from(revenue, profit)];
+    if (f.monthly_collectible != null) start.collect = [f.monthly_collectible, '서류의 월 회수 가능액', '서류'];
+    else if (revenue && amount(revenue[0]) != null) start.collect = [Math.round(revenue[0] / 12), label('연매출 ÷ 12', revenue[1]), revenue[1]];
+    if (f.available_cash != null) start.cash = [f.available_cash, '서류의 가용 현금', '서류'];
     return start;
   }
 

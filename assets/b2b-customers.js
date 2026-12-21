@@ -32,6 +32,28 @@
   const mask = rrn => rrn ? rrn.replace(/\D/g, '').slice(0, 6) + '-*******' : '';
   const formatRRN = rrn => rrn ? String(rrn).replace(/^(\d{6})(\d{7})$/, '$1-$2') : '';
   const safeSource = source => String(source || '').replace(/(?<!\d)\d{6}\s*-?\s*[1-8]\d{6}(?!\d)/g, '[주민번호 별도 확인]');
+  // 2026-12-21 검수 17-①: 번호 칸은 붙임표·띄어쓰기를 빼고 숫자만 비교한다(저장값 1234567890 과 서류값 123-45-67890 은 같은 값).
+  const numberKeys = ['business_no', 'corporate_no', 'rrn'];
+  const compareValue = (k, value) => numberKeys.includes(k) ? val(value).replace(/\D/g, '') : val(value);
+  // 서류에서 읽은 값을 표기 하나씩만 남긴다. 번호 칸은 숫자가 같으면 같은 값으로 본다.
+  function uniqueValues(k, candidates) {
+    const seen = new Map();
+    for (const c of candidates) { const key = compareValue(k, c.value); if (!seen.has(key)) seen.set(key, val(c.value)); }
+    return [...seen.values()];
+  }
+  const differs = (k, unique, current) => unique.length > 1 || !!(unique.length && current && !unique.some(u => compareValue(k, u) === compareValue(k, current)));
+  // 2026-12-21 검수 17-③: 예전에 읽어 둔 서류의 경고에는 영어 항목 이름이 남아 있다. 화면에서는 한글로 바꾸고 같은 안내는 한 줄로 모은다.
+  const financeNames = { assets: '자산', liabilities: '부채', equity: '자본', revenue: '매출', operating_profit: '영업이익', net_profit: '순이익' };
+  function noteText(notes) {
+    const lead = '당기 열과 금액 단위를 확인해 주세요: ', items = [], rest = [];
+    for (const raw of notes) {
+      const text = safeSource(raw).replace(/\b(?:assets|liabilities|equity|revenue|operating_profit|net_profit)\b/g, w => financeNames[w]);
+      if (text.startsWith(lead)) items.push(...text.slice(lead.length).split(/[·,]\s*/).map(x => x.trim()).filter(Boolean));
+      else rest.push(text);
+    }
+    if (items.length) rest.unshift(lead + [...new Set(items)].join('·'));
+    return [...new Set(rest)].join(' · ');
+  }
   const publishCustomers = () => window.dispatchEvent(new CustomEvent('b2b:customers-updated'));
   const contactReason = c => state.hasReason && c.next_contact_on && typeof c.next_contact_reason === 'string'
     && !M.sensitive(c.next_contact_reason) ? c.next_contact_reason : '';
@@ -410,7 +432,7 @@
     $('bc-detail').innerHTML = `<div class="bc-detail-heading"><button type="button" class="bc-back" data-action="back">← 고객 목록</button><div class="bc-detail-title"><h3>${esc(c.name || '새 법인고객')}</h3><span class="bc-status work-badge">${c.confirmed_at ? '저장된 고객' : '확인 전'}</span></div><p id="bc-summary" class="bc-summary"></p></div>
       <div id="bc-registration" class="bc-registration-choice"><h3>고객을 어떻게 등록할까요?</h3><div>${button('<strong>서류 올리기</strong><span>추천 · 사업자등록증으로 시작</span>', 'data-action="register-docs"', '', true)}${button('<strong>직접 입력</strong><span>아는 항목부터 입력</span>', 'data-action="register-manual"')}</div></div>
       <div class="bc-detail-tabs work-tabs" role="tablist" aria-label="고객 상세" ${state.registration === 'choice' ? 'hidden' : ''}>${[['support', '지원사업'], ['progress', '대행 진행'], ['company', '회사 정보'], ['docs', '서류'], ['meeting', '미팅 준비']].map(([key,label]) => `<button type="button" id="bc-tab-${key}" role="tab" data-customer-tab="${key}" aria-controls="bc-panel-${key}" aria-selected="false">${label}</button>`).join('')}</div>
-      <section id="bc-panel-support" class="bc-section bc-detail-panel" data-customer-panel="support" role="tabpanel" aria-labelledby="bc-tab-support"><div class="bc-heading bc-match-heading"><h3>지원사업 검토</h3><select id="bc-match-sort" class="pa-in" aria-label="고객 공고 정렬"><option value="review">판정별 마감순</option><option value="deadline">전체 마감순</option></select><button type="button" class="bc-text-action" data-action="import" ${c.confirmed_at ? '' : 'disabled'}>이 고객으로 더 찾아보기</button></div><p id="bc-match-info" class="b2-hint"></p>${!c.confirmed_at ? button('회사 정보 확인하기', 'data-action="edit"', '', true) : ''}<ul id="bc-matches" class="b2-list"></ul><button type="button" id="bc-matches-more" class="g-btn g-btn--ghost b2-more" data-action="more-matches" hidden>더 보기</button></section>
+      <section id="bc-panel-support" class="bc-section bc-detail-panel" data-customer-panel="support" role="tabpanel" aria-labelledby="bc-tab-support"><div class="bc-heading bc-match-heading"><h3>지원사업 검토</h3><select id="bc-match-sort" class="pa-in" aria-label="고객 공고 정렬"><option value="fit">우리 회사와 맞는 순</option><option value="review">판정별 마감순</option><option value="deadline">전체 마감순</option></select><button type="button" class="bc-text-action" data-action="import" ${c.confirmed_at ? '' : 'disabled'}>이 고객으로 더 찾아보기</button></div><p id="bc-match-info" class="b2-hint"></p>${!c.confirmed_at ? button('회사 정보 확인하기', 'data-action="edit"', '', true) : ''}<ul id="bc-matches" class="b2-list"></ul><button type="button" id="bc-matches-more" class="g-btn g-btn--ghost b2-more" data-action="more-matches" hidden>더 보기</button></section>
       <section id="bc-panel-meeting" class="bm bc-section bc-detail-panel" data-customer-panel="meeting" role="tabpanel" aria-labelledby="bc-tab-meeting" hidden></section>
       <section id="bc-panel-progress" class="bc-section bc-detail-panel" data-customer-panel="progress" role="tabpanel" aria-labelledby="bc-tab-progress"><h3>대행 진행</h3><div id="bc-progress"></div></section>
       <section id="bc-panel-company" class="bc-section bc-detail-panel" data-customer-panel="company" role="tabpanel" aria-labelledby="bc-tab-company"><div id="bc-copy" class="bc-company-view"></div>
@@ -519,20 +541,22 @@
     for (const [k] of fields) {
       const target = root.querySelector(`[data-evidence="${k}"]`), input = $('bc-f-' + k); if (!target || !input) continue;
       if (k === 'rrn' && !state.rrnLoaded) { target.textContent = '번호를 읽지 못했어요. 고객을 다시 열어 주세요.'; continue; }
-      const candidates = state.candidates[k] || [], unique = [...new Set(candidates.map(c => val(c.value)))];
+      const candidates = state.candidates[k] || [], unique = uniqueValues(k, candidates);
       // 원본 삭제·교체·두 번째 서류 도착 시 자동으로 채웠던 값만 다시 계산한다.
       if (!state.touched.has(k)) {
         if (input.dataset.autofill) { input.value = ''; delete input.dataset.autofill; }
-        if (unique.length === 1 && !input.value && candidates.some(c => !c.reviewed)) {
+        // 2026-12-21 검수 2번: 대표 주민번호는 자동으로 채우지 않는다(법인등록번호가 잘못 들어가던 문제). 후보만 보여 주고 사람이 고른다.
+        if (k !== 'rrn' && unique.length === 1 && !input.value && candidates.some(c => !c.reviewed)) {
           input.value = unique[0]; input.dataset.autofill = 'true';
         }
       }
-      const conflict = unique.length > 1 || (unique.length && input.value && !unique.includes(input.value));
+      const conflict = differs(k, unique, input.value);
+      const hint = k === 'rrn' ? '<p class="bc-low bc-pick-note">자동으로 넣지 않아요. 원본에서 대표자 주민번호가 맞는지 확인한 뒤 골라 주세요.</p>' : '';
       input.closest('.bc-field').classList.toggle('needs-review', !!(conflict || candidates.some(c => c.confidence == null || c.confidence < 0.85)));
-      target.innerHTML = candidates.length ? `<details class="bc-compare"><summary><span class="bc-compare-label">서류에서 읽은 값 ${candidates.length}개</span>${conflict ? '<span class="bc-conflict">값 다름</span>' : candidates.some(c => c.confidence == null || c.confidence < 0.85) ? '<span class="bc-low">신뢰 낮음</span>' : ''}</summary><div class="bc-compare-body">${conflict ? '<p class="bc-conflict">값이 달라요. 맞는 값을 골라 주세요.</p>' : ''}${candidates.map((c, i) => `<div class="bc-source">${button(esc(val(c.value)), `data-pick="${k}" data-index="${i}"`)}${c.confidence == null || c.confidence < 0.85 ? '<span class="bc-low">신뢰 낮음</span>' : ''}<span>${esc(c.doc)}</span><blockquote>${esc(c.source || '원문 위치를 찾지 못했어요.')}</blockquote></div>`).join('')}</div></details>` : '';
+      target.innerHTML = candidates.length ? `<details class="bc-compare"><summary><span class="bc-compare-label">서류에서 읽은 값 ${candidates.length}개</span>${conflict ? '<span class="bc-conflict">값 다름</span>' : candidates.some(c => c.confidence == null || c.confidence < 0.85) ? '<span class="bc-low">신뢰 낮음</span>' : ''}</summary><div class="bc-compare-body">${hint}${conflict ? '<p class="bc-conflict">값이 달라요. 맞는 값을 골라 주세요.</p>' : ''}${candidates.map((c, i) => `<div class="bc-source">${button(esc(val(c.value)), `data-pick="${k}" data-index="${i}"`)}${c.confidence == null || c.confidence < 0.85 ? '<span class="bc-low">신뢰 낮음</span>' : ''}<span>${esc(c.doc)}</span><blockquote>${esc(c.source || '원문 위치를 찾지 못했어요.')}</blockquote></div>`).join('')}</div></details>` : '';
     }
     const notes = state.docs.filter(d => d.status === 'done').flatMap(d => (d.extracted || {}).warnings || []);
-    if (notes.length) message('서류에 확인할 내용이 있어요: ' + notes.map(safeSource).join(' · '));
+    if (notes.length) message('서류에 확인할 내용이 있어요: ' + noteText(notes));
     if (Object.values(state.candidates).some(items => items.some(c => !c.reviewed)) && $('bc-unsaved')) $('bc-unsaved').textContent = '읽은 값을 확인한 뒤 저장해 주세요.';
     if (state.draft) renderDraftReview(state.draft);
     organizeReview();
@@ -788,15 +812,16 @@
     }
     // 전체 고객의 원문 확인 후보를 보관하지 않고 현재 상세에서만 추가로 계산한다.
     if (!state.detailRows) {
-      const company = profile(c);
-      state.detailRows = C.S.notices.map(n => ({ n, j: C.judge(n, company) }));
+      // 판정은 그대로 두고, '우리 회사와 맞는 순' 정렬에 쓸 값(지역·종목 낱말 겹침)만 함께 계산한다.
+      const company = profile(c), words = C.fitProfile(company, { item: c.business_item });
+      state.detailRows = C.S.notices.map(n => { const j = C.judge(n, company); return { n, j, fit: C.fit(n, j, words) }; });
     }
     const sort = $('bc-match-sort').value;
     const { counts, list: result } = R.results(state.detailRows, '', 'all', sort);
     info.textContent = `신청 검토 ${counts.ok}건 · 한 가지 확인 ${counts.near}건 · 원문 확인 ${counts.source}건`;
     list.innerHTML = result.slice(0, state.matchLimit).map((r, i) => {
       const id = r.n.id, key = R.group(r.j);
-      const heading = sort === 'review' && (!i || R.group(result[i - 1].j) !== key) ? R.labels[key] : '';
+      const heading = R.heading(result[i - 1], r, sort);
       const seen = key === 'ok' ? readAction(c, id) : '';
       const action = linked.has(id) ? `<button type="button" class="bc-text-action" data-progress-notice="${esc(id)}">대행 진행 보기</button>` :
         button('대행 연결', `data-link="${esc(id)}"`, '', true);
@@ -1003,7 +1028,7 @@
     } catch (err) { b.disabled = false; message(friendly(err), true); }
   }
   if (typeof module === 'object' && module.exports) {
-    module.exports = { registrationFields, completedSave, copyValues, matchCustomers, readCustomers };
+    module.exports = { registrationFields, completedSave, copyValues, matchCustomers, readCustomers, uniqueValues, differs, noteText };
     return;
   }
   window.B2BCustomers = {
@@ -1040,6 +1065,15 @@
     },
     getSaved() { return state.customers.filter(c => c.confirmed_at).map(c => ({ id: c.id, name: c.name || '법인고객', confirmedAt: c.confirmed_at, profile: profile(c) })); },
     importSaved(id) { const c = state.customers.find(c => c.id === id && c.confirmed_at); return !!c && C.importCompany(profile(c), c.id); },
+    // 상담 자료 > 재무 간이 점검의 '저장된 고객 불러오기'가 쓰는 읽기 전용 값.
+    // 저장한 숫자와 서류에서 읽은 숫자만 돌려준다(이름·메모·식별번호는 넘기지 않는다). 아무것도 저장하지 않는다.
+    async financeOf(id) {
+      const c = state.customers.find(x => x.id === id && x.confirmed_at);
+      if (!c) return null;
+      let docs = [];
+      try { docs = state.selected?.id === id ? state.docs : await readDocs(id); } catch (_) { /* 서류를 못 읽으면 저장한 값만 쓴다 */ }
+      return M.finances(c, docs);
+    },
     openSaved(id) {
       if (!root || state.busy || state.loading || !state.customers.some(c => c.id === id && c.confirmed_at)) return;
       if (state.selected?.id === id) {
