@@ -261,16 +261,17 @@ test('그림: 가이드가 쓰는 파일이 모두 있고, 크기가 적혀 있�
   assert.doesNotMatch(guide, /img\/[^"]*(?:talk_source|members_wiki|wiki_member)/);
 });
 
-test('탭이 있는 도구는 실제 화면의 탭 이름을 한 줄로 적는다 · 상품비교자료는 준비 중', () => {
+test('탭이 있는 도구는 실제 화면의 탭 이름을 한 줄로 적는다 · 상품비교자료 포함', () => {
   const tabsOf = key => { const m = card(key).match(/<span class="tool-tabs"><span class="tag">([^<]+)<\/span>([\s\S]*?)<\/span>\s*<\/span>\s*<\/span><\/summary>/); assert.ok(m, key); return [m[1], [...m[2].matchAll(/<span class="t">([^<]+)/g)].map(x => x[1])]; };
   const real = (file, pattern) => [...read(file).matchAll(pattern)].map(m => m[1].trim());
-  // 상품통합분석기: 화면에 있는 탭 3개 + 아직 없는 '상품비교자료'(준비 중)
+  // 상품통합분석기: 화면에 있는 탭 4개(상품비교자료 포함)
   const product = real('product/index.html', /<button[^>]*id="tab-[a-z]+"[^>]*role="tab"[^>]*>([^<]+)</g);
-  assert.deepEqual(product, ['상품 질문', '보험사 소식지', '지금 중요한 내용']);
+  assert.deepEqual(product, ['상품 질문', '보험사 소식지', '상품비교자료', '지금 중요한 내용']);
   assert.deepEqual(tabsOf('product'), ['탭', ['상품 질문', '보험사 소식지', '상품비교자료', '지금 중요한 내용']]);
-  assert.match(card('product'), /<span class="t">상품비교자료<span class="soon">준비 중<\/span><\/span>/);
-  assert.match(card('product'), /<span class="tab-pic ph" role="img" aria-label="상품비교자료 화면은 준비 중입니다">준비 중<\/span>\s*<p><b>상품비교자료 <span class="soon">준비 중<\/span><\/b>/);
-  assert.ok(!read('product/index.html').includes('상품비교자료'), "상품비교자료 탭이 생겼으면 가이드의 '준비 중' 표시와 회색 자리표시를 실제 그림으로 바꿔 주세요");
+  assert.match(card('product'), /<span class="t">상품비교자료<\/span>/);
+  assert.doesNotMatch(card('product'), /준비 중|tab-pic ph/);
+  assert.match(card('product'), /<a class="tab-pic" href="img\/s_product_compare\.webp"[^>]*><img src="img\/t_product_compare\.webp"/);
+  assert.ok(read('product/index.html').includes('id="tab-compare"'));
   // 법인영업 지원 · 상담코치: 소스의 탭 이름과 같다
   assert.deepEqual(tabsOf('b2b'), ['탭', real('members/b2b/index.html', /role="tab" id="b2-tab-(?:find|customers|resources)"[^>]*>([^<]+)</g)]);
   assert.deepEqual(tabsOf('b2b')[1], ['지원사업 찾기', '내 법인고객', '상담 자료']);
