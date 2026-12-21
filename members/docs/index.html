@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ztypllzgjivutzorhayz.supabase.co; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f4f7fb">
+<link rel="manifest" href="/manifest.webmanifest">
+  <title>업무자료 찾기 · 설계사 전용 | 프라임에셋 프리미엄</title>
+  <meta name="description" content="승인된 설계사 전용 업무매뉴얼·전자청약·실비 자료 찾기">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
+  <link rel="stylesheet" href="/assets/glass.css?v=a055c62f39">
+  <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
+  <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
+  <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
+  <link rel="stylesheet" href="/assets/product.css?v=51f2bade9c">
+  <link rel="stylesheet" href="/assets/product-compare.css?v=d0213e2682">
+  <link rel="stylesheet" href="/assets/work-docs.css?v=0570dca4aa">
+<link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
+  <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
+  <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
+  <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
+  <script src="/assets/product-compare.js?v=c26bba93f6" defer></script>
+  <script src="/assets/work-docs.js?v=055c2d2b65" defer></script>
+</head>
+<body class="product-page docs-page intranet-light intranet-work">
+  <a class="g-skip" href="#main">본문으로 건너뛰기</a>
+  <header class="g-nav pa-site-nav" data-site-nav>
+  <div class="g-bar"><a class="g-logo" href="/"><img class="g-mark g-mark--shield" src="/assets/logo.svg" alt="" width="30" height="33">프라임에셋 프리미엄</a>
+    <noscript><nav aria-label="주요 메뉴"><a href="/">홈</a> · <a href="/members/#home">설계사 인트라넷</a> · <a href="/members/#login">로그인</a></nav></noscript>
+  </div>
+</header>
+  <header class="px-header work-width" role="none">
+    <div class="px-utility">
+      <a class="px-home" href="/members/">
+        <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>설계사 인트라넷
+      </a>
+    </div>
+    <h1>업무자료 찾기</h1>
+  </header>
+  <section id="px-gate" class="px-card px-gate work-width" aria-live="polite">
+    <p id="px-gate-msg">로그인 상태를 확인하는 중…</p>
+  </section>
+  <main id="main" class="px-workspace work-width" tabindex="-1" hidden>
+    <section id="panel-docs" aria-labelledby="docs-title">
+      <div class="px-card">
+        <div class="px-section-top">
+          <h2 id="docs-title">자료 찾기 <span id="cmp-month" class="px-tag"></span></h2>
+        </div>
+        <p class="px-muted">업무매뉴얼·전자청약·실비 자료에서 필요한 쪽만 찾아 바로 봅니다.</p>
+        <p id="docs-note" class="px-empty" role="status">업무자료 목록을 불러오는 중입니다.</p>
+        <div id="docs-body" hidden>
+          <div class="docs-top">
+            <div id="docs-kinds" class="px-seg" role="group" aria-label="자료 종류"></div>
+            <label class="docs-org">보험사<select id="docs-org" class="pa-in"><option value="">전체 보험사</option></select></label>
+          </div>
+          <div id="docs-pick" class="docs-pick" hidden>
+            <p>자료가 많은 종류입니다. 보험사를 먼저 골라 주세요.</p>
+            <div id="docs-orgs" class="docs-orgs" role="group" aria-label="보험사 고르기"></div>
+          </div>
+          <div id="docs-find">
+            <form id="cmp-form" class="cmp-search" role="search" novalidate>
+              <label class="sr" for="cmp-q">업무자료에서 찾을 낱말</label>
+              <input id="cmp-q" class="pa-in work-search" type="search" placeholder="예: 계약자 변경, 미성년자, 전자서명" autocomplete="off" enterkeyhint="search" maxlength="40">
+              <button class="px-btn px-primary" type="submit">찾기</button>
+            </form>
+            <div id="cmp-chips" class="cmp-chips" role="group" aria-label="자주 찾는 낱말"></div>
+            <div class="cmp-opts">
+              <label class="cmp-past"><input id="cmp-all" type="checkbox"><span id="docs-past">지난 판도 보기</span></label>
+              <span id="cmp-count" class="px-small" role="status"></span>
+            </div>
+            <div id="cmp-list" class="cmp-grid"></div>
+            <p id="cmp-source" class="px-small"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <footer class="px-footer">
+      <p>보험사·기관이 만든 자료를 쪽 단위로 보여 줍니다. 자료의 날짜를 확인하고, 실제 처리 전에는 보험사 전산의 최신 안내를 확인하세요.</p>
+    </footer>
+  </main>
+  <dialog id="cmp-viewer" class="cmp-viewer" aria-labelledby="cmp-viewer-title">
+    <div class="cmp-viewer-top">
+      <h2 id="cmp-viewer-title" tabindex="-1"></h2>
+      <span id="cmp-viewer-page" class="cmp-viewer-page" role="status"></span>
+      <a id="cmp-pdf" class="px-btn" target="_blank" rel="noopener noreferrer" hidden>원문 PDF 열기</a>
+      <button id="cmp-close" class="px-btn" type="button">닫기</button>
+    </div>
+    <div id="cmp-viewer-body" class="cmp-viewer-body">
+      <button id="cmp-zoom" class="cmp-zoom" type="button" aria-pressed="false" aria-label="그림 확대"><img id="cmp-img" alt=""></button>
+      <p id="cmp-viewer-note" class="px-notice" role="alert" hidden></p>
+    </div>
+    <div class="cmp-viewer-nav">
+      <button id="cmp-prev" class="px-btn" type="button">← 앞 쪽</button>
+      <button id="cmp-next" class="px-btn" type="button">다음 쪽 →</button>
+    </div>
+  </dialog>
+  <noscript><p class="px-noscript">업무자료 찾기를 사용하려면 JavaScript를 켜 주세요. <a href="/members/">인트라넷으로 돌아가기</a></p></noscript>
+
+<script src="/assets/site-nav.js?v=b7addc0f0d" defer></script>
+<script src="/assets/pwa.js?v=41bd6570d7" defer></script>
+</body>
+</html>

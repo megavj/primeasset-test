@@ -3,7 +3,9 @@
    - 목록(index.json)은 탭을 처음 열 때 한 번 받는다.
    - 쪽 그림은 화면에 보일 때만 로그인 세션으로 받아 그 자리에서만 쓴다(그림 주소에 토큰을 싣지 않는다).
    - 원문 PDF 는 크게 보기를 열 때 1시간짜리 주소를 받아 새 창으로 연다(열어 둔 동안 5분마다 살펴, 받은 지 20분이 넘은 주소는 새로 받는다).
-   innerHTML 과 인라인 스타일을 쓰지 않는다. 화면 요소가 없으면(다른 화면·시험 환경) 아무 일도 하지 않는다. */
+   innerHTML 과 인라인 스타일을 쓰지 않는다. 화면 요소가 없으면(다른 화면·시험 환경) 아무 일도 하지 않는다.
+   업무자료 찾기(/members/docs/)도 이 부품을 그대로 쓴다: 그 화면만 setup() 으로 버킷·목록 파일·글귀를 바꾼다.
+   상품비교자료 화면은 setup() 을 부르지 않으므로 아래 기본값 그대로 움직인다. */
 (function () {
   'use strict';
   const BUCKET = 'compare-docs';
@@ -153,6 +155,19 @@
   }
   const core = { norm, queryWords, prepare, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel };
 
+  /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
+  const use = {
+    bucket: BUCKET, index: 'index.json', panel: 'panel-compare',
+    prepare, search, tag: latestTag, source: sourceLine, meta: metaLine, title: viewerTitle, count: countLabel,
+    loading: '상품비교자료를 불러오는 중입니다.',
+    failed: '상품비교자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.',
+    none: '저장된 상품비교자료가 아직 없습니다.'
+  };
+  function setup(options) {
+    if (!options || typeof options !== 'object') return;
+    for (const key of Object.keys(use)) if (typeof options[key] === typeof use[key] && options[key]) use[key] = options[key];
+  }
+
   /* ── 화면 ─────────────────────────────────────────────────────────────────── */
   const byId = id => document.getElementById(id);
   function el(tag, className, value) {
@@ -203,7 +218,7 @@
     const entry = { kind, url: '', wants: [want], used: ++clock, imgs: new Set(holder ? [holder] : []) }, mine = epoch, from = client;
     entry.promise = new Promise((done, fail) => {
       const job = { entry, path, done, fail, run: async () => {
-        const res = await from.storage.from(BUCKET).download(path);
+        const res = await from.storage.from(use.bucket).download(path);
         if (res.error || !res.data) throw res.error || new Error('no data');
         if (mine !== epoch) return '';
         entry.url = URL.createObjectURL(res.data);
@@ -259,23 +274,23 @@
     data = null; found = []; drawn = 0;
     host.setAttribute('aria-busy', 'true');
     setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', '');
-    message(host, '상품비교자료를 불러오는 중입니다.');
+    message(host, use.loading);
     loading = (async () => {
       try {
         const sb = await window.paClient();
-        const res = await sb.storage.from(BUCKET).download('index.json');
+        const res = await sb.storage.from(use.bucket).download(use.index);
         if (res.error || !res.data) throw res.error || new Error('no data');
-        const pages = prepare(JSON.parse(await res.data.text()));
+        const pages = use.prepare(JSON.parse(await res.data.text()));
         if (mine !== epoch) return;
         client = sb;
         data = { pages, byId: new Map(pages.map(page => [page.id, page])), docs: byDoc(pages) };
-        setText('cmp-month', latestTag(pages));
+        setText('cmp-month', use.tag(pages));
         run();
       } catch (_) {
         if (mine !== epoch) return;
         data = null;
         setText('cmp-month', '불러오기 실패');
-        message(host, '상품비교자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.', true);
+        message(host, use.failed, true);
         const retry = el('button', 'px-btn', '다시 불러오기');
         retry.type = 'button';
         retry.addEventListener('click', load);
@@ -291,12 +306,12 @@
   function run() {
     if (!data) { if (!loading) load(); return; }
     const input = byId('cmp-q'), all = byId('cmp-all').checked, host = byId('cmp-list');
-    const result = search(data.pages, input.value, all);
+    const result = use.search(data.pages, input.value, all);
     words = result.words; found = result.items.map(item => item.page); drawn = 0; listTurn++;
     syncChips();
-    setText('cmp-source', sourceLine(data.pages, all));
-    if (!data.pages.length) { setText('cmp-count', ''); message(host, '저장된 상품비교자료가 아직 없습니다.'); return; }
-    setText('cmp-count', countLabel(input.value, found.length, words.length > 0, all));
+    setText('cmp-source', use.source(data.pages, all));
+    if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
+    setText('cmp-count', use.count(input.value, found.length, words.length > 0, all));
     if (!found.length) { message(host, '찾는 쪽이 없습니다. 다른 낱말로 찾아보세요.'); return; }
     host.replaceChildren();
     more();
@@ -323,7 +338,7 @@
     button.type = 'button'; button.dataset.id = page.id;
     img.alt = ''; img.decoding = 'async';                     // 제목이 바로 옆에 있어 그림 설명은 비운다
     markParts(page.head, words).forEach(part => title.append(part.hit ? el('mark', '', part.t) : document.createTextNode(part.t)));
-    body.append(title, el('span', 'cmp-meta', metaLine(page)));
+    body.append(title, el('span', 'cmp-meta', use.meta(page)));
     if (page.kw.length) {
       const tags = el('span', 'cmp-kw');
       page.kw.slice(0, 4).forEach(word => tags.append(el('span', 'px-badge px-badge--gold', word)));
@@ -358,7 +373,7 @@
   function paint(page) {
     const img = byId('cmp-img'), note = byId('cmp-viewer-note'), body = byId('cmp-viewer-body'), turn = ++viewTurn;
     current = page;
-    setText('cmp-viewer-title', viewerTitle(page));
+    setText('cmp-viewer-title', use.title(page));
     setText('cmp-viewer-page', page.page + ' / ' + page.pages + '쪽');
     byId('cmp-prev').setAttribute('aria-disabled', String(!sibling(page, -1)));
     byId('cmp-next').setAttribute('aria-disabled', String(!sibling(page, 1)));
@@ -398,7 +413,7 @@
     put();
     if (!page.pdf || !client || pdfAge(page.pdf) < PDF_FRESH) return;
     try {
-      const mine = epoch, res = await client.storage.from(BUCKET).createSignedUrl(page.pdf, PDF_SECONDS);
+      const mine = epoch, res = await client.storage.from(use.bucket).createSignedUrl(page.pdf, PDF_SECONDS);
       const url = res && res.data && res.data.signedUrl;
       if (res.error || !/^https:\/\//.test(text(url)) || mine !== epoch) return;
       pdfUrls.set(page.pdf, { url, at: Date.now() });
@@ -449,7 +464,7 @@
     }
     const back = returnTo && returnTo.isConnected ? returnTo : byId('cmp-q');
     returnTo = null;
-    if (back && !byId('panel-compare').hidden) back.focus({ preventScroll: true });
+    if (back && !byId(use.panel).hidden) back.focus({ preventScroll: true });
   }
   /* 크게 보기가 열려 있는 동안의 글쇠. 초점이 어디 있든 듣도록 문서에 건다(Safari 는 버튼을 눌러도 초점을 주지 않는다). */
   function viewerKeys(event) {
@@ -528,5 +543,12 @@
     syncChips();
   }
 
-  window.ProductCompare = { show, reset, core };
+  /* 목록 파일을 바꾼 뒤(setup 의 index) 다시 받는다. 받아 둔 그림은 그대로 쓴다. */
+  function reload() {
+    if (!bind()) return;
+    closeViewer();
+    load();
+  }
+
+  window.ProductCompare = { show, reset, core, setup, reload, refresh: run };
 })();
