@@ -25,6 +25,10 @@
   const splitName = n => { const m = String(n).match(/^(.+?)\s*\(([^()]+)\)$/); return m ? [m[1], m[2]] : [String(n), '']; };
   const read = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fallback : v; } catch (_) { return fallback; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+  // 2026-12-21 가이드 배너(이사님 "1"): 인사말 바로 위 '인트라넷 가이드' 가로 버튼의 모양을 정한다. 이 기기에만 저장(localStorage 한 칸), 서버 호출 없음.
+  //   숨김(X 를 누름) → null · 가이드를 한 번 열었거나 처음 본 지 7일이 지남 → 'slim'(얇은 한 줄) · 그 전 → 'card'(두 줄 카드)
+  const GUIDE_BANNER_KEY = 'pa_guide_banner_v1', GUIDE_BANNER_DAYS = 7;
+  const guideBannerMode = (state, now) => state.hidden ? null : state.opened || !(now - state.first < GUIDE_BANNER_DAYS * 86400000) ? 'slim' : 'card';
   window.PA_MEMBERS_CHAT = Object.freeze({
     create({ sb, ask, tools, choRx, owner, profile, banner, onAuthFailure }) {
       const api = window.PA_ASK.create(sb, owner), mask = window.PA_ASK.maskResidentId;
@@ -278,11 +282,48 @@
       const hi = ask.node.querySelector('.pa-chat-welcome h2');
       // 12-05 디자인 다듬기: 머리글 로고와 반복되던 인사말 옆 금색 로고 제거
       if (hi) hi.replaceChildren(el('span', {}, profile.name ? profile.name + '님 무엇을 도와드릴까요?' : hi.textContent));
+      // 2026-12-21 가이드 배너: 인사말 바로 위. 인사말 칸 안에 두어, 질문을 시작해 인사말이 사라질 때 함께 사라진다.
+      //   글자와 작은 아이콘만(그림 배너 아님). 누르면 가이드의 도구 목록(#tools)이 새 창으로 열리고, 그 뒤로는 얇은 한 줄이 된다.
+      let guideState = null, guideBanner = null;
+      const loadGuideState = () => {
+        const saved = read(GUIDE_BANNER_KEY, null);
+        guideState = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+        if (!Number.isFinite(guideState.first)) { guideState.first = Date.now(); write(GUIDE_BANNER_KEY, guideState); }
+      };
+      const syncGuideBanner = () => {
+        if (!guideBanner) return;
+        const mode = guideBannerMode(guideState, Date.now());
+        if (mode) guideBanner.dataset.mode = mode; else { guideBanner.remove(); guideBanner = null; }
+      };
+      const hideGuideBanner = event => {
+        guideState.hidden = Date.now();
+        const persisted = write(GUIDE_BANNER_KEY, guideState);
+        syncGuideBanner();
+        announce.textContent = '인트라넷 가이드 안내를 숨겼습니다. 가이드는 업무 도구의 ‘인트라넷 가이드’에서 다시 열 수 있습니다.' + (persisted ? '' : ' 저장 공간을 사용할 수 없어 이번 화면에서만 유지됩니다.');
+        if (event.detail === 0) ask.node.querySelector('#pa-q')?.focus({ preventScroll: true }); // 자판으로 눌렀을 때만 초점을 다음 칸(질문창)으로
+      };
+      // 배너든 업무 도구의 '인트라넷 가이드'든 가이드를 한 번 열면 '열어 봄'으로 적는다(가이드 페이지는 스크립트가 없어 스스로 적지 못한다).
+      const onGuideOpen = e => {
+        if (!e.target.closest?.('a[href^="/guide/intranet/"]') || guideState.opened) return;
+        guideState.opened = Date.now(); write(GUIDE_BANNER_KEY, guideState); syncGuideBanner();
+      };
+      loadGuideState();
+      if (hi && guideBannerMode(guideState, Date.now())) {
+        guideBanner = el('div', { class: 'pa-guide-banner' },
+          el('a', { class: 'pa-guide-banner-link', href: '/guide/intranet/#tools', target: '_blank', rel: 'noopener' },
+            el('span', { class: 'pa-guide-banner-ico' }, icon('guide')),
+            el('span', { class: 'pa-guide-banner-text' }, el('b', {}, '인트라넷 가이드'), ' ', el('span', { class: 'pa-guide-banner-sub' }, '어떤 도구를 언제 쓰는지 한눈에')),
+            el('span', { class: 'pa-guide-banner-go', 'aria-hidden': 'true' }, '›'), el('span', { class: 'sr' }, '(새 창)')),
+          el('button', { type: 'button', class: 'pa-guide-banner-close', 'aria-label': '인트라넷 가이드 안내 숨기기', title: '이 기기에서 숨기기', onclick: hideGuideBanner }, icon('close')));
+        syncGuideBanner();
+        hi.before(guideBanner);
+      }
       // 2026-12-10: 첫 화면 순서 = (등급 안내) → 인사말 → 질문 상자 → 예시 질문 → 바로 가기 → 새 작성글 → 작성글 바로가기
       if (banner) { banner.classList.add('pa-home-state'); newsLine.after(banner); }
       ask.node.append(quickTools);
       if (latest) ask.node.append(latest, shortcuts);
       const node = el('section', { class: 'pa-chat-shell', id: 'home', 'aria-label': '설계사 인트라넷' }, backdrop, sidebar, center, announce);
+      node.addEventListener('click', onGuideOpen); node.addEventListener('auxclick', onGuideOpen); // 가운데 단추(새 탭)로 열어도 같다
       sidebar.append(moreMenu);
       function syncSidebar() {
         const mobile = isMobile(), shown = mobile ? drawer : !collapsed;
@@ -463,6 +504,8 @@
           pins = [...new Set((Array.isArray(value) ? value : []).filter(k => typeof k === 'string'))];
           loadLabels(); drawPins(); drawTools();
         }
+        // 다른 창에서 가이드를 열었거나 배너를 숨겼으면 이 창의 배너도 같은 모양으로 맞춘다.
+        if (e.key === GUIDE_BANNER_KEY || e.key === null) { loadGuideState(); syncGuideBanner(); }
       };
       let observer;
       drawTools(); drawPins();
