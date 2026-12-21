@@ -2,7 +2,7 @@
    자료는 Supabase 비공개 버킷 compare-docs 에 있고 승인 회원만 읽는다.
    - 목록(index.json)은 탭을 처음 열 때 한 번 받는다.
    - 쪽 그림은 화면에 보일 때만 로그인 세션으로 받아 그 자리에서만 쓴다(그림 주소에 토큰을 싣지 않는다).
-   - 원문 PDF 는 크게 보기를 열 때 1시간짜리 주소를 받아 새 창으로 연다.
+   - 원문 PDF 는 크게 보기를 열 때 1시간짜리 주소를 받아 새 창으로 연다(열어 둔 동안 5분마다 살펴, 받은 지 20분이 넘은 주소는 새로 받는다).
    innerHTML 과 인라인 스타일을 쓰지 않는다. 화면 요소가 없으면(다른 화면·시험 환경) 아무 일도 하지 않는다. */
 (function () {
   'use strict';
@@ -10,7 +10,10 @@
   const BATCH = 30;          // 한 번에 보여 주는 쪽 수
   const PARALLEL = 6;        // 그림을 동시에 받는 수
   const KEEP = { thumb: 240, big: 10 };
-  const PDF_SECONDS = 3600;
+  const PDF_SECONDS = 3600;              // 원문 PDF 주소가 살아 있는 시간(초)
+  const PDF_FRESH = 20 * 60 * 1000;      // 이보다 오래된 주소는 새로 받는다
+  const PDF_ALIVE = (PDF_SECONDS - 60) * 1000;   // 이보다 오래된 주소는 죽은 것으로 본다
+  const PDF_CHECK = 5 * 60 * 1000;       // 크게 보기를 열어 둔 동안 주소가 낡았는지 보는 간격
 
   /* ── 찾기 규칙(화면 없이도 쓸 수 있는 순수 함수) ───────────────────────────── */
   const text = value => value == null ? '' : String(value);
@@ -22,16 +25,23 @@
       .filter(word => word && !seen.has(word) && seen.add(word)).slice(0, 8);
   }
   const safePath = value => /^(?!\/)(?!.*\.\.)[\w.\/-]{1,200}$/.test(text(value)) ? text(value) : '';
-  const monthLabel = month => Number(text(month).slice(5, 7)) + '월';
+  /* 달 표시: 보통은 '12월'. 목록에서 가장 최근 달과 해가 다르면 '2025년 12월'처럼 해를 붙인다. */
+  function monthLabel(month, top) {
+    const year = text(month).slice(0, 4), label = Number(text(month).slice(5, 7)) + '월';
+    return top && text(top).slice(0, 4) !== year ? Number(year) + '년 ' + label : label;
+  }
+  const newest = pages => pages.reduce((top, page) => page.month > top ? page.month : top, '');
   const byOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
   /* index.json → 화면이 쓰는 쪽 목록. 모양이 맞지 않는 줄은 버린다. */
   function prepare(index) {
-    const pages = [];
+    const pages = [], seen = new Set();
     for (const item of (index && Array.isArray(index.pages) ? index.pages : [])) {
       if (!item || typeof item !== 'object') continue;
       const id = text(item.id), page = Number(item.page), total = Number(item.pages), month = text(item.month);
       if (!/^[\w-]{1,80}-\d{1,4}$/.test(id) || !Number.isInteger(page) || page < 1 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;
+      if (seen.has(id)) continue;                              // 같은 쪽이 두 번 적혀 있으면 처음 것만
+      seen.add(id);
       const kw = (Array.isArray(item.kw) ? item.kw : []).map(text).filter(Boolean).slice(0, 12);
       const head = text(item.head).trim() || page + '쪽';
       const co = text(item.co).trim() || '기타', name = text(item.doc).trim();
@@ -42,7 +52,20 @@
         head, kw, n: { head: norm(head), kw: kw.map(norm), text: norm(item.text) }
       });
     }
+    const top = newest(pages);
+    for (const page of pages) page.when = monthLabel(page.month, top);
     return pages;
+  }
+  /* 자료(버킷 폴더)마다 쪽을 차례대로 묶는다. 앞/다음 쪽은 이 차례를 따른다(쪽 번호가 건너뛰어도 된다). */
+  function byDoc(pages) {
+    const docs = new Map();
+    for (const page of pages) { if (!docs.has(page.key)) docs.set(page.key, []); docs.get(page.key).push(page); }
+    docs.forEach(list => list.sort((a, b) => a.page - b.page));
+    return docs;
+  }
+  function neighbor(docs, page, step) {
+    const list = docs.get(page.key) || [], at = list.indexOf(page);
+    return at < 0 ? null : list[at + step] || null;
   }
   /* 회사·자료마다 가장 최근 달. 같은 회사라도 자료 이름이 다르면 따로 본다(2026-12-21 이사님 변경2).
      예: A+에셋 '생명보험 라인업'은 12월이 최신, 12월 것이 아직 없는 A+에셋 '손해보험 라인업'은 11월이 최신. */
@@ -107,13 +130,12 @@
     return parts;
   }
   function latestTag(pages) {
-    let top = '';
-    for (const page of pages) if (page.month > top) top = page.month;
+    const top = newest(pages);
     return top ? '최신 ' + Number(top.slice(0, 4)) + '년 ' + monthLabel(top) : '';
   }
   /* 출처 줄: 지금 보여 주는 자료의 회사·월을 목록에서 그대로 만든다. */
   function sourceLine(pages, all) {
-    const latest = latestByDoc(pages), months = new Map();
+    const latest = latestByDoc(pages), months = new Map(), newestMonth = newest(pages);
     for (const page of pages) {
       if (!all && latest.get(page.group) !== page.month) continue;
       if (!months.has(page.co)) months.set(page.co, new Set());
@@ -121,15 +143,15 @@
     }
     const rows = [...months].map(([co, set]) => { const list = [...set].sort(); return { co, list, top: list[list.length - 1] }; });
     rows.sort((a, b) => byOrder(b.top, a.top) || byOrder(a.co, b.co));
-    return rows.length ? '자료: ' + rows.map(row => row.co + ' ' + row.list.map(monthLabel).join('·')).join(' · ') : '';
+    return rows.length ? '자료: ' + rows.map(row => row.co + ' ' + row.list.map(month => monthLabel(month, newestMonth)).join('·')).join(' · ') : '';
   }
-  const metaLine = page => page.co + ' · ' + monthLabel(page.month) + ' · ' + page.page + '/' + page.pages + '쪽';
-  const viewerTitle = page => page.co + ' · ' + page.doc + ' (' + monthLabel(page.month) + ') — ' + page.head;
+  const metaLine = page => page.co + ' · ' + (page.when || monthLabel(page.month)) + ' · ' + page.page + '/' + page.pages + '쪽';
+  const viewerTitle = page => page.co + ' · ' + page.doc + ' (' + (page.when || monthLabel(page.month)) + ') — ' + page.head;
   function countLabel(query, count, hasWords, all) {
     if (hasWords) return '‘' + text(query).trim() + '’ 관련 ' + count + '쪽';
     return all ? '전체 자료 표지' : '최신 자료 표지';
   }
-  const core = { norm, queryWords, prepare, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel };
+  const core = { norm, queryWords, prepare, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel };
 
   /* ── 화면 ─────────────────────────────────────────────────────────────────── */
   const byId = id => document.getElementById(id);
@@ -150,10 +172,10 @@
   let current = null, returnTo = null, pushed = false, skipPop = false;
 
   /* 쪽 그림: 로그인 세션으로 받아 blob 주소로 만든다. 같은 그림은 한 번만 받는다. */
-  const blobs = new Map();    // 경로 → { kind, url, promise, wants[], used }
-  const pdfUrls = new Map();  // PDF 경로 → { url, until }
+  const blobs = new Map();    // 경로 → { kind, url, promise, wants[], used, imgs }
+  const pdfUrls = new Map();  // PDF 경로 → { url, at }
   const waiting = [];
-  let running = 0, clock = 0, watcher = null;
+  let running = 0, clock = 0, watcher = null, pdfTimer = 0;
   function pump() {
     while (running < PARALLEL && waiting.length) {
       const job = waiting.shift();
@@ -165,10 +187,20 @@
       job.run().then(job.done, job.fail).finally(() => { running--; pump(); });
     }
   }
-  function blobUrl(path, kind, want, first) {
+  /* holder: 이 그림을 쓸 카드의 img. 그 카드가 화면에 붙어 있는 동안에는 그림을 놓아 주지 않는다. */
+  function blobUrl(path, kind, want, first, holder) {
     const hit = blobs.get(path);
-    if (hit) { hit.used = ++clock; if (!hit.url) hit.wants.push(want); return hit.promise; }
-    const entry = { kind, url: '', wants: [want], used: ++clock }, mine = epoch, from = client;
+    if (hit) {
+      hit.used = ++clock;
+      if (holder) hit.imgs.add(holder);
+      if (!hit.url) {
+        hit.wants.push(want);
+        const at = first ? waiting.findIndex(job => job.entry === hit) : -1;
+        if (at > 0) waiting.unshift(waiting.splice(at, 1)[0]);       // 지금 볼 그림이면 줄 맨 앞으로
+      }
+      return hit.promise;
+    }
+    const entry = { kind, url: '', wants: [want], used: ++clock, imgs: new Set(holder ? [holder] : []) }, mine = epoch, from = client;
     entry.promise = new Promise((done, fail) => {
       const job = { entry, path, done, fail, run: async () => {
         const res = await from.storage.from(BUCKET).download(path);
@@ -184,27 +216,32 @@
     pump();
     return entry.promise;
   }
-  /* 오래 안 쓴 그림부터 놓아 준다(지금 화면에 있는 그림은 그대로 둔다). */
+  /* 쓰이는 중인 그림: 화면에 붙어 있는 카드의 그림(아직 src 를 넣기 전이어도), 지금 크게 보는 쪽의 그림. */
+  function held(path, entry) {
+    for (const img of entry.imgs) { if (img.isConnected) return true; entry.imgs.delete(img); }
+    const shown = byId('cmp-img');
+    return (!!current && (current.img === path || current.thumb === path)) || (!!shown && shown.getAttribute('src') === entry.url);
+  }
+  /* 오래 안 쓴 그림부터 놓아 준다(쓰이는 중인 그림은 그대로 둔다). */
   function trim(kind) {
     const list = [...blobs].filter(([, entry]) => entry.kind === kind && entry.url);
     let over = list.length - KEEP[kind];
     if (over <= 0) return;
-    const onScreen = new Set(Array.from(document.querySelectorAll('#cmp-list img[src], #cmp-img[src]')).map(img => img.src));
     list.sort((a, b) => a[1].used - b[1].used);
     for (const [path, entry] of list) {
       if (over <= 0) break;
-      if (onScreen.has(entry.url)) continue;
+      if (held(path, entry)) continue;
       URL.revokeObjectURL(entry.url); blobs.delete(path); over--;
     }
   }
   function fill(img, path, turn) {
-    blobUrl(path, 'thumb', () => turn === listTurn && img.isConnected)
+    blobUrl(path, 'thumb', () => turn === listTurn && img.isConnected, false, img)
       .then(url => { if (url && img.isConnected) img.src = url; })
-      .catch(() => { img.classList.add('is-missing'); });
+      .catch(() => { /* 못 받은 그림은 빈 칸으로 둔다(제목·회사·쪽은 그대로 보인다) */ });
   }
   /* 화면에 가까이 왔을 때만 그림을 받는다. */
   function watch(img, path, turn) {
-    if (!path) { img.classList.add('is-missing'); return; }
+    if (!path) return;
     /* 오래된 브라우저: 카드가 화면에 붙은 다음(바로 뒤)에 받는다. */
     if (!('IntersectionObserver' in window)) { Promise.resolve().then(() => fill(img, path, turn)); return; }
     if (!watcher) watcher = new IntersectionObserver(entries => entries.forEach(entry => {
@@ -231,7 +268,7 @@
         const pages = prepare(JSON.parse(await res.data.text()));
         if (mine !== epoch) return;
         client = sb;
-        data = { pages, byId: new Map(pages.map(page => [page.id, page])) };
+        data = { pages, byId: new Map(pages.map(page => [page.id, page])), docs: byDoc(pages) };
         setText('cmp-month', latestTag(pages));
         run();
       } catch (_) {
@@ -303,7 +340,7 @@
 
   /* ── 크게 보기 ─────────────────────────────────────────────────────────────── */
   const isOpen = dialog => !!dialog && (dialog.open || dialog.hasAttribute('open'));
-  const sibling = (page, step) => data ? data.byId.get(page.key + '-' + (page.page + step)) : null;
+  const sibling = (page, step) => data ? neighbor(data.docs, page, step) : null;
   function openViewer(id, opener) {
     const page = data && data.byId.get(id), dialog = byId('cmp-viewer');
     if (!page || !dialog) return;
@@ -313,6 +350,7 @@
       document.documentElement.classList.add('cmp-lock');
       /* 휴대폰의 '뒤로'가 화면을 떠나지 않고 크게 보기만 닫게 한다. */
       try { window.history.pushState({ cmpViewer: 1 }, ''); pushed = true; } catch (_) { pushed = false; }
+      pdfTimer = setInterval(renewPdf, PDF_CHECK);
     }
     paint(page);
     byId('cmp-viewer-title').focus({ preventScroll: true });
@@ -328,6 +366,7 @@
     body.scrollTop = 0; body.scrollLeft = 0;
     note.hidden = true;
     img.alt = page.co + ' ' + page.doc + ' ' + page.page + '쪽';
+    byId('cmp-zoom').setAttribute('aria-label', img.alt + ' 그림 확대');   // 버튼 이름에 어느 쪽인지도 담는다
     const big = blobs.get(page.img), small = blobs.get(page.thumb);
     if (big && big.url) img.src = big.url;
     else if (small && small.url) img.src = small.url;          // 큰 그림이 오기 전까지 작은 그림을 먼저 보여 준다
@@ -346,23 +385,29 @@
     }).catch(failed);
     pdfLink(page, turn);
   }
+  /* 원문 PDF 주소: 1시간짜리를 받아 두고, 받은 지 20분이 넘으면 새로 받는다.
+     살아 있는 주소가 있으면 먼저 그것으로 열 수 있게 두고, 죽은 주소는 버튼째 숨긴다. */
+  const pdfAge = path => { const hit = pdfUrls.get(path); return hit ? Date.now() - hit.at : Infinity; };
   async function pdfLink(page, turn) {
     const link = byId('cmp-pdf');
-    link.hidden = true; link.removeAttribute('href');
-    if (!page.pdf || !client) return;
+    const put = () => {
+      const alive = !!page.pdf && pdfAge(page.pdf) < PDF_ALIVE;
+      if (alive) link.href = pdfUrls.get(page.pdf).url + '#page=' + page.page; else link.removeAttribute('href');
+      link.hidden = !alive;
+    };
+    put();
+    if (!page.pdf || !client || pdfAge(page.pdf) < PDF_FRESH) return;
     try {
-      let hit = pdfUrls.get(page.pdf);
-      if (!hit || hit.until < Date.now()) {
-        const mine = epoch, res = await client.storage.from(BUCKET).createSignedUrl(page.pdf, PDF_SECONDS);
-        const url = res && res.data && res.data.signedUrl;
-        if (res.error || !/^https:\/\//.test(text(url)) || mine !== epoch) return;
-        hit = { url, until: Date.now() + (PDF_SECONDS - 600) * 1000 };
-        pdfUrls.set(page.pdf, hit);
-      }
-      if (turn !== viewTurn) return;
-      link.href = hit.url + '#page=' + page.page;
-      link.hidden = false;
-    } catch (_) { /* 주소를 못 받으면 버튼을 숨긴 채 둔다 */ }
+      const mine = epoch, res = await client.storage.from(BUCKET).createSignedUrl(page.pdf, PDF_SECONDS);
+      const url = res && res.data && res.data.signedUrl;
+      if (res.error || !/^https:\/\//.test(text(url)) || mine !== epoch) return;
+      pdfUrls.set(page.pdf, { url, at: Date.now() });
+      if (turn === viewTurn) put();
+    } catch (_) { /* 주소를 못 받으면 지금 상태(숨김 또는 살아 있는 주소) 그대로 둔다 */ }
+  }
+  /* 크게 보기를 오래 열어 두었을 때: 주소가 낡았으면 새로 받아 바꿔 둔다. */
+  function renewPdf() {
+    if (current && current.pdf && pdfAge(current.pdf) >= PDF_FRESH) pdfLink(current, viewTurn);
   }
   function step(by) {
     const next = current && sibling(current, by);
@@ -380,7 +425,6 @@
       px = event.clientX - frame.left; py = event.clientY - frame.top;
     }
     button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', on ? '그림 화면에 맞추기' : '그림 확대');
     body.classList.toggle('is-zoomed', on);
     if (on) { body.scrollLeft = Math.max(0, img.offsetLeft + fx * img.offsetWidth - px); body.scrollTop = Math.max(0, img.offsetTop + fy * img.offsetHeight - py); }
     else { body.scrollLeft = 0; body.scrollTop = Math.max(0, img.offsetTop + fy * img.offsetHeight - py); }
@@ -391,7 +435,12 @@
     if (typeof dialog.close === 'function' && dialog.open) dialog.close(); else dialog.removeAttribute('open');
     document.documentElement.classList.remove('cmp-lock');
     viewTurn++; current = null;
-    byId('cmp-img').removeAttribute('src');
+    clearInterval(pdfTimer); pdfTimer = 0;
+    /* 닫힌 뒤에는 보던 자료의 이름·그림·주소를 남기지 않는다. */
+    setText('cmp-viewer-title', ''); setText('cmp-viewer-page', '');
+    byId('cmp-img').removeAttribute('src'); byId('cmp-img').alt = '';
+    byId('cmp-zoom').setAttribute('aria-label', '그림 확대');
+    byId('cmp-viewer-note').hidden = true; byId('cmp-viewer-note').textContent = '';
     byId('cmp-pdf').hidden = true; byId('cmp-pdf').removeAttribute('href');
     if (pushed) {
       pushed = false;
@@ -402,10 +451,13 @@
     returnTo = null;
     if (back && !byId('panel-compare').hidden) back.focus({ preventScroll: true });
   }
+  /* 크게 보기가 열려 있는 동안의 글쇠. 초점이 어디 있든 듣도록 문서에 건다(Safari 는 버튼을 눌러도 초점을 주지 않는다). */
   function viewerKeys(event) {
     const dialog = byId('cmp-viewer');
+    if (!isOpen(dialog)) return;
     if (event.key === 'Escape') { event.preventDefault(); closeViewer(); return; }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;   // 브라우저의 뒤로·앞으로(Alt/⌘+화살표)는 그대로 둔다
       const body = byId('cmp-viewer-body');
       if (body.scrollWidth > body.clientWidth + 1) return;       // 확대해서 좌우로 넘칠 때는 화면을 움직이게 둔다
       event.preventDefault(); step(event.key === 'ArrowLeft' ? -1 : 1); return;
@@ -438,13 +490,18 @@
       if (button) openViewer(button.dataset.id, button);
     });
     const dialog = byId('cmp-viewer');
-    dialog.addEventListener('keydown', viewerKeys);
+    document.addEventListener('keydown', viewerKeys);
     dialog.addEventListener('cancel', event => { event.preventDefault(); closeViewer(); });
     dialog.addEventListener('close', () => { if (!isOpen(dialog)) closeViewer(); });   // 브라우저가 직접 닫았을 때의 뒤처리
     byId('cmp-close').addEventListener('click', () => closeViewer());
     byId('cmp-prev').addEventListener('click', () => step(-1));
     byId('cmp-next').addEventListener('click', () => step(1));
     byId('cmp-zoom').addEventListener('click', event => zoom(byId('cmp-zoom').getAttribute('aria-pressed') !== 'true', event));
+    /* 원문 PDF 주소가 이미 죽었으면(1시간 지남) 오류 창을 여는 대신 새 주소부터 받는다. 다시 누르면 열린다. */
+    byId('cmp-pdf').addEventListener('click', event => {
+      if (current && current.pdf && pdfAge(current.pdf) >= PDF_ALIVE) { event.preventDefault(); renewPdf(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) renewPdf(); });   // 다른 창에 다녀왔을 때
     window.addEventListener('popstate', () => {
       if (skipPop) { skipPop = false; return; }
       if (pushed) closeViewer(true);

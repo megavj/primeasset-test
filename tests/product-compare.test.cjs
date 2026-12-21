@@ -1,7 +1,8 @@
 // 2026-12-21 상품비교자료 탭(이사님 승인 시안2, pa-static-v70-compare)
 // 브라우저 없이 확인한다: 찾기 점수, 회사·자료별 최신 달, 탭 수·순서·키보드 이동(기존 세 탭 그대로),
 // 탭을 열 때만 자료 받기, 크게 보기, 로그아웃 때 비우기. 저장소(Supabase)는 흉내 낸 것만 쓴다.
-// 실제 화면(390·1440, 두 손가락 확대, 원문 PDF 새 창)은 Playwright 로 따로 확인했다.
+// 실제 화면(390·1440, 두 손가락 확대, 원문 PDF 새 창)은 이 저장소 밖 작업 폴더의 Playwright 확인
+// (20261221_자료실/check/verify_compare.cjs)으로 따로 봤다. 저장소의 product-upgrade.playwright.cjs 는 이 탭을 열지 않는다.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -206,8 +207,9 @@ test('비교자료 스크립트는 글자만 넣고(HTML 조립·인라인 스�
 
 /* ── 흉내 낸 화면에서 실제 스크립트(product-library.js → product-compare.js → product.js)를 돌린다 ── */
 const tick = ()=>new Promise(resolve=>setImmediate(resolve));
-async function open({profile='active',session=true,index=sample,fail=false}={}) {
-  const state = {fail,index,focus:null}, storage = [], live = new Set(), listeners = {};
+async function open({profile='active',session=true,index=sample,fail=false,observer=false}={}) {
+  const state = {fail,index,focus:null,now:Date.UTC(2026,11,21,3),hold:false,holdIndex:false,held:[],timers:[],observers:[],hidden:false,signs:0,signFail:false};
+  const storage = [], live = new Set(), listeners = {}, docListeners = {};
   class Node {
     constructor(tag,id) {
       Object.assign(this,{tag,id:id||'',children:[],attrs:{},events:{},handlers:{},dataset:{},value:'',hidden:false,checked:false,
@@ -268,20 +270,23 @@ async function open({profile='active',session=true,index=sample,fail=false}={}) 
   }
   const connection = new Node('div'), root = new Node('html');
   const document = {getElementById:get,createElement:tag=>new Node(tag),createTextNode:textNode,documentElement:root,
-    querySelectorAll:()=>[],querySelector:selector=>selector==='.px-connection'?connection:null,get activeElement(){ return state.focus; }};
+    querySelectorAll:()=>[],querySelector:selector=>selector==='.px-connection'?connection:null,get activeElement(){ return state.focus; },
+    addEventListener(type,fn){ (docListeners[type] ||= []).push(fn); },get hidden(){ return state.hidden; }};
   const current = {user:{id:'mock-member'},access_token:'offline'};
   const client = {
     auth:{getSession:async()=>({data:{session:session?current:null}}),onAuthStateChange(fn){ state.auth=fn; }},
     storage:{from:bucket=>({
       async download(file) {
         storage.push('download '+bucket+'/'+file);
+        if (state.hold && (file!=='index.json' || state.holdIndex)) await new Promise(resolve=>state.held.push({file,resolve}));   // 시험이 놓아 줄 때까지 붙잡아 둔다
         if (state.fail) return {data:null,error:{message:'fail'}};
         if (file==='index.json') return {data:{text:async()=>JSON.stringify(state.index)},error:null};
         return {data:{file},error:null};
       },
       async createSignedUrl(file,seconds) {
         storage.push('sign '+bucket+'/'+file+' '+seconds);
-        return {data:{signedUrl:'https://files.example/'+file+'?token=signed'},error:null};
+        if (state.signFail) return {data:null,error:{message:'fail'}};
+        return {data:{signedUrl:'https://files.example/'+file+'?token=signed'+(++state.signs)},error:null};
       }
     })}
   };
@@ -293,9 +298,19 @@ async function open({profile='active',session=true,index=sample,fail=false}={}) 
     paClient:async()=>client,history,
     PA_SIGNUP:{within:fn=>fn(),complete:()=>true,readProfile:async()=>({data:[{status:profile}]}),resolveProfile:async(_,p)=>p,rememberReturn(){}}};
   let made = 0;
-  const sandbox = {document,window,AbortController,
+  class Clock extends Date { static now(){ return state.now; } }                // 시험이 시각을 옮길 수 있게
+  class Observer {                                                              // 화면에 가까이 왔는지는 시험이 알려 준다
+    constructor(callback,options){ Object.assign(this,{callback,options,targets:new Set()}); state.observers.push(this); }
+    observe(node){ this.targets.add(node); }
+    unobserve(node){ this.targets.delete(node); }
+    tell(nodes,isIntersecting){ this.callback(nodes.map(target=>({isIntersecting,target}))); }
+  }
+  if (observer) window.IntersectionObserver = Observer;
+  const sandbox = {document,window,AbortController,Date:Clock,...(observer?{IntersectionObserver:Observer}:{}),
     URL:{createObjectURL(){ const url='blob:test/'+(++made); live.add(url); return url; },revokeObjectURL(url){ live.delete(url); }},
-    setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},
+    setTimeout:()=>1,clearTimeout(){},
+    setInterval(fn,ms){ state.timers.push({fn,ms,on:true}); return state.timers.length; },
+    clearInterval(id){ if (state.timers[id-1]) state.timers[id-1].on=false; },
     sessionStorage:{getItem:()=>null,removeItem(){},setItem(){}},
     fetch:async(url,init)=>{
       const action = JSON.parse(init.body).action;
@@ -308,8 +323,22 @@ async function open({profile='active',session=true,index=sample,fail=false}={}) 
   await tick();
   const list = get('cmp-list');
   const cards = () => list.children.filter(node=>node.className==='cmp-card');
+  /* 문서에 건 글쇠 듣기(크게 보기)를 부른다. 막았는지(preventDefault)를 돌려준다. */
+  const key = async(name,extra={})=>{
+    let stopped = false;
+    await Promise.all((docListeners.keydown||[]).map(fn=>fn({key:name,preventDefault(){ stopped=true; },...extra})));
+    return stopped;
+  };
+  /* 붙잡아 둔 받기를 놓아 준다: 개수(앞에서부터) 또는 파일 이름 조건 */
+  const release = async(which=()=>true)=>{
+    const picked = typeof which==='number' ? state.held.splice(0,which) : state.held.filter(item=>which(item.file));
+    if (typeof which!=='number') state.held = state.held.filter(item=>!picked.includes(item));
+    picked.forEach(item=>item.resolve());
+    await tick();
+  };
+  const tell = type=>Promise.all((docListeners[type]||[]).map(fn=>fn({})));
   return {get,state,storage,live,window,root,list,cards,cardIds:()=>cards().map(card=>card.dataset.id),made:()=>made,
-    userBack:()=>history.leave()};
+    userBack:()=>history.leave(),key,release,tell};
 }
 
 test('탭 네 개를 누르거나 화살표로 옮길 때: 기존 세 탭은 전과 같이 자기 자료만 부른다',async()=>{
@@ -405,22 +434,22 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
     'download compare-docs/docs/aaa111/p/003.webp']);                        // 큰 그림 + 원문 주소 + 다음 쪽 미리 받기
   assert.match(t.get('cmp-img').src,/^blob:test\//);
   assert.equal(t.get('cmp-img').alt,'A+에셋 생명보험 라인업 2쪽');
-  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed#page=2');
+  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=2');
   assert.equal(t.get('cmp-pdf').hidden,false);
   assert.equal(t.state.focus,t.get('cmp-viewer-title'));
   assert.equal(t.window.history.state.cmpViewer,1);
   await t.get('cmp-next').fire('click'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'3 / 3쪽');
   assert.deepEqual(ends(),['false','true']);
-  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed#page=3');
+  assert.equal(t.get('cmp-pdf').href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=3');
   await t.get('cmp-next').fire('click'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'3 / 3쪽');             // 마지막 쪽에서는 더 넘어가지 않는다
-  await viewer.fire('keydown',{key:'ArrowLeft'}); await viewer.fire('keydown',{key:'ArrowLeft'}); await tick();
+  await t.key('ArrowLeft'); await t.key('ArrowLeft'); await tick();
   assert.equal(t.get('cmp-viewer-page').textContent,'1 / 3쪽');
   assert.deepEqual(ends(),['true','false']);
   assert.equal(t.storage.filter(line=>line.startsWith('sign ')).length,1);   // 같은 자료의 원문 주소는 한 번만 받는다
   assert.equal(t.storage.filter(line=>line.endsWith('/p/003.webp')).length,1);   // 받아 둔 그림은 다시 받지 않는다
-  await viewer.fire('keydown',{key:'Escape'}); await tick();
+  assert.equal(await t.key('Escape'),true); await tick();
   assert.equal(viewer.open,false);
   assert.ok(!t.root.classList.contains('cmp-lock'));
   assert.equal(t.get('cmp-img').src,'');
@@ -491,4 +520,232 @@ test('결과가 많으면 30쪽씩 보여 주고, 몇 쪽 안 남았으면 한�
     assert.deepEqual(t.cardIds(),Array.from({length:count},(_,i)=>'big001-'+(i+1)));
     assert.deepEqual(t.storage,['download compare-docs/index.json']);       // 그림 경로가 없으면 그림을 받지 않는다
   }
+});
+
+/* ── 2026-12-21 검토 뒤 덧붙인 시험: 그림 받기·놓아 주기, 늦게 온 응답, 크게 보기 글쇠, 원문 주소 갱신 ── */
+const pad3 = n => String(n).padStart(3,'0');
+const bigDoc = (key,count,word,extra={}) => Array.from({length:count},(_,i)=>({id:key+'-'+(i+1),co:'가회사',month:'2026-12',doc:'자료 '+key,
+  page:i+1,pages:count,img:'docs/'+key+'/p/'+pad3(i+1)+'.webp',thumb:'docs/'+key+'/t/'+pad3(i+1)+'.webp',pdf:'',
+  head:(i+1)+'번째 '+word+' 비교',kw:[],text:'',...extra}));
+const find = async(t,word)=>{ t.get('cmp-q').value = word; await t.get('cmp-form').fire('submit'); await tick(); };
+const thumbsOf = t => t.storage.filter(line=>line.includes('/t/'));
+
+test('달 표시는 가장 최근 달과 해가 다를 때만 해를 붙이고, 앞/다음 쪽은 자료 안의 쪽 차례를 따른다',()=>{
+  assert.equal(core.monthLabel('2026-12'),'12월');
+  assert.equal(core.monthLabel('2026-12','2026-01'),'12월');
+  assert.equal(core.monthLabel('2026-12','2027-01'),'2026년 12월');
+  const row = (id,month,page) => ({id,co:'가회사',month,doc:'라인업',page,pages:9,head:'표지',kw:[],text:''});
+  const pages = core.prepare({pages:[row('n1-1','2027-01',1),row('o1-1','2026-12',1),row('p1-1','2026-01',1)]});
+  assert.deepEqual(Array.from(pages,page=>core.metaLine(page)),['가회사 · 1월 · 1/9쪽','가회사 · 2026년 12월 · 1/9쪽','가회사 · 2026년 1월 · 1/9쪽']);
+  assert.equal(core.viewerTitle(pages[1]),'가회사 · 라인업 (2026년 12월) — 표지');
+  assert.equal(core.sourceLine(pages,true),'자료: 가회사 2026년 1월·2026년 12월·1월');
+  assert.equal(core.sourceLine(pages,false),'자료: 가회사 1월');
+  assert.equal(core.latestTag(pages),'최신 2027년 1월');
+  // 같은 쪽이 두 번 적혀 있으면 처음 것만. 쪽 번호가 건너뛰거나 id 를 0으로 채워도 앞/다음이 이어진다.
+  const gap = core.prepare({pages:[row('g1-005','2026-12',5),row('g1-002','2026-12',2),{...row('g1-002','2026-12',2),head:'두 번째'},
+    row('g1-009','2026-12',9),row('h1-1','2026-12',1)]});
+  assert.deepEqual(Array.from(gap,page=>page.id+' '+page.head),['g1-005 표지','g1-002 표지','g1-009 표지','h1-1 표지']);
+  const docs = core.byDoc(gap), near = (id,step) => { const page = core.neighbor(docs,gap.find(item=>item.id===id),step); return page ? page.id : null; };
+  assert.deepEqual([near('g1-002',-1),near('g1-002',1),near('g1-005',-1),near('g1-005',1),near('g1-009',1),near('h1-1',1),near('h1-1',-1)],
+    [null,'g1-005','g1-002','g1-009',null,null,null]);
+  assert.equal(core.neighbor(docs,{key:'g1',page:5},1),null);              // 목록에 없는 쪽
+});
+
+test('작은 그림은 화면에 가까이 온 카드만, 한 번에 6장까지만 받는다 — 찾는 낱말이 바뀌면 기다리던 것은 받지 않는다',async()=>{
+  const index = {pages:bigDoc('lazy01',20,'치매').map((page,i)=>({...page,text:i<3?'간병':''}))};
+  const t = await open({index,observer:true});
+  await t.get('tab-compare').fire('click'); await tick();
+  await find(t,'치매');
+  assert.equal(t.cards().length,20);
+  assert.deepEqual(thumbsOf(t),[]);                                         // 보이기 전에는 한 장도 받지 않는다
+  assert.equal(t.state.observers.length,1);
+  const watcher = t.state.observers[0], imgs = t.cards().map(card=>card.children[0]);
+  assert.equal(watcher.options.rootMargin,'400px 0px');
+  assert.ok(imgs.every(img=>watcher.targets.has(img)));
+  watcher.tell(imgs.slice(0,3),false); await tick();                        // 아직 멀리 있다
+  assert.deepEqual(thumbsOf(t),[]);
+  t.state.hold = true;
+  watcher.tell(imgs.slice(0,10),true); await tick();                        // 10장이 화면에 가까이 왔다
+  assert.deepEqual(thumbsOf(t).map(line=>line.slice(-8,-5)),['001','002','003','004','005','006']);   // 6장까지만 동시에
+  assert.ok(imgs.slice(0,10).every(img=>!watcher.targets.has(img)));        // 한 번 본 것은 더 지켜보지 않는다
+  assert.ok(imgs.slice(10).every(img=>watcher.targets.has(img)));
+  await t.release(1);                                                        // 한 장이 끝나면 다음 한 장
+  assert.equal(thumbsOf(t).length,7);
+  assert.match(imgs[0].src,/^blob:test\//);
+  assert.equal(imgs[1].src,'');
+  await find(t,'간병');                                                      // 찾는 낱말을 바꾼다: 1~3쪽만 남는다
+  assert.deepEqual(t.cardIds(),['lazy01-1','lazy01-2','lazy01-3']);
+  const fresh = t.cards().map(card=>card.children[0]);
+  watcher.tell(fresh,true); await tick();
+  assert.match(fresh[0].src,/^blob:test\//);                                 // 이미 받은 그림은 바로 쓴다
+  await t.release(); await t.release(); await tick();
+  assert.equal(thumbsOf(t).length,7);                                        // 기다리던 8~10쪽은 받지 않는다, 받던 그림을 다시 받지도 않는다
+  assert.ok(fresh.every(img=>t.live.has(img.src)));
+  assert.ok(imgs.slice(1).every(img=>img.src===''));                         // 화면에서 사라진 카드에는 넣지 않는다
+});
+
+test('그림이 240장을 넘어도 화면에 있는 그림은 놓아 주지 않고, 화면에서 사라진 것부터 놓아 준다',async()=>{
+  const index = {pages:[...bigDoc('wide01',300,'치매'),...bigDoc('side02',5,'운전자')]};
+  const t = await open({index});
+  await t.get('tab-compare').fire('click'); await tick();
+  await find(t,'치매');
+  while (t.list.children.at(-1).className==='px-more') { await t.list.children.at(-1).fire('click'); await tick(); }
+  const shown = ()=>t.cards().map(card=>card.children[0].src);
+  assert.equal(t.cards().length,300);
+  assert.ok(shown().every(src=>t.live.has(src)),'화면의 그림 300장이 모두 살아 있다');
+  assert.equal(new Set(shown()).size,300);
+  assert.equal(thumbsOf(t).length,301);                                      // 300장 + 처음 표지에 나온 다른 자료 한 장, 다시 받은 것 없음
+  await find(t,'운전자');                                                    // 다른 그림 5장이 새로 온다
+  assert.equal(t.cards().length,5);
+  assert.ok(shown().every(src=>t.live.has(src)));
+  assert.equal(t.live.size,240);                                             // 화면에서 사라진 그림은 240장까지만 들고 있는다
+  // 크게 보기: 넘겨 본 큰 그림은 10장까지만, 지금 보는 쪽은 늘 살아 있다
+  await find(t,'치매');
+  await t.list.fire('click',{target:t.cards()[0]}); await tick();
+  for (let i=0;i<24;i++) { await t.get('cmp-next').fire('click'); await tick(); }
+  assert.equal(t.get('cmp-viewer-page').textContent,'25 / 300쪽');
+  assert.ok(t.live.has(t.get('cmp-img').src));
+  const bigs = t.storage.filter(line=>line.includes('/p/'));
+  assert.equal(bigs.length,26);                                              // 1~25쪽 + 미리 받은 26쪽
+  assert.ok(t.live.size<=250,'작은 그림 240 + 큰 그림 10 이하: '+t.live.size);
+  for (let i=0;i<24;i++) { await t.get('cmp-prev').fire('click'); await tick(); }
+  assert.equal(t.get('cmp-viewer-page').textContent,'1 / 300쪽');
+  assert.ok(t.live.has(t.get('cmp-img').src));                               // 놓아 준 그림은 다시 받아 보여 준다
+  assert.ok(t.live.size<=250);
+});
+
+test('받는 중에 로그아웃하면 늦게 온 그림·목록은 버리고 아무것도 남기지 않는다',async()=>{
+  const index = {pages:bigDoc('late01',20,'치매',{pdf:'docs/late01/doc.pdf'})};
+  const t = await open({index});
+  await t.get('tab-compare').fire('click'); await tick();                    // 목록 + 표지 그림 1장
+  assert.equal(t.made(),1);
+  t.state.hold = true;
+  await find(t,'치매');                                                      // 19장을 더 받기 시작(6장 받는 중, 13장 대기)
+  assert.equal(thumbsOf(t).length,7);
+  await t.list.fire('click',{target:t.cards()[4]}); await tick();            // 5쪽 크게 보기(큰 그림은 줄 맨 앞에서 대기)
+  assert.equal(t.get('cmp-viewer').open,true);
+  assert.equal(t.state.held.length,6);
+  t.state.auth('SIGNED_OUT',null); await tick();                             // 로그아웃
+  assert.equal(t.get('cmp-viewer').open,false);
+  assert.equal(t.live.size,0);
+  const before = t.storage.length;
+  await t.release(); await t.release(); await tick();                        // 받던 그림 6장이 이제야 도착
+  assert.equal(t.made(),1);                                                  // 늦게 온 그림으로 주소를 만들지 않는다
+  assert.equal(t.live.size,0);
+  assert.equal(t.storage.length,before);                                     // 기다리던 13장·큰 그림은 받지 않는다
+  assert.equal(t.list.children.length,0);
+  assert.deepEqual([t.get('cmp-img').src,t.get('cmp-pdf').href,t.get('cmp-pdf').hidden],['','',true]);
+  // 목록을 받는 중에 로그아웃해도 늦게 온 목록을 그리지 않는다
+  const u = await open({index});
+  u.state.hold = true; u.state.holdIndex = true;
+  await u.get('tab-compare').fire('click'); await tick();
+  assert.equal(u.list.children[0].textContent,'상품비교자료를 불러오는 중입니다.');
+  u.state.auth('SIGNED_OUT',null); await tick();
+  await u.release(); await tick();
+  assert.equal(u.list.children.length,0);
+  assert.deepEqual([u.get('cmp-month').textContent,u.get('cmp-count').textContent,u.made()],['','',0]);
+});
+
+test('크게 보기에서 넘긴 쪽의 큰 그림은 기다리는 작은 그림보다 먼저 받는다',async()=>{
+  const t = await open({index:{pages:bigDoc('turn01',20,'치매')}});
+  await t.get('tab-compare').fire('click'); await tick();
+  t.state.hold = true;
+  await find(t,'치매');                                                      // 작은 그림 2~7쪽 받는 중, 8~20쪽 대기
+  await t.list.fire('click',{target:t.cards()[4]}); await tick();            // 5쪽 크게 보기
+  await t.release(1);                                                        // 한 자리가 비면 큰 그림부터
+  assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/p/005.webp');
+  await t.release(file=>file.endsWith('/p/005.webp'));                       // 5쪽 큰 그림 도착 → 6쪽을 미리 받으려고 줄 끝에 선다
+  assert.match(t.get('cmp-img').src,/^blob:test\//);
+  assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/t/008.webp');
+  assert.ok(!t.storage.some(line=>line.endsWith('/p/006.webp')));
+  await t.get('cmp-next').fire('click'); await tick();                       // 6쪽으로 넘긴다
+  await t.release(1);
+  assert.equal(t.storage.at(-1),'download compare-docs/docs/turn01/p/006.webp');   // 대기 중이던 작은 그림보다 먼저
+});
+
+test('크게 보기 글쇠: 확대 중 좌우 넘침·수식 글쇠는 건드리지 않고, Tab 은 안에서 돌고, 닫으면 보던 내용을 지운다',async()=>{
+  const t = await open();
+  await t.get('tab-compare').fire('click'); await tick();
+  await find(t,'간병인');
+  const viewer = t.get('cmp-viewer'), zoom = t.get('cmp-zoom'), body = t.get('cmp-viewer-body'), page = ()=>t.get('cmp-viewer-page').textContent;
+  assert.equal(await t.key('ArrowRight'),false);                             // 닫혀 있을 때는 글쇠를 건드리지 않는다
+  assert.equal(await t.key('Escape'),false);
+  await t.list.fire('click',{target:t.cards()[0]}); await tick();
+  assert.equal(page(),'2 / 3쪽');
+  assert.deepEqual([zoom.attrs['aria-pressed'],zoom.attrs['aria-label']],['false','A+에셋 생명보험 라인업 2쪽 그림 확대']);
+  await zoom.fire('click');
+  assert.deepEqual([zoom.attrs['aria-pressed'],body.classList.contains('is-zoomed'),zoom.attrs['aria-label']],['true',true,'A+에셋 생명보험 라인업 2쪽 그림 확대']);
+  body.scrollWidth = 2000; body.clientWidth = 800;                           // 확대해서 좌우로 넘친다: 화살표는 화면을 움직이는 데 쓴다
+  assert.equal(await t.key('ArrowRight'),false);
+  assert.equal(page(),'2 / 3쪽');
+  body.scrollWidth = 800;
+  await zoom.fire('click');
+  assert.deepEqual([zoom.attrs['aria-pressed'],body.classList.contains('is-zoomed')],['false',false]);
+  for (const mod of ['altKey','ctrlKey','metaKey','shiftKey']) {             // 브라우저의 뒤로·앞으로(Alt/⌘+화살표)를 막지 않는다
+    assert.equal(await t.key('ArrowRight',{[mod]:true}),false,mod);
+    assert.equal(await t.key('ArrowLeft',{[mod]:true}),false,mod);
+    assert.equal(page(),'2 / 3쪽');
+  }
+  await zoom.fire('click');
+  assert.equal(await t.key('ArrowRight'),true); await tick();
+  assert.equal(page(),'3 / 3쪽');
+  assert.deepEqual([zoom.attrs['aria-pressed'],zoom.attrs['aria-label']],['false','A+에셋 생명보험 라인업 3쪽 그림 확대']);   // 쪽을 넘기면 화면 맞춤으로
+  // Tab: 처음과 끝을 잇는다(숨긴 원문 버튼은 건너뛴다)
+  const stops = [t.get('cmp-pdf'),t.get('cmp-close'),zoom,t.get('cmp-prev'),t.get('cmp-next')];
+  viewer.querySelectorAll = ()=>stops;
+  const tab = async(from,shiftKey)=>{ t.state.focus = from; const stopped = await t.key('Tab',{shiftKey}); return [t.state.focus.id,stopped]; };
+  assert.deepEqual(await tab(stops[4],false),['cmp-pdf',true]);
+  assert.deepEqual(await tab(stops[0],true),['cmp-next',true]);
+  assert.deepEqual(await tab(stops[2],false),['cmp-zoom',false]);            // 가운데에서는 브라우저에 맡긴다
+  assert.deepEqual(await tab(t.get('cmp-viewer-title'),false),['cmp-pdf',true]);
+  assert.deepEqual(await tab(t.get('cmp-viewer-title'),true),['cmp-next',true]);
+  t.get('cmp-pdf').hidden = true;
+  assert.deepEqual(await tab(stops[4],false),['cmp-close',true]);
+  assert.deepEqual(await tab(stops[1],true),['cmp-next',true]);
+  t.get('cmp-pdf').hidden = false;
+  // 브라우저가 스스로 닫으려 할 때(Esc·안드로이드 뒤로): 우리 방식으로 닫는다
+  let stopped = false;
+  await viewer.fire('cancel',{preventDefault(){ stopped = true; }}); await tick();
+  assert.deepEqual([stopped,viewer.open,t.root.classList.contains('cmp-lock')],[true,false,false]);
+  assert.deepEqual([t.get('cmp-viewer-title').textContent,page(),t.get('cmp-img').alt,t.get('cmp-img').src,zoom.attrs['aria-label'],
+    t.get('cmp-pdf').href,t.get('cmp-pdf').hidden,t.get('cmp-viewer-note').hidden],['','','','','그림 확대','',true,true]);   // 보던 자료 이름이 남지 않는다
+  assert.equal(await t.key('ArrowLeft'),false);
+});
+
+test('원문 PDF 주소는 20분이 지나면 새로 받고, 이미 죽은 주소는 누르기 전에 새로 받는다',async()=>{
+  const t = await open(), minute = 60*1000;
+  await t.get('tab-compare').fire('click'); await tick();
+  await find(t,'간병인');
+  const link = t.get('cmp-pdf'), signs = ()=>t.storage.filter(line=>line.startsWith('sign ')).length;
+  const timers = ()=>t.state.timers.filter(timer=>timer.on && timer.ms===5*minute);
+  const click = async()=>{ let stopped = false; await link.fire('click',{preventDefault(){ stopped = true; }}); await tick(); return stopped; };
+  assert.equal(timers().length,0);
+  await t.list.fire('click',{target:t.cards()[0]}); await tick();
+  assert.equal(link.href,'https://files.example/docs/aaa111/doc.pdf?token=signed1#page=2');
+  assert.equal(timers().length,1);                                           // 열어 둔 동안 5분마다 살핀다
+  const check = timers()[0].fn;
+  t.state.now += 19*minute; check(); await tick();
+  assert.equal(signs(),1);                                                   // 20분 전에는 그대로
+  t.state.now += 2*minute; check(); await tick();
+  assert.equal(signs(),2);
+  assert.deepEqual([link.href,link.hidden],['https://files.example/docs/aaa111/doc.pdf?token=signed2#page=2',false]);
+  await t.get('cmp-next').fire('click'); await tick();                       // 쪽을 넘기면 주소는 그대로, 쪽 번호만 바뀐다
+  assert.deepEqual([signs(),link.href],[2,'https://files.example/docs/aaa111/doc.pdf?token=signed2#page=3']);
+  assert.equal(await click(),false);                                         // 살아 있는 주소는 그대로 연다
+  t.state.now += 25*minute; t.state.signFail = true; check(); await tick();  // 새로 받지 못해도 살아 있는 주소는 그대로 둔다
+  assert.deepEqual([signs(),link.href,link.hidden],[3,'https://files.example/docs/aaa111/doc.pdf?token=signed2#page=3',false]);
+  t.state.signFail = false;
+  t.state.now += 40*minute;                                                  // 65분이 지났다(살피는 타이머가 멈춰 있었던 경우)
+  assert.equal(await click(),true);                                          // 죽은 주소로는 열지 않고 새로 받는다
+  assert.deepEqual([signs(),link.href,link.hidden],[4,'https://files.example/docs/aaa111/doc.pdf?token=signed3#page=3',false]);
+  assert.equal(await click(),false);
+  t.state.now += 30*minute; await t.tell('visibilitychange'); await tick();  // 다른 창에 다녀왔을 때도 살핀다
+  assert.equal(signs(),5);
+  t.state.hidden = true; t.state.now += 30*minute; await t.tell('visibilitychange'); await tick();
+  assert.equal(signs(),5);                                                   // 화면이 가려질 때는 받지 않는다
+  t.state.hidden = false;
+  assert.equal(await t.key('Escape'),true); await tick();
+  assert.equal(timers().length,0);                                           // 닫으면 살피기를 멈춘다
+  t.state.now += 30*minute; check(); await t.tell('visibilitychange'); await tick();
+  assert.equal(signs(),5);
 });
