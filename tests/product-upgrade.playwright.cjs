@@ -19,7 +19,7 @@ async function serve(route) {
   const file = url.pathname === '/product/' ? 'product/index.html' : url.pathname.slice(1);
   if (/^assets\/(auth-config|signup-policy|pa-client|pwa)\.js$/.test(file))
     return route.fulfill({contentType:'application/javascript',body:'/* offline */'});
-  assert.match(file,/^(product\/index\.html|assets\/(product(-library)?\.js|site-nav\.js|[\w./-]+\.(css|svg|woff2))|manifest.webmanifest)$/);
+  assert.match(file,/^(product\/index\.html|assets\/(product(-library|-compare)?\.js|site-nav\.js|[\w./-]+\.(css|svg|woff2))|manifest.webmanifest)$/);
   assert.ok(!file.includes('..'));
   if (!cache.has(file)) cache.set(file,before && /^(product\/|assets\/product)/.test(file)
     ? execFileSync('git',['show','1942eda:'+file],{cwd:root}) : fs.readFileSync(path.join(root,file)));

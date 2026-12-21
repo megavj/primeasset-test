@@ -17,7 +17,7 @@ test('상품 화면에서만 업무 스타일을 켜고 정적 파일 버전과 
   assert.match(html,/<body class="product-page intranet-light intranet-work">/);
   const refs=[...html.matchAll(/\/assets\/([\w-]+\.(?:css|js))\?v=([^"]+)"/g)]
     .filter(([,file])=>/^(intranet-|product)/.test(file));
-  assert.deepEqual(refs.map(m=>m[1]),['intranet-light.css','intranet-tokens.css','intranet-work.css','product.css','intranet-unify.css','product-library.js','product.js']);
+  assert.deepEqual(refs.map(m=>m[1]),['intranet-light.css','intranet-tokens.css','intranet-work.css','product.css','product-compare.css','intranet-unify.css','product-library.js','product-compare.js','product.js']);
   for(const [,file,version] of refs) {
     assert.equal(version,createHash('sha256').update(read('assets/'+file)).digest('hex').slice(0,10),file);
   }
@@ -43,8 +43,8 @@ test('탭, 입력 안내와 대기 단계가 실제 요소에 연결된다',()=>
   assert.equal(new Set(ids).size,ids.length);
   for(const [,list] of html.matchAll(/(?:aria-(?:labelledby|describedby|controls)|for)="([^"]+)"/g))
     for(const id of list.split(' ')) assert.ok(ids.includes(id),id);
-  assert.equal((html.match(/role="tab"/g)||[]).length,3);
-  assert.equal((html.match(/role="tabpanel"/g)||[]).length,3);
+  assert.equal((html.match(/role="tab"/g)||[]).length,4);
+  assert.equal((html.match(/role="tabpanel"/g)||[]).length,4);
   assert.match(html,/<textarea id="question"[^>]*maxlength="600"[^>]*minlength="2"/);
   assert.match(html,/id="step-1">접수[\s\S]+id="step-2">자료 조회[\s\S]+id="step-3">답변 작성/);
   assert.match(html,/id="progress-message" role="status"/);

@@ -19,6 +19,7 @@
     gated = true;
     stopTimers(active); active = null;
     byId('px-gate').hidden = false; byId('px-gate-msg').innerHTML = html; byId('main').hidden = true;
+    if (window.ProductCompare) window.ProductCompare.reset(); // 받아 둔 비교자료·그림을 버리고 크게 보기를 닫는다
     byId('px-gate-msg').querySelectorAll('a[href="/members/#login"], a[href="/members/#signup"]').forEach(a => a.addEventListener('click', window.PA_SIGNUP.rememberReturn));
   }
   async function accessToken() {
@@ -515,19 +516,21 @@
     items.forEach(item=>{ const b=window.ProductLibrary.faqChip(item); b.addEventListener('click',()=>askPreset(item.q,item.insurer)); host.append(b); });
     byId('faq-box').hidden=!items.length;
   }
+  const TABS = ['product','news','compare','now'];
   function showTab(name,focus) {
     clearTimeout(toastTimer);
     byId('toast').hidden = true;
-    ['product','news','now'].forEach(key=>{
+    TABS.forEach(key=>{
       const on=key===name,tab=byId('tab-'+key);tab.setAttribute('aria-selected',str(on));tab.tabIndex=on?0:-1;byId('panel-'+key).hidden=!on;
       if(on&&focus)tab.focus();
     });
     if(name==='news')window.ProductLibrary.loadNews();
     if(name==='now')window.ProductLibrary.loadNow();
+    if(name==='compare'&&window.ProductCompare)window.ProductCompare.show();
   }
-  ['product','news','now'].forEach((name,index,keys)=>{
-    const tab=byId('tab-'+name);tab.addEventListener('click',()=>showTab(name,false));
-    tab.addEventListener('keydown',event=>{let next=index;if(event.key==='ArrowRight')next=(index+1)%3;else if(event.key==='ArrowLeft')next=(index+2)%3;else if(event.key==='Home')next=0;else if(event.key==='End')next=2;else return;event.preventDefault();showTab(keys[next],true);});
+  TABS.forEach((name,index,keys)=>{
+    const tab=byId('tab-'+name),count=keys.length;tab.addEventListener('click',()=>showTab(name,false));
+    tab.addEventListener('keydown',event=>{let next=index;if(event.key==='ArrowRight')next=(index+1)%count;else if(event.key==='ArrowLeft')next=(index+count-1)%count;else if(event.key==='Home')next=0;else if(event.key==='End')next=count-1;else return;event.preventDefault();showTab(keys[next],true);});
   });
   byId('question-form').addEventListener('submit',ask);
   byId('question').addEventListener('input',updateComposer);
