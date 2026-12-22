@@ -197,17 +197,15 @@ const audit = page => page.evaluate(() => {
   const dead = [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href')).filter(h => h.length > 1 && !document.getElementById(h.slice(1)));
   return { minFont: Math.min(...fonts), minHit: blocks.length ? Math.min(...blocks.map(b => b.h)) : null, smallHits: small, inlineLinks: hits.filter(inline).map(n => n.textContent.trim() + ' ' + size(n).h + 'px'), images: images.length, broken, out, dead };
 });
-// '이럴 땐 이 도구' 칸을 누르면 그 도구 카드가 화면 안으로 온다
+// 주소 뒤에 도구 이름(#tool-…)을 붙여 열면 그 카드가 화면 안으로 온다
 async function jumpCheck(page) {
-  const links = await page.locator('.when a').evaluateAll(list => list.map(a => a.getAttribute('href')));
-  const missed = [];
-  for (const href of links) {
-    await page.locator('.when a[href="' + href + '"]').click();
-    const ok = await page.evaluate(id => { const r = document.getElementById(id).getBoundingClientRect(); return location.hash === '#' + id && r.top >= -1 && r.top < innerHeight - 40; }, href.slice(1));
-    if (!ok) missed.push(href);
+  const ids = await page.locator('.tool').evaluateAll(list => list.map(n => n.id)), missed = [];
+  for (const id of ids) {
+    await page.evaluate(x => { location.hash = x; }, id); await page.waitForTimeout(700);
+    if (!await page.evaluate(x => { const r = document.getElementById(x).getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight - 40; }, id)) missed.push(id);
   }
   await page.evaluate(() => { history.replaceState(null, '', location.pathname); scrollTo(0, 0); });
-  return { links: links.length, missed };
+  return { links: ids.length, missed };
 }
 async function guideAfter(browser) {
   for (const [width, height] of SIZES) {

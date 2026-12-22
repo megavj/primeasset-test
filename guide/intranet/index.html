@@ -20,7 +20,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/assets/fonts/pretendard/pretendardvariable-dynamic-subset.css">
-<link rel="stylesheet" href="guide.css?v=bf40fad48e">
+<link rel="stylesheet" href="guide.css?v=9afd57872c">
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -38,104 +38,45 @@
 
 <main id="main">
 
-  <!-- 1. 이럴 땐 이 도구: 누르면 아래 그 도구 카드로 간다. 홈 배너도 여기(#tools)로 온다. -->
-  <section id="tools" class="wrap sec" aria-labelledby="when-title">
-    <h2 id="when-title">이럴 땐 이 도구</h2>
-    <ul class="when">
-      <li><a href="#tool-claim"><span>보험금 거절·삭감</span><b>보험보상답변기</b></a></li>
-      <li><a href="#tool-it"><span>전산에서 막힘</span><b>전산답변기</b></a></li>
-      <li><a href="#tool-product"><span>상품·가입 조건 궁금</span><b>상품통합분석기</b></a></li>
-      <li><a href="#tool-plan"><span>설계안 정리</span><b>설계안요약</b></a></li>
-      <li><a href="#tool-b2b"><span>법인 고객</span><b>법인영업 지원</b></a></li>
-      <li><a href="#tool-coach"><span>상담 연습</span><b>상담코치</b></a></li>
-      <li><a href="#tool-articles"><span>블로그 글</span><b>작성글모음</b></a></li>
-      <li><a href="#tool-ask"><span>약관·서류 질문</span><b>AI 업무 질문</b></a></li>
-      <li><a href="#tool-wiki"><span>용어·화법 찾기</span><b>보험위키</b></a></li>
-      <li><a href="#tool-quick"><span>보험사 연락처·전산</span><b>연락망 · 전산접속</b></a></li>
-    </ul>
-
-    <!-- 2. 도구 카드: 작은 그림 + 한 줄 역할 + 바로 열기. 카드를 누르면 펼쳐진다(스크립트 없이 details). -->
-    <h2 id="cards-title" class="sub-title">도구 10가지 <span>카드를 누르면 펼쳐집니다</span></h2>
-    <div class="tools">
-
-      <article class="tool" id="tool-claim">
-        <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_claim.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">보험보상답변기</span>
-              <span class="tool-role">보험금이 거절·삭감됐을 때, 보상 기준과 판례를 근거로 답합니다.</span>
-            </span>
-          </span></summary>
-          <div class="tool-more">
-            <ul class="tips">
-              <li>가입·진단·치료일과 보험사가 문제 삼는 내용을 적으세요.</li>
-              <li>진단서·거절 안내문 같은 서류를 붙일 수 있습니다.</li>
-              <li>답변에 판단 요지와 근거 판례·분쟁조정 사례가 함께 나옵니다.</li>
-            </ul>
-            <p class="more-link"><a href="img/s_claim.webp" target="_blank" rel="noopener">화면 크게 보기</a></p>
-          </div>
-        </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/claim/">바로 열기<span class="sr"> — 보험보상답변기</span></a></p>
-      </article>
-
-      <article class="tool" id="tool-it">
-        <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_it.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">전산답변기</span>
-              <span class="tool-role">보험사 전산에서 막혔을 때, 메뉴 경로와 처리 순서를 알려 줍니다.</span>
-            </span>
-          </span></summary>
-          <div class="tool-more">
-            <ul class="tips">
-              <li>보험사를 고르고 막힌 업무를 적으세요.</li>
-              <li>처리 순서가 단계로 나오고, 끝낸 단계는 표시해 둘 수 있습니다.</li>
-              <li>실제 화면과 다르면 보험사의 최신 안내도 확인하세요.</li>
-            </ul>
-            <p class="more-link"><a href="img/s_it.webp" target="_blank" rel="noopener">화면 크게 보기</a></p>
-          </div>
-        </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/it/">바로 열기<span class="sr"> — 전산답변기</span></a></p>
-      </article>
-
+  <section id="tools" class="wrap sec" aria-labelledby="tools-title">
+    <h2 id="tools-title" class="sub-title">이럴 땐 이 도구 <span>이름을 누르면 쓰는 법이 펼쳐집니다</span></h2>
+    <div class="groups">
+      <section class="group" aria-labelledby="g1"><h3 id="g1">상담할 때</h3>
       <article class="tool" id="tool-product">
         <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_product_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">상품통합분석기</span>
-              <span class="tool-role">보험사·상품별 보장과 가입 조건을 묻고 비교합니다.</span>
-              <span class="tool-tabs"><span class="tag">탭</span><span class="t">상품 질문</span> <span class="t">보험사 소식지</span> <span class="t">상품비교자료</span> <span class="t">지금 중요한 내용</span></span>
-            </span>
-          </span></summary>
+          <summary><span class="tool-when">상품·가입 조건이 궁금할 때</span><span class="tool-name" role="heading" aria-level="4">상품통합분석기</span></summary>
           <div class="tool-more">
+            <p class="tool-role">보험사·상품별 보장과 가입 조건을 묻고 비교합니다.</p>
             <ul class="tabs">
-              <li><a class="tab-pic" href="img/s_product_ask.webp" target="_blank" rel="noopener" aria-label="상품 질문 화면 크게 보기"><img src="img/t_product_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_product_ask.webp" target="_blank" rel="noopener" aria-label="상품 질문 화면 크게 보기"><img src="img/s_product_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>상품 질문</b>보험사와 상품군을 골라 가입 조건·보장을 묻습니다.</p></li>
-              <li><a class="tab-pic" href="img/s_product_news.webp" target="_blank" rel="noopener" aria-label="보험사 소식지 화면 크게 보기"><img src="img/t_product_news.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_product_news.webp" target="_blank" rel="noopener" aria-label="보험사 소식지 화면 크게 보기"><img src="img/s_product_news.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>보험사 소식지</b>보험사별로 이번 달 상품·인수 기준·마감일을 봅니다.</p></li>
-              <li><a class="tab-pic" href="img/s_product_compare.webp" target="_blank" rel="noopener" aria-label="상품비교자료 화면 크게 보기"><img src="img/t_product_compare.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>상품비교자료</b>대리점 비교자료를 낱말로 찾아 관련 쪽을 크게 보고 원문 PDF를 엽니다.</p></li>
-              <li><a class="tab-pic" href="img/s_product_now.webp" target="_blank" rel="noopener" aria-label="지금 중요한 내용 화면 크게 보기"><img src="img/t_product_now.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_product_now.webp" target="_blank" rel="noopener" aria-label="지금 중요한 내용 화면 크게 보기"><img src="img/s_product_now.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>지금 중요한 내용</b>이번 달 주요 소식과 주제별 차이를 모아 봅니다.</p></li>
             </ul>
           </div>
         </details>
-        <p class="tool-act"><a class="btn btn-open" href="/product/">바로 열기<span class="sr"> — 상품통합분석기</span></a></p>
+        <a class="tool-open" href="/product/">열기<span class="sr"> — 상품통합분석기</span></a>
       </article>
-
+      <article class="tool" id="tool-compare">
+        <details>
+          <summary><span class="tool-when">보험사별로 비교해 보여줄 때</span><span class="tool-name" role="heading" aria-level="4">상품비교자료</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">보험사별 비교표를 담보로 골라 크게 보고, 원문 PDF를 엽니다.</p>
+            <ul class="tabs">
+              <li><a class="tab-pic" href="img/s_product_compare.webp" target="_blank" rel="noopener" aria-label="상품비교자료 화면 크게 보기"><img src="img/s_product_compare.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>이렇게 찾습니다</b>암·간병 같은 큰 버튼을 누르고 세부 담보를 고르세요. 낱말로 찾아도 됩니다.</p></li>
+            </ul>
+          </div>
+        </details>
+        <a class="tool-open" href="/product/#compare">열기<span class="sr"> — 상품비교자료</span></a>
+      </article>
       <article class="tool" id="tool-plan">
         <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_plan.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">설계안요약</span>
-              <span class="tool-role">설계서 PDF에서 핵심 쪽을 골라 카톡으로 보낼 이미지로 만듭니다.</span>
-            </span>
-          </span></summary>
+          <summary><span class="tool-when">설계안을 카톡으로 보낼 때</span><span class="tool-name" role="heading" aria-level="4">설계안요약</span></summary>
           <div class="tool-more">
+            <p class="tool-role">설계서 PDF에서 핵심 쪽을 골라 카톡으로 보낼 이미지로 만듭니다.</p>
             <ul class="tips">
               <li>설계서 PDF를 1~4개 올리세요.</li>
               <li>한 개는 요약 이미지로, 여러 개는 견적비교·조합견적으로 정리합니다.</li>
@@ -144,68 +85,113 @@
             <p class="more-link"><a href="img/s_plan.webp" target="_blank" rel="noopener">화면 크게 보기</a></p>
           </div>
         </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/plan/">바로 열기<span class="sr"> — 설계안요약</span></a></p>
+        <a class="tool-open" href="/members/plan/">열기<span class="sr"> — 설계안요약</span></a>
       </article>
-
-      <article class="tool" id="tool-b2b">
-        <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_b2b_find.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">법인영업 지원</span>
-              <span class="tool-role">법인 고객에게 맞는 정부 지원사업을 찾고 첫 방문을 준비합니다.</span>
-              <span class="tool-tabs"><span class="tag">탭</span><span class="t">지원사업 찾기</span> <span class="t">내 법인고객</span> <span class="t">상담 자료</span></span>
-            </span>
-          </span></summary>
-          <div class="tool-more">
-            <ul class="tabs">
-              <li><a class="tab-pic" href="img/s_b2b_find.webp" target="_blank" rel="noopener" aria-label="지원사업 찾기 화면 크게 보기"><img src="img/t_b2b_find.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>지원사업 찾기</b>회사 조건을 넣으면 맞는 정부 지원사업을 골라 줍니다.</p></li>
-              <li><a class="tab-pic" href="img/s_b2b_customers.webp" target="_blank" rel="noopener" aria-label="내 법인고객 화면 크게 보기"><img src="img/t_b2b_customers.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>내 법인고객</b>만나는 법인을 등록해 두고 상담 준비를 이어 갑니다.</p></li>
-              <li><a class="tab-pic" href="img/s_b2b_resources.webp" target="_blank" rel="noopener" aria-label="상담 자료 화면 크게 보기"><img src="img/t_b2b_resources.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>상담 자료</b>상담에 쓰는 도구와 읽어볼 자료를 모았습니다.</p></li>
-            </ul>
-          </div>
-        </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/b2b/">바로 열기<span class="sr"> — 법인영업 지원</span></a></p>
-      </article>
-
       <article class="tool" id="tool-coach">
         <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_coach_talk.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">상담코치 <small>AI영업비서</small></span>
-              <span class="tool-role">고객 말에 맞는 화법을 찾고, 상담을 미리 연습합니다.</span>
-              <span class="tool-tabs"><span class="tag">탭</span><span class="t">화법도우미</span> <span class="t">상담연습</span> <span class="t">영업능력 진단</span></span>
-            </span>
-          </span></summary>
+          <summary><span class="tool-when">화법을 찾고 연습할 때</span><span class="tool-name" role="heading" aria-level="4">AI영업비서 <small>상담코치</small></span></summary>
           <div class="tool-more">
+            <p class="tool-role">고객 말에 맞는 화법을 찾고, 상담을 미리 연습합니다.</p>
             <ul class="tabs">
-              <li><a class="tab-pic" href="img/s_coach_talk.webp" target="_blank" rel="noopener" aria-label="화법도우미 화면 크게 보기"><img src="img/t_coach_talk.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_coach_talk.webp" target="_blank" rel="noopener" aria-label="화법도우미 화면 크게 보기"><img src="img/s_coach_talk.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>화법도우미</b>고객이 한 말이나 상황을 적으면 답할 화법을 추천합니다.</p></li>
-              <li><a class="tab-pic" href="img/s_coach_role.webp" target="_blank" rel="noopener" aria-label="상담연습 화면 크게 보기"><img src="img/t_coach_role.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_coach_role.webp" target="_blank" rel="noopener" aria-label="상담연습 화면 크게 보기"><img src="img/s_coach_role.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>상담연습</b>무작위 고객이 보내는 카톡에 답하며 상담을 연습합니다.</p></li>
-              <li><a class="tab-pic" href="img/s_coach_diag.webp" target="_blank" rel="noopener" aria-label="영업능력 진단 화면 크게 보기"><img src="img/t_coach_diag.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+              <li><a class="tab-pic" href="img/s_coach_diag.webp" target="_blank" rel="noopener" aria-label="영업능력 진단 화면 크게 보기"><img src="img/s_coach_diag.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>영업능력 진단</b>6문항(약 3분)에 답하면 내 영업 활동을 진단해 줍니다.</p></li>
             </ul>
           </div>
         </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/coach/">바로 열기<span class="sr"> — 상담코치</span></a></p>
+        <a class="tool-open" href="/members/coach/">열기<span class="sr"> — AI영업비서 상담코치</span></a>
       </article>
-
+      </section>
+      <section class="group" aria-labelledby="g2"><h3 id="g2">막혔을 때</h3>
+      <article class="tool" id="tool-claim">
+        <details>
+          <summary><span class="tool-when">보험금이 거절·삭감됐을 때</span><span class="tool-name" role="heading" aria-level="4">보험보상답변기</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">보험금이 거절·삭감됐을 때, 보상 기준과 판례를 근거로 답합니다.</p>
+            <ul class="tips">
+              <li>가입·진단·치료일과 보험사가 문제 삼는 내용을 적으세요.</li>
+              <li>진단서·거절 안내문 같은 서류를 붙일 수 있습니다.</li>
+              <li>답변에 판단 요지와 근거 판례·분쟁조정 사례가 함께 나옵니다.</li>
+            </ul>
+            <p class="more-link"><a href="img/s_claim.webp" target="_blank" rel="noopener">화면 크게 보기</a></p>
+          </div>
+        </details>
+        <a class="tool-open" href="/members/claim/">열기<span class="sr"> — 보험보상답변기</span></a>
+      </article>
+      <article class="tool" id="tool-it">
+        <details>
+          <summary><span class="tool-when">보험사 전산에서 막혔을 때</span><span class="tool-name" role="heading" aria-level="4">전산답변기</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">보험사 전산에서 막혔을 때, 메뉴 경로와 처리 순서를 알려 줍니다.</p>
+            <ul class="tips">
+              <li>보험사를 고르고 막힌 업무를 적으세요.</li>
+              <li>처리 순서가 단계로 나오고, 끝낸 단계는 표시해 둘 수 있습니다.</li>
+              <li>실제 화면과 다르면 보험사의 최신 안내도 확인하세요.</li>
+            </ul>
+            <p class="more-link"><a href="img/s_it.webp" target="_blank" rel="noopener">화면 크게 보기</a></p>
+          </div>
+        </details>
+        <a class="tool-open" href="/members/it/">열기<span class="sr"> — 전산답변기</span></a>
+      </article>
+      <article class="tool" id="tool-ask">
+        <details>
+          <summary><span class="tool-when">약관·서류가 궁금할 때</span><span class="tool-name" role="heading" aria-level="4">AI 업무 질문</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">약관·청구·상품을 물으면 근거자료와 함께 답합니다. 첫 화면 질문창입니다.</p>
+            <ul class="tabs">
+              <li><a class="tab-pic" href="img/s_ask.webp" target="_blank" rel="noopener" aria-label="첫 화면 질문창 크게 보기"><img src="img/s_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>질문하기</b>질문창에 적고 [질문하기]를 누릅니다. 오늘 남은 횟수는 질문창 왼쪽 아래에 있습니다.</p></li>
+              <li><a class="tab-pic" href="img/09_ask_answer.jpg" target="_blank" rel="noopener" aria-label="AI 답변 화면 크게 보기"><img src="img/t_answer.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>답변 쓰기</b>[답변 복사]·[근거 포함 복사]로 옮기고, 근거자료를 펼쳐 확인합니다.</p></li>
+            </ul>
+            <p class="note">AI 답변은 참고용입니다. 고객에게 안내하기 전에 약관·원문을 꼭 확인해 주세요.</p>
+          </div>
+        </details>
+        <a class="tool-open" href="/members/">열기<span class="sr"> — AI 업무 질문</span></a>
+      </article>
+      <article class="tool" id="tool-quick">
+        <details>
+          <summary><span class="tool-when">보험사 연락처·전산이 필요할 때</span><span class="tool-name" role="heading" aria-level="4">연락망 · 전산접속</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">보험사 전화·팩스·메일을 찾고, 보험사 전산을 바로 엽니다.</p>
+            <ul class="tabs">
+              <li><a class="tab-pic" href="img/s_quick_contacts.webp" target="_blank" rel="noopener" aria-label="손생보 연락망 화면 크게 보기"><img src="img/s_quick_contacts.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>손생보 연락망</b>보험사 연락처가 창으로 열립니다. 창 아래에서 기준일을 확인하세요.</p></li>
+              <li><a class="tab-pic" href="img/s_quick.webp" target="_blank" rel="noopener" aria-label="원수사 전산접속 화면 크게 보기"><img src="img/s_quick.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>원수사 전산접속</b>보험사 이름을 누르면 그 보험사 전산이 새 창으로 열립니다.</p></li>
+            </ul>
+            <p class="note">첫 화면 업무 도구의 맨 위에 있습니다.</p>
+          </div>
+        </details>
+        <a class="tool-open" href="/members/#directory">열기<span class="sr"> — 연락망 · 전산접속</span></a>
+      </article>
+      </section>
+      <section class="group" aria-labelledby="g3"><h3 id="g3">영업·공부할 때</h3>
+      <article class="tool" id="tool-b2b">
+        <details>
+          <summary><span class="tool-when">법인 고객을 만날 때</span><span class="tool-name" role="heading" aria-level="4">법인영업 지원</span></summary>
+          <div class="tool-more">
+            <p class="tool-role">법인 고객에게 맞는 정부 지원사업을 찾고 첫 방문을 준비합니다.</p>
+            <ul class="tabs">
+              <li><a class="tab-pic" href="img/s_b2b_find.webp" target="_blank" rel="noopener" aria-label="지원사업 찾기 화면 크게 보기"><img src="img/s_b2b_find.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>지원사업 찾기</b>회사 조건을 넣으면 맞는 정부 지원사업을 골라 줍니다.</p></li>
+              <li><a class="tab-pic" href="img/s_b2b_customers.webp" target="_blank" rel="noopener" aria-label="내 법인고객 화면 크게 보기"><img src="img/s_b2b_customers.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>내 법인고객</b>만나는 법인을 등록해 두고 상담 준비를 이어 갑니다.</p></li>
+              <li><a class="tab-pic" href="img/s_b2b_resources.webp" target="_blank" rel="noopener" aria-label="상담 자료 화면 크게 보기"><img src="img/s_b2b_resources.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
+                <p><b>상담 자료</b>상담에 쓰는 도구와 읽어볼 자료를 모았습니다.</p></li>
+            </ul>
+          </div>
+        </details>
+        <a class="tool-open" href="/members/b2b/">열기<span class="sr"> — 법인영업 지원</span></a>
+      </article>
       <article class="tool" id="tool-articles">
         <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_articles.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">작성글모음</span>
-              <span class="tool-role">블로그에 올릴 보험 글을 골라 보관하고, 복사해 씁니다.</span>
-              <span class="tool-tabs"><span class="tag">함께</span><span class="t">내 보관함</span></span>
-            </span>
-          </span></summary>
+          <summary><span class="tool-when">블로그에 올릴 글이 필요할 때</span><span class="tool-name" role="heading" aria-level="4">작성글모음</span></summary>
           <div class="tool-more">
+            <p class="tool-role">블로그에 올릴 보험 글을 골라 보관하고, 복사해 씁니다.</p>
             <ul class="tabs">
               <li><a class="tab-pic" href="img/06_articles.jpg" target="_blank" rel="noopener" aria-label="작성글모음 화면 크게 보기"><img src="img/t_articles.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
                 <p><b>작성글모음</b>글을 고르고 [보관]을 누릅니다(하루 3개). 보관한 글은 다른 설계사 목록에서 사라집니다.</p></li>
@@ -214,42 +200,13 @@
             </ul>
           </div>
         </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/articles/">바로 열기<span class="sr"> — 작성글모음</span></a></p>
+        <a class="tool-open" href="/members/articles/">열기<span class="sr"> — 작성글모음</span></a>
       </article>
-
-      <article class="tool" id="tool-ask">
-        <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">AI 업무 질문</span>
-              <span class="tool-role">약관·청구·상품을 물으면 근거자료와 함께 답합니다. 첫 화면 질문창입니다.</span>
-            </span>
-          </span></summary>
-          <div class="tool-more">
-            <ul class="tabs">
-              <li><a class="tab-pic" href="img/s_ask.webp" target="_blank" rel="noopener" aria-label="첫 화면 질문창 크게 보기"><img src="img/t_ask.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>질문하기</b>질문창에 적고 [질문하기]를 누릅니다. 오늘 남은 횟수는 질문창 왼쪽 아래에 있습니다.</p></li>
-              <li><a class="tab-pic" href="img/09_ask_answer.jpg" target="_blank" rel="noopener" aria-label="AI 답변 화면 크게 보기"><img src="img/t_answer.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>답변 쓰기</b>[답변 복사]·[근거 포함 복사]로 옮기고, 근거자료를 펼쳐 확인합니다.</p></li>
-            </ul>
-            <p class="note">AI 답변은 참고용입니다. 고객에게 안내하기 전에 약관·원문을 꼭 확인해 주세요.</p>
-          </div>
-        </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/">바로 열기<span class="sr"> — AI 업무 질문</span></a></p>
-      </article>
-
       <article class="tool" id="tool-wiki">
         <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_wiki.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">보험위키</span>
-              <span class="tool-role">보장·용어·청구 안내를 주제별로 찾아봅니다.</span>
-              <span class="tool-tabs"><span class="tag">함께</span><span class="t">실전 화법 원문</span></span>
-            </span>
-          </span></summary>
+          <summary><span class="tool-when">보험 용어·화법을 찾을 때</span><span class="tool-name" role="heading" aria-level="4">보험위키</span></summary>
           <div class="tool-more">
+            <p class="tool-role">보장·용어·청구 안내를 주제별로 찾아봅니다.</p>
             <ul class="tips">
               <li>보험 종류·용어·청구 절차를 주제별로 찾아 읽습니다.</li>
               <li><b>실전 화법 원문</b>(회원 전용): 상담 상황별 화법 원문을 제목·본문으로 찾습니다.</li>
@@ -257,31 +214,9 @@
             <p class="more-link"><a href="/members/wiki/">실전 화법 원문 열기</a><a href="img/s_wiki.webp" target="_blank" rel="noopener">보험위키 화면 크게 보기</a></p>
           </div>
         </details>
-        <p class="tool-act"><a class="btn btn-open" href="/wiki/">바로 열기<span class="sr"> — 보험위키</span></a></p>
+        <a class="tool-open" href="/wiki/">열기<span class="sr"> — 보험위키</span></a>
       </article>
-
-      <article class="tool" id="tool-quick">
-        <details>
-          <summary><span class="tool-head">
-            <img class="tool-pic" src="img/t_quick.webp" width="400" height="250" alt="" loading="lazy" decoding="async">
-            <span class="tool-text">
-              <span class="tool-name" role="heading" aria-level="3">연락망 · 전산접속</span>
-              <span class="tool-role">보험사 전화·팩스·메일을 찾고, 보험사 전산을 바로 엽니다.</span>
-            </span>
-          </span></summary>
-          <div class="tool-more">
-            <ul class="tabs">
-              <li><a class="tab-pic" href="img/s_quick_contacts.webp" target="_blank" rel="noopener" aria-label="손생보 연락망 화면 크게 보기"><img src="img/t_quick_contacts.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>손생보 연락망</b>보험사 연락처가 창으로 열립니다. 창 아래에서 기준일을 확인하세요.</p></li>
-              <li><a class="tab-pic" href="img/s_quick.webp" target="_blank" rel="noopener" aria-label="원수사 전산접속 화면 크게 보기"><img src="img/t_quick.webp" width="400" height="250" alt="" loading="lazy" decoding="async"></a>
-                <p><b>원수사 전산접속</b>보험사 이름을 누르면 그 보험사 전산이 새 창으로 열립니다.</p></li>
-            </ul>
-            <p class="note">컴퓨터는 첫 화면 업무 도구 아래에, 휴대폰은 맨 위 오른쪽 메뉴(줄 세 개)에 있습니다.</p>
-          </div>
-        </details>
-        <p class="tool-act"><a class="btn btn-open" href="/members/#directory">바로 열기<span class="sr"> — 연락망 · 전산접속(인트라넷 첫 화면)</span></a></p>
-      </article>
-
+      </section>
     </div>
 
     <p class="geumso" role="note">블로그·카페·SNS처럼 불특정 다수에게 공개하는 자료는 반드시 금소법(금융소비자보호법) 심의를 받은 뒤 게시하세요.</p>
@@ -295,7 +230,8 @@
       <ol class="start">
         <li><b>질문하기</b><span>질문창에 적고 [질문하기]를 누릅니다. 오늘 남은 횟수는 질문창 왼쪽 아래에 있습니다.</span></li>
         <li><b>찾기</b><span>맨 위 돋보기에 이름이나 첫 자음(ㅋㅍ)만 적어도 찾습니다. 컴퓨터는 Ctrl+K(맥 ⌘K).</span></li>
-        <li><b>휴대폰 메뉴</b><span>오른쪽 위 메뉴(줄 세 개)에 연락망·전산접속이, 화면 아래쪽에 업무 도구가 있습니다.</span></li>
+        <li><b>휴대폰 메뉴</b><span>오른쪽 위 메뉴(줄 세 개)에서 연락망·전산접속·보험위키를 바로 열 수 있습니다.</span></li>
+        <li><b>자주 쓰는 도구 고정</b><span>컴퓨터에서 도구 박스에 마우스를 올리고 핀을 누르면 앞쪽에 고정됩니다.</span></li>
       </ol>
     </div>
   </section>

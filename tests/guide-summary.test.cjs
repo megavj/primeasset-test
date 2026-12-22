@@ -183,10 +183,10 @@ test('배너는 인사말 칸 안, 인사말(h2) 바로 앞에 넣는다 · 배�
 });
 
 // ── 가이드 페이지 ─────────────────────────────────────────
-const TOOLS = [   // 순서 = 화면 순서. open 은 '바로 열기'가 가는 곳
-  ['claim', '보험보상답변기', '/members/claim/'], ['it', '전산답변기', '/members/it/'], ['product', '상품통합분석기', '/product/'],
-  ['plan', '설계안요약', '/members/plan/'], ['b2b', '법인영업 지원', '/members/b2b/'], ['coach', '상담코치', '/members/coach/'],
-  ['articles', '작성글모음', '/members/articles/'], ['ask', 'AI 업무 질문', '/members/'], ['wiki', '보험위키', '/wiki/'], ['quick', '연락망 · 전산접속', '/members/#directory']
+const TOOLS = [   // 순서 = 화면 순서. open 은 '열기'가 가는 곳
+  ['product', '상품통합분석기', '/product/'], ['compare', '상품비교자료', '/product/#compare'], ['plan', '설계안요약', '/members/plan/'], ['coach', 'AI영업비서', '/members/coach/'],
+  ['claim', '보험보상답변기', '/members/claim/'], ['it', '전산답변기', '/members/it/'], ['ask', 'AI 업무 질문', '/members/'], ['quick', '연락망 · 전산접속', '/members/#directory'],
+  ['b2b', '법인영업 지원', '/members/b2b/'], ['articles', '작성글모음', '/members/articles/'], ['wiki', '보험위키', '/wiki/']
 ];
 const cards = [...guide.matchAll(/<article class="tool" id="tool-([\w-]+)">([\s\S]*?)<\/article>/g)].map(m => ({ key: m[1], html: m[2] }));
 const card = key => cards.find(c => c.key === key).html;
@@ -202,41 +202,27 @@ test('가이드는 스크립트 없이, 검색 제외·보안 정책을 그대�
   for (const file of ['home-next-a.css', 'members-chat.js']) assert.ok(home.includes('assets/' + file + '?v=' + hash('assets/' + file) + '"'), '홈 ← ' + file);
 });
 
-test('맨 위 "이럴 땐 이 도구": 이사님 예시 7가지가 있고, 누르면 그 도구 카드로 간다', () => {
-  const when = cut(guide, '<ul class="when">', '</ul>');
-  const links = [...when.matchAll(/<li><a href="#(tool-[\w-]+)"><span>([^<]+)<\/span><b>([^<]+)<\/b><\/a><\/li>/g)].map(m => [m[1], m[2], m[3]]);
-  assert.equal(links.length, (when.match(/<li>/g) || []).length, '모든 칸이 같은 모양');
-  const brief = { '보험금 거절': '보험보상답변기', '전산': '전산답변기', '상품': '상품통합분석기', '설계안 정리': '설계안요약', '법인 고객': '법인영업 지원', '상담 연습': '상담코치', '블로그 글': '작성글모음' };
-  for (const [situation, tool] of Object.entries(brief))
-    assert.ok(links.some(([, when, name]) => when.includes(situation) && name === tool), situation + ' → ' + tool);
-  // 모든 칸은 실제 카드로 가고, 칸에 적힌 이름은 그 카드 이름과 같다. 카드마다 가는 칸이 하나씩 있다
-  for (const [id, , name] of links) {
-    const tool = TOOLS.find(t => 'tool-' + t[0] === id);
-    assert.ok(tool && guide.includes('id="' + id + '"'), id);
-    assert.equal(name, tool[1]);
-  }
-  assert.deepEqual(links.map(l => l[0]).sort(), TOOLS.map(t => 'tool-' + t[0]).sort());
-  assert.match(guide, /<section id="tools"[^>]*>\s*<h2 id="when-title">이럴 땐 이 도구<\/h2>/, '홈 배너가 오는 곳(#tools)이 맨 위 묶음');
+test('맨 위 "이럴 땐 이 도구": 상황별 세 묶음, 도구마다 한 번씩만 나온다', () => {
+  assert.match(guide, /<section id="tools"[^>]*>\s*<h2 id="tools-title"[^>]*>이럴 땐 이 도구/, '홈 배너가 오는 곳(#tools)이 맨 위 묶음');
+  assert.deepEqual([...guide.matchAll(/<h3 id="g\d">([^<]+)<\/h3>/g)].map(m => m[1]), ['상담할 때', '막혔을 때', '영업·공부할 때']);
+  const brief = { claim: '보험금이 거절', it: '전산', product: '상품', plan: '설계안', b2b: '법인 고객', coach: '연습', articles: '블로그' };
+  for (const [key, situation] of Object.entries(brief))
+    assert.ok(card(key).match(/<span class="tool-when">([^<]+)<\/span>/)[1].includes(situation), key);
   for (const id of [...guide.matchAll(/href="#([\w-]+)"/g)].map(m => m[1])) assert.ok(guide.includes('id="' + id + '"'), '#' + id);
 });
 
-test('도구 카드 10개: 작은 그림 1장 + 한 줄 역할 + 바로 열기, 펼치는 내용은 details 안에', () => {
+test('도구 11개: 상황 + 이름 + 열기, 역할과 쓰는 법은 details 안에', () => {
   assert.deepEqual(cards.map(c => c.key), TOOLS.map(t => t[0]));
-  assert.ok(cards.length >= 8 && cards.length <= 10);
   for (const [key, name, open] of TOOLS) {
-    const html = card(key);
+    const html = card(key), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     assert.equal((html.match(/<details>/g) || []).length, 1, key);
     const summary = cut(html, '<summary>', '</summary>');
-    assert.equal((summary.match(/<img /g) || []).length + (summary.match(/class="tool-pic ph"/g) || []).length, 1, key + ' 그림 1장');
-    assert.match(summary, new RegExp('<span class="tool-name" role="heading" aria-level="3">' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: <small>[^<]+</small>)?</span>'), key);
-    const role = summary.match(/<span class="tool-role">([^<]+)<\/span>/);
-    assert.ok(role && role[1].length <= 46, key + ' 역할은 한 줄(46자 이하): ' + (role && role[1].length));
-    assert.doesNotMatch(summary, /<a /, key + ' 펼치는 머리 안에는 링크를 넣지 않는다');
-    const act = html.slice(html.indexOf('</details>'));
-    assert.match(act, new RegExp('<a class="btn btn-open" href="' + open.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '">바로 열기<span class="sr"> — [^<]+</span></a>'), key);
-    const file = open.replace(/#.*$/, '').replace(/^\//, '') + 'index.html';
-    assert.ok(exists(file), key + ' 가는 곳 ' + file);
-    assert.match(html, /<div class="tool-more">/);
+    assert.match(summary, new RegExp('<span class="tool-name" role="heading" aria-level="4">' + esc(name) + '(?: <small>[^<]+</small>)?</span>'), key);
+    assert.doesNotMatch(summary, /<a |<img /, key + ' 펼치는 머리에는 링크·그림을 넣지 않는다');
+    const role = html.match(/<p class="tool-role">([^<]+)<\/p>/);
+    assert.ok(role && role[1].length <= 46, key + ' 역할은 한 줄(46자 이하)');
+    assert.match(html.slice(html.indexOf('</details>')), new RegExp('<a class="tool-open" href="' + esc(open) + '">열기<span class="sr"> — [^<]+</span></a>'), key);
+    assert.ok(exists(open.replace(/#.*$/, '').replace(/^\//, '') + 'index.html'), key);
   }
 });
 
@@ -249,41 +235,27 @@ test('그림: 가이드가 쓰는 파일이 모두 있고, 크기가 적혀 있�
     assert.match(img, / alt="" /, '그림 옆 글이 설명을 맡는다: ' + img);
     assert.match(img, / loading="lazy" /, img);
   }
-  // 작은 그림(t_)은 가볍게: 한 장 30KB 이하, 가이드를 처음 열 때 받는 카드 그림 10장 합계 150KB 이하
-  const thumbs = [...new Set(used.filter(file => /^img\/t_/.test(file)))];
-  for (const file of thumbs) assert.ok(fs.statSync(path.join(root, 'guide/intranet', file)).size <= 30000, file);
-  const firstPaint = cards.map(c => (cut(c.html, '<summary>', '</summary>').match(/src="(img\/[^"]+)"/) || [])[1]).filter(Boolean);
-  assert.ok(firstPaint.reduce((sum, file) => sum + fs.statSync(path.join(root, 'guide/intranet', file)).size, 0) <= 150000);
+  // 펼칠 때만 받는 화면 그림(s_): 한 장 80KB 이하
+  for (const file of new Set(used.filter(f => /^img\/s_/.test(f)))) assert.ok(fs.statSync(path.join(root, 'guide/intranet', file)).size <= 80000, file);
   // 회원 전용 '실전 화법 원문'(/members/wiki/)은 한 줄 소개와 링크만
   const wiki = card('wiki');
   assert.match(wiki, /<b>실전 화법 원문<\/b>\(회원 전용\)/);
-  assert.deepEqual([...wiki.matchAll(/(?:src|href)="(img\/[^"]+)"/g)].map(m => m[1]).sort(), ['img/s_wiki.webp', 'img/t_wiki.webp']);
+  assert.deepEqual([...wiki.matchAll(/(?:src|href)="(img\/[^"]+)"/g)].map(m => m[1]).sort(), ['img/s_wiki.webp']);
   assert.doesNotMatch(guide, /img\/[^"]*(?:talk_source|members_wiki|wiki_member)/);
 });
 
-test('탭이 있는 도구는 실제 화면의 탭 이름을 한 줄로 적는다 · 상품비교자료 포함', () => {
-  const tabsOf = key => { const m = card(key).match(/<span class="tool-tabs"><span class="tag">([^<]+)<\/span>([\s\S]*?)<\/span>\s*<\/span>\s*<\/span><\/summary>/); assert.ok(m, key); return [m[1], [...m[2].matchAll(/<span class="t">([^<]+)/g)].map(x => x[1])]; };
+test('탭이 있는 도구는 펼치면 실제 화면의 탭 이름마다 그림 + 한 줄 설명 · 상품비교자료는 따로 한 칸', () => {
   const real = (file, pattern) => [...read(file).matchAll(pattern)].map(m => m[1].trim());
-  // 상품통합분석기: 화면에 있는 탭 4개(상품비교자료 포함)
+  const rowsOf = key => [...cut(card(key), '<ul class="tabs">', '</ul>').matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]);
+  const names = key => rowsOf(key).map(row => row.match(/<p><b>([^<]+?)\s*(?:<span|<\/b>)/)[1]);
   const product = real('product/index.html', /<button[^>]*id="tab-[a-z]+"[^>]*role="tab"[^>]*>([^<]+)</g);
   assert.deepEqual(product, ['상품 질문', '보험사 소식지', '상품비교자료', '지금 중요한 내용']);
-  assert.deepEqual(tabsOf('product'), ['탭', ['상품 질문', '보험사 소식지', '상품비교자료', '지금 중요한 내용']]);
-  assert.match(card('product'), /<span class="t">상품비교자료<\/span>/);
-  assert.doesNotMatch(card('product'), /준비 중|tab-pic ph/);
-  assert.match(card('product'), /<a class="tab-pic" href="img\/s_product_compare\.webp"[^>]*><img src="img\/t_product_compare\.webp"/);
-  assert.ok(read('product/index.html').includes('id="tab-compare"'));
-  // 법인영업 지원 · 상담코치: 소스의 탭 이름과 같다
-  assert.deepEqual(tabsOf('b2b'), ['탭', real('members/b2b/index.html', /role="tab" id="b2-tab-(?:find|customers|resources)"[^>]*>([^<]+)</g)]);
-  assert.deepEqual(tabsOf('b2b')[1], ['지원사업 찾기', '내 법인고객', '상담 자료']);
-  const coach = real('members/coach/index.html', /<button id="m(?:Coach|Role|Diag)"[^>]*>([^<]+)</g);
-  assert.deepEqual(tabsOf('coach'), ['탭', coach]);
-  assert.deepEqual(coach, ['화법도우미', '상담연습', '영업능력 진단']);
-  // 펼치면 탭마다 작은 그림 + 한 줄 설명
-  for (const key of ['product', 'b2b', 'coach']) {
-    const rows = [...cut(card(key), '<ul class="tabs">', '</ul>').matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]);
-    assert.deepEqual(rows.map(row => row.match(/<p><b>([^<]+?)\s*(?:<span|<\/b>)/)[1]), tabsOf(key)[1], key);
-    for (const row of rows) assert.match(row, /class="tab-pic(?: ph)?"/, key);
-  }
+  assert.deepEqual(names('product'), product.filter(name => name !== '상품비교자료'));
+  assert.match(card('compare'), /<a class="tab-pic" href="img\/s_product_compare\.webp"/);
+  assert.deepEqual(names('b2b'), real('members/b2b/index.html', /role="tab" id="b2-tab-(?:find|customers|resources)"[^>]*>([^<]+)</g));
+  assert.deepEqual(names('coach'), real('members/coach/index.html', /<button id="m(?:Coach|Role|Diag)"[^>]*>([^<]+)</g));
+  for (const key of ['product', 'compare', 'b2b', 'coach']) for (const row of rowsOf(key)) assert.match(row, /class="tab-pic"/, key);
+  assert.doesNotMatch(guide, /준비 중/);
 });
 
 test('짧은 핵심요약: 가입·로그인·승인 설명과 긴 사용법·자주 묻는 질문을 뺐다', () => {
@@ -292,9 +264,9 @@ test('짧은 핵심요약: 가입·로그인·승인 설명과 긴 사용법·�
     assert.ok(!body.includes(gone), '빠져야 하는 설명: ' + gone);
   assert.doesNotMatch(guide, /img\/0[1-3]_|class="(?:steps|faq|toc|hero)\b/);
   assert.ok(body.length < 3000, '펼친 내용까지 모두 합쳐도 짧게(지금 ' + body.length + '자 · 줄이기 전 가이드는 3,857자에 큰 그림 10장)');
-  // 3줄 안내
+  // 처음 화면 안내 4가지
   const start = cut(guide, '<ol class="start">', '</ol>');
-  assert.deepEqual([...start.matchAll(/<li><b>([^<]+)<\/b><span>[^<]+<\/span><\/li>/g)].map(m => m[1]), ['질문하기', '찾기', '휴대폰 메뉴']);
+  assert.deepEqual([...start.matchAll(/<li><b>([^<]+)<\/b><span>[^<]+<\/span><\/li>/g)].map(m => m[1]), ['질문하기', '찾기', '휴대폰 메뉴', '자주 쓰는 도구 고정']);
   // 지켜야 하는 것: 금소법 빨간 문구 1곳, 잠긴 도구 안내, 이용 문의
   assert.equal((guide.match(/금소법\(금융소비자보호법\) 심의를 받은 뒤 게시하세요\./g) || []).length, 1);
   assert.match(guide, /<p class="geumso" role="note">블로그·카페·SNS처럼 불특정 다수에게 공개하는 자료는 반드시 금소법/);
@@ -307,7 +279,7 @@ test('가이드 모양: 글자 14px 이상, 누르는 곳 44px 이상, 낱말 �
   const px = value => { const clamp = value.match(/^clamp\((\d*\.?\d+)(rem|px),/); const m = clamp || value.match(/^(\d*\.?\d+)(rem|px)$/); assert.ok(m, '글자 크기 ' + value); return +m[1] * (m[2] === 'rem' ? 16 : 1); };
   assert.ok(sizes.length >= 15 && sizes.every(value => px(value) >= 14), sizes.join(' '));
   assert.match(guideCss, /\.btn\{[^}]*min-height:44px/);
-  assert.match(guideCss, /\.when a\{[^}]*min-height:62px/);
+  assert.match(guideCss, /\.tool-open\{[^}]*min-height:44px/);
   assert.match(guideCss, /\.more-link a\{[^}]*min-height:44px/);
   assert.match(guideCss, /\.contact a\{[^}]*min-height:44px/);
   assert.match(guideCss, /body\{[^}]*word-break:keep-all;overflow-wrap:anywhere/);

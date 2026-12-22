@@ -1,4 +1,4 @@
-/* 인트라넷 가이드 — 핵심요약(2026-12-21 시안, 이사님 "1"). 설계사는 긴 글을 읽지 않는다: 이럴 땐 이 도구 → 도구 카드 → 처음 화면 쓰는 법 3줄.
+/* 인트라넷 가이드 — 핵심요약(2026-12-21 시안, 이사님 "1"). 설계사는 긴 글을 읽지 않는다: 상황별 세 묶음(이름=쓰는 법 펼치기, 열기=바로 가기) → 처음 화면 쓰는 법 4가지(2026-12-22 개편).
    색·글꼴은 인트라넷 공통(intranet-unify.css)과 같은 값: 남색 버튼 · 푸른 회색 바탕 · 흰 카드 · 금색 포인트.
    스크립트 없이 동작한다(CSP script-src 'none'): 이동은 #주소, 펼치기는 details. 글자 14px 이상 · 누르는 곳 44px 이상 · 가로 넘침 없음. */
 :root{
@@ -39,53 +39,31 @@ h2{font-size:1.25rem;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}
 .sub-title span{color:var(--muted);font-size:.875rem;font-weight:400;letter-spacing:0}
 .band{background:var(--canvas);border-block:1px solid var(--line)}
 
-/* 1. 이럴 땐 이 도구: 상황(위, 옅게) → 도구 이름(아래, 굵게). 누르면 아래 카드로 간다 */
-.when{list-style:none;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
-@media(min-width:900px){.when{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.when a{display:grid;align-content:center;gap:1px;height:100%;min-height:62px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;
-  background:var(--paper);color:var(--muted);text-decoration:none;font-size:.875rem;line-height:1.4;transition:border-color .16s ease,background-color .16s ease}
-.when a b{font-size:1rem;letter-spacing:-.015em}
-.when a b::after{content:"↓";content:"↓" / "";margin-left:6px;color:var(--control-border);font-weight:400}
-.when a:hover{border-color:var(--accent);background:var(--accent-soft)}
-.when a:hover b::after{color:var(--accent)}
-
-/* 2. 도구 카드: 작은 그림 + 이름 + 한 줄 역할 (+ 탭 이름) + 바로 열기. 카드 머리를 누르면 펼쳐진다 */
-.tools{display:grid;gap:12px;margin-top:12px}
-@media(min-width:860px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* 접혀 있을 때는 같은 줄의 두 카드 높이를 맞추고, 하나라도 펼치면 옆 카드가 따라 늘어나지 않게 한다 */
-.tools:has(details[open]){align-items:start}
-.tool{position:relative;min-width:0;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);scroll-margin-top:12px;transition:border-color .16s ease,box-shadow .16s ease}
-.tool:hover{border-color:var(--line-2)}
+/* 1. 상황별 세 묶음(홈 업무 도구와 같은 모양). 이름을 누르면 펼쳐지고, 오른쪽 [열기]는 바로 간다 */
+.groups{display:grid;gap:14px;margin-top:14px;align-items:start}
+@media(min-width:900px){.groups{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.group{min-width:0;padding:16px 10px 10px;border:1px solid var(--line);border-radius:16px;background:var(--canvas)}
+.group h3{margin:0;padding:0 8px 10px;font-size:1.0625rem;line-height:1.4;letter-spacing:-.02em}
+.tool{position:relative;min-width:0;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);scroll-margin-top:12px;transition:border-color .16s ease}
+.tool+.tool{margin-top:8px}
+.tool:hover{border-color:var(--control-border)}
 .tool:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.tool summary{display:block;list-style:none;cursor:pointer;padding:14px;border-radius:var(--r)}
+.tool summary{display:grid;gap:1px;list-style:none;cursor:pointer;padding:11px 84px 11px 38px;border-radius:var(--r)}
 .tool summary::-webkit-details-marker{display:none}
-/* 펼치기 표시는 카드(.tool) 오른쪽 아래에 둔다: 같은 줄 카드끼리 높이가 맞고, 펼친 뒤에는 내용 끝에서 바로 접을 수 있다 */
-.tool summary::after{content:"펼치기 +";position:absolute;right:14px;bottom:10px;color:var(--muted);font-size:.875rem;line-height:1.4}
-.tool details[open]>summary::after{content:"접기 −"}
-.tool summary:hover::after{color:var(--accent)}
-.tool-head{display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:start}
-.tool-pic{width:128px;height:80px;object-fit:cover;object-position:left top;border:1px solid var(--line);border-radius:8px;background:var(--well)}
-.tool-text{display:grid;gap:3px;align-content:start;min-height:80px;padding-right:118px}
-.tool-name{font-size:1.0625rem;font-weight:700;line-height:1.4;letter-spacing:-.02em;color:var(--ink)}
-.tool-name small{margin-left:4px;color:var(--muted);font-size:.875rem;font-weight:400;letter-spacing:0}
-.tool-role{color:var(--muted);font-size:.9375rem;line-height:1.5}
-/* 탭 이름 줄은 [바로 열기] 아래에 있으므로 오른쪽으로 더 쓴다(오른쪽 아래 '펼치기' 자리만 비움) */
-.tool-tabs{margin-top:1px;margin-right:-48px;color:var(--ink);font-size:.875rem;line-height:1.55}
-/* 탭 이름은 낱말 중간에서 끊기지 않게 하나씩 묶고, 사이 점은 앞 이름 뒤에 붙인다 */
-.tool-tabs .t{white-space:nowrap}
-.tool-tabs .t:not(:last-child)::after{content:" ·";color:var(--muted)}
-.tag{display:inline-block;margin-right:6px;padding:0 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-weight:650}
-.soon{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:var(--well);color:var(--muted);font-size:.875rem;font-weight:500}
-.tool-act{position:absolute;top:14px;right:14px}
-.btn-open{padding:0 14px;border:1px solid var(--control-border);background:var(--paper);color:var(--accent);font-size:.9375rem}
-.btn-open::after{content:"→";content:"→" / "";margin-left:6px}
-.btn-open:hover{border-color:var(--accent);background:var(--accent);color:#fff}
+.tool summary::before{content:"";position:absolute;left:16px;top:30px;width:8px;height:8px;border:solid var(--control-border);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .16s ease}
+.tool details[open]>summary::before{transform:rotate(45deg);border-color:var(--accent)}
+.tool-when{color:var(--muted);font-size:.875rem;line-height:1.4}
+.tool-name{font-size:1.0625rem;font-weight:700;line-height:1.4;letter-spacing:-.02em}
+.tool-name small{margin-left:3px;color:var(--muted);font-size:.875rem;font-weight:400;letter-spacing:0}
+.tool-open{position:absolute;right:10px;top:11px;display:inline-flex;align-items:center;justify-content:center;min-width:60px;min-height:44px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:.9375rem;font-weight:650;text-decoration:none}
+.tool-open:hover{background:var(--accent);color:#fff}
+.tool-role{margin-bottom:10px;font-size:.9375rem;line-height:1.55}
 
 /* 펼친 내용: 탭별 작은 그림 + 한 줄 설명, 또는 짧은 요령 */
-.tool-more{padding:12px 14px 40px;border-top:1px solid var(--line)}
-.tabs{list-style:none;display:grid;gap:10px}
-.tabs li{display:grid;grid-template-columns:144px minmax(0,1fr);gap:14px;align-items:center}
-.tab-pic{display:block;width:144px;height:90px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--well);cursor:zoom-in}
+.tool-more{padding:12px 14px 14px;border-top:1px solid var(--line)}
+.tabs{list-style:none;display:grid;gap:14px}
+.tabs li{display:grid;gap:7px}
+.tab-pic{display:block;width:100%;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--well);cursor:zoom-in}
 .tab-pic img{width:100%;height:100%;object-fit:cover;object-position:left top}
 .tab-pic:hover{border-color:var(--control-border)}
 /* 아직 찍지 못한 화면·준비 중인 탭의 회색 자리표시 */
@@ -108,7 +86,7 @@ h2{font-size:1.25rem;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}
 
 /* 3. 처음 화면 쓰는 법 3줄 */
 .start{list-style:none;display:grid;gap:10px;margin-top:12px;counter-reset:step}
-@media(min-width:860px){.start{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(min-width:860px){.start{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
 .start li{counter-increment:step;position:relative;display:grid;gap:2px;align-content:start;padding:12px 14px 12px 50px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper)}
 .start li::before{content:counter(step);position:absolute;left:14px;top:13px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:.875rem;font-weight:700}
 .start b{font-size:1rem}
@@ -122,24 +100,9 @@ h2{font-size:1.25rem;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}
 .foot{border-top:1px solid var(--line);margin-top:8px;padding:18px 20px 28px;text-align:center;color:var(--muted);font-size:.875rem}
 .foot p{margin:2px 0}
 
-/* 좁은 화면(휴대폰): 그림을 줄이고, 바로 열기는 카드 아래 한 줄로 */
+/* 좁은 화면(휴대폰) */
 @media(max-width:599px){
   .top-in{align-items:flex-start}
   .top .btn-primary{width:100%}
-  .tool summary{padding:12px}
-  .tool summary::after{content:"+";right:12px;top:8px;bottom:auto;font-size:1.375rem;line-height:1.2}
-  .tool details[open]>summary::after{content:"−"}
-  /* 그림 옆에는 이름·역할만 두고, 탭 이름 줄은 그림 아래로 내려 카드 폭을 다 쓴다 */
-  .tool-head{grid-template-columns:96px minmax(0,1fr);gap:3px 12px;grid-template-rows:auto 1fr}
-  .tool-text{display:contents}
-  .tool-pic{grid-row:1 / span 2;width:96px;height:60px}
-  .tool-name{grid-column:2;padding-right:26px}
-  .tool-role{grid-column:2}
-  .tool-tabs{grid-column:1 / -1;margin:7px 0 0}
-  .tool-act{position:static;padding:0 12px 12px}
-  .btn-open{width:100%}
-  .tool-more{padding:12px}
-  .tabs li{grid-template-columns:96px minmax(0,1fr);gap:12px}
-  .tab-pic{width:96px;height:60px}
 }
 @media(forced-colors:active){.tool:target{outline:2px solid Highlight}}
