@@ -470,7 +470,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .pa-chat.is-locked :is(.pa-chat-examples, .pa-history-match) { display: none; }
 .nx-a.nx-ready .pa-home-tools { display: none; }
 
-/* ───────── 9. 업무 도구 — 벤토 격자 ───────── */
+/* ───────── 9. 업무 도구 — 작은 칸 격자(시안 B, 2026-12-22 이사님 승인): 빠른 칸 → 주요 도구 → 묶음 나란히 ───────── */
 .nx-a .nx-tools { width: 100%; margin-top: clamp(48px, 7vw, 88px); container: nx-tools / inline-size; }
 .nx-a .nx-sec-head, .nx-a .nx-list-head, .nx-a .pa-latest-head {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding-bottom: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--nx-ink);
@@ -483,49 +483,26 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 }
 .nx-a :is(.nx-sec-act, .nx-list-all, .pa-latest-all):hover { text-decoration: underline; text-underline-offset: 4px; }
 .nx-a .nx-sec-act svg { width: 16px; height: 16px; }
-.nx-a .nx-bento { list-style: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(128px, auto); gap: 12px; padding: 0; }
+.nx-a .nx-bento { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(76px, auto); gap: 10px; margin-top: 12px; padding: 0; }
 .nx-a .nx-cell { position: relative; display: grid; min-width: 0; }
-.nx-a .nx-bento > .nx-cell { grid-column: span 3; }
-.nx-a .nx-bento > .nx-cell:first-child { grid-column: span 6; grid-row: span 2; }
-.nx-a .nx-bento[data-n="8"] > .nx-cell:nth-child(n+6) { grid-column: span 4; }
-.nx-a .nx-bento[data-n="4"] > .nx-cell:nth-child(2), .nx-a .nx-bento[data-n="3"] > .nx-cell:nth-child(n+2) { grid-column: span 6; }
-.nx-a .nx-bento[data-n="2"] > .nx-cell:first-child { grid-column: span 8; grid-row: auto; }
-.nx-a .nx-bento[data-n="2"] > .nx-cell:nth-child(2) { grid-column: span 4; }
-.nx-a .nx-bento[data-n="1"] > .nx-cell:first-child { grid-column: 1 / -1; grid-row: auto; }
 .nx-a .nx-tile {
   --nx-tint: 0%;
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: space-between; gap: 14px; min-width: 0; padding: 20px 20px 18px;
+  position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 14px 16px;
   border: 1px solid var(--nx-rule); border-radius: var(--nx-r-l); background: var(--nx-card); color: var(--nx-ink); text-decoration: none;
   transition: border-color .2s ease, transform .28s var(--nx-ease), box-shadow .28s var(--nx-ease), --nx-tint .28s ease;
 }
 @supports (background: color-mix(in oklab, red 10%, blue)) { .nx-a .nx-tile { background: color-mix(in oklab, var(--nx-accent) var(--nx-tint), var(--nx-card)); } }
 @media (hover: hover) { .nx-a a.nx-tile:hover { --nx-tint: 5%; border-color: var(--nx-ink); transform: translateY(-3px); box-shadow: 0 18px 32px -24px rgb(var(--nx-shade) / .4); } }
 .nx-a a.nx-tile:active { transform: translateY(-1px); }
-.nx-a .nx-tile-ico { display: flex; align-items: center; justify-content: space-between; color: var(--nx-ink-2); }
+.nx-a .nx-tile-ico { flex: none; display: flex; color: var(--nx-ink-2); }
 .nx-a .nx-tile-ico svg { width: 24px; height: 24px; }
-.nx-a .nx-tile-go { color: var(--nx-ink-3); transition: transform .28s var(--nx-ease), color .2s ease; }
-.nx-a .nx-tile-go svg { display: block; width: 20px; height: 20px; }
-@media (hover: hover) { .nx-a a.nx-tile:hover .nx-tile-go { color: var(--nx-accent); transform: translate(2px, -2px); } }
-.nx-a .nx-tile-text { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 2px; min-width: 0; padding-right: 36px; } /* 띄어쓰기 없는 긴 이름 · 설명도 칸 안에서 줄을 바꾼다 */
-.nx-a .nx-tile-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
+.nx-a .nx-tile-text { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; } /* 띄어쓰기 없는 긴 이름 · 설명도 칸 안에서 줄을 바꾼다 */
+.nx-a .nx-tile-title { min-width: 0; }
 .nx-a .nx-tile-name { font-weight: 650; line-height: 1.35; letter-spacing: -.015em; overflow-wrap: anywhere; } /* 글자를 아주 크게 본 좁은 화면: 낱말이 칸보다 길면 낱말 안에서 줄을 바꾼다 */
-.nx-a .nx-tile-sub { color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
-.nx-a .nx-tile-desc { min-height: 3em; color: var(--nx-ink-3); font-size: var(--nx-t-meta); line-height: 1.5; text-wrap: pretty; }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile-desc { min-height: 0; }
-/* 가장 자주 쓰는 도구: 잉크색 큰 칸 */
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile { padding: 28px 28px 26px; border-color: var(--nx-ink); background: var(--nx-ink); color: var(--nx-paper); overflow: hidden; }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile-ico, .nx-a .nx-bento > .nx-cell:first-child .nx-tile-go { color: var(--nx-paper); }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile-name { font-size: var(--nx-t-lead); font-weight: 700; letter-spacing: -.025em; }
-.nx-a .nx-bento > .nx-cell:first-child :is(.nx-tile-desc, .nx-tile-sub) { color: var(--nx-paper); opacity: .78; font-size: var(--nx-t-body); }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { position: absolute; right: -28px; bottom: -36px; width: 220px; height: 220px; color: var(--nx-paper); opacity: .09; pointer-events: none; transition: transform .5s var(--nx-ease), opacity .3s ease; }
-@media (hover: hover) { .nx-a .nx-bento > .nx-cell:first-child a.nx-tile:hover { border-color: var(--nx-ink); box-shadow: 0 24px 40px -24px rgb(var(--nx-shade) / .6); } }
-@media (hover: hover) { .nx-a .nx-bento > .nx-cell:first-child a.nx-tile:hover .nx-tile-ghost { transform: translate(-6px, -6px) scale(1.04); opacity: .14; } }
-@media (hover: hover) { .nx-a .nx-bento > .nx-cell:first-child a.nx-tile:hover .nx-tile-go { color: var(--nx-paper); } }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile:focus-visible { outline-offset: 3px; }
-.nx-a .nx-tile-ghost { display: none; }
-.nx-a .nx-tile-ghost svg { display: block; width: 100%; height: 100%; stroke-width: 1; }
-.nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { display: block; }
-/* 고정 단추(칸 오른쪽 아래) */
+.nx-a .nx-tile-sub { color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-weight: 400; letter-spacing: 0; }
+.nx-a .nx-tile .nx-tile-sub { display: block; }
+.nx-a .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--nx-ink-3); font-size: var(--nx-t-meta); line-height: 1.4; }
+/* 고정 단추(작은 칸은 오른쪽 위 모서리 · 목록 줄은 오른쪽) */
 .nx-a .nx-pin {
   position: absolute; right: 6px; bottom: 6px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: 12px; background: none; color: var(--nx-ink-3); cursor: pointer; opacity: 0; transition: opacity .16s ease, color .16s ease, background-color .16s ease;
@@ -536,36 +513,33 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-pin[aria-pressed="true"] svg { fill: currentColor; }
 .nx-a :is(.nx-cell, .nx-row):hover > .nx-pin, .nx-a .nx-pin:focus-visible, .nx-a :is(.nx-cell, .nx-row):focus-within > .nx-pin { opacity: 1; }
 @media (hover: none) { .nx-a .nx-pin:not([aria-pressed="true"]) { display: none; } }
-.nx-a .nx-bento > .nx-cell:first-child > .nx-pin { right: 14px; bottom: 14px; color: var(--nx-paper); }
-.nx-a .nx-bento > .nx-cell:first-child > .nx-pin:hover { background: rgb(255 255 255 / .14); color: var(--nx-paper); }
-.nx-a .nx-bento > .nx-cell:first-child > .nx-pin:focus-visible { outline-color: var(--nx-paper); }
-/* 빠른 확인 3칸(연락망 · 전산접속 · 가이드) */
-.nx-a .nx-quick { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; padding: 0; }
+.nx-a .nx-tile + .nx-pin { right: 0; top: 0; bottom: auto; place-items: start end; padding: 8px; }
+.nx-a .nx-tile + .nx-pin svg { width: 16px; height: 16px; }
+.nx-a .nx-tile + .nx-pin:hover { background: none; }
+/* 빠른 확인 3칸(연락망 · 전산접속 · 가이드) — 구역 맨 위 */
+.nx-a .nx-quick { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; }
 .nx-a .nx-quick > li { display: grid; min-width: 0; }
 .nx-a .nx-q {
-  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 18px; border: 0; border-radius: var(--nx-r-l); background: var(--nx-paper-2); color: var(--nx-ink);
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; border-radius: var(--nx-r-l); background: var(--nx-paper-2); color: var(--nx-ink);
   text-align: left; text-decoration: none; cursor: pointer; transition: background-color .2s ease, transform .28s var(--nx-ease);
 }
 @media (hover: hover) { .nx-a .nx-q:hover { background: var(--nx-paper-3); transform: translateY(-2px); } }
-.nx-a .nx-q-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--nx-card); color: var(--nx-accent); }
+.nx-a .nx-q-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--nx-card); color: var(--nx-accent); }
 .nx-a .nx-q-ico svg { width: 22px; height: 22px; }
 .nx-a .nx-q-text { display: grid; min-width: 0; }
 .nx-a .nx-q-text b { font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .nx-a .nx-q-text span { color: var(--nx-ink-3); font-size: var(--nx-t-meta); }
-/* 나머지 도구: 묶음 이름 + 작은 칸 */
-.nx-a .nx-groups { display: grid; gap: 4px; margin-top: 28px; border-top: 1px solid var(--nx-rule); }
+/* 나머지 도구: 묶음마다 한 칸씩 나란히 */
+.nx-a .nx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
 .nx-a .nx-empty { padding: 20px 0; color: var(--nx-ink-3); }
-.nx-a .nx-group { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 8px 24px; padding: 16px 0; border-bottom: 1px solid var(--nx-rule); }
-.nx-a .nx-group > h4 { padding-top: 16px; color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-weight: 600; }
-.nx-a .nx-group.is-same { grid-template-columns: minmax(0, 1fr); }
-.nx-a .nx-group > ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 8px; padding: 0; }
+.nx-a .nx-group { min-width: 0; padding: 14px 8px 8px; border: 1px solid var(--nx-rule); border-radius: var(--nx-r-l); background: var(--nx-paper-2); }
+.nx-a .nx-group > h4 { padding: 0 10px 6px; color: var(--nx-ink); font-size: var(--nx-t-meta); font-weight: 600; }
+.nx-a .nx-group > ul { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; }
 .nx-a .nx-chip {
-  --nx-tint: 0%;
-  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 8px 48px 8px 14px; border: 1px solid var(--nx-rule); border-radius: var(--nx-r-m);
-  background: var(--nx-card); color: var(--nx-ink); text-decoration: none; transition: border-color .2s ease, transform .28s var(--nx-ease), --nx-tint .28s ease;
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; padding: 6px 48px 6px 10px; border: 1px solid transparent; border-radius: var(--nx-r-m);
+  background: none; color: var(--nx-ink); text-decoration: none; transition: border-color .2s ease, background-color .2s ease;
 }
-@supports (background: color-mix(in oklab, red 10%, blue)) { .nx-a .nx-chip { background: color-mix(in oklab, var(--nx-accent) var(--nx-tint), var(--nx-card)); } }
-@media (hover: hover) { .nx-a a.nx-chip:hover { --nx-tint: 5%; border-color: var(--nx-ink); transform: translateY(-2px); } }
+@media (hover: hover) { .nx-a a.nx-chip:hover { border-color: var(--nx-ink); background: var(--nx-card); } }
 .nx-a .nx-chip > svg { flex: none; width: 20px; height: 20px; color: var(--nx-ink-3); }
 .nx-a .nx-chip .nx-tile-text { padding-right: 0; gap: 0; align-content: center; }
 .nx-a .nx-chip .nx-tile-name { font-weight: 550; }
@@ -574,50 +548,44 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-tile-lock { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-ink-3); font-size: var(--nx-t-meta); }
 .nx-a .nx-tile-lock svg { width: 16px; height: 16px; }
 @container nx-tools (max-width: 899px) {
-  .nx-a .nx-bento { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(116px, auto); }
-  .nx-a .nx-bento > .nx-cell, .nx-a .nx-bento[data-n] > .nx-cell:nth-child(n+2) { grid-column: span 3; }
-  .nx-a .nx-bento > .nx-cell:first-child, .nx-a .nx-bento[data-n] > .nx-cell:first-child { grid-column: 1 / -1; grid-row: auto; }
-  .nx-a .nx-bento[data-n="2"] > .nx-cell:nth-child(2), .nx-a .nx-bento[data-n="4"] > .nx-cell:nth-child(4), .nx-a .nx-bento[data-n="8"] > .nx-cell:nth-child(8) { grid-column: 1 / -1; }
-  .nx-a .nx-bento > .nx-cell:first-child .nx-tile { min-height: 148px; }
-  .nx-a .nx-group { grid-template-columns: minmax(0, 1fr); }
-  .nx-a .nx-group > h4 { padding-top: 0; }
+  .nx-a .nx-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container nx-tools (max-width: 559px) {
-  .nx-a .nx-bento { gap: 8px; }
-  .nx-a .nx-tile { padding: 16px 16px 14px; gap: 10px; }
-  .nx-a .nx-bento > .nx-cell:first-child .nx-tile { padding: 20px 20px 18px; }
-  .nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { right: -18px; bottom: -30px; width: 150px; height: 150px; }
-  .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
-  .nx-a .nx-quick { gap: 8px; margin-top: 8px; }
-  .nx-a .nx-q { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 104px; padding: 14px; }
-  .nx-a .nx-q-ico { width: 40px; height: 40px; }
-  .nx-a .nx-q-text span { display: none; }
-  .nx-a .nx-q-text b { line-height: 1.3; }
-  .nx-a .nx-group > ul { grid-template-columns: minmax(0, 1fr); }
+  .nx-a .nx-bento { grid-auto-rows: minmax(64px, auto); gap: 8px; margin-top: 8px; }
+  .nx-a .nx-tile { padding: 10px 12px; gap: 10px; }
+  .nx-a .nx-tile :is(.nx-tile-desc, .nx-tile-sub) { display: none; }
+  .nx-a .nx-tile + .nx-pin { padding: 5px; }
+  .nx-a .nx-tile + .nx-pin svg { width: 14px; height: 14px; }
+  .nx-a .nx-quick { gap: 8px; }
+  .nx-a .nx-q { justify-content: center; padding: 6px 8px; text-align: center; }
+  .nx-a :is(.nx-q-ico, .nx-q-text span) { display: none; }
+  .nx-a .nx-q-text b { line-height: 1.3; word-break: keep-all; }
+  .nx-a .nx-groups { gap: 8px; margin-top: 8px; }
+  .nx-a .nx-group > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nx-a .nx-chip { min-height: 48px; padding: 6px 10px; }
+  .nx-a .nx-chip > svg { display: none; }
+  .nx-a .nx-chip .nx-tile-name { font-size: .875rem; word-break: keep-all; }
 }
 /* 컨테이너 쿼리를 모르는 브라우저(iOS 15 이하 등)에서는 화면 폭을 기준으로 같은 배치를 쓴다 */
 @supports not (container-type: inline-size) {
   @media (max-width: 963px) {
-    .nx-a .nx-bento { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(116px, auto); }
-    .nx-a .nx-bento > .nx-cell, .nx-a .nx-bento[data-n] > .nx-cell:nth-child(n+2) { grid-column: span 3; }
-    .nx-a .nx-bento > .nx-cell:first-child, .nx-a .nx-bento[data-n] > .nx-cell:first-child { grid-column: 1 / -1; grid-row: auto; }
-    .nx-a .nx-bento[data-n="2"] > .nx-cell:nth-child(2), .nx-a .nx-bento[data-n="4"] > .nx-cell:nth-child(4), .nx-a .nx-bento[data-n="8"] > .nx-cell:nth-child(8) { grid-column: 1 / -1; }
-    .nx-a .nx-bento > .nx-cell:first-child .nx-tile { min-height: 148px; }
-    .nx-a .nx-group { grid-template-columns: minmax(0, 1fr); }
-    .nx-a .nx-group > h4 { padding-top: 0; }
+    .nx-a .nx-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 591px) {
-    .nx-a .nx-bento { gap: 8px; }
-    .nx-a .nx-tile { padding: 16px 16px 14px; gap: 10px; }
-    .nx-a .nx-bento > .nx-cell:first-child .nx-tile { padding: 20px 20px 18px; }
-    .nx-a .nx-bento > .nx-cell:first-child .nx-tile-ghost { right: -18px; bottom: -30px; width: 150px; height: 150px; }
-    .nx-a .nx-bento > .nx-cell:nth-child(n+2) .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
-    .nx-a .nx-quick { gap: 8px; margin-top: 8px; }
-    .nx-a .nx-q { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 104px; padding: 14px; }
-    .nx-a .nx-q-ico { width: 40px; height: 40px; }
-    .nx-a .nx-q-text span { display: none; }
-    .nx-a .nx-q-text b { line-height: 1.3; }
-    .nx-a .nx-group > ul { grid-template-columns: minmax(0, 1fr); }
+    .nx-a .nx-bento { grid-auto-rows: minmax(64px, auto); gap: 8px; margin-top: 8px; }
+    .nx-a .nx-tile { padding: 10px 12px; gap: 10px; }
+    .nx-a .nx-tile :is(.nx-tile-desc, .nx-tile-sub) { display: none; }
+    .nx-a .nx-tile + .nx-pin { padding: 5px; }
+    .nx-a .nx-tile + .nx-pin svg { width: 14px; height: 14px; }
+    .nx-a .nx-quick { gap: 8px; }
+    .nx-a .nx-q { justify-content: center; padding: 6px 8px; text-align: center; }
+    .nx-a :is(.nx-q-ico, .nx-q-text span) { display: none; }
+    .nx-a .nx-q-text b { line-height: 1.3; word-break: keep-all; }
+    .nx-a .nx-groups { gap: 8px; margin-top: 8px; }
+    .nx-a .nx-group > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nx-a .nx-chip { min-height: 48px; padding: 6px 10px; }
+    .nx-a .nx-chip > svg { display: none; }
+    .nx-a .nx-chip .nx-tile-name { font-size: .875rem; word-break: keep-all; }
   }
 }
 

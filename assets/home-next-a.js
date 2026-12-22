@@ -76,7 +76,7 @@
     const shell = layout.node, askNode = ask.node;
     let effects = null;
     const refreshEffects = () => {
-      try { effects?.refresh({ card: shell.querySelector('.nx-bento > .nx-cell:first-child .nx-tile:not(.is-locked)') }); } catch (_) { /* Decorative only. */ }
+      try { effects?.refresh({ card: null }); } catch (_) { /* Decorative only. */ }
     };
     const need = selector => { const node = shell.querySelector(selector); if (!node) throw new Error('홈 구성 요소 없음: ' + selector); return node; };
     const sidebar = need('.pa-chat-sidebar'), query = need('.pa-side-search'), sideTop = need('.pa-side-top');
@@ -144,11 +144,11 @@
       const [main, sub] = splitName(tool.name), usable = tool.unlocked && tool.url;
       const text = el('span', { class: 'nx-tile-text' },
         el('span', { class: 'nx-tile-title' }, el('b', { class: 'nx-tile-name' }, main), sub ? el('small', { class: 'nx-tile-sub' }, sub) : null),
-        kind === 'tile' ? el('span', { class: 'nx-tile-desc' }, tool.description || '') : null, // 설명이 없어도 자리를 둬 이름 높이를 맞춘다
+        kind === 'tile' ? el('span', { class: 'nx-tile-desc' }, tool.description || '') : null,
         usable ? null : el('span', { class: 'nx-tile-lock' }, icon(PATH.lock), tool.unlocked ? '주소 준비 중' : '잠김'),
         usable && tool.newTab ? el('span', { class: 'sr' }, '(새 창)') : null);
       const inner = kind === 'tile'
-        ? [el('span', { class: 'nx-tile-ico' }, glyphFor(tool.key), usable ? el('span', { class: 'nx-tile-go' }, icon(PATH.go)) : null), text, el('span', { class: 'nx-tile-ghost' }, glyphFor(tool.key))]
+        ? [el('span', { class: 'nx-tile-ico' }, glyphFor(tool.key)), text]
         : [glyphFor(tool.key), text];
       const cls = (kind === 'tile' ? 'nx-tile' : 'nx-chip') + (usable ? '' : ' is-locked');
       const face = usable
@@ -181,7 +181,7 @@
     const toolsSection = el('section', { class: 'nx-tools', id: 'nx-tools', 'aria-labelledby': 'nx-tools-title' },
       el('div', { class: 'nx-sec-head' }, toolsTitle,
         el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', onclick: () => openPalette() }, icon(PATH.search), '도구 찾기')),
-      bento, quick.childElementCount ? quick : null, groups);
+      quick.childElementCount ? quick : null, bento, groups);
     quickTools.after(toolsSection);
     let toolsKey = '';
     function drawTools() {
@@ -447,7 +447,7 @@
         body.classList.add('nx-live', 'nx-ready');
         syncTalk();
         if (dockWatch) dockWatch.observe(composer);
-        try { effects = window.PA_THREEUI_HOME?.mount({ shell, ask: askNode, form: composer, card: shell.querySelector('.nx-bento > .nx-cell:first-child .nx-tile:not(.is-locked)') }); } catch (_) { /* Keep the home usable without effects. */ }
+        try { effects = window.PA_THREEUI_HOME?.mount({ shell, ask: askNode, form: composer, card: null }); } catch (_) { /* Keep the home usable without effects. */ }
       },
       dispose() {
         try { effects?.dispose(); } catch (_) { /* Decorative only. */ }
