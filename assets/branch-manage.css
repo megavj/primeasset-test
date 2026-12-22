@@ -1,0 +1,18 @@
+/* 우리 본부 관리(2026-12-22 이사님 승인 시안). */
+.bm-who{margin:4px 0 0;font-size:16px;line-height:24px;color:var(--p7-muted)}
+.bm-sec{margin:0 0 32px}.bm-sec>h2{margin:0 0 4px;font-size:20px;line-height:28px;font-weight:650;color:var(--p7-ink)}
+.bm-sec>.bm-note{margin:0 0 12px;font-size:14px;line-height:20px;color:var(--p7-muted)}
+.bm-box{border:1px solid var(--p7-line);border-radius:8px;background:#fff;overflow:hidden}
+.bm-row{display:grid;grid-template-columns:minmax(120px,1.1fr) 150px 110px 110px minmax(230px,auto);gap:12px;align-items:center;padding:12px 20px;border-top:1px solid var(--p7-line);font-size:16px;line-height:24px;color:var(--p7-ink)}
+.bm-row:first-child{border-top:0}.bm-row strong{font-weight:650}.bm-head{padding-block:8px;font-size:14px;color:var(--p7-muted)}
+.bm-pend{grid-template-columns:minmax(120px,1.1fr) 150px minmax(130px,1fr) 170px 100px}
+.bm-act{display:flex;gap:8px;justify-content:flex-end}.bm-act .adm-button{white-space:nowrap}.bm-lock{font-size:14px;color:var(--p7-muted);text-align:right}
+.bm-st{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.bm-st i{width:8px;height:8px;border-radius:50%;background:var(--p7-green)}.bm-st.sus{color:#a3332a}.bm-st.sus i{background:#a3332a}
+.bm-tools{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}.bm-tools input{flex:1 1 240px}.bm-tools select{flex:0 0 160px}
+.bm-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--p7-line)}.bm-tabs button{min-height:44px;padding:8px 14px;border:0;border-bottom:3px solid transparent;background:none;font:500 16px/24px inherit;font-family:inherit;color:var(--p7-muted);cursor:pointer}.bm-tabs button[aria-pressed=true]{color:var(--p7-green);border-color:var(--p7-green);font-weight:650}
+.bm-none{padding:24px 20px;margin:0;color:var(--p7-muted);font-size:16px}
+dialog.bm-dlg{width:min(460px,calc(100vw - 32px));padding:24px;border:1px solid var(--p7-line);border-radius:12px;background:#fff;color:var(--p7-ink)}dialog.bm-dlg::backdrop{background:rgba(20,28,24,.4)}
+.bm-dlg h3{margin:0 0 8px;font-size:20px;line-height:28px}.bm-dlg p{margin:0 0 16px;font-size:16px;line-height:24px;color:var(--p7-muted)}.bm-dlg label{display:grid;gap:6px;margin:0 0 20px;font-size:14px;font-weight:600}.bm-dlg .bm-act{margin-top:4px}
+#bm-toast{position:fixed;right:24px;bottom:24px;padding:14px 18px;border:1px solid var(--p7-line);border-left:4px solid var(--p7-green);border-radius:8px;background:#fff;font-size:16px}
+@media(max-width:800px){.bm-head{display:none}.bm-row,.bm-pend{grid-template-columns:1fr auto;gap:4px 12px;padding:16px}.bm-row>.c-phone{grid-column:1}.bm-row>.c-grade{grid-column:2;grid-row:2;text-align:right}.bm-row>.c-st{grid-column:2;grid-row:1}.bm-row>.bm-act,.bm-row>.bm-lock{grid-column:1/-1;margin-top:8px}.bm-row>.bm-act .adm-button{flex:1}.bm-lock{text-align:left}
+.bm-pend>.c-date{grid-column:2;grid-row:1;font-size:14px;color:var(--p7-muted)}.bm-pend>.c-sel{grid-column:1/-1;margin-top:8px}.bm-pend>.bm-act{margin-top:4px}.bm-tools select{flex:1 1 100%}.bm-tabs button{flex:1;padding:8px 4px}#bm-toast{left:16px;right:16px;bottom:16px}}

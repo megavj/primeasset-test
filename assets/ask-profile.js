@@ -77,6 +77,10 @@
     const name = el('input', { class: 'ask-account-input', id: 'ask-profile-name', name: 'name', autocomplete: 'name', required: true, maxlength: '60' });
     const branch = el('select', { class: 'ask-account-input', id: 'ask-profile-branch', name: 'organization', autocomplete: 'organization', required: true });
     window.PA_SIGNUP.fillBranches(branch, p.branch);
+    // 2026-12-22 이사님 승인: 승인 뒤 소속 본부는 전체 관리자만 바꾼다(서버도 같은 규칙).
+    const branchLocked = p.status !== 'pending' && p.is_admin !== true && !!p.branch;
+    const lockBranch = () => { if (!branchLocked) return; if (branch.value !== p.branch) { branch.append(el('option', { value: p.branch }, p.branch)); branch.value = p.branch; } branch.disabled = true; };
+    lockBranch();
     const phone = el('input', { class: 'ask-account-input', id: 'ask-profile-phone', name: 'tel', type: 'tel', inputmode: 'tel', autocomplete: 'tel', required: true, maxlength: '15' });
     phone.addEventListener('blur', () => { phone.value = formatPhone(phone.value); });
     const consent = el('input', { id: 'ask-profile-consent', type: 'checkbox', required: true });
@@ -84,6 +88,7 @@
     const cancel = button('취소', () => { message.textContent = ''; clearErrors(); setEditing(false); });
     // 입력 오류는 해당 칸 바로 아래에 적고(aria-describedby·aria-invalid) 그 칸으로 초점을 옮긴다. 검사 규칙과 문구는 그대로.
     const hints = { [phone.id]: el('span', { class: 'me-field-hint', id: phone.id + '-hint' }, '숫자만 입력해도 됩니다. 010으로 시작하는 11자리') };
+    if (branchLocked) hints[branch.id] = el('span', { class: 'me-field-hint', id: branch.id + '-hint' }, '소속 본부 변경은 전체 관리자에게 요청해 주세요.');
     const errors = new Map([name, branch, phone, consent].map(control => [control, el('span', { class: 'me-field-error', id: control.id + '-error', hidden: true })]));
     function describe(control) {
       const error = errors.get(control);
@@ -111,7 +116,7 @@
       try {
         await ctx.verify();
         await loadPhone();
-        name.value = p.name || ''; window.PA_SIGNUP.fillBranches(branch, p.branch); phone.value = formatPhone(p.phone); consent.checked = false;
+        name.value = p.name || ''; window.PA_SIGNUP.fillBranches(branch, p.branch); lockBranch(); phone.value = formatPhone(p.phone); consent.checked = false;
         clearErrors(); setEditing(true);
       } catch (error) {
         if (error.code !== 'stale_session') message.textContent = '내 정보를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
@@ -129,7 +134,7 @@
       event.preventDefault();
       clearErrors(); message.textContent = '';
       if (!window.PA_SIGNUP.validName(name.value)) { invalid(name, '이름을 2자 이상 입력해 주세요.'); return; }
-      if (!window.PA_SIGNUP.validBranch(branch.value)) { invalid(branch, '목록에서 소속 본부를 선택해 주세요.'); return; }
+      if (!branchLocked && !window.PA_SIGNUP.validBranch(branch.value)) { invalid(branch, '목록에서 소속 본부를 선택해 주세요.'); return; }
       if (!window.PA_SIGNUP.validPhone(phone.value)) { invalid(phone, '010으로 시작하는 휴대폰 번호 11자리를 입력해 주세요.'); return; }
       if (!consent.checked) { invalid(consent, '개인정보 수집·이용 동의를 확인해 주세요.'); return; }
       const values = { p_name: name.value.trim(), p_branch: branch.value.trim(), p_phone: formatPhone(phone.value), p_consent: true };
@@ -146,7 +151,7 @@
         window.dispatchEvent(new Event('pa:profile'));
       } catch (error) {
         if (error.code !== 'stale_session') message.textContent = '저장하지 못했습니다. 입력 내용과 연결을 확인한 뒤 다시 시도해 주세요.';
-      } finally { controls.forEach(control => { control.disabled = false; }); submit.textContent = '변경 사항 저장'; }
+      } finally { controls.forEach(control => { control.disabled = false; }); lockBranch(); submit.textContent = '변경 사항 저장'; }
     });
     const logoutStatus = el('p', { class: 'ask-account-status', role: 'status', 'aria-live': 'polite' });
     const logout = button('로그아웃', async () => {
@@ -165,6 +170,8 @@
         el('div', { class: 'me-group me-group--profile' }, groupHead('가입 정보', edit), form, summary, message),
         el('div', { class: 'me-group me-group--account' },
           groupHead('계정', logout, '등급·승인 상태는 관리자가 정합니다.'), account, logoutStatus)),
+      !admin && p.status === 'active' && p.grade === '본부장' ? el('div', { class: 'me-group me-group--admin' }, groupHead('본부장 메뉴'),
+        el('div', { class: 'me-links' }, el('a', { class: 'me-link', href: '/members/branch/' }, '우리 본부 관리'))) : null,
       admin ? el('div', { class: 'me-group me-group--admin' }, groupHead('관리자 메뉴'),
         el('div', { class: 'me-links' },
           el('a', { class: 'me-link', href: '/members/admin/' }, '관리자 화면'),

@@ -332,6 +332,23 @@
         const memo = el('textarea', { class: 'adm-input', rows: '4', maxlength: '1000', 'aria-label': '관리 메모', placeholder: '관리자만 보는 메모' }); memo.value = m.memo || '';
         const memoNote = el('p', { class: 'adm-mm-effect', 'aria-live': 'polite' });
         const usageBox = el('div', { class: 'adm-mm-usage', role: 'status' }, '불러오는 중…');
+        // 2026-12-22 이사님 승인: 소속 본부 변경과 본부장의 담당 본부 지정(전체 관리자 전용, 서버도 확인)
+        const branchNames = [...new Set([...S.branches.map(b => b.no + '본부'), m.branch].filter(Boolean))];
+        const branchSelect = (value, label, first) => el('select', { class: 'adm-input', 'aria-label': label }, el('option', { value: '' }, first), ...branchNames.map(b => el('option', { value: b, selected: b === value }, b)));
+        const branchSel = branchSelect(m.branch, '소속 본부', '본부 선택');
+        const manageBox = el('div', {});
+        const drawManage = async () => {
+          if (gname(m.grade_id) !== '본부장' || m.is_admin) return;
+          manageBox.replaceChildren(el('p', { class: 'adm-note' }, '담당 본부를 확인하는 중…'));
+          const r = await sb.from('branch_managers').select('branch').eq('member_id', m.id).maybeSingle();
+          if (r.error) { manageBox.replaceChildren(el('p', { class: 'adm-note' }, '담당 본부를 확인하지 못했습니다.'), button('다시 확인', drawManage)); return; }
+          const now = r.data ? r.data.branch : '', sel = branchSelect(now, '담당 본부', '담당 본부 없음');
+          manageBox.replaceChildren(el('h4', {}, '담당 본부(우리 본부 관리)'), el('div', { class: 'adm-mm-row' }, sel, button('담당 저장', async () => {
+            if (sel.value === now) return;
+            if (!window.confirm(sel.value ? `${m.name} 님이 ${sel.value} 회원의 가입 승인·등급·이용정지를 할 수 있게 할까요?` : `${m.name} 님의 본부 관리 권한을 뺄까요?`)) return;
+            close(); await mutate(() => sel.value ? sb.from('branch_managers').upsert({ member_id: m.id, branch: sel.value }) : sb.from('branch_managers').delete().eq('member_id', m.id), sel.value ? `${m.name} 님의 담당 본부를 ${sel.value}로 저장했습니다.` : `${m.name} 님의 본부 관리 권한을 뺐습니다.`);
+          })), el('p', { class: 'adm-note' }, '소속 본부를 바꿔도 담당 본부는 자동으로 바뀌지 않습니다.'));
+        };
         const claimsBox = el('div', { class: 'adm-art-claims-box' }); // TASK-ART: 이 회원이 보관한 글
         const drawUsage = () => {
           if (usageState === 'error') { usageBox.replaceChildren(el('p', { class: 'adm-note' }, 'AI 사용량을 불러오지 못했습니다. 연결을 확인한 뒤 [다시 불러오기]를 눌러 주세요.'), button('다시 불러오기', async () => { usageBox.textContent = '불러오는 중…'; await loadUsage(true); drawUsage(); })); return; }
@@ -366,6 +383,11 @@
             close(); await mutate(() => checkedUpdate(m.id, { grade_id: to }), `${m.name || m.email} 님의 등급을 ${gname(to)}${ro(gname(to))} 바꿨습니다.`);
           }, 'primary')), effectLine),
           el('section', { class: 'adm-mm-sec-state' }, el('h4', {}, '상태'), el('p', { class: 'adm-mm-state-text' }, stateText), stateAction ? el('div', { class: 'adm-actions' }, stateAction) : null),
+          m.status === 'pending' ? '' : el('section', { class: 'adm-mm-sec-grade' }, el('h4', {}, '소속 본부'), el('div', { class: 'adm-mm-row' }, branchSel, button('본부 저장', async () => {
+            if (!branchSel.value || branchSel.value === m.branch) { branchSel.focus(); return; }
+            if (!window.confirm(`${m.name || m.email} 님의 소속을 ${m.branch || '미입력'} → ${branchSel.value}로 바꿀까요?`)) return;
+            close(); await mutate(() => checkedUpdate(m.id, { branch: branchSel.value }), `${m.name || m.email} 님의 소속을 ${branchSel.value}로 바꿨습니다.`);
+          })), manageBox),
           el('section', {}, el('h4', {}, '기본 정보'), el('dl', { class: 'adm-mm-dl' },
             el('dt', {}, '이메일'), el('dd', {}, m.email || '—'), el('dt', {}, '휴대폰'), el('dd', {}, phone(m.phone) || '—'), el('dt', {}, '본부'), el('dd', {}, m.branch || '—'),
             el('dt', {}, '가입일'), el('dd', {}, fmtLong(m.created_at)), el('dt', {}, '승인일'), el('dd', {}, fmtLong(m.approved_at)),
@@ -384,6 +406,7 @@
         document.body.append(panel);
         if (typeof panel.showModal === 'function') panel.showModal(); else panel.setAttribute('open', '');
         panel.querySelector('.adm-dialog-head .adm-button')?.focus();
+        drawManage();
         loadUsage(false).then(() => { if (panel.isConnected) drawUsage(); }); drawUsage();
         if (window.PA_ADMIN_ARTICLE_CLAIMS) window.PA_ADMIN_ARTICLE_CLAIMS(m, claimsBox).catch(() => { claimsBox.textContent = '보관한 글을 불러오지 못했습니다.'; });
       }

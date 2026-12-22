@@ -23,6 +23,7 @@
     '<nav id="pa-nav-menu" aria-label="주요 메뉴">' +
     (isMembers ? '' : link('home', '/', '홈')) + link('performance', '/performance/', '실적보드') + link('qa', '/qa/', '보험자료') + link('wiki', '/wiki/', '보험위키') +
     link('intranet', '/members/#home', '설계사 인트라넷', 'hidden') + link('me', '/members/me/', '내 정보', 'hidden') +
+    link('branch', '/members/branch/', '우리 본부 관리', 'hidden') + // 본부장에게만 보임. 권한은 서버가 다시 확인
     link('admin', '/members/admin/', '관리자', 'hidden') +
     '<button data-nav-key="install" class="g-menu-install" type="button" hidden>앱 설치</button>' +
     link('join', 'https://open.kakao.com/o/sFMF26y', kakao + '<span>합류문의</span>', 'target="_blank" rel="noopener"') +
@@ -37,7 +38,7 @@
   if (tabs) {
     tabs.innerHTML = '<div class="g-bar">' + link('home', '/', '홈') + link('intranet', '/members/#home', '인트라넷') + link('me', '/members/me/', '내 정보') + '</div>';
   }
-  let session = null, admin = false, memberState = "checking", roleToken = '', roleTime = 0, roleEpoch = 0, authClient = null, sdkPromise = null;
+  let session = null, admin = false, head = false, memberState = "checking", roleToken = '', roleTime = 0, roleEpoch = 0, authClient = null, sdkPromise = null;
   function readSession() {
     try {
       const project = config.url && new URL(config.url).hostname.split('.')[0];
@@ -58,6 +59,7 @@
     if (path === '/qa' || path.startsWith('/qa/')) return 'qa';
     if (path === '/wiki' || path.startsWith('/wiki/')) return 'wiki';
     if (path === '/members/admin' || path.startsWith('/members/admin/')) return admin ? 'admin' : '';
+    if (path === '/members/branch') return head ? 'branch' : '';
     if (path === '/members/me') return session ? 'me' : 'login';
     if (isMembers) return session ? (location.hash === '#me' ? 'me' : 'intranet') : 'login';
     return '';
@@ -78,6 +80,7 @@
     action.textContent = state[0]; action.href = state[1];
     for (const key of ['join', 'login']) menu.querySelector('[data-nav-key="' + key + '"]').hidden = !!session;
     menu.querySelector('[data-nav-key="admin"]').hidden = !(inside && admin);
+    menu.querySelector('[data-nav-key="branch"]').hidden = !(inside && head);
     header.dataset.auth = inside ? (admin ? 'admin' : 'member') : 'guest';
     if (tabs) tabs.hidden = !inside;
     const current = currentKey();
@@ -156,7 +159,7 @@
     if (roleToken === token && Date.now() - roleTime < 60000) return;
     roleToken = token; roleTime = Date.now();
     const epoch = ++roleEpoch;
-    admin = false; memberState = 'checking'; render();
+    admin = head = false; memberState = 'checking'; render();
     try {
       let data;
       if (window.PA_SB) {
@@ -174,15 +177,16 @@
       const profile = data?.[0];
       memberState = !profile ? 'error' : profile.status === 'suspended' ? 'suspended' : (profile.profile_done === false || profile.status === 'incomplete') ? 'incomplete' : profile.status;
       admin = memberState === 'active' && !!profile.is_admin;
+      head = memberState === 'active' && !admin && profile.grade === '본부장';
       render();
       if (memberState === 'incomplete') promptProfile();
     } catch (_) {
-      if (epoch === roleEpoch) { admin = false; memberState = 'error'; roleToken = ''; render(); }
+      if (epoch === roleEpoch) { admin = head = false; memberState = 'error'; roleToken = ''; render(); }
     }
   }
   function setSession(next) {
     if ((session && session.user && session.user.id) !== (next && next.user && next.user.id) || !next) {
-      admin = false; memberState = "checking"; roleToken = ''; roleEpoch += 1;
+      admin = head = false; memberState = "checking"; roleToken = ''; roleEpoch += 1;
     }
     session = next;
     render();
