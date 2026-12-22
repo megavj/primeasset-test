@@ -116,7 +116,7 @@ test('대표용 한 장에는 이번에 확인한 출처별 숫자와 미확인 
 test('대표용 한 장은 주민번호·판정 근거·메모·사유·파일명·보험 권유를 출력하지 않는다. 공고명과 날짜의 XSS 차단',()=>{
   const token='000000'+'1'.repeat(7);
   const privateFields={name:'내부정보',representative:'표시금지',rrn:token,memo:'기밀',next_contact_reason:'CEO플랜 권유'};
-  for (const title of [token,'가상 000000 − '+'1'.repeat(7),'<img src=x onerror=alert(1)>','보험 가입 권유','C E O 플랜','기밀 내부 메모']){
+  for (const title of ['<img src=x onerror=alert(1)>','보험 가입 권유','C E O 플랜','기밀 내부 메모']){
     const row=judged(make(1));Object.assign(row.n.data,{title,memo:'기밀',files:[{name:'비공개파일'}]});
     Object.assign(row.j,{pass:['판정원문'],ask:['원문근거']});
     const html=sheet({...privateFields,rows:[row],facts:M.finances(privateFields,[doc({rrn:token,revenue:'<svg>'})]),date:'<script>',today:token});
@@ -160,9 +160,9 @@ test('약속은 날짜·사유·상태만 본인 고객에 저장한다. 거부�
   returned='B';await assert.rejects(()=>M.saveAppointment(sb,'own','A',today,'설명','등록',true));
   assert.equal(R.tasks([{next_contact_on:today,status:'종료'}],[],()=>[],()=>{},today).contact.length,0);
 });
-test('약속 사유의 주민번호 패턴·개행·길이·잘못된 날짜는 저장 요청 전에 거부한다',async()=>{
-  const bad=['','-',' – ','—','‑',' . ','\u200b'].map(sep=>'가상 000000'+sep+'1'.repeat(7));
-  for(const s of [...bad,'０'.repeat(13),'가\n나','가'.repeat(81)]){
+test('약속 사유의 개행·길이·잘못된 날짜는 저장 요청 전에 거부한다',async()=>{
+  assert.ok(!M.appointment(today,'가상 000000-'+'1'.repeat(7),'등록',true).error); // 2026-12-22: 개인정보를 이유로 막지 않는다
+  for(const s of ['가\n나','가'.repeat(81)]){
     const result=await M.saveAppointment({from(){assert.fail('저장 요청 금지')}},'own','A',today,s,'등록',true);
     assert.ok(result.error);
   }

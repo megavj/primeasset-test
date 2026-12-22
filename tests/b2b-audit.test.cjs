@@ -83,8 +83,8 @@ test('2·3차, 지난 첫 회차 뒤 수시모집과 실제 만료를 구분한�
   assert.equal(R.schedule(n,day).kind,'closed');
   n.active=false;n.data.cond.deadline_note='그 뒤 수시모집';assert.equal(R.schedule(n,day).kind,'closed');
 });
-test('주민번호 형태의 메모와 파일명에 공백·다른 붙임표가 있어도 감지한다',()=>{
-  for(const sep of ['','-',' ',' – '])assert.ok(R.containsRRN('가상 000000'+sep+'1'.repeat(7)+'.pdf'));
+test('주민번호 형태의 메모와 파일명도 막지 않는다(2026-12-22 이사님 지시)',()=>{
+  for(const sep of ['','-',' ',' – '])assert.ok(!R.containsRRN('가상 000000'+sep+'1'.repeat(7)+'.pdf'));
   assert.equal(R.containsRRN('2026-12-19 상담'),false);
 });
 test('서비스워커는 문서·API·개인 파일·다른 출처를 저장 대상으로 삼지 않는다',async()=>{

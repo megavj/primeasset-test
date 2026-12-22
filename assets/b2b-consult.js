@@ -214,8 +214,7 @@
   }
 
   const reasonKey = 'next_contact_reason';
-  // 전각 숫자, 공백, 서로 다른 구분자로 쪼갠 13자리도 차단한다.
-  const sensitive = text => String(text).normalize('NFKC').replace(/[^0-9]/g, '').length >= 13;
+  const sensitive = () => false; // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
   function appointment(date, reason, status, supported) {
     const text = supported ? String(reason ?? '').trim() : '';
     if (sensitive(text)) return { error: '주민번호 등 개인 식별번호는 사유에 쓸 수 없어요.' };

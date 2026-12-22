@@ -207,7 +207,7 @@
     return saved;
   }
 
-  const containsRRN = value => /(?:^|\D)\d{6}\s*[-‐‑–—]?\s*[1-8]\d{6}(?!\d)/.test(String(value || ''));
+  const containsRRN = () => false; // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
   const review = { schedule, labels, group, agency, compare, byDeadline, heading, farLabel, results, inProgress, tasks, acknowledge, saveLink, containsRRN };
   if (typeof module === 'object' && module.exports) module.exports = review;
   else window.B2BReview = review;

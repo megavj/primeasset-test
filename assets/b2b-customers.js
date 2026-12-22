@@ -31,7 +31,7 @@
   const progressSaving = new Set();
   const mask = rrn => rrn ? rrn.replace(/\D/g, '').slice(0, 6) + '-*******' : '';
   const formatRRN = rrn => rrn ? String(rrn).replace(/^(\d{6})(\d{7})$/, '$1-$2') : '';
-  const safeSource = source => String(source || '').replace(/(?<!\d)\d{6}\s*-?\s*[1-8]\d{6}(?!\d)/g, '[주민번호 별도 확인]');
+  const safeSource = source => String(source || ''); // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
   // 2026-12-21 검수 17-①: 번호 칸은 붙임표·띄어쓰기를 빼고 숫자만 비교한다(저장값 1234567890 과 서류값 123-45-67890 은 같은 값).
   const numberKeys = ['business_no', 'corporate_no', 'rrn'];
   const compareValue = (k, value) => numberKeys.includes(k) ? val(value).replace(/\D/g, '') : val(value);
