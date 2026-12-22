@@ -121,6 +121,10 @@ body.product-page .cmp-viewer :is(a,button,[tabindex]):focus-visible { outline-c
   .cmp-chips { flex-wrap:nowrap; overflow-x:auto; margin:-5px; padding:5px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
   .cmp-chips::-webkit-scrollbar { display:none; }
   .cmp-card-body { padding:8px 8px 10px; }
+  /* 휴대폰: 표 그림을 한 줄에 하나씩 크게(가로 꽉 차게) — 표 안 글자를 알아볼 수 있게 */
+  .cmp-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .cmp-card-body { padding:10px 12px 12px; }
+  .cmp-search input::placeholder { font-size:14px; }
   .cmp-viewer-top { padding-inline:10px; }
   .cmp-viewer-top h2 { flex-basis:100%; font-size:15px; }
   .cmp-viewer-nav .px-btn { flex:1; }

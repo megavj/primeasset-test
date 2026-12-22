@@ -161,7 +161,7 @@ test('상품비교자료 화면 요소: 찾기 칸, 큰 버튼·세부 담보 �
   assert.match(panel,/<label class="sr" for="cmp-bj">보종<\/label>/);
   assert.match(panel,/<label class="cmp-past"><input id="cmp-all" type="checkbox">지난 달 자료도 보기<\/label>/);
   assert.match(panel,/<label class="sr" for="cmp-q">[^<]+<\/label>/);
-  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 표적항암, 순환계, 유병자 인수"/);
+  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 표적항암"/);
   assert.match(panel,/<button class="px-btn px-primary" type="submit">찾기<\/button>/);
   assert.match(panel,/<span id="cmp-count" class="px-small" role="status"><\/span>/);
   assert.match(viewer,/^<dialog id="cmp-viewer" class="cmp-viewer" aria-labelledby="cmp-viewer-title">/);
