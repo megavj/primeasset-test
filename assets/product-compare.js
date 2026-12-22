@@ -20,7 +20,7 @@
   /* 큰 그림·원문 PDF 는 맥미니에서 바로 받는다(2026-12-22 이사님 승인 '1'). 맥미니도 로그인 토큰으로 승인 회원인지 확인한다.
      맥미니가 응답하지 않으면 큰 그림 대신 작은 그림을 보여 준다. */
   const MAC = 'https://pa-compare.tail205942.ts.net';
-  const MAC_WAIT = 15000;
+  const MAC_WAIT = 30000;
   async function macToken(from) {
     const res = from && from.auth && await from.auth.getSession();
     const token = res && res.data && res.data.session && res.data.session.access_token;
