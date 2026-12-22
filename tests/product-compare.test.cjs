@@ -122,7 +122,7 @@ test('글귀: 최신 월, 출처 줄, 쪽 설명, 결과 수, 찾은 낱말 표�
   assert.equal(core.sourceLine(pages,false),'자료: A+에셋 11월·12월 · 인카금융 11월');           // 지금 보여 주는 자료의 달
   assert.equal(core.sourceLine(pages,true),'자료: A+에셋 10월·11월·12월 · 인카금융 11월');
   assert.equal(core.sourceLine([],false),'');
-  assert.equal(core.metaLine(pages[1]),'A+에셋 · 12월 · 2/3쪽');
+  assert.equal(core.metaLine(pages[1]),'A+에셋 생명보험 라인업 · 12월 · 2/3쪽');
   assert.equal(core.viewerTitle(pages[1]),'A+에셋 · 생명보험 라인업 (12월) — 간병인 사용 입원 일당');
   assert.equal(core.countLabel(' 간병인 ',19,true,false),'‘간병인’ 관련 19쪽');
   assert.equal(core.countLabel('',4,false,false),'최신 자료 표지');
@@ -421,7 +421,7 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   const [img,body] = t.cards()[0].children;
   assert.equal(img.alt,'');
   assert.deepEqual(body.children[0].children.map(node=>[node.tag,node.textContent]),[['mark','간병인'],['#text',' 사용 입원 일당']]);
-  assert.equal(body.children[1].textContent,'A+에셋 · 12월 · 2/3쪽');
+  assert.equal(body.children[1].textContent,'A+에셋 생명보험 라인업 · 12월 · 2/3쪽');
   assert.deepEqual(body.children[2].children.map(node=>node.textContent),['간병인','입원']);
   t.get('cmp-q').value = '운전자';
   await t.get('cmp-form').fire('submit'); await tick();
@@ -557,7 +557,7 @@ test('달 표시는 가장 최근 달과 해가 다를 때만 해를 붙이고, 
   assert.equal(core.monthLabel('2026-12','2027-01'),'2026년 12월');
   const row = (id,month,page) => ({id,co:'가회사',month,doc:'라인업',page,pages:9,head:'표지',kw:[],text:''});
   const pages = core.prepare({pages:[row('n1-1','2027-01',1),row('o1-1','2026-12',1),row('p1-1','2026-01',1)]});
-  assert.deepEqual(Array.from(pages,page=>core.metaLine(page)),['가회사 · 1월 · 1/9쪽','가회사 · 2026년 12월 · 1/9쪽','가회사 · 2026년 1월 · 1/9쪽']);
+  assert.deepEqual(Array.from(pages,page=>core.metaLine(page)),['가회사 라인업 · 1월 · 1/9쪽','가회사 라인업 · 2026년 12월 · 1/9쪽','가회사 라인업 · 2026년 1월 · 1/9쪽']);
   assert.equal(core.viewerTitle(pages[1]),'가회사 · 라인업 (2026년 12월) — 표지');
   assert.equal(core.sourceLine(pages,true),'자료: 가회사 2026년 1월·2026년 12월·1월');
   assert.equal(core.sourceLine(pages,false),'자료: 가회사 1월');
@@ -831,7 +831,7 @@ test('표 목록을 열면 큰 버튼·대리점·보종 칸을 만들고, 큰 �
   const kind = new (t.get('cmp-list').constructor)('button'); kind.dataset.kind='인수·한도';
   await t.get('cmp-kinds').fire('click',{target:kind}); await tick();
   assert.deepEqual(t.cardIds(),['t1-5']);
-  assert.match(t.cards()[0].children[1].children[1].textContent,/^인수·한도 · A\+에셋 · /);
+  assert.match(t.cards()[0].children[1].children[1].textContent,/^인수·한도 · A\+에셋 손보 비교 · /);
   t.get('cmp-q').value = '간병인일당';
   await t.get('cmp-form').fire('submit'); await tick();
   assert.equal(t.get('cmp-same').textContent,'같은 뜻으로 함께 찾음: 간병인사용일당');

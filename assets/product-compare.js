@@ -194,7 +194,7 @@
     rows.sort((a, b) => byOrder(b.top, a.top) || byOrder(a.co, b.co));
     return rows.length ? '자료: ' + rows.map(row => row.co + ' ' + row.list.map(month => monthLabel(month, newestMonth)).join('·')).join(' · ') : '';
   }
-  const metaLine = page => page.co + ' · ' + (page.when || monthLabel(page.month)) + ' · ' + page.page + '/' + page.pages + '쪽';
+  const metaLine = page => page.co + (page.doc ? ' ' + page.doc : '') + ' · ' + (page.when || monthLabel(page.month)) + ' · ' + page.page + '/' + page.pages + '쪽';
   const viewerTitle = page => page.co + ' · ' + page.doc + ' (' + (page.when || monthLabel(page.month)) + ') — ' + page.head;
   function countLabel(query, count, hasWords, all, picked) {
     if (hasWords) return '‘' + text(query).trim() + '’ 관련 ' + count + '쪽';
