@@ -528,6 +528,8 @@
     if(name==='now')window.ProductLibrary.loadNow();
     if(name==='compare'&&window.ProductCompare)window.ProductCompare.show();
   }
+  // 바로가기 주소: /product/#compare → 상품비교자료 탭을 바로 연다(이사님 승인 2026-12-22). 다른 # 값은 무시.
+  function openLinked() { if (window.location && window.location.hash === '#compare') showTab('compare',false); }
   TABS.forEach((name,index,keys)=>{
     const tab=byId('tab-'+name),count=keys.length;tab.addEventListener('click',()=>showTab(name,false));
     tab.addEventListener('keydown',event=>{let next=index;if(event.key==='ArrowRight')next=(index+1)%count;else if(event.key==='ArrowLeft')next=(index+count-1)%count;else if(event.key==='Home')next=0;else if(event.key==='End')next=count-1;else return;event.preventDefault();showTab(keys[next],true);});
@@ -599,6 +601,8 @@
     });
     byId('px-gate').hidden = true; byId('main').hidden = false;
     loadHistory();fillExamples(fallbackExamples);loadMeta();loadFaqChips();
+    openLinked();
+    window.addEventListener('hashchange',()=>{ if (!gated) openLinked(); });
     heartbeat=setInterval(()=>{ if (!gated) loadMeta(); },30000);
   })();
   window.addEventListener('pagehide',()=>{stopTimers(active);clearInterval(heartbeat);});
