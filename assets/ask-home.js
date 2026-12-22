@@ -411,7 +411,7 @@
           } else if (deepStatus === 'done') {
             const note = el('p', { class: 'pa-ask-help', role: 'status' });
             deep.replaceChildren(title, richBody(value.answer), window.PA_ASK_IMAGES?.render(value, last.question), references(value.sources),
-              el('p', { class: 'pa-ask-help' }, 'Claude Opus 5.5 · 높은 추론 · 첫 답변과 같은 근거 자료를 사용했습니다. 원문과 함께 확인해 주세요.'),
+              el('p', { class: 'pa-ask-help' }, 'Claude Opus 5.6 · 높은 추론 · 첫 답변과 같은 근거 자료를 사용했습니다. 원문과 함께 확인해 주세요.'),
               el('div', { class: 'pa-ask-answer-actions' },
                 el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(value, false, note) }, '다시 답변 복사'),
                 el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(value, true, note) }, '다시 답변 근거 포함 복사')), note);
