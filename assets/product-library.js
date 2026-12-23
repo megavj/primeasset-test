@@ -801,8 +801,126 @@
     return nowRequest;
   }
   function isDeadlineTag(item) { return text(item && item.tag) === '마감'; }
+  function briefing(host, report, alive) {
+    const box=node('section','nb'), lead=node('div','nb-lead'), focus=node('div','nb-focus'), side=node('div','nb-side');
+    const menu=node('div','nb-nav'), view=node('div','nb-result');
+    const entries=[],seen=new Set(),official=x=>x && x.kind==='official' && text(x.text).trim();
+    for(const group of list(report.sections)) for(const x of list(group.items)) {
+      if(!official(x))continue;
+      const key=[x.insurer,x.text,x.date].join('|'); if(seen.has(key))continue;seen.add(key);
+      const end=isDeadlineTag(x)||(group.key==='deadlines'&&!/시행|적용/.test(x.tag||'')),info=dayInfo(x.date,report.month);
+      entries.push({x,key:group.key,info,end});
+    }
+    if(!entries.length)return;
+    const schedule=entries.filter(v=>v.info||v.end).sort((a,b)=>{
+      const order=v=>!v.info?1:v.info.diff<0?2:0;
+      return order(a)-order(b)||(a.info?.time||0)-(b.info?.time||0);
+    });
+    const active=schedule.filter(v=>v.end&&v.info&&v.info.diff>=0);
+    const changes=entries.filter(v=>/→|에서\s*[\d,.]+\s*(만|천|억|세|개|%)/.test(v.x.text));
+    const work=entries.filter(v=>['underwriting_relaxed','underwriting_tightened','notable_products'].includes(v.key)&&!(v.end&&v.info?.diff<0));
+    const companies=[...new Set(entries.map(v=>v.x.insurer).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+    const heading=(e)=>topicTitles[e.key]||text(e.x.tag)||'보험사 소식';
+    function event(e){const s=text(e.x.text);return e.end?(/청약.{0,5}마감|까지.{0,3}청약/.test(s)?'청약 마감':/심사.{0,5}마감/.test(s)?'심사 마감':/판매.{0,3}(종료|중지)|상품 종료/.test(s)?'판매 종료':'마감'):/시행/.test(s)?'시행':/적용/.test(s)?'적용':'관련 날짜'}
+    const jump=(key,label)=>{const b=button(label,()=>show(key),'nb-tab');b.dataset.now=key;menu.append(b);return b};
+    const metadata=text(report.generatedAt).slice(0,10).replaceAll('-','.');
+    focus.append(node('p','nb-meta','AI 브리핑  ·  '+(metadata?metadata+' 작성':'작성일 미제공')+'  ·  소식지 '+(report.counts?.insurers||companies.length)+'개사'));
+    const top=active[0]||schedule.find(v=>v.info?.diff>=0)||entries[0];
+    const next=top.info&&top.info.diff>=0;
+    const displayed=schedule.filter(e=>e!==top);
+    focus.append(node('h3','',next?top.info.short+' '+event(top)+' · '+top.x.insurer:heading(top)+' · '+top.x.insurer));
+    focus.append(reportRow(top.x,report,alive,{day:next&&top.end?dayBadge(top.info):null,source:true}));
+    side.append(node('h4','','이번 자료에서 눈여겨볼 변화'));
+    for(const key of ['underwriting_relaxed','underwriting_tightened','notable_products']) {
+      const n=new Set(entries.filter(e=>e.key===key&&e.x.insurer).map(e=>e.x.insurer)).size;
+      const row=node('div','nb-stat');row.append(node('span','',topicTitles[key]),node('b','',n+'개사'));side.append(row);
+    }
+    side.append(node('small','','해당 소식이 실린 회사 수입니다.'));
+    lead.append(focus,side);box.append(lead,menu,view);host.append(box);
+    menu.setAttribute('role','group');menu.setAttribute('aria-label','브리핑 보기');
+    jump('calendar','일정');jump('change','변경 전후');jump('work','상담 기회');jump('company','보험사별');jump('trend','시장 흐름');
+    const status=node('p','nb-note');status.setAttribute('role','status');
+    const yesterday=[];
+    function article(e,mode){
+      const x=e.x,a=node('article','nb-item'),left=node('div','nb-when'),right=node('div','nb-right');
+      if(mode==='calendar'){
+        left.append(node('b','',e.info?e.info.short:'날짜 미정'),node('span','',event(e)+(e.info?.diff<0?' · 지난 일정':'')));
+        if(e.end&&e.info&&e.info.diff>=0)left.append(dayBadge(e.info));
+      }else left.append(node('b','',heading(e)),node('span','',e.info?e.info.short+' '+event(e):'공식 소식지'));
+      right.append(reportRow(x,report,alive,{source:true}));
+      if(mode==='work'){
+        const advice={underwriting_relaxed:'이전에 심사 조건으로 가입을 보류했던 고객이라면 해당 상품·나이·병력에 완화 기준이 적용되는지 확인하세요.',underwriting_tightened:'상담 중인 고객의 청약일과 보장 개시일을 구분하고, 변경된 심사 기준을 다시 확인하세요.',notable_products:'해당 보장을 문의한 고객에게 기존 상품과 다른 보장 조건, 면책기간과 보험료를 비교해 주세요.'};
+        const focusRules=[
+          [/법인계약|법인 계약/,'법인계약을 검토하는 대표자라면 무진단 한도와 기존 계약 합산 기준을 구분해 확인하세요.'],
+          [/경증질환|간편고지|간편심사/,'간편 가입을 검토 중인 고객의 병력과 변경된 질문서를 대조하고 고지 대상과 적용 시점을 확인하세요.'],
+          [/배수|진단기준/,'진단 기준 때문에 상담을 보류한 고객이라면 변경된 배수와 실제 진단 필요 여부를 확인하세요.'],
+          [/수술비|수술특약/,'수술비 보완을 문의한 고객이라면 기존 수술비 가입액, 종별 한도와 반복 지급 조건을 확인하세요.'],
+          [/간병|치매/,'간병비를 준비하는 고객이라면 대상 시설, 이용 일수와 합산 한도를 확인하세요.'],
+          [/암치료|항암/,'암 치료비 보완을 원하는 고객이라면 대상 치료, 최초 지급 조건과 갱신 여부를 확인하세요.']
+        ];
+        const specific=focusRules.find(([rule])=>rule.test(x.text));if(specific)advice[e.key]=specific[1];
+        const hint=node('p','nb-hint');hint.append(node('b','','상담 제안  '),advice[e.key]);right.append(hint);
+        const actions=node('div','nb-actions');
+        actions.append(button('상품 질문',()=>ui.ask(x.text+'\n적용 대상, 예외 조건과 실제 적용일을 최신 근거와 함께 확인해 주세요.',x.insurer),'nb-ask'));
+        const term=(text(x.text).match(/법인|간병인|간병|치매|유병자|간편|항암|운전자|수술|종신|뇌혈관|심장|암보험|치아|실손|진단비|무진단|입원|어린이|배상책임/)||[x.insurer])[0];
+        actions.append(button('비교자료',()=>{target('tab-compare').click();const q=target('cmp-q');q.value=term||'';q.dispatchEvent(new Event('input',{bubbles:true}));target('cmp-form').requestSubmit();q.focus()}));
+        const coach=node('a','px-btn','상담코치 열기');coach.href='/members/coach/';coach.target='_blank';coach.rel='noopener noreferrer';
+        actions.append(button('상담 주제 복사',()=>ui.copy(x.insurer+' · '+x.text+'\n'+advice[e.key])),coach);right.append(actions);
+      }
+      a.append(left,right);return a;
+    }
+    function paint(rows,mode){
+      const group=node('div','nb-list');view.append(group);
+      if(!rows.length)group.append(node('p','nb-note','해당 항목이 없습니다.'));
+      const more=node('details','nb-more');more.append(node('summary','','나머지 '+(rows.length-4)+'건 보기'));
+      rows.forEach((e,i)=>(i<4?group:more).append(article(e,mode)));if(rows.length>4)group.append(more);
+    }
+    function show(key){
+      menu.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.now===key)));
+      view.replaceChildren();
+      if(key==='company'){
+        const select=node('select','');select.setAttribute('aria-label','보험사 선택');companies.forEach(c=>select.add(new Option(c,c)));view.append(select);
+        function update(){view.querySelector('.nb-list')?.remove();paint(entries.filter(e=>e.x.insurer===select.value),key)}
+        select.onchange=update;update();return;
+      }
+      if(key==='trend'){
+        view.append(node('p','nb-note','이번 자료에 같은 주제가 나온 보험사 수입니다. 시장 전체의 증감률은 아닙니다.'));
+        for(const [name,pattern] of [['수술 보장',/수술/],['간병·치매',/간병|치매/],['간편 가입',/간편|유병/],['암 치료',/암치료|암주요|항암/],['운전자',/운전자/]]){
+          const names=[...new Set(entries.filter(e=>pattern.test(e.x.text)&&e.x.insurer).map(e=>e.x.insurer))];
+          if(names.length>1){const line=node('details','nb-trend');line.append(node('summary','',name+' · '+names.length+'개사'),node('p','',names.join(' · ')));view.append(line)}
+        }
+        view.append(node('h4','','소식지 AI 요약'));
+        paint(list(report.flow).filter(official).map(x=>({x,key:'',info:dayInfo(x.date,report.month)})),key);return;
+      }
+      if(key==='change'){
+        view.append(status,node('h4','','자료에 명시된 변경 전후'));paint(changes,key);return;
+      }
+      if(key==='new'){view.append(status);paint(yesterday,key);return}
+      if(key==='work')view.append(node('p','nb-note','소식지의 사실과 상담 제안을 구분했습니다. 가입 가능 여부는 심사 기준을 확인하세요.'));
+      else view.append(node('p','nb-note','마감은 남은 일수로, 시행·적용은 날짜로 표시합니다. 세부 조건은 소식지 원문에서 확인하세요.'));
+      paint(key==='work'?work:displayed,key);
+    }
+    show('calendar');status.textContent='전날 대조 기록이 없습니다. 아래는 전날 대비가 아닌 자료 내 변경입니다.';
+    // Only retain one-way fingerprints of official summaries, never client or field content.
+    (async()=>{
+      const now=Date.now(),date=t=>new Date(t+32400000).toISOString().slice(0,10),day=date(now),prev=date(now-86400000);
+      const cacheKey='pa.now.official.v1';const history=JSON.parse(localStorage.getItem(cacheKey)||'{}');
+      const hashes=await Promise.all(entries.map(async e=>{
+        const data=new TextEncoder().encode(JSON.stringify([e.x.insurer,e.x.text,e.x.date]));
+        return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join('');
+      }));
+      if(!alive()||!box.isConnected)return;
+      if(Array.isArray(history[prev])&&history[prev].length){
+        const known=new Set(history[prev]);entries.forEach((e,i)=>{if(!known.has(hashes[i]))yesterday.push(e)});
+        status.textContent='이 기기에서 전날 본 자료와 다른 문구 '+yesterday.length+'건입니다. 실제 변경일과 다를 수 있습니다.';
+        if(yesterday.length)jump('new','전날과 다른 문구 '+yesterday.length);
+      }
+      localStorage.setItem(cacheKey,JSON.stringify({[prev]:history[prev],[day]:hashes}));
+    })().catch(()=>{});
+  }
   function renderNow(host, report, alive) {
     host.replaceChildren();
+    briefing(host, report, alive);
     var must = mustItems(report);
     var mustBlock = block(must.title, must.items.length || null);
     if (must.items.length) {
