@@ -31,7 +31,7 @@
       const api = window.PA_ASK.create(sb, owner);
       let alive = true, busy = false, last = null, timer = null, resumePause = null, retryKind = '', quotaKnown = false, remaining = null;
       let deepTimer = null, answerGeneration = 0, limit = null, access = approved ? 'checking' : 'pending';
-      const q = el('textarea', { class: 'pa-in pa-ask-input', id: 'pa-q', rows: '3', maxlength: '1200', placeholder: '예) 실손의료비 통원 청구에 필요한 서류는 무엇인가요?', 'aria-label': '업무 질문 또는 도구 찾기', 'aria-keyshortcuts': '/', autocomplete: 'off' });
+      const q = el('textarea', { class: 'pa-in pa-ask-input', id: 'pa-q', rows: '3', maxlength: '1200', placeholder: '예) 실손의료비 통원 청구에 필요한 서류는 무엇인가요?', 'aria-label': 'AI 업무 질문 입력', 'aria-keyshortcuts': '/', autocomplete: 'off' });
       const quota = el('p', { class: 'pa-ask-quota', role: 'status' }, approved ? '오늘 남은 질문 확인 중…' : '승인 후 AI 질문을 이용할 수 있습니다.');
       const submit = el('button', { class: 'g-btn g-btn--pri', type: 'submit' }, '질문하기');
       document.addEventListener('touchstart', () => {}, { passive: true });   // 2026-12-03 p21: iOS Safari에서 누름(:active) 반응이 보이게
@@ -106,7 +106,7 @@
       if (chat) {
         node.classList.add('pa-chat');
         q.rows = 1;
-        q.placeholder = '질문이나 도구 이름을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
+        q.placeholder = 'AI에게 업무 질문을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
         // 2026-12-10 홈 정리: 남은 횟수를 질문 상자 안 [질문하기] 옆으로(낭독 상태 알림 role=status 그대로)
         form.insertBefore(quota, form.querySelector('.pa-ask-controls'));
         node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문')), body, lockBox, form, historyMatch, examples);
@@ -263,7 +263,7 @@
         if (!text || text.length > 50) { suggestions.hidden = true; suggestions.replaceChildren(); return; }
         const terms = text.split(/\s+/).map(choRx);
         const found = tools.filter(tool => {
-          const name = tool.name.toLowerCase();
+          const name = [tool.name, ...(tool.aliases || [])].join(' | ').toLowerCase(); // 예전 이름으로 적어도 도구를 제안
           return name.replace(/\s/g, '') === text.replace(/\s/g, '') || terms.every(rx => rx.test(name) || rx.test(name.replace(/\s/g, '')));
         }).slice(0, 5);
         suggestions.hidden = !found.length;

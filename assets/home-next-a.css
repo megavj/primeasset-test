@@ -1117,3 +1117,12 @@ body.nx-a dialog.pa-profile-prompt .pa-profile-later { display: block; width: 10
    배너가 있어도 질문창 아래 끝은 553px 를 넘지 않는다(가장 넓은 화면 기준) → 560px 보다 낮은 화면에서만 숨긴다. */
 @media (max-height: 559px) { .nx-a .pa-guide-banner { display: none; } }
 @media (forced-colors: active) { .nx-a .pa-guide-banner { border-color: CanvasText; } }
+
+/* ───────── 17. 2026-12-23 승인: PC 전용 칸 · 도구만 찾기 ───────── */
+/* 원수사 전산접속은 768px 이하에서 빠른 칸 · 찾기 창 · 휴대폰 메뉴 모두 숨긴다(개수는 home-next-a.js 가 같은 폭으로 맞춘다) */
+@media (max-width: 768px) {
+  .nx-a .pa-pc-only { display: none !important; }
+  .nx-a .nx-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* '도구만 찾기'로 연 창: 자료 · 질문 · 고정 구역을 감추고 업무 도구 목록만 보인다 */
+.nx-a .nx-palette.is-tools-only :is(#pa-pinned, #news, #pa-chat-history, .pa-side-searchempty) { display: none; }

@@ -337,13 +337,43 @@
   }
 
   // TASK-MENU(2026-11-09): 메뉴의 묶음·쉬운 설명·주소·순서·새 창 여부는 관리자 화면 '메뉴 관리'에서 정해 DB(my_menu)로 온다.
-  //   화면 코드에 메뉴 이름 사전·주소 바꾸기 규칙을 두지 않는다(추가하면 바로 보이고, 지우면 바로 사라짐).
+  //   메뉴의 추가·삭제·권한·주소는 DB 그대로 따른다. 2026-12-23부터 회원 화면의 분류 이름과 '상담코치' 명칭만 아래 규칙으로 표시한다.
   //   보험위키·보험노트 두 바로가기만 모든 회원에게 늘 보이는 고정 링크(메뉴 권한 표 밖)로 둔다.
   const SITE_LINKS = [
-    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "그 밖의 도구" },
-    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "고객 확보·활동" }
+    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "상품분석·보험자료" },
+    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "외부 업무사이트" }
   ];
   const sameSite = url => { try { return new URL(url, location.origin).origin === location.origin; } catch { return false; } };
+  // 2026-12-23 이사님 승인(3·10·15): 표시 이름과 업무 분류만 정한다. 저장된 이름·권한·주소·고정 키(menu:번호)는 바꾸지 않는다.
+  const WORK_GROUPS = ['AI 업무지원', '상품분석·보험자료', '법인영업', '고객관리·영업지원', '외부 업무사이트'];
+  const COACH_ALIASES = ['AI영업비서', '프리미엄 실전상담 통합코치']; // 예전 이름으로도 검색되게
+  const linkOf = url => { try { return url ? new URL(url, location.origin) : null; } catch { return null; } };
+  const ownHost = link => link.origin === location.origin || /(?:^|\.)primeasset\.info$/.test(link.hostname);
+  const isCoach = (name, url) => {
+    if (/AI\s*영업\s*비서|실전\s*상담\s*통합\s*코치|^\s*상담\s*코치\s*(?:\(|$)/.test(String(name || ''))) return true;
+    const link = linkOf(url);
+    return !!link && ownHost(link) && link.pathname === '/members/coach/' && !link.hash && !link.search;
+  };
+  const labelOf = (name, coach) => {
+    const text = String(name || '');
+    const old = /구\s*버전|이전\s*버전|\(\s*이전\s*\)|^\s*이전\s*\S*(?:답변기|코치|비서)/.test(text);
+    if (coach) return old ? '상담코치 (구버전)' : '상담코치';
+    if (!old || !/답변기/.test(text) || /구\s*버전/.test(text)) return text;
+    return text.replace(/\s*\(?\s*이전(?:\s*버전)?\s*\)?\s*/, ' ').trim() + ' (구버전)';
+  };
+  const describe = value => String(value || '').replace(/AI\s*영업\s*비서(?:\s*\(?\s*상담\s*코치\s*\)?)?|프리미엄\s*실전\s*상담\s*통합\s*코치/g, '상담코치');
+  // 관리자가 다섯 분류와 같은 이름의 묶음을 고르면 그대로 따르고, 그 밖에는 도구의 성격으로 나눈다. 맞는 규칙이 없어도 빠지는 도구는 없다.
+  const workFor = (name, url, category) => {
+    const text = String(name || ''), group = String(category || '').trim();
+    if (WORK_GROUPS.includes(group)) return group;
+    const link = linkOf(url), path = link && ownHost(link) ? link.pathname : '';
+    const outside = link ? !ownHost(link) && link.hostname !== 'script.google.com' : /외부|사이트|카페/.test(group);
+    if (/법인|정부\s*지원|지원\s*사업/.test(text) || path.startsWith('/members/b2b/')) return '법인영업';
+    if (isCoach(text, url) || /답변기|비서|코치|챗봇|GPT/i.test(text) || /(?:^|[^A-Za-z])AI(?![A-Za-z])/.test(text) || /^\/members\/(?:claim|it)\//.test(path)) return 'AI 업무지원';
+    if (outside || /카페|보험노트/.test(text)) return '외부 업무사이트';
+    if (/상품|분석|비교|약관|보험자료|위키|뉴스|소식|중요한\s*내용/.test(text) || /^\/(?:product|qa|wiki|news)\//.test(path)) return '상품분석·보험자료';
+    return '고객관리·영업지원';
+  };
   let renderEpoch = 0;
   async function intranetView(p, banner, epoch, storageOwner) {
     const { data: raw, error } = await sb.rpc("my_menu");
@@ -361,28 +391,29 @@
         //   기존처럼 모든 회원에게 열리고 기존 고정(핀) 키를 유지합니다.
         const site = SITE_LINKS.find(x => x.name === r.name);
         const url = r.unlocked && r.url ? r.url : site ? site.url : null;
-        if (site) return { ...r, key: site.key, unlocked: true, work: r.category || site.work, description: r.description || site.description, url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
+        if (site) return { ...r, key: site.key, unlocked: true, work: workFor(r.name, site.url, r.category), description: r.description || site.description, url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
         // 예전 메뉴에 붙은 개발 상태만 홈·사이드바·검색에서 빼고, 저장된 이름과 권한은 그대로 둔다.
-        const name = /^설계안요약\s*\((?:미완[^()]*|시험 중)\)$/.test(r.name) ? "설계안요약" : r.name;
-        return { ...r, name, key: "menu:" + r.id, work: r.category || "자료·지식", description: r.description || "", url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
+        const sourceName = /^설계안요약\s*\((?:미완[^()]*|시험 중)\)$/.test(r.name) ? "설계안요약" : r.name;
+        const coach = isCoach(sourceName, r.url), name = labelOf(sourceName, coach);
+        return { ...r, name, sourceName, aliases: [sourceName, ...(coach ? COACH_ALIASES : [])], key: "menu:" + r.id, work: workFor(sourceName, r.url, r.category), description: describe(r.description), url, newTab: r.open_new_tab !== false, internal: !!url && sameSite(url) };
       }),
       ...SITE_LINKS.filter(r => !data.some(m => m.name === r.name || m.url === r.url)).map(r => ({ ...r, unlocked: true, newTab: true, internal: r.url.startsWith("/") }))
     ];
     // 중복 메뉴 행은 첫 항목 한 번만 표시하고, 기존 즐겨찾기 키는 보존합니다.
     const seen = new Set(), seenKeys = new Set();
-    const tools = catalog.map(r => pending && r.key === "site:0" ? { ...r, unlocked: false, url: null } : r).filter(r => { const identity = r.name || r.key; if (seen.has(identity) || seenKeys.has(r.key)) return false; seen.add(identity); seenKeys.add(r.key); return true; });
+    const tools = catalog.map(r => ({ ...r, workRank: WORK_GROUPS.indexOf(r.work) })).map(r => pending && r.key === "site:0" ? { ...r, unlocked: false, url: null } : r).filter(r => { const identity = r.sourceName || r.name || r.key; if (seen.has(identity) || seenKeys.has(r.key)) return false; seen.add(identity); seenKeys.add(r.key); return true; });
     // 분석기의 등급과 묶음을 그대로 따르고, 관리 메뉴에 이미 등록된 경우에는 추가하지 않는다.
     const analyzer = tools.find(r => r.name === '상품통합분석기' || r.url === '/product/');
     if (analyzer && !tools.some(r => r.name === '지금 중요한 내용' || r.url === '/product/#now' || r.key === 'product:now')) {
       const compare = tools.find(r => r.name === '상품비교자료' && r.work === analyzer.work);
       tools.splice(tools.indexOf(compare || analyzer) + 1, 0, {
-        key: 'product:now', name: '지금 중요한 내용', work: analyzer.work,
+        key: 'product:now', name: '지금 중요한 내용', work: analyzer.work, workRank: analyzer.workRank,
         description: '보험사별 주요 변경 사항과 마감 일정', unlocked: analyzer.unlocked,
         url: analyzer.unlocked && analyzer.url ? '/product/#now' : null, internal: true, newTab: analyzer.newTab
       });
     }
     const available = r => r.unlocked && r.url;
-    const works = [...new Set(tools.map(r => r.work))]; // DB 묶음 순서(고정 바로가기 묶음이 없으면 맨 뒤)
+    const works = [...new Set([...tools].sort((a, b) => a.workRank - b.workRank).map(r => r.work))]; // 다섯 분류 순서, 도구가 있는 분류만(분류 안 순서는 메뉴 관리 그대로)
     const tile = r => el("article", { class: "pa-work-card" + (!r.unlocked ? " is-locked" : ""), "data-resource-key": r.key },
       available(r) ? el("a", { class: "pa-work-link", href: r.url, title: r.description || r.name, ...(r.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {}) }, el("b", {}, r.name)) : el("b", { class: "pa-locked-name" }, r.name),
       r.description ? el("p", { class: "pa-tool-purpose" }, r.description) : null,
@@ -478,7 +509,7 @@
     const raw = (location.hash || "#home").slice(1);
     const cur = raw === "me" ? "me" : "home";
     if (cur === "main") return; // 건너뛰기 링크(#main)는 탭 표시를 바꾸지 않음
-    document.querySelectorAll("[data-tab]").forEach(a => {
+    document.querySelectorAll("[data-tab]:not(#mt56-tabs [data-tab])").forEach(a => {
       const on = a.getAttribute("data-tab") === cur; a.classList.toggle("on", on);
       if (on) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
     });

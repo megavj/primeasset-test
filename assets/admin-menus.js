@@ -7,7 +7,7 @@
   const KEEP_DAYS = 30;
   // 주소 고르기에 보여 줄 사이트 안 화면(직접 적어도 됨)
   const SITE_PAGES = [['/members/articles/', '작성글모음'], ['/product/', '상품통합분석기'], ['/members/claim/', '보험보상답변기'], ['/members/it/', '전산답변기'],
-    ['/members/coach/', 'AI영업비서'], ['/members/plan/', '설계안요약'], ['/news/', '최신보험뉴스'], ['/wiki/', '보험위키'], ['/qa/', '보험자료'], ['/performance/', '실적보드'], ['/members/me/', '내 정보']];
+    ['/members/coach/', '상담코치'], ['/members/plan/', '설계안요약'], ['/news/', '최신보험뉴스'], ['/wiki/', '보험위키'], ['/qa/', '보험자료'], ['/performance/', '실적보드'], ['/members/me/', '내 정보']];
   const NAME_MAX = 40, DESC_MAX = 80, GROUP_MAX = 20, MEMO_MAX = 500;
   let uid = 0;
 
@@ -81,7 +81,7 @@
         ...groups().map(g => el('option', { value: g.name, selected: r ? g.name === r.category : g.name === (f.addGroup || groups()[0]?.name) }, g.name)),
         el('option', { value: NEW }, '＋ 새 묶음 만들기'));
       const newGroup = el('input', { class: 'adm-input', id: id + '-newgroup', maxlength: String(GROUP_MAX), autocomplete: 'off', placeholder: '새 묶음 이름(예: 교육·자료)' });
-      const newGroupField = el('label', { class: 'adm-field', hidden: '' }, el('span', {}, '새 묶음 이름'), newGroup, el('small', { class: 'adm-note' }, `${GROUP_MAX}자 이내 · 회원 화면 맨 아래 묶음으로 생깁니다(묶음 순서는 목록에서 바꿀 수 있음)`));
+      const newGroupField = el('label', { class: 'adm-field', hidden: '' }, el('span', {}, '새 묶음 이름'), newGroup, el('small', { class: 'adm-note' }, `${GROUP_MAX}자 이내 · 관리 목록 맨 아래에 생깁니다(회원 화면은 업무 성격별 다섯 분류로 표시)`));
       const desc = el('input', { class: 'adm-input', id: id + '-desc', maxlength: String(DESC_MAX), autocomplete: 'off', value: r ? r.description || '' : '', placeholder: '예: 상품 보장과 조건 비교' });
       const descCount = el('small', { class: 'adm-note', 'aria-live': 'polite' });
       const newTab = el('input', { type: 'checkbox', role: 'switch', id: id + '-tab', checked: r ? r.open_new_tab !== false : false });
@@ -119,7 +119,7 @@
         descCount.textContent = `${desc.value.length} / ${DESC_MAX}자 · 회원 화면 칸 아래에 보입니다`;
         const gname = group.value === NEW ? (newGroup.value.trim() || '새 묶음') : group.value;
         const open = adding ? gradeBoxes.filter(b => b.checked).length : (r ? gradeNames(r).length : 0);
-        pv.replaceChildren(el('small', {}, `회원 화면 미리보기 · 업무 도구 › ${gname}`),
+        pv.replaceChildren(el('small', {}, `회원 화면 미리보기 · 관리 묶음 ${gname}`),
           el('div', { class: 'adm-mn-pv-card' + (show.checked ? '' : ' is-off') },
             el('b', {}, name.value.trim() || '메뉴 이름'),
             desc.value.trim() ? el('p', {}, desc.value.trim()) : null,
@@ -201,7 +201,7 @@
         el('div', { class: 'adm-mn-form' },
           el('div', { class: 'adm-field' }, lbl(id + '-name', '메뉴 이름', true), name, el('small', { class: 'adm-note' }, `회원 화면 칸 제목 · ${NAME_MAX}자 이내`)),
           el('fieldset', { class: 'adm-field adm-mn-fs' }, el('legend', {}, '주소'), el('div', { class: 'adm-mn-radios' }, ...kinds), urlBox, urlHelp, pages),
-          el('div', { class: 'adm-field' }, lbl(id + '-group', '묶음', true), group, el('small', { class: 'adm-note' }, '회원 화면에서 이 메뉴가 들어갈 묶음입니다.')), newGroupField,
+          el('div', { class: 'adm-field' }, lbl(id + '-group', '묶음', true), group, el('small', { class: 'adm-note' }, '관리용 묶음입니다. 회원 화면은 AI 업무지원, 상품분석·보험자료, 법인영업, 고객관리·영업지원, 외부 업무사이트로 자동 분류되며, 이 이름과 똑같은 묶음을 고르면 그 분류에 들어갑니다.')), newGroupField,
           el('div', { class: 'adm-field' }, lbl(id + '-desc', '쉬운 설명 한 줄'), desc, descCount),
           el('div', { class: 'adm-field' }, lbl(id + '-where', '순서(위치)'), where),
           el('div', { class: 'adm-mn-switches' },
@@ -286,7 +286,7 @@
         if (res.error) { err.textContent = menuError(res.error); err.hidden = false; box.focus(); return; }
         close();
         focusLater(`[data-mn-group="${CSS.escape(v)}"] .adm-mn-grename`);
-        await mutate(async () => ({}), `묶음 이름을 '${v}'(으)로 바꿨습니다. 회원 화면에도 바로 반영됩니다.`);
+        await mutate(async () => ({}), `묶음 이름을 '${v}'(으)로 바꿨습니다. 회원 화면은 업무 성격별 다섯 분류로 표시됩니다.`);
       }, 'primary');
       dialog.append(el('h3', { id: id + '-t' }, `'${g.name}' 묶음 이름 바꾸기`),
         el('label', { class: 'adm-field', for: id + '-i' }, el('span', {}, '새 이름'), box, el('small', { class: 'adm-note' }, `${GROUP_MAX}자 이내 · 이 묶음의 메뉴 ${inGroup(g.name).length}개가 함께 옮겨집니다`)),

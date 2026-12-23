@@ -58,7 +58,11 @@ body.product-page .g-nav.pa-site-nav #pa-nav-toggle:hover { background:var(--wor
 .px-status-dot { width:7px; height:7px; border-radius:50%; background:var(--work-edge); }
 .px-connection[data-state=online] .px-status-dot { background:var(--success); }
 .px-connection[data-state=offline] .px-status-dot { background:var(--danger); }
-#connection-retry { color:var(--work-muted); font-weight:500; }
+#connection-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+#connection-notice p { flex:1 1 240px; min-width:0; margin:0; word-break:keep-all; overflow-wrap:anywhere; }
+#connection-retry { flex:none; border-color:#246349; color:#246349; font-weight:600; }
+#connection-retry[aria-disabled=true] { opacity:.6; cursor:default; }
+#connection-notice[hidden],.px-connection[hidden],.px-section-top > .px-btn[hidden] { display:none; }
 .px-text-btn .work-icon { stroke-width:2; }
 .product-page:has(#main[hidden]) .px-connection { display:none; }
 .px-gate { margin-block:24px; }
@@ -383,11 +387,10 @@ body.product-page .px-row--lead .px-row-main { font-weight:650; }
   .px-header h1 { font-size:25px; margin:4px 0; }
   body.product-page .px-tabs { gap:8px; min-height:50px; justify-content:space-between; }
   body.product-page .px-tabs button { flex:0 1 auto; font-size:15px; }
-  #connection-retry span,.px-submit-row .px-small { display:none; }
+  .px-submit-row .px-small { display:none; }
   .px-connection { gap:5px; }
   .px-utility { column-gap:6px; }
   .px-home,.px-connection { font-size:14px; }
-  #connection-retry { margin-right:-10px; }
   .px-workspace h2 { font-size:18px; }
   .px-btn { padding-inline:12px; }
   #question-help { font-size:14px; margin:6px 0 10px; }

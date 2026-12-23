@@ -18,8 +18,10 @@
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=20261218-4">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261222-1">
+<link rel="stylesheet" href="/assets/b2b.css?v=74428b6384">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
+<link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
+<link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
 </head>
 <body class="g-members g-b2b intranet-light intranet-work">
 <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -127,15 +129,16 @@
         <div id="b2-fields">
           <h2 class="pa-h3">회사 조건</h2>
           <label class="b2-customer-loader b2-f"><span>저장된 고객 불러오기</span><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V4l10-2v19m0-13 5 1v12M9 7h2M9 11h2M9 15h2M9 21v-3h2v3"/></svg><select id="b2-customer-select" class="pa-in"><option value="">고객을 선택하세요</option></select></label>
-          <form id="b2-form" class="b2-form" autocomplete="off">
+          <form id="b2-form" class="b2-form" autocomplete="off" aria-describedby="b2-form-guide">
+            <p id="b2-form-guide" class="b2-hint"><strong>필수: 조건 하나 이상</strong> · 어떤 항목이든 하나만 고르거나 입력하면 찾을 수 있고, 나머지는 생략해도 됩니다. 회사 이름만으로는 찾을 수 없습니다.</p>
             <div class="b2-grid b2-basic-fields">
-              <label class="b2-f"><span>지역</span><select id="f-region" class="pa-in"><option value="">선택</option></select></label>
-              <label class="b2-f"><span>업종</span><select id="f-ind" class="pa-in"><option value="">선택</option></select></label>
-              <label class="b2-f"><span>개업월</span><input id="f-est" class="pa-in" type="month"></label>
-              <label class="b2-f"><span>근로자 수 <small>(선택)</small></span><span class="b2-unit"><input id="f-emp" class="pa-in" type="number" min="0" max="100000" inputmode="numeric" placeholder="예) 12"><span>명</span></span></label>
+              <label class="b2-f"><span>지역 <small>(생략 가능)</small></span><select id="f-region" class="pa-in"><option value="">고르기</option></select></label>
+              <label class="b2-f"><span>업종 <small>(생략 가능)</small></span><select id="f-ind" class="pa-in"><option value="">고르기</option></select></label>
+              <label class="b2-f"><span>개업월 <small>(생략 가능)</small></span><input id="f-est" class="pa-in" type="month"></label>
+              <label class="b2-f"><span>근로자 수 <small>(생략 가능)</small></span><span class="b2-unit"><input id="f-emp" class="pa-in" type="number" min="0" max="100000" inputmode="numeric" placeholder="예) 12"><span>명</span></span></label>
             </div>
             <details id="b2-advanced" class="b2-advanced">
-              <summary><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2.1 2.1 0 1 0 4.2 0A2.1 2.1 0 1 0 7 7Zm6 10a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0Z"/></svg>더 정확하게 <span>(선택)</span></summary>
+              <summary><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2.1 2.1 0 1 0 4.2 0A2.1 2.1 0 1 0 7 7Zm6 10a2.1 2.1 0 1 0 4.2 0 2.1 2.1 0 1 0-4.2 0Z"/></svg>더 정확하게 <span>(모두 생략 가능)</span></summary>
               <div class="b2-grid">
                 <label class="b2-f"><span>회사 이름</span><input id="f-name" class="pa-in" maxlength="200" placeholder="회사 이름"></label>
                 <label class="b2-f"><span>연매출</span><span class="b2-unit"><input id="f-rev" class="pa-in" type="number" min="0" step="0.00000001" inputmode="decimal" placeholder="예) 35"><span>억 원</span></span></label>
@@ -146,7 +149,6 @@
               </div>
               <fieldset class="b2-checks" id="f-certs"><legend>보유 인증·실적</legend></fieldset>
               <fieldset class="b2-checks" id="f-want"><legend>관심 분야</legend></fieldset>
-              <div class="b2-secondary-actions"><button type="button" id="b2-reset" class="b2-text-button">입력 지우기</button></div>
             </details>
             <div class="b2-actions b2-search-actions" id="b2-condition-actions">
               <button type="submit" class="g-btn g-btn--pri"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 10.6a7.3 7.3 0 1 1-14.6 0 7.3 7.3 0 1 1 14.6 0ZM16 16l5 5"/></svg>지원사업 찾기</button>
@@ -155,6 +157,10 @@
             <p id="b2-form-status" role="status" aria-live="polite"></p>
           </form>
           <p class="b2-device"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-4 0h8"/></svg><span id="b2-device-note">직접 입력한 조건은 검색할 때 이 기기에 저장됩니다.</span></p>
+          <div class="b2-reset-row">
+            <button type="button" id="b2-reset" class="g-btn g-btn--ghost" aria-describedby="b2-reset-hint">직접 입력 조건 초기화</button>
+            <p id="b2-reset-hint" class="b2-hint">이 기기에 저장된 직접 입력 검색 조건만 지웁니다. 다시 방문해도 빈 상태로 시작하며, 등록한 고객과 불러온 고객의 조건은 그대로 남습니다.</p>
+          </div>
         </div>
         <div id="b2-questions" class="b2-questions" role="group" aria-label="결과를 좁히는 질문"></div>
         <p id="b2-question-status" class="b2-hint" role="status"></p>
@@ -297,6 +303,8 @@
 <script src="/assets/b2b-catalog.js?v=20261222-1" defer></script>
 <script src="/assets/b2b-customers.js?v=20261222-1" defer></script>
 <script src="/assets/b2b-corpinfo.js?v=20261222-1" defer></script>
-<script src="/assets/b2b.js?v=20261222-1" defer></script>
+<script src="/assets/b2b.js?v=108c4be159" defer></script>
+<script src="/assets/quick-panels.js?v=944067d5e4" defer></script>
+<script src="/assets/mobile-tools56.js?v=dc570a301f" defer></script>
 </body>
 </html>

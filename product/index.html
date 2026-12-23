@@ -15,15 +15,17 @@
   <link rel="stylesheet" href="/assets/intranet-light.css?v=f999b3bd85">
   <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
   <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
-  <link rel="stylesheet" href="../assets/product.css?v=3b69399d4b">
+  <link rel="stylesheet" href="../assets/product.css?v=0e1dd747af">
   <link rel="stylesheet" href="../assets/product-compare.css?v=78a387f621">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
   <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
   <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
   <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
-  <script src="../assets/product-library.js?v=c6c9655a04" defer></script>
-  <script src="../assets/product-compare.js?v=5a1b3820a9" defer></script>
-  <script src="../assets/product.js?v=9ff48c471c" defer></script>
+  <script src="../assets/product-library.js?v=fd0f4fe5fd" defer></script>
+  <script src="../assets/product-compare.js?v=5cfa0d9bd3" defer></script>
+  <script src="../assets/product.js?v=65015ed7fb" defer></script>
+<link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
+<link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
 </head>
 <body class="product-page intranet-light intranet-work">
   <a class="g-skip" href="#main">본문으로 건너뛰기</a>
@@ -40,9 +42,6 @@
       <div class="px-connection">
         <span class="px-status-dot" aria-hidden="true"></span>
         <span id="processor-state" role="status">연결 확인 중</span>
-        <button id="connection-retry" class="px-text-btn" type="button" aria-label="자료 조회 연결 다시 확인">
-          <svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.4M20 5v6h-6"/></svg><span>다시 확인</span>
-        </button>
       </div>
     </div>
     <h1>상품 통합 분석기</h1>
@@ -57,7 +56,10 @@
       <button id="tab-compare" role="tab" aria-selected="false" aria-controls="panel-compare" tabindex="-1">상품비교자료</button>
       <button id="tab-now" role="tab" aria-selected="false" aria-controls="panel-now" tabindex="-1">지금 중요한 내용</button>
     </div>
-    <div id="connection-notice" class="px-notice" role="status" hidden></div>
+    <div id="connection-notice" class="px-notice" hidden>
+      <p id="connection-notice-text" role="status"></p>
+      <button id="connection-retry" class="px-btn" type="button">다시 시도</button>
+    </div>
     <section id="panel-product" role="tabpanel" aria-labelledby="tab-product">
       <div class="px-layout">
         <section class="px-card px-composer" aria-labelledby="question-title">
@@ -217,5 +219,7 @@
 
 <script src="/assets/site-nav.js?v=f47fe10951" defer></script>
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
+<script src="/assets/quick-panels.js?v=944067d5e4" defer></script>
+<script src="/assets/mobile-tools56.js?v=dc570a301f" defer></script>
 </body>
 </html>

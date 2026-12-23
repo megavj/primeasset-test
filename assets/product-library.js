@@ -49,6 +49,8 @@
   function target(id) { return document.getElementById(id); }
   function setText(id, value) { var item = target(id); if (item) item.textContent = text(value); }
   function notify(value) { if (ui && ui.announce) ui.announce(value); }
+  /* 불러오기 오류는 화면 위 안내 한 곳에만 알린다. 빈 값이면 안내를 거둔다. */
+  function problem(key, value) { if (ui && ui.problem) ui.problem(key, value); }
   function message(host, value, error) {
     host.replaceChildren(node('p', error ? 'px-notice' : 'px-empty', value));
   }
@@ -350,6 +352,7 @@
   /* ---------- 보험사 소식지: 목록 ---------- */
   function clearDetail() {
     detailSequence += 1;
+    problem('news', '');
     var detail = target('nl-detail');
     if (detail) { detail.hidden = true; detail.replaceChildren(); setBusy(detail, false); }
     var listCard = target('nl-list-card');
@@ -449,13 +452,15 @@
       } catch (error) {
         if (sequence !== newsSequence) return;
         newsLoaded = false;
-        setText('nl-month', '불러오기 실패');
-        message(host, errorMessage(error, '소식지를 불러오지 못했습니다.'), true);
-        host.append(button('다시 불러오기', function () { return loadNews(true); }));
+        setText('nl-month', '');
+        message(host, '위의 ‘다시 시도’를 누르면 이 자리에 소식지를 표시합니다.');
+        problem('news', errorMessage(error, '소식지를 불러오지 못했습니다.'));
       } finally {
         if (sequence === newsSequence) {
           newsRequest = null;
           setBusy(host, false);
+          /* '새로고침'은 정상일 때만 둔다. 오류일 때는 위 안내의 '다시 시도' 하나만 쓴다. */
+          if (retry) retry.hidden = !newsLoaded;
           if (retry) retry.disabled = false;
         }
       }
@@ -473,6 +478,7 @@
     if (listCard) listCard.hidden = true;
     host.hidden = false;
     setBusy(host, true);
+    problem('news', '');
     message(host, text(insurer) + ' 소식지 정리본을 불러오는 중입니다.');
     host.prepend(backButton());
     ui.scroll(host);
@@ -482,9 +488,9 @@
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
     } catch (error) {
       if (sequence !== detailSequence) return;
-      message(host, errorMessage(error, '보험사 정리본을 열지 못했습니다.'), true);
+      message(host, '위의 ‘다시 시도’를 누르면 이 자리에 ' + text(insurer) + ' 정리본을 표시합니다.');
       host.prepend(backButton());
-      host.append(button('이 보험사 다시 불러오기', function () { return openInsurer(insurer, month, true); }));
+      problem('news', errorMessage(error, text(insurer) + ' 정리본을 열지 못했습니다.'));
     } finally {
       if (sequence === detailSequence) setBusy(host, false);
     }
@@ -767,6 +773,7 @@
     var sequence = ++nowSequence;
     setBusy(host, true);
     setText('now-month', '기준월 확인 중');
+    problem('now', '');
     message(host, '지금 중요한 내용을 불러오는 중입니다.');
     var retry = target('now-retry');
     if (retry) retry.disabled = true;
@@ -787,13 +794,14 @@
       } catch (error) {
         if (sequence !== nowSequence) return;
         nowLoaded = false;
-        setText('now-month', '불러오기 실패');
-        message(host, errorMessage(error, '지금 중요한 내용을 불러오지 못했습니다.'), true);
-        host.append(button('다시 불러오기', function () { return loadNow(true); }));
+        setText('now-month', '');
+        message(host, '위의 ‘다시 시도’를 누르면 이 자리에 내용을 표시합니다.');
+        problem('now', errorMessage(error, '지금 중요한 내용을 불러오지 못했습니다.'));
       } finally {
         if (sequence === nowSequence) {
           nowRequest = null;
           setBusy(host, false);
+          if (retry) retry.hidden = !nowLoaded;
           if (retry) retry.disabled = false;
         }
       }
@@ -1039,13 +1047,24 @@
     } catch (_) { return []; }
   }
 
+  /* 위 안내의 '다시 시도': 지금 보는 자료만 다시 받는다. 이미 받는 중이면 새로 요청하지 않는다. */
+  function retryTab(name) {
+    if (name === 'now') return nowRequest || loadNow(true);
+    var detail = target('nl-detail');
+    if (detail && !detail.hidden && selectedName && newsData) {
+      if (detail.getAttribute('aria-busy') === 'true') return Promise.resolve();
+      return openInsurer(selectedName, newsData.month, true);
+    }
+    return newsRequest || loadNews(true);
+  }
+
   function init(interfaceObject) {
     if (ui) return;
     ui = interfaceObject;
     var newsRetry = target('news-retry');
     var nowRetry = target('now-retry');
-    if (newsRetry) newsRetry.addEventListener('click', function () { loadNews(true); });
-    if (nowRetry) nowRetry.addEventListener('click', function () { loadNow(true); });
+    if (newsRetry) newsRetry.addEventListener('click', function () { loadNews(true).then(function () { if (!newsLoaded && ui.focusRetry) ui.focusRetry(); }); });
+    if (nowRetry) nowRetry.addEventListener('click', function () { loadNow(true).then(function () { if (!nowLoaded && ui.focusRetry) ui.focusRetry(); }); });
     document.querySelectorAll('#nl-kind button[data-kind]').forEach(function (item) {
       item.addEventListener('click', function () { filterKind = item.getAttribute('data-kind'); renderList(); });
     });
@@ -1053,5 +1072,5 @@
     if (search) search.addEventListener('input', function () { filterQuery = search.value; renderList(); });
   }
 
-  window.ProductLibrary = { init: init, loadNews: loadNews, loadNow: loadNow, loadFaq: loadFaq, rich: rich, row: row, faqChip: faqChip };
+  window.ProductLibrary = { init: init, retry: retryTab, loadNews: loadNews, loadNow: loadNow, loadFaq: loadFaq, rich: rich, row: row, faqChip: faqChip };
 }());

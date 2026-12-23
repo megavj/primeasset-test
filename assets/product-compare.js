@@ -6,7 +6,7 @@
    - 원문 PDF 는 크게 보기를 열 때 1시간짜리 주소를 받아 새 창으로 연다(열어 둔 동안 5분마다 살펴, 받은 지 20분이 넘은 주소는 새로 받는다).
    innerHTML 과 인라인 스타일을 쓰지 않는다. 화면 요소가 없으면(다른 화면·시험 환경) 아무 일도 하지 않는다.
    setup() 으로 버킷·목록 파일·글귀를 바꿀 수 있게 열어 둔 부품이다(지금은 상품비교자료만 쓴다).
-   상품비교자료 화면은 setup() 을 부르지 않으므로 아래 기본값 그대로 움직인다. */
+   상품비교자료 화면은 오류 안내(problem)만 setup() 으로 잇고 나머지는 아래 기본값 그대로 움직인다. */
 (function () {
   'use strict';
   const BUCKET = 'compare-docs';
@@ -217,7 +217,8 @@
     prepare, search, tag: latestTag, source: sourceLine, meta: metaLine, title: viewerTitle, count: countLabel,
     loading: '상품비교자료를 불러오는 중입니다.',
     failed: '상품비교자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.',
-    none: '저장된 상품비교자료가 아직 없습니다.'
+    none: '저장된 상품비교자료가 아직 없습니다.',
+    problem: () => false      // 화면 공통 오류 안내가 있으면 글귀를 넘기고 true 를 받는다(빈 글귀 = 안내 거두기)
   };
   function setup(options) {
     if (!options || typeof options !== 'object') return;
@@ -338,6 +339,7 @@
     host.setAttribute('aria-busy', 'true');
     setText('cmp-month', ''); setText('cmp-count', ''); setText('cmp-source', ''); setText('cmp-same', '');
     message(host, use.loading);
+    use.problem('');
     loading = (async () => {
       try {
         const sb = await window.paClient();
@@ -355,6 +357,10 @@
       } catch (_) {
         if (mine !== epoch) return;
         data = null;
+        if (use.problem(use.failed)) {                          // 안내와 '다시 시도'는 화면 위 한 곳에만 둔다
+          message(host, '위의 ‘다시 시도’를 누르면 이 자리에 비교자료를 표시합니다.');
+          return;
+        }
         setText('cmp-month', '불러오기 실패');
         message(host, use.failed, true);
         const retry = el('button', 'px-btn', '다시 불러오기');
@@ -695,5 +701,11 @@
     load();
   }
 
-  window.ProductCompare = { show, reset, core, setup, reload, refresh: run };
+  /* 화면 위 '다시 시도': 이미 받는 중이면 그 요청을 같이 기다린다. */
+  function retry() {
+    if (!bind()) return Promise.resolve();
+    return loading || load();
+  }
+
+  window.ProductCompare = { show, reset, core, setup, reload, retry, refresh: run };
 })();

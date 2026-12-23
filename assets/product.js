@@ -10,7 +10,7 @@
   const str = v => v == null ? '' : String(v);
   const sourceList = answer => arr(answer.sources).filter(source => source && typeof source === 'object' && !Array.isArray(source));
   const scroll = (node,block='start') => { node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block}); };
-  let active = null, toastTimer, metaBusy = false, metaSignature = '', history = [], answers = new Map();
+  let active = null, toastTimer, metaRequest = null, retrying = false, currentTab = 'product', metaSignature = '', history = [], answers = new Map();
   /* 2026-11-21 로그인 필수: 홈페이지 로그인 토큰을 매 요청에 붙이고, 서버(GAS)가 승인 회원인지 확인한다. */
   let SB = null, gated = false;
   const AUTH_CODES = new Set(['login_required','invalid_token','expired','not_active','profile_unavailable','auth_unavailable']);
@@ -81,13 +81,51 @@
     }
     await copy(text);
   }
+  /* 연결 오류 안내와 '다시 시도'는 화면에 하나만 둔다. link = 분석기 연결, 나머지는 탭 이름. */
+  const problems = new Map();
+  function syncNotice() {
+    const notice = byId('connection-notice'), label = byId('connection-notice-text'), button = byId('connection-retry');
+    const text = retrying ? '자료를 다시 불러오는 중입니다.' : problems.get(currentTab) || problems.get('link') || '';
+    if (!text && document.activeElement === button) byId('tab-' + currentTab).focus({preventScroll:true});
+    notice.hidden = !text;
+    if (label.textContent !== text) label.textContent = text;
+    button.setAttribute('aria-disabled', String(retrying)); // 누른 뒤에도 초점을 잃지 않게 disabled 대신 쓴다
+    document.querySelector('.px-connection').hidden = !!text; // 같은 오류를 머리줄에서 한 번 더 알리지 않는다
+  }
+  function problem(key, text) {
+    if (text) problems.set(key, text); else problems.delete(key);
+    syncNotice();
+    return true;
+  }
+  function focusRetry() {
+    const now = document.activeElement;
+    if (!byId('connection-notice').hidden && (!now || now === document.body || now.hidden || now.disabled)) byId('connection-retry').focus();
+  }
+  function reloadTab(name) {
+    if (name === 'product') return loadFaqChips();
+    if (name === 'compare') return window.ProductCompare ? window.ProductCompare.retry() : undefined;
+    return window.ProductLibrary.retry(name);
+  }
+  // 연결 상태와 지금 보는 탭의 자료만 다시 조회한다. 질문은 다시 보내지 않는다.
+  async function retryCurrent() {
+    if (retrying || gated) return;
+    const name = currentTab, failed = problems.has(name);
+    retrying = true; syncNotice();
+    try {
+      const meta = loadMeta();
+      if (failed) await Promise.all([meta, reloadTab(name)]);
+      else if (await meta && name === currentTab) await reloadTab(name); // 연결이 안 되면 이미 보이는 자료는 그대로 둔다
+    } finally {
+      retrying = false; syncNotice();
+      if (!gated && byId('connection-notice').hidden) announce('자료를 다시 불러왔습니다.');
+    }
+  }
   function processor(p) {
     if (!p) return;
     const online = p.online === true;
     document.querySelector('.px-connection').dataset.state = online ? 'online' : 'offline';
     byId('processor-state').textContent = online ? '자료 조회 연결됨' : '자료 조회 연결 지연';
-    byId('connection-notice').hidden = online;
-    byId('connection-notice').textContent = online ? '' : '자료 조회가 지연되고 있습니다. 잠시 후 답변을 다시 확인해 주세요.';
+    problem('link', online ? '' : '자료 조회가 지연되고 있습니다. 잠시 후 다시 시도해 주세요.');
   }
   const fallbackExamples = [
     '메리츠화재와 KB손보 암보험의 가입조건과 주의점을 비교해줘',
@@ -115,9 +153,12 @@
     values.forEach(value => { const option = el('option','',value); option.value = value; select.append(option); });
     if (values.includes(previous)) select.value = previous;
   }
-  async function loadMeta() {
-    if (metaBusy) return;
-    metaBusy = true; byId('connection-retry').disabled = true;
+  // 자동 확인과 '다시 시도'가 겹치면 진행 중인 요청 하나를 같이 기다린다. 연결되면 true.
+  function loadMeta() {
+    if (!metaRequest) metaRequest = readMeta().finally(() => { metaRequest = null; });
+    return metaRequest;
+  }
+  async function readMeta() {
     try {
       const m = await api('meta');
       if (!m.ok) throw new Error();
@@ -130,12 +171,13 @@
         fillOptions('insurer',lists[0]); fillOptions('category',lists[1]);
         fillExamples(lists[2]); updateComposer();
       }
+      return true;
     } catch (_) {
       document.querySelector('.px-connection').dataset.state = 'unknown';
       byId('processor-state').textContent = '연결 확인 불가';
-      byId('connection-notice').hidden = false;
-      byId('connection-notice').textContent = '분석기에 연결하지 못했습니다. 화면 위에서 연결 상태를 다시 확인해 주세요.';
-    } finally { metaBusy = false; byId('connection-retry').disabled = false; }
+      problem('link', '분석기에 연결하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.');
+      return false;
+    }
   }
   function composedQuestion() {
     let q = byId('question').value.trim();
@@ -518,6 +560,7 @@
   }
   const TABS = ['product','news','compare','now'];
   function showTab(name,focus) {
+    currentTab = name; syncNotice();
     clearTimeout(toastTimer);
     byId('toast').hidden = true;
     TABS.forEach(key=>{
@@ -561,7 +604,7 @@
       showProgress();
     }
   });
-  byId('connection-retry').addEventListener('click',loadMeta);
+  byId('connection-retry').addEventListener('click',retryCurrent);
   byId('clear-history').addEventListener('click',()=>{
     history=[];
     answers.clear();
@@ -571,7 +614,8 @@
     byId('history-title').focus({preventScroll:true});
     announce('이 탭의 최근 질문을 지웠습니다.');
   });
-  window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll,ask:askPreset});
+  window.ProductLibrary.init({api,el,byId,copy,share,processor,announce,scroll,ask:askPreset,problem,focusRetry});
+  if (window.ProductCompare && window.ProductCompare.setup) window.ProductCompare.setup({problem:text=>problem('compare',text)});
   let heartbeat=0;
   (async function boot(){
     const policy = window.PA_SIGNUP;

@@ -205,11 +205,17 @@
     }, true);
     $('f-est').max = today().slice(0, 7);
     $('b2-reset').addEventListener('click', () => {
-      if (!confirm('입력한 기업 정보를 지울까요?')) return;
-      if (!S.imported && !S.fromDart) {
-        try { localStorage.removeItem(LS); } catch (e) { /* 기기 저장 불가 */ }
-      }
-      clearCompany();
+      // 이 계정이 기기에 저장한 직접 입력 조건만 지운다. 불러온 고객의 화면 조건과 다른 저장값은 건드리지 않는다.
+      const keepCustomer = !!S.imported;
+      if (!confirm(keepCustomer ?
+        '이 기기에 저장된 직접 입력 조건을 초기화할까요? 지금 불러온 고객의 조건과 등록한 고객 정보는 그대로 둡니다.' :
+        '직접 입력한 검색 조건을 초기화할까요? 다시 방문해도 빈 상태로 시작합니다. 등록한 고객 정보는 그대로 둡니다.')) return;
+      let removed = true;
+      try { localStorage.removeItem(LS); } catch (e) { removed = false; }
+      if (!keepCustomer) clearCompany();
+      $('b2-form-status').textContent = !removed ? '이 기기에 저장된 조건을 지우지 못했습니다. 브라우저의 저장 설정을 확인해 주세요.' :
+        keepCustomer ? '이 기기에 저장된 직접 입력 조건을 초기화했습니다. 불러온 고객의 조건은 그대로입니다.' :
+        '직접 입력한 검색 조건을 초기화했습니다. 다시 방문해도 빈 상태로 시작합니다.';
     });
     $('b2-q').addEventListener('input', () => renderList());
     $('b2-sort').addEventListener('change', () => renderList());
@@ -936,10 +942,10 @@
     control.removeAttribute('id'); control.removeAttribute('aria-describedby');
     control.className = 'pa-in'; control.required = true;
     if (q.cert || q.field === 'f-female') {
-      control.innerHTML = '<option value="">선택</option><option value="yes">예</option><option value="no">아니오</option>';
+      control.innerHTML = '<option value="">고르기</option><option value="yes">예</option><option value="no">아니오</option>';
     } else control.value = '';
     label.className = 'b2-f';
-    label.textContent = q.cert ? q.cert : ({ 'f-rev': '연매출 (억 원)', 'f-emp': '근로자 수 (명)', 'f-ceo': '대표자 나이 (세)' })[q.field] || original.closest('label').querySelector('span').textContent;
+    label.textContent = q.cert ? q.cert : ({ 'f-rev': '연매출 (억 원)', 'f-emp': '근로자 수 (명)', 'f-ceo': '대표자 나이 (세)' })[q.field] || original.closest('label').querySelector('span').firstChild.textContent.trim(); // '(생략 가능)' 표시는 빼고 항목 이름만 쓴다
     label.append(control);
     const submit = document.createElement('button');
     submit.type = 'submit'; submit.className = 'g-btn g-btn--pri'; submit.textContent = submitText;

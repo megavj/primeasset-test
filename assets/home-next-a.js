@@ -106,7 +106,7 @@
     /* 2. 단축키 안내(팝오버). 팝오버를 지원하는 브라우저에서만 단추를 만든다. */
     if ('popover' in HTMLElement.prototype) {
       const mod = mac ? '⌘' : 'Ctrl';
-      const keys = [[['/'], '질문 칸으로 이동'], [[mod, 'K'], '도구·자료·질문 찾기'], [[mod, 'Enter'], '질문 보내기'], [['Esc'], '열린 창 닫기']];
+      const keys = [[['/'], 'AI 질문 칸으로 이동'], [[mod, 'K'], '도구·자료 통합검색'], [[mod, 'Enter'], '질문 보내기'], [['Esc'], '열린 창 닫기']];
       const pop = el('div', { class: 'nx-pop', id: 'nx-keys-pop', popover: 'auto' }, el('h4', {}, '단축키'),
         el('dl', {}, keys.map(([combo, text]) => [el('dt', {}, combo.map(key => el('kbd', {}, key))), el('dd', {}, text)])));
       controls.prepend(el('button', { type: 'button', class: 'nx-keys', popovertarget: 'nx-keys-pop', 'aria-label': '단축키 안내' }, icon(PATH.keys), '단축키'));
@@ -165,7 +165,7 @@
     const quickHint = ['보험사 전화·팩스·메일', '보험사 전산 바로 열기'];
     [...sidebar.querySelectorAll('#pa-quick button.pa-side-link')].forEach((source, index) => {
       const glyph = source.querySelector('svg');
-      quick.append(el('li', {}, el('button', { type: 'button', class: 'nx-q', 'aria-haspopup': 'dialog', onclick: () => source.click() },
+      quick.append(el('li', { class: source.closest('.pa-pc-only') ? 'pa-pc-only' : null }, el('button', { type: 'button', class: 'nx-q', 'aria-haspopup': 'dialog', onclick: () => source.click() },
         el('span', { class: 'nx-q-ico' }, glyph ? glyph.cloneNode(true) : icon(PATH.tool)),
         el('span', { class: 'nx-q-text' }, el('b', {}, source.textContent.trim()), quickHint[index] ? el('span', {}, quickHint[index]) : null))));
     });
@@ -177,10 +177,16 @@
         el('span', { class: 'nx-q-text' }, el('b', {}, guide.textContent.trim()), el('span', {}, '이용 방법 안내')), el('span', { class: 'sr' }, '(새 창)'))));
     }
     // 2026-12-21 기능검수 19번: 숫자는 이 구역에 실제로 보이는 칸 수로 센다(업무 도구 + 연락망·전산접속·가이드 같은 빠른 칸).
-    toolsCount.textContent = (tools.length + quick.childElementCount) + '개';
+    // 2026-12-23: 768px 이하에서 숨기는 PC 전용 칸(원수사 전산접속)은 개수에서도 뺀다. home-next-a.css 의 .pa-pc-only 와 같은 폭.
+    const phone = matchMedia('(max-width: 768px)');
+    const drawCount = () => {
+      const hidden = phone.matches ? quick.querySelectorAll(':scope > .pa-pc-only').length : 0;
+      toolsCount.textContent = (tools.length + quick.childElementCount - hidden) + '개';
+    };
+    drawCount();
     const toolsSection = el('section', { class: 'nx-tools', id: 'nx-tools', 'aria-labelledby': 'nx-tools-title' },
       el('div', { class: 'nx-sec-head' }, toolsTitle,
-        el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', onclick: () => openPalette() }, icon(PATH.search), '도구 찾기')),
+        el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', onclick: () => openPalette(true) }, icon(PATH.search), '도구만 찾기')),
       quick.childElementCount ? quick : null, bento, groups);
     quickTools.after(toolsSection);
     let toolsKey = '';
@@ -195,7 +201,7 @@
       bento.replaceChildren(...top.map(tool => cell(tool, 'tile', pins)));
       bento.dataset.n = String(top.length); bento.hidden = !top.length;
       const rest = tools.filter(tool => !top.includes(tool));
-      const works = [...new Set(tools.map(workOf))]; // 관리자 '메뉴 관리'의 묶음 순서 그대로
+      const works = [...new Set([...tools].sort((a, b) => (a.workRank ?? 99) - (b.workRank ?? 99)).map(workOf))]; // 다섯 업무 분류 순서(glass-members.js)
       groups.replaceChildren(...works.map(work => {
         const items = rest.filter(tool => workOf(tool) === work);
         const same = work === '업무 도구'; // 묶음 이름이 구역 제목과 같으면 화면에서는 숨긴다(낭독용 이름표는 유지 — 기존 규칙)
@@ -261,7 +267,7 @@
 
     /* 5. 명령창: 예전 왼쪽 메뉴(찾기 칸 · 고정 · 도구 · 자료 · 질문 · 내 정보)를 통째로 옮겨 담는다. 찾기·고정·이전 질문 열기는 기존 코드가 한다. */
     const modal = typeof HTMLDialogElement === 'function' && typeof HTMLDialogElement.prototype.showModal === 'function';
-    const palette = el(modal ? 'dialog' : 'div', { class: 'nx-palette', id: 'nx-palette', 'aria-label': '도구·자료·질문 찾기', ...(modal ? {} : { role: 'dialog', 'aria-modal': 'true' }) });
+    const palette = el(modal ? 'dialog' : 'div', { class: 'nx-palette', id: 'nx-palette', 'aria-label': '도구·자료 통합검색', ...(modal ? {} : { role: 'dialog', 'aria-modal': 'true' }) });
     const closeButton = el('button', { type: 'button', class: 'nx-palette-close', 'aria-label': '찾기 창 닫기', onclick: () => closePalette() }, icon(PATH.close));
     sideTop.append(closeButton); sidebar.prepend(sideTop);
     const kbd = (key, text) => el('span', {}, el('kbd', {}, key), text);
@@ -269,11 +275,34 @@
     const accountBar = sidebar.querySelector('.pa-side-account');
     if (accountBar) accountBar.after(hints); else sidebar.append(hints);
     const announcement = shell.querySelector(':scope > p.sr[role="status"]');
+    // 상단 통합검색은 도구·자료(최근 질문 포함), 업무 도구의 '도구만 찾기'는 도구 목록만 보여 준다. 찾는 방식은 기존 코드 그대로.
+    const directory = need('#directory');
+    const allPlaceholder = query.placeholder, allLabel = query.getAttribute('aria-label');
+    const TOOLS_EMPTY = '맞는 업무 도구가 없습니다. 다른 이름으로 찾아 보세요.';
+    const toolsEmpty = el('p', { class: 'pa-side-note nx-tools-empty', hidden: true }, TOOLS_EMPTY);
+    need('.pa-side-scroll').prepend(toolsEmpty);
+    let toolsOnly = false;
+    const syncToolsEmpty = () => {
+      const empty = toolsOnly && searching() && directory.hidden;
+      if (toolsEmpty.hidden === !empty) return;
+      toolsEmpty.hidden = !empty;
+      if (announcement) announcement.textContent = empty ? TOOLS_EMPTY : '';
+    };
+    query.addEventListener('input', syncToolsEmpty);
+    function setScope(only) {
+      toolsOnly = only;
+      palette.classList.toggle('is-tools-only', only);
+      palette.setAttribute('aria-label', only ? '업무 도구만 찾기' : '도구·자료 통합검색');
+      query.placeholder = only ? '업무 도구 이름 찾기' : allPlaceholder;
+      query.setAttribute('aria-label', only ? '업무 도구 이름 찾기' : allLabel);
+      syncToolsEmpty();
+    }
     let returnFocus = null;
     const isOpen = () => modal ? palette.open : palette.classList.contains('is-open');
     const unlock = () => { sidebar.inert = false; sidebar.setAttribute('aria-hidden', 'false'); };
-    function openPalette() {
+    function openPalette(only = false) {
       if (isOpen() || !shell.isConnected) return;
+      setScope(only);
       const header = document.querySelector('.g-nav'), toggle = document.getElementById('pa-nav-toggle');
       if (header && toggle && header.classList.contains('is-open')) toggle.click(); // 휴대폰 메뉴가 열려 있으면 먼저 닫는다
       returnFocus = document.activeElement;
@@ -293,7 +322,7 @@
       if (announcement) shell.append(announcement);
       body.classList.remove('nx-palette-open');
       if (!pinMenu.hidden) pinMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // 열린 고정 메뉴는 기존 코드로 닫는다
-      clearSearch(); // 다음에 열 때 전체 목록부터
+      setScope(false); clearSearch(); // 다음에 열 때 전체 목록부터
       if (shell.classList.contains('is-drawer-open')) legacyClose.click();
       if (returnFocus && returnFocus.isConnected && (!modal || document.activeElement === body || !document.activeElement)) returnFocus.focus({ preventScroll: true });
       returnFocus = null;
@@ -339,8 +368,8 @@
 
     /* 6. 상단 바의 찾기 단추 */
     const findButton = el('button', { type: 'button', class: 'nx-find', id: 'nx-find', 'aria-haspopup': 'dialog', 'aria-controls': 'nx-palette',
-      'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K', 'aria-label': '도구·자료·질문 찾기', onclick: () => openPalette() },
-      icon(PATH.search), el('span', { class: 'nx-find-label' }, '도구·자료·질문 찾기'), el('kbd', { class: 'nx-kbd', 'aria-hidden': 'true' }, mac ? '⌘K' : 'Ctrl K'));
+      'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K', 'aria-label': '도구·자료 통합검색', onclick: () => openPalette() },
+      icon(PATH.search), el('span', { class: 'nx-find-label' }, '도구·자료 통합검색'), el('kbd', { class: 'nx-kbd', 'aria-hidden': 'true' }, mac ? '⌘K' : 'Ctrl K'));
     const placeFind = () => {
       const toggle = document.getElementById('pa-nav-toggle');
       if (toggle && toggle.parentNode && shell.isConnected && !findButton.isConnected) toggle.parentNode.insertBefore(findButton, toggle);
@@ -443,6 +472,7 @@
         watch(sidebar, { attributes: true, attributeFilter: ['aria-hidden'] }, onSidebarState);
         if (narrow.addEventListener) narrow.addEventListener('change', onBreakpoint); else if (narrow.addListener) narrow.addListener(onBreakpoint);
         document.addEventListener('visibilitychange', onVisible); window.addEventListener('focus', onVisible);
+        phone.addEventListener?.('change', drawCount); drawCount();
         palette.append(sidebar); shell.append(palette);
         body.classList.add('nx-live', 'nx-ready');
         syncTalk();
@@ -460,6 +490,7 @@
         document.removeEventListener('keydown', onKey);
         if (narrow.removeEventListener) narrow.removeEventListener('change', onBreakpoint); else if (narrow.removeListener) narrow.removeListener(onBreakpoint);
         document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible);
+        phone.removeEventListener?.('change', drawCount);
         if (isOpen()) { if (modal) { palette.removeEventListener('close', afterClose); palette.close(); } else palette.classList.remove('is-open'); }
         findButton.remove();
         body.classList.remove('nx-live', 'nx-ready', 'nx-talk', 'nx-palette-open');

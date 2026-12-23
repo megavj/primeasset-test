@@ -15,13 +15,18 @@
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     Object.entries({ viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' }).forEach(([k,v]) => svg.setAttribute(k,v));
     const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', ({ tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z', spark: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', chart: 'M3 20h18M6 20v-6M11 20V8M16 20v-9M20 20V5', bubble: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5', note: 'M6 3h12v18H6zM9 3v18M12 8h3M12 12h3', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.3a3 3 0 0 1 0 5.4M17 15.4c2 .5 3.2 2 3.5 4.6', news: 'M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2M7 9h6M7 12.5h6M7 16h4', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', out: 'M9 5h10v10M19 5L6 18', pin: 'M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z', panel: 'M4 5h16v14H4zM9.5 5v14M15.5 10l-2 2 2 2' })[type] || 'M4 4h16v16H4z');
+    path.setAttribute('d', ({ analyze: 'M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-5-5M8 12.5v-2M10.5 12.5v-5M13 12.5v-3.5', compare: 'M3.5 5h7v14h-7zM13.5 5h7v14h-7zM6 9h2M6 12h2M6 15h2M16 9h2M16 12h2M16 15h2', now: 'M4 6h16v14H4zM4 10h16M8 3.5V7M16 3.5V7M12 12.5v3M12 17.6h.01', plan: 'M8 7V3h11v14h-4M5 7h10v14H5zM8 11h4M8 14h4M8 17h2', coach: 'M4 4h11v8H9l-3 3v-3H4zM18 9h2v8h-2v3l-3-3h-5v-2', claim: 'M12 3l7.5 3v5.5c0 4.6-3 7.9-7.5 9.5-4.5-1.6-7.5-4.9-7.5-9.5V6zM9 12l2.2 2.2 4-4.2', system: 'M3.5 5h17v14h-17zM3.5 9h17M7 12.5l2.2 2-2.2 2M12 16.5h4.5', corp: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3M16.5 13h.01M16.5 17h.01', write: 'M15.5 4.5l4 4L9 19H5v-4zM13 7l4 4M13 20h7', wiki: 'M7 3.5h12v17H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM5 18.5a2 2 0 0 1 2-2h12M10 3.5v6l2-1.5 2 1.5v-6', library: 'M3.5 6h6l2 2.5h9V19h-17zM7.5 12.5h9M7.5 15.5h6', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.6-4 3.5-6 7.5-6s6.9 2 7.5 6', legacy: 'M4 5v5h5M4.6 10a8 8 0 1 1-.4 4M12 8v4.5l3 1.5', tool: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', guide: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v14c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-14c-3.8 0-6.3.5-8 2zM12 6.5v14', qa: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', ask: 'M4 4h16v12H9l-5 4z', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', portal: 'M4 5h16v11H4zM8 20h8M12 16v4', menu: 'M4 6h16M4 12h16M4 18h16', collapse: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', article: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3', keep: 'M7 3h10v18l-5-4-5 4z', spark: 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z', chart: 'M3 20h18M6 20v-6M11 20V8M16 20v-9M20 20V5', bubble: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5', note: 'M6 3h12v18H6zM9 3v18M12 8h3M12 12h3', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.3a3 3 0 0 1 0 5.4M17 15.4c2 .5 3.2 2 3.5 4.6', news: 'M4 5h12v14H6a2 2 0 0 1-2-2zM16 9h4v8a2 2 0 0 1-2 2M7 9h6M7 12.5h6M7 16h4', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3z', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', out: 'M9 5h10v10M19 5L6 18', pin: 'M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z', panel: 'M4 5h16v14H4zM9.5 5v14M15.5 10l-2 2 2 2' })[type] || 'M4 4h16v16H4z');
     svg.append(path); return svg;
   };
   // 2026-12-03 사이드바 정리: 같은 종류는 같은 아이콘(이름 속 낱말로 고름), 괄호 설명은 작은 글씨로
-  const kindIcon = t => { const n = t.name || '';
-    return /카페/.test(n) ? 'people' : /답변기/.test(n) ? 'bubble' : /뉴스/.test(n) ? 'news' : /검색/.test(n) ? 'search' : /분석/.test(n) ? 'chart'
-      : /위키/.test(n) ? 'guide' : /노트/.test(n) ? 'note' : /작성글/.test(n) ? 'article' : /AI|비서/.test(n) ? 'spark' : null; };
+  // 2026-12-23 이사님 승인(16): 주요 도구는 저마다 다른 전용 선 아이콘을 쓴다(위에서부터 먼저 맞는 것).
+  const TOOL_GLYPHS = [
+    [/구버전/, 'legacy'], [/상담\s*코치/, 'coach'], [/보상.*답변/, 'claim'], [/전산.*답변/, 'system'], [/법인|지원\s*사업/, 'corp'],
+    [/설계안/, 'plan'], [/비교/, 'compare'], [/중요한\s*내용/, 'now'], [/실적/, 'chart'], [/위키/, 'wiki'], [/보험자료/, 'library'], [/작성글/, 'write']
+  ];
+  const kindIcon = t => { const n = t.name || '', own = TOOL_GLYPHS.find(([rx]) => rx.test(n));
+    return own ? own[1] : /카페/.test(n) ? 'people' : /답변기/.test(n) ? 'bubble' : /뉴스/.test(n) ? 'news' : /검색/.test(n) ? 'search' : /분석/.test(n) ? 'analyze'
+      : /노트/.test(n) ? 'note' : /AI|비서/.test(n) ? 'spark' : null; };
   const splitName = n => { const m = String(n).match(/^(.+?)\s*\(([^()]+)\)$/); return m ? [m[1], m[2]] : [String(n), '']; };
   const read = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fallback : v; } catch (_) { return fallback; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
@@ -108,7 +113,7 @@
       }
       const pinSection = section('pa-pinned', '고정됨', pinBody); pinSection.hidden = true;
       // 2026-12-03 p25 이사님 지시: 검색 범위를 업무 도구 + 최근 등록 보험자료 + 최근 AI 질문으로 넓힘
-      const query = el('input', { class: 'pa-side-search pa-in', type: 'search', placeholder: '도구·자료·질문 찾기', 'aria-label': '업무 도구, 보험자료, 최근 AI 질문 찾기', 'aria-controls': 'pa-side-tools news pa-chat-history', autocomplete: 'off', oninput: () => drawSearch() });
+      const query = el('input', { class: 'pa-side-search pa-in', type: 'search', placeholder: '도구·자료 통합검색', 'aria-label': '도구·자료 통합검색 (최근 AI 질문 포함)', 'aria-controls': 'pa-side-tools news pa-chat-history', autocomplete: 'off', oninput: () => drawSearch() });
       toolsBody.id = 'pa-side-tools';
       const toolsSection = section('directory', '업무 도구', toolsBody);
       const close = el('button', { type: 'button', class: 'pa-side-close pa-chat-icon', 'aria-label': '사이드바 접기', title: '사이드바 접기', onclick: () => {
@@ -117,16 +122,17 @@
       // 2026-11-12 이사님 승인: 빠른 확인 창 두 개(손생보 연락망 · 원수사 전산접속)
       const quickActions = [
         { label: '손생보 연락망', glyph: 'phone', open: () => window.PA_QUICK.openContacts(sb, profile) },
-        { label: '원수사 전산접속', glyph: 'portal', open: () => window.PA_QUICK.openPortals(sb) }
+        { label: '원수사 전산접속', glyph: 'portal', pcOnly: true, // 768px 이하에서는 숨김(home-next-a.css .pa-pc-only)
+          open: () => window.PA_QUICK.openPortals(sb) }
       ];
-      const quickBtn = ({ label, glyph, open }) => el('div', { class: 'pa-side-row' },
+      const quickBtn = ({ label, glyph, open, pcOnly }) => el('div', { class: 'pa-side-row' + (pcOnly ? ' pa-pc-only' : '') },
         el('button', { type: 'button', class: 'pa-side-link', onclick: () => {
           if (!window.PA_QUICK) return;
           if (isMobile()) setDrawer(false);
           open();
         } }, icon(glyph), el('span', { class: 'pa-side-label' }, label)));
-      const mobileMenuActions = quickActions.map(({ label, glyph, open }) =>
-        el('button', { type: 'button', class: 'pa-quick-mobile', 'aria-haspopup': 'dialog', onclick: () => {
+      const mobileMenuActions = quickActions.map(({ label, glyph, open, pcOnly }) =>
+        el('button', { type: 'button', class: 'pa-quick-mobile' + (pcOnly ? ' pa-pc-only' : ''), 'aria-haspopup': 'dialog', onclick: () => {
           if (!window.PA_QUICK) return;
           document.getElementById('pa-nav-toggle').focus({ preventScroll: true });
           open();
@@ -140,10 +146,10 @@
         ...quickActions.map(quickBtn));
       // 작성글 입구는 관리자가 연 메뉴에서만 제공한다.
       const pathOf = url => { try { return new URL(url, location.origin).pathname; } catch (_) { return ''; } };
-      const toolIcons = { '/members/articles/': 'article', '/wiki/': 'guide', '/members/it/': 'ask', '/members/claim/': 'ask', '/members/': 'ask', '/qa/': 'qa' };
+      const toolIcons = { '/members/articles/': 'write', '/wiki/': 'wiki', '/members/it/': 'system', '/members/claim/': 'claim', '/members/coach/': 'coach', '/members/plan/': 'plan', '/members/b2b/': 'corp', '/members/me/': 'user', '/product/': 'analyze', '/news/': 'news', '/performance/': 'chart', '/members/': 'ask', '/qa/': 'library' };
       const artTool = tools.find(t => t.unlocked && t.url && t.internal && pathOf(t.url) === '/members/articles/');
       const shortcuts = artTool ? el('nav', { class: 'pa-home-short', 'aria-label': '바로가기' },
-        el('a', { class: 'pa-home-short-item', href: artTool.url }, icon('article'), '작성글모음'),
+        el('a', { class: 'pa-home-short-item', href: artTool.url }, icon('write'), '작성글모음'),
         el('a', { class: 'pa-home-short-item', href: '/members/me/#art-locker' }, icon('keep'), '내 보관함')) : null;
       // Reuse the same authenticated list as 작성글모음. It never includes other members' saved articles.
       const latestList = el('ul', { class: 'pa-latest-list' });
@@ -420,12 +426,12 @@
       }
       function drawTools() {
         const terms = searchTerms();
-        const found = tools.filter(t => hits(t.name, terms));
+        const found = tools.filter(t => hits([t.name, ...(t.aliases || [])].join(' | '), terms)); // 예전 이름(AI영업비서 등)으로도 찾는다
         toolsSection.hidden = terms.length > 0 && !found.length;
         if (!found.length) { toolsBody.replaceChildren(el('p', { class: 'pa-side-note', role: 'status' }, '맞는 도구가 없습니다.')); return; }
         if (terms.length) { toolsBody.replaceChildren(...found.map(t => row(asTool(t), { list: true }))); return; }
-        // 2026-12-03: 검색어가 없으면 관리자 '메뉴 관리'의 묶음·순서대로 나눠 보여 줍니다(숨기거나 접지 않음).
-        const works = [...new Set(found.map(t => t.work || '그 밖의 도구'))];
+        // 2026-12-23: 검색어가 없으면 다섯 업무 분류로 나눠 보여 줍니다(분류 안 순서는 메뉴 관리 그대로, 도구가 없는 분류는 나오지 않음).
+        const works = [...new Set([...found].sort((a, b) => (a.workRank ?? 99) - (b.workRank ?? 99)).map(t => t.work || '그 밖의 도구'))];
         toolsBody.replaceChildren(...works.map(w => {
           const items = found.filter(t => (t.work || '그 밖의 도구') === w);
           // 2026-12-10: 묶음 이름이 구역 제목('업무 도구')과 같으면 묶음 제목을 화면에서만 숨김(낭독용 이름표는 유지)

@@ -225,7 +225,7 @@ function wireAtlas(){
 
 /* ================= VIEWS ================= */
 function categoryCards(){return CATS.map(function(c){return '<a class="category-card glass" href="'+WIKI.base+'categories/'+c.id+'/"><span class="eyebrow">'+GROUP_KO[c.g]+'</span><h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'</p><span class="card-link">살펴보기 <span aria-hidden="true">↗</span></span></a>';}).join('');}
-function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">프라임에셋 보험위키</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p><button class="btn" data-pal>궁금한 내용 찾기 <span aria-hidden="true">↗</span></button></div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">지식지도</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" type="button" data-atlas-home>처음 위치로</button></div></div><p class="atlas-hint" hidden>옆으로 밀어 더 보기</p><div class="atlas-view"><div class="atlas-frame">'+buildAtlas()+'</div></div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">기초부터 살펴보기</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">회원 전용</span><h2>경험이 쌓이는 설계사 라운지</h2><p>승인된 설계사는 실전 화법 원문을 볼 수 있습니다.</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
+function viewHome(){return '<section class="wrap wiki-intro"><div><span class="eyebrow">프라임에셋 보험위키</span><h1>보험을 이해하는<br><span class="gt">하나의 지도.</span></h1><p>상품의 구조부터 고지의무와 보상까지.<br>상담에 필요한 기본을 차근차근 연결합니다.</p>'+homeSearchBox()+'</div><div class="intro-guide"><span class="eyebrow">어디부터 살펴볼까요</span><a href="'+WIKI.base+'topics/silson/"><b>치료비 보장의 기본</b><span>실손의료비와 진단비를 구분해 보세요 ↗</span></a><a href="'+WIKI.base+'topics/disclosure/"><b>계약 전, 꼭 확인할 내용</b><span>고지 질문과 답변 기록을 점검하세요 ↗</span></a><a href="'+WIKI.base+'sales/"><b>상담의 흐름을 만드는 순서</b><span>가망고객부터 사후관리까지 살펴보세요 ↗</span></a></div></section><div class="wrap"><div class="wiki-stats"><span><b>'+WIKI.stats.cats+'</b> 지식 분류</span><span><b>'+WIKI.stats.topics+'</b> 소분류</span><span><b>'+WIKI.stats.details+'</b> 세부 항목</span><span><b>'+WIKI.stats.gloss+'</b> 핵심 용어</span></div></div><section class="wrap atlas" id="atlas"><div class="atlas-head"><div><span class="eyebrow">지식지도</span><h2>보험 지식지도</h2><p>가지마다 상세 설명 페이지가 있습니다. 누르면 바로 이어지고, 작은 화면에서는 목록으로 살펴보세요.</p></div><div class="atlas-tools"><button class="ztool" type="button" data-atlas-home>처음 위치로</button></div></div><p class="atlas-hint" hidden>옆으로 밀어 더 보기</p><div class="atlas-view"><div class="atlas-frame">'+buildAtlas()+'</div></div>'+buildAtlasList()+'</section><section class="wrap knowledge-section"><div class="sec-head"><div><span class="eyebrow">기초부터 살펴보기</span><h2>분야별로 깊이 읽기</h2></div><p>정의와 핵심 설명, 실무 점검 항목을 함께 담았습니다.</p></div><div class="category-grid">'+categoryCards()+'</div></section><section class="wrap lounge-banner"><div><span class="eyebrow">회원 전용</span><h2>경험이 쌓이는 설계사 라운지</h2><p>승인된 설계사는 실전 화법 원문을 볼 수 있습니다.</p></div><button class="btn ghost" data-login>설계사 로그인</button></section>';}
 function viewSales(){
   var rail=STEPS.map(function(s){return '<a href="#sales" data-target="step-'+s.n+'" data-rail="'+s.n+'"><span class="d">'+s.n+'</span>'+s.short+'</a>';}).join('');
   var steps=STEPS.map(function(s){
@@ -317,9 +317,59 @@ function wireReveal(){
   observers.push(io);
 }
 var fontsDone=false;
+/* 홈 첫 화면 검색: 검색 창(팔레트)과 같은 색인·같은 순서(findDocs)를 쓴다. */
+function homeSearchBox(){
+  return '<style>'+
+    '#homeSearch{max-width:560px;margin:20px 0 0;padding:16px;border:1px solid #dcddd7;border-radius:12px;background:#f5f4f0;color:#1d2b25;text-align:left}'+
+    '#homeSearch label{display:block;margin:0 0 8px;font-size:16px;font-weight:700;line-height:1.5;color:#246349}'+
+    '#homeSearch input{box-sizing:border-box;display:block;width:100%;min-height:48px;margin:0;padding:10px 14px;border:1px solid #246349;border-radius:8px;background:#fff;color:#1d2b25;font:inherit;font-size:16px}'+
+    '#homeSearch input::placeholder{color:#5b6761;opacity:1}'+
+    '#homeSearch :focus-visible{outline:3px solid #246349;outline-offset:2px}'+
+    '#homeSearch p{margin:8px 0 0;font-size:14px;line-height:1.5;color:#4c5a53}'+
+    '#homeSearch p:empty{margin:0}'+
+    '#homeRes{max-height:320px;overflow-y:auto;margin-top:10px;border:1px solid #dcddd7;border-radius:8px;background:#fff}'+
+    '#homeRes a{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;min-height:44px;box-sizing:border-box;padding:8px 14px;color:#1d2b25;font-size:16px;line-height:1.5;text-decoration:none}'+
+    '#homeRes a+a{border-top:1px solid #dcddd7}'+
+    '#homeRes a:hover,#homeRes a:focus-visible{background:#f5f4f0}'+
+    '#homeRes a:focus-visible{outline-offset:-3px}'+
+    '#homeRes strong{font-weight:600;color:#1d2b25}'+
+    '#homeRes span{font-size:14px;color:#4c5a53}'+
+    '#homeRes mark{padding:0;background:none;color:#246349;font-weight:700}'+
+    '</style><div id="homeSearch" role="search"><label for="homeQ">궁금한 내용 찾기</label>'+
+    '<input id="homeQ" type="search" placeholder="문서·용어 검색 (초성 가능)" autocomplete="off" spellcheck="false" maxlength="60" enterkeyhint="search" aria-describedby="homeCount" aria-controls="homeRes">'+
+    '<p id="homeCount" role="status"></p><div id="homeRes" role="group" aria-label="검색 결과" hidden></div></div>';
+}
+function wireHomeSearch(){
+  var q=document.getElementById('homeQ'),res=document.getElementById('homeRes'),count=document.getElementById('homeCount');if(!q||!res||!count)return;
+  var found=[];
+  function show(){
+    var v=q.value.trim();found=v?findDocs(v):[];
+    res.innerHTML=found.map(function(x){return '<a href="'+pageUrl(x.u)+'"><strong>'+hl(x.t,v)+'</strong><span>'+x.s+'</span></a>';}).join('');
+    res.hidden=!found.length;res.scrollTop=0;
+    count.textContent=!v?'':found.length?(found.length<14?'검색 결과 '+found.length+'건':'관련도 높은 14건')+' · Enter를 누르면 첫 결과가 열립니다.':'"'+v+'"에 맞는 문서가 없습니다. 다른 단어나 초성으로 찾아보세요.';
+  }
+  q.addEventListener('input',show);
+  q.addEventListener('keydown',function(e){
+    if(e.isComposing||e.keyCode===229||!found.length)return;
+    if(e.key==='Enter'){e.preventDefault();goPage(found[0].u);}
+    else if(e.key==='ArrowDown'){e.preventDefault();res.querySelector('a').focus();}
+  });
+  res.addEventListener('keydown',function(e){
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    var links=[].slice.call(res.querySelectorAll('a')),i=links.indexOf(document.activeElement);if(i<0)return;
+    e.preventDefault();
+    if(e.key==='ArrowUp'&&i===0)q.focus();
+    else links[Math.min(links.length-1,i+(e.key==='ArrowDown'?1:-1))].focus();
+  });
+}
 function wireHome(){
-  wireAtlas();
-  if(!fontsDone&&document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){if(fontsDone)return;fontsDone=true;_mcache={};if(!location.hash||location.hash==='#home'){var y=window.scrollY;render();window.scrollTo(0,y);}});}
+  wireAtlas();wireHomeSearch();
+  if(!fontsDone&&document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){if(fontsDone)return;fontsDone=true;_mcache={};if(!location.hash||location.hash==='#home'){
+    // 글꼴이 늦게 와도 입력 중인 검색어와 초점이 지워지지 않게 지도 부분만 다시 그린다.
+    var box=document.getElementById('atlas');if(!box)return;
+    var y=window.scrollY,tmp=document.createElement('template');tmp.innerHTML=viewHome();
+    box.replaceWith(tmp.content.getElementById('atlas'));wireAtlas();window.scrollTo(0,y);
+  }});}
 }
 function wireSales(){
   var steps=[].slice.call(document.querySelectorAll('.step'));
@@ -365,14 +415,18 @@ var SEARCH_ALIASES={
 
 var palScrim=document.getElementById('palScrim'),palInput=document.getElementById('palInput'),palRes=document.getElementById('palRes'),sel=0,results=[];
 function hl(t,q){if(!q||isCho(q))return t;var i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?t:t.slice(0,i)+'<mark>'+t.slice(i,i+q.length)+'</mark>'+t.slice(i+q.length);}
-function runSearch(){
-  var q=palInput.value.trim(), normalized=norm(q);
+function findDocs(q){
+  var normalized=norm(q);
   // 제목이 검색어와 같음 → 제목이 검색어로 시작 → 제목에 포함 → 분류 이름에만 포함 순
   function rank(x){var nq=norm(q),t=isCho(nq)?norm(cho(x.t)):norm(x.t);return t===nq?0:t.indexOf(nq)===0?1:t.indexOf(nq)>-1?2:3;}
-  results=q?INDEX.map(function(x,i){return [x,i];}).filter(function(p){
+  return INDEX.map(function(x,i){return [x,i];}).filter(function(p){
     var item=p[0], aliases=SEARCH_ALIASES[item.u];
     return match(item.t+' '+item.s,q)||(aliases&&aliases.indexOf(normalized)!==-1);
-  }).sort(function(a,b){return rank(a[0])-rank(b[0])||a[1]-b[1];}).slice(0,14).map(function(p){return p[0];}):INDEX.filter(function(x){return x.s==='지식 분류';});
+  }).sort(function(a,b){return rank(a[0])-rank(b[0])||a[1]-b[1];}).slice(0,14).map(function(p){return p[0];});
+}
+function runSearch(){
+  var q=palInput.value.trim();
+  results=q?findDocs(q):INDEX.filter(function(x){return x.s==='지식 분류';});
   sel=0;
   palRes.innerHTML=results.length?results.map(function(x,i){return '<a href="'+pageUrl(x.u)+'" data-pi="'+i+'"'+(i===0?' class="sel"':'')+'>'+hl(x.t,q)+'<span>'+x.s+'</span></a>';}).join(''):'<div class="pal-empty">"'+q.replace(/</g,'&lt;')+'"에 맞는 문서가 없습니다. 다른 단어나 초성으로 찾아보세요.</div>';
 }
