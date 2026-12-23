@@ -371,6 +371,16 @@
     // 중복 메뉴 행은 첫 항목 한 번만 표시하고, 기존 즐겨찾기 키는 보존합니다.
     const seen = new Set(), seenKeys = new Set();
     const tools = catalog.map(r => pending && r.key === "site:0" ? { ...r, unlocked: false, url: null } : r).filter(r => { const identity = r.name || r.key; if (seen.has(identity) || seenKeys.has(r.key)) return false; seen.add(identity); seenKeys.add(r.key); return true; });
+    // 분석기의 등급과 묶음을 그대로 따르고, 관리 메뉴에 이미 등록된 경우에는 추가하지 않는다.
+    const analyzer = tools.find(r => r.name === '상품통합분석기' || r.url === '/product/');
+    if (analyzer && !tools.some(r => r.name === '지금 중요한 내용' || r.url === '/product/#now' || r.key === 'product:now')) {
+      const compare = tools.find(r => r.name === '상품비교자료' && r.work === analyzer.work);
+      tools.splice(tools.indexOf(compare || analyzer) + 1, 0, {
+        key: 'product:now', name: '지금 중요한 내용', work: analyzer.work,
+        description: '보험사별 주요 변경 사항과 마감 일정', unlocked: analyzer.unlocked,
+        url: analyzer.unlocked && analyzer.url ? '/product/#now' : null, internal: true, newTab: analyzer.newTab
+      });
+    }
     const available = r => r.unlocked && r.url;
     const works = [...new Set(tools.map(r => r.work))]; // DB 묶음 순서(고정 바로가기 묶음이 없으면 맨 뒤)
     const tile = r => el("article", { class: "pa-work-card" + (!r.unlocked ? " is-locked" : ""), "data-resource-key": r.key },
