@@ -225,7 +225,44 @@
   const unapprovedMembers = () => S.members.filter(m => ['pending','incomplete'].includes(m.status)).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
   const pendingMembers = () => unapprovedMembers().filter(m => m.status === 'pending' && approvable(m));
   const incompleteMembers = () => unapprovedMembers().filter(m => m.status === 'incomplete' || !approvable(m));
-  const viewReady = () => tab === 'tasks' || tab === 'pending' || (tab === 'requests' ? requestsReady : menusReady);
+  function joinSettings() {
+    const heading=el('summary',{},'자동승인 설정 · 처리 이력');
+    const content=el('div',{},'설정을 불러오는 중입니다.');
+    const panel=el('details',{class:'adm-panel',id:'join56'},heading,content);
+    let loaded=false;
+    function render(c) {
+      const enabled=select('신규 신청 자동승인',[['on','사용'],['off','사용 안 함']],c.enabled?'on':'off');
+      const branches=input('본부 번호',c.branches.join(', '),{required:true});
+      const hours=input('미입력 거절 기한',c.hours,{type:'number',min:1,max:168,required:true});
+      const time=input('메일 발송 시각',c.time,{type:'time',required:true});
+      const email=input('보고 메일 주소',c.email||'',{type:'email',maxlength:254,placeholder:'기존 관리자 수신 주소'});
+      const controls=[enabled,branches,hours,time,email];
+      const save=button('자동승인 설정 저장',async()=>{
+        if(controls.some(x=>!x.reportValidity()))return;
+        const numbers=[...new Set(branches.value.trim().split(/[,\s]+/))];
+        if(!numbers.every(x=>/^\d{1,4}$/.test(x)))return toast('본부 번호를 쉼표로 구분해 주세요.',true);
+        if(!confirm('신규 신청에 적용합니다. 기한을 줄이면 이미 대기 중인 미입력 신청도 거절될 수 있습니다. 저장할까요?'))return;
+        save.disabled=true;controls.forEach(e=>e.disabled=true);
+        try {
+          const {data,error}=await sb.rpc('join56_admin',{p:{enabled:enabled.value==='on',branches:numbers,hours:Number(hours.value),time:time.value,email:email.value.trim()}});
+          if(error||!data)throw error;
+          controls.forEach(remember);render(data);toast('자동승인 설정을 저장했습니다.');
+        }catch(_){toast('저장 결과를 확인할 수 없습니다. 새로고침 후 본부 번호와 설정을 확인하세요.',true);}
+        finally{save.disabled=false;controls.forEach(e=>e.disabled=false);}
+      },'primary');
+      heading.textContent=`자동승인 ${c.enabled?'사용':'꺼짐'} · ${c.branches.length}개 본부 · ${c.hours}시간 · ${c.time} 메일 | 설정과 처리 이력`;
+      content.replaceChildren(el('p',{class:'adm-note'},'설계사 명단 대조 없이 입력 정보로 승인합니다. 다른 본부·중복·정지 의심은 직접 확인해 주세요.'),
+        field('신규 신청 자동승인',enabled,'승인 시 설계사 등급만 부여합니다.'),field('본부 번호',branches,'공개된 본부 번호를 쉼표로 구분하세요.'),
+        field('미입력 자동거절까지 시간',hours,'1~168시간. 미입력 신청은 기한 경과 후 삭제됩니다.'),field('매일 보고 시각 (한국시간)',time,'승인·미승인·거절 내역이 없으면 보내지 않습니다.'),field('보고 메일 주소',email,'비워 두면 기존 관리자 주소로 보냅니다.'),save,
+        el('p',{class:'adm-note'},'최근 메일 집계: '+(c.lastMail||'첫 집계 전')),el('h3',{},'가입 처리 이력 · 최근 100건'),
+        c.history.length?table(['일시','처리','신청자','사유'],c.history.map(r=>el('tr',{},...[r.stamp,r.kind,r.line,r.reason||'—'].map(x=>el('td',{},x)))),'가입 처리 이력'):el('p',{},'아직 처리 이력이 없습니다.'));
+    }
+    panel.addEventListener('toggle',async()=>{
+      if(!panel.open||loaded)return;loaded=true;
+      try{const {data,error}=await sb.rpc('join56_admin');if(error||!data)throw error;render(data);}
+      catch(_){loaded=false;content.textContent='설정을 불러오지 못했습니다. 닫았다가 다시 열어 주세요.';}
+    });return panel;
+  }  const viewReady = () => tab === 'tasks' || tab === 'pending' || (tab === 'requests' ? requestsReady : menusReady);
   const currentView = () => (modules[tab] || views[tab] || settings[tab])();
   function fillWaitingView() {
     const waiting = document.getElementById('admin-view-loading');
@@ -235,7 +272,7 @@
     const nav = window.PA_ADMIN_NAV.create(tab, go, {pending:pendingMembers().length,requests:requestCount()});
     const view = viewReady() ? currentView() : el('div',{id:'admin-view-loading',class:'adm-loading',role:'status'},'불러오는 중…');
     const main = el('section',{class:'adm-content','aria-labelledby':'admin-view-title','data-admin-view':tab},
-      el('div',{class:'adm-section-head'},el('div',{},el('h2',{id:'admin-view-title',tabindex:'-1'},TABS[tab][0]),el('p',{class:'adm-note'},TABS[tab][1])),button('새로고침',() => { if (discard()) { dirty = false; edited.clear(); boot(); } },'secondary',{'aria-label':'관리 자료 새로고침'})),el('p',{id:'admin-draft-note',class:'adm-draft-note',role:'status',hidden:true},'저장하지 않은 변경이 있습니다. 이 화면의 저장 버튼으로 적용해 주세요.'),view);
+      el('div',{class:'adm-section-head'},el('div',{},el('h2',{id:'admin-view-title',tabindex:'-1'},TABS[tab][0]),el('p',{class:'adm-note'},TABS[tab][1])),button('새로고침',() => { if (discard()) { dirty = false; edited.clear(); boot(); } },'secondary',{'aria-label':'관리 자료 새로고침'})),el('p',{id:'admin-draft-note',class:'adm-draft-note',role:'status',hidden:true},'저장하지 않은 변경이 있습니다. 이 화면의 저장 버튼으로 적용해 주세요.'),tab==='pending'?joinSettings():null,view);
     box.replaceChildren(el('fieldset',{id:'admin-lock',class:'adm-lock adm-shell',disabled:busy},el('legend',{class:'sr'},'관리자 업무'),nav,el('div',{class:'adm-layout'},main)));
     if (tab === 'tasks' && window.PA_ADMIN_SUMMARY && window.PA_ASK) {
       if (!askClient) askClient = window.PA_ASK.create(sb);
