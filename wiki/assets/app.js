@@ -537,3 +537,4 @@ function closeDialog(dialog){
 [palScrim,loginScrim].forEach(function(dialog){dialog.addEventListener('keydown',function(e){if(e.key!=='Tab')return;var nodes=Array.from(dialog.querySelectorAll('input,button,a[href]')).filter(visibleFocusTarget);if(!nodes.length)return;var first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});});
 render();
 })();
+;(()=>{const s=document.createElement('script');s.src='/assets/premium-gold.js';document.head.append(s)})();

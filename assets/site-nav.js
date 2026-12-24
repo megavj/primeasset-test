@@ -326,3 +326,4 @@
   })();
   refresh();
 })();
+;(()=>{const s=document.createElement('script');s.src='/assets/premium-gold.js';document.head.append(s)})();
