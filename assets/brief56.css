@@ -1,0 +1,33 @@
+/* 지금 중요한 내용 · 오늘의 브리핑(2026-12-24). 색·모서리는 인트라넷 공통 값을 쓴다. */
+.b56 { margin:0 0 32px; padding:0 0 8px; border-top:2px solid var(--text); line-height:1.65; overflow-wrap:anywhere; }
+.b56 p { margin:0; }
+.b56-heading { margin:18px 0 2px; font-size:22px; line-height:1.4; }
+.b56-sub { margin:20px 0 4px; font-size:17px; }
+.b56-time,.b56-note { color:var(--text-3); font-size:14px; line-height:1.55; }
+.b56-note { padding:4px 0; }
+.b56 .b56-alert { margin:8px 0; padding:10px 14px; border-radius:var(--r-in); background:var(--wait-soft); color:var(--wait); font-size:14px; }
+.b56-core { margin:0; padding:0; list-style:none; counter-reset:b56; }
+.b56-core > .b56-card { counter-increment:b56; position:relative; padding-left:40px; }
+.b56-core > .b56-card::before { content:counter(b56); position:absolute; left:0; top:14px; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; font-size:14px; font-weight:700; line-height:26px; text-align:center; }
+.b56-card { padding:14px 0; border-top:1px solid var(--line); }
+.b56-core > .b56-card:first-child { border-top:0; }
+.b56-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+.b56-label { color:var(--accent); font-size:14px; font-weight:600; }
+.b56-label--warn { color:var(--danger); }
+.b56-label--check { color:var(--wait); }
+.b56-day { padding:1px 8px; border-radius:6px; background:var(--bg-2); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+.b56-day--near { background:var(--danger); color:#fff; }
+.b56-title { font-size:17px; font-weight:700; line-height:1.5; }
+.b56-text { font-size:16px; }
+.b56-section { border-top:1px solid var(--line); }
+.b56-section > summary { padding:14px 0; font-size:17px; font-weight:700; }
+.b56 summary { cursor:pointer; }
+.b56-section > summary:hover,.b56-proof > summary:hover { color:var(--accent); }
+.b56-count { margin-left:8px; color:var(--text-3); font-size:14px; font-weight:500; }
+.b56-proof { font-size:14px; }
+.b56-proof > summary { display:inline-block; padding:10px 12px 10px 0; color:var(--text-3); }
+.b56 .b56-quote { margin:4px 0; padding:10px 14px; border-radius:var(--r-in); background:var(--bg-2); }
+.b56-quote b,.b56-quote span { display:block; }
+.b56-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.b56-actions .px-btn { font-size:14px; text-decoration:none; }
+@media (max-width:720px) { .b56-heading { font-size:20px; } .b56-core > .b56-card { padding-left:34px; } .b56-title { font-size:16px; } .b56-actions .px-btn { flex:1 1 auto; padding-inline:8px; } }

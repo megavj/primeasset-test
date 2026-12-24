@@ -791,6 +791,7 @@
         setText('now-month', report.month ? '기준월 ' + report.month : '기준월 미제공');
         renderNow(host, report, function () { return sequence === nowSequence; });
         nowLoaded = true;
+        loadBrief56(function () { return sequence === nowSequence; });
       } catch (error) {
         if (sequence !== nowSequence) return;
         nowLoaded = false;
@@ -807,6 +808,17 @@
       }
     }());
     return nowRequest;
+  }
+  /* 매일 7시·13시·17시에 새로 만드는 브리핑(승인 회원만 읽는 compare-docs/brief56.json). 못 읽어도 아래 소식지 내용은 그대로 둔다. */
+  async function loadBrief56(alive) {
+    if (typeof window.renderBrief56 !== 'function' || typeof window.paClient !== 'function') return;
+    try {
+      var client = await window.paClient();
+      var got = await client.storage.from('compare-docs').download('brief56.json');
+      if (got.error || !got.data) return;
+      var data = JSON.parse(await got.data.text());
+      if (alive()) window.renderBrief56(data, ui);
+    } catch (_) { /* 소식지 내용만 보여 준다 */ }
   }
   function isDeadlineTag(item) { return text(item && item.tag) === '마감'; }
   function briefing(host, report, alive) {
