@@ -653,9 +653,75 @@
       '정보통신(IT·SW)': '정보통신', '운수·물류': '운수', '교육서비스': '교육서비스' }[ind];
     return broad && new RegExp('^' + broad + '(업|기업|업체|분야|업종)?$').test(productText(term));
   }
+  /* ---------- 2026-12-25 중소기업 사전 판단·안내 문구 분리·안 맞는 공고 제외 ----------
+     기준: 중소기업기본법 시행령 제3조·별표 1(2025.10.1. 개정). 화면의 넓은 업종에는 여러 세부 업종이 섞이므로
+     [가장 낮은 기준, 가장 높은 기준](억 원)을 둔다. 낮은 기준 이하면 어느 세부 업종이어도 매출 기준 안이다. */
+  const SME_CAPS = { '제조업': [600, 1800], '건설업': [1200, 1200], '도·소매업': [1200, 1200], '음식·숙박업': [400, 400],
+    '정보통신(IT·SW)': [1000, 1000], '전문·과학·기술서비스': [600, 600], '운수·물류': [1000, 1000], '보건·의료': [600, 1200],
+    '교육서비스': [400, 400], '농림·어업·식품': [800, 1200], '문화·콘텐츠·관광': [400, 1000], '환경·에너지': [600, 1800] };
+  const SME_ASSETS = 5000;
+  function smeSize(c) {
+    if (c.assets != null && c.assets >= SME_ASSETS) return { state: 'over', text: '자산총액 5,000억 원 이상' };
+    if (c.rev == null) return { state: 'unknown' };
+    const [low, high] = SME_CAPS[c.ind] || [400, 1800];
+    if (c.rev <= low) return { state: 'ok', text: '연매출 ' + low.toLocaleString('ko-KR') + '억 원 이하' };
+    return { state: c.rev > high ? 'over' : 'edge', text: '연매출 ' + (c.rev > high ? high : low).toLocaleString('ko-KR') + '억 원 초과' };
+  }
+  const SME_NOTE = '중소기업 여부는 한 해 매출로 본 추정입니다. 3년 평균 매출·계열사 관계는 중소기업확인서로 확인하세요.';
+  // 공고의 '추가 신청 자격' 칸에는 안내 문구도 섞여 있다. 아는 낱말을 모두 뺀 뒤 남는 말이 없을 때만 자격에서 분리한다.
+  const leftover = (text, known) => /[가-힣a-z0-9]/i.test(String(text).normalize('NFKC').replace(known, ''));
+  const COMMON_WORDS = /국세|지방세|관세|세금|4대\s*보험료?|체납처분|체납자?|미납|완납|휴\s*[·ㆍ,/]?\s*폐업|휴업|폐업|부도|채무불이행자?|신용불량자?|파산|개인회생|회생|절차|개시|신청일?|공고일|접수일|마감일|접수|현재|기준|정부|지자체|공공기관|중앙부처|지원\s*사업|지원사업|국가연구개발사업|사업|참여\s*제한|제재|부정당업자|부정\s*수급|동일|유사|중복\s*(?:지원|수혜|참여|신청)?|지원|수혜|제외|불가|없을\s*것|없어야\s*함|없음|아닐\s*것|아니어야\s*함|기업|업체|사업자|대표자|상태|진행|등록|조치|중인|중이면|중이|중|인\s*경우|경우|대상|또는|혹은|및|등|그|이|가|을|를|은|는|의|에|과|와|로|인|자|함|된|한/g;
+  const COMMON_CORE = /체납|휴\s*[·ㆍ,/]?\s*폐업|휴업|폐업|부도|채무불이행|파산|회생|참여\s*제한|제재|부정\s*수급|중복/;
+  const SME_WORDS = /중소기업기본법|시행령|중소기업\s*(?:확인서|확인증)|중소기업|제\s*\d+\s*조(?:의\d+)?|제\s*\d+\s*항|제\s*\d+\s*호|따른|의한|규정|해당하는|해당해야|해당|유효한|제출|필수|확인|국내|소재|상의|상|기업|이어야|여야|일\s*것|및|에|의|함|인|로|을|를/g;
+  const LIMIT = /체납|일\s*것|않을|제외|불가|한함|한정|한하|여야|어야|이상|이하|미만|초과|해당|자격|대상|필수|보유|등록|소재|제한|없을|가능|만\s/;
+  function requirement(x) {
+    const text = String(x);
+    if (/중소기업기본법|중소기업\s*확인/.test(text) && !leftover(text, SME_WORDS)) return 'sme';
+    if (COMMON_CORE.test(text) && /제외|불가|없|아닐|아니어야|제한/.test(text) && !/예외|가능|단\s*,|다만|제한\s*없/.test(text) && !leftover(text, COMMON_WORDS)) return 'common';
+    if (/^[\s(\[<「·\-]*(?:우대|가점)/.test(text) && !/제외|불가|필수|한함|한정/.test(text)) return 'info';
+    if (/^[\s(\[<「·\-]*(?:제출\s*서류|구비\s*서류|필수\s*제출\s*(?:서류|자료))\s*[:：]/.test(text)
+      && !/소상공인|실적|인증|특허|공장|수출|임대차|창업|여성|장애|제외|불가|가능|단\s*,|한함|이상|이하|미만|필증|신고증|허가|면허|지정서|(?<!사업자)등록증/.test(text)) return 'info';
+    if (/자부담|분담금|결과\s*보고서?|만족도\s*조사|사후\s*정산|부가(?:가치)?세/.test(text) && !LIMIT.test(text) && !/특허|인증|증명|실적|확보|기술성/.test(text)) return 'info';
+    return 'ask';
+  }
+  // 넓은 업종만으로도 다른 일이라고 볼 수 있는 대상 업종만 적는다. 표에 없는 말이 하나라도 있으면 제외하지 않는다.
+  const TARGET_INDS = [
+    [/^(?:종합|국내외?|국내)?여행업$|^관광(?:유람선업|숙박업|사업체?)$|^호텔업$/, ['음식·숙박업', '문화·콘텐츠·관광', '운수·물류']],
+    [/^(?:일반|휴게)?음식점업?$|^외식업$|^숙박업$|^제과점$/, ['음식·숙박업']],
+    [/^(?:건설업|전기공사업|정보통신공사업|소방시설업|종합건설업|전문건설업)$/, ['건설업']],
+    [/^(?:운수업|운송업|물류업|화물운송업)$/, ['운수·물류']],
+    [/^(?:농업|어업|임업|축산업|수산업)$/, ['농림·어업·식품']],
+    [/^(?:반도체|반도체설계|팹리스|디스플레이|이차전지|자동차부품|자동차부품제조|자동차전장부품|철강|조선|의료기기|의료기기제조|의약품|신약|합성의약품|바이오의약품|천연물의약품|방산)$/,
+      ['제조업', '전문·과학·기술서비스', '정보통신(IT·SW)', '보건·의료', '환경·에너지']],
+    [/^(?:게임|애니메이션|웹툰|만화|음악|출판|캐릭터|방송)$/, ['문화·콘텐츠·관광', '정보통신(IT·SW)', '제조업', '전문·과학·기술서비스']]
+  ];
+  function otherIndustry(k, c, title) {
+    const raw = k.industries_include || [];
+    if (!raw.length || !c.ind || c.ind === '기타 서비스' || !productList(c).length || k.confidence === 'low') return false;
+    const proof = (k.evidence || []).filter((e) => e.field === 'industries_include').map((e) => e.quote).join(' ');
+    if (/우대|가점|우선|전\s*업종|모든\s*업종|업종\s*(?:무관|제한\s*없)|희망|예정|진출/.test(proof + ' ' + raw.join(' '))) return false;
+    const words = fitTerms(c.products), seen = productText([title, ...raw].join(' '));
+    if (words.some((w) => seen.includes(w))) return false;
+    return raw.every((x) => { const row = TARGET_INDS.find(([p]) => p.test(productText(x))); return !!row && !row[1].includes(c.ind); });
+  }
+  // 대상이 개인·농어업인·예비창업자뿐이고, 이 회사가 그중 어느 것도 될 수 없을 때(기관·단체는 회사도 해당할 수 있어 제외하지 않는다)
+  function otherTarget(k, c) {
+    const t = k.targets || [], known = ['개인', '농어업인', '예비창업자'];
+    if (!t.length || !c.type || !t.every((x) => known.includes(x)) || k.confidence === 'low') return false;
+    if (t.some((x) => x === '개인' ? c.type !== '법인' : x === '농어업인' ? !c.ind || c.ind === '농림·어업·식품' : false)) return false;
+    const proof = [...(k.other_required || []), ...(k.evidence || []).filter((e) => e.field === 'targets').map((e) => e.quote)].join(' ');
+    return !/기업|법인|사업자|업체|회사/.test(proof);
+  }
   function judge(n, c) {
     const d = n.data || {}, k = d.cond;
-    const pass = [], fail = [], ask = [];
+    const pass = [], fail = [], ask = [], note = [], size = smeSize(c);
+    const extras = (k && k.other_required || []).filter((x) => {
+      const kind = requirement(x);
+      if (kind === 'sme') { if (size.state !== 'ok') return true; note.push(SME_NOTE); return false; }
+      if (kind === 'common') note.push('신청 전 확인 — ' + x);
+      else if (kind === 'info') note.push('안내 — ' + x);
+      return kind === 'ask';
+    });
     // 지역: 전국 태그보다 명시적인 신청자 소재지 근거를 확인한다.
     if (!rules.has(n)) rules.set(n, regionRule(n));
     const rr = rules.get(n), regs = rr.regions;
@@ -667,18 +733,21 @@
       if (rr.detail && !rr.issue) {
         if (k && k.confidence !== 'low' && provinceOnly(rr.detail, c.region, rr)) {
           // 시도 조건은 입력으로 해결해도, 남은 신청 자격을 통과로 간주하지 않는다.
-          (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+          extras.forEach((x) => ask.push('추가 신청 자격 — ' + x));
         } else ask.push('세부 지역 — ' + rr.detail);
       }
     } else if (!rr.conflict && !rr.conditional) fail.push('지역: ' + regs.join('·') + ' 기업 대상');
     else if (!rr.issue) ask.push('신청자 소재지 조건을 원문에서 확인');
-    if (!k) { ask.push('공고 조건을 아직 정리하지 못했습니다. 원문을 확인하세요.'); return { pass, fail, ask, bucket: fail.length ? 'no' : 'check', checkGroup: 'source' }; }
+    if (!k) { ask.push('공고 조건을 아직 정리하지 못했습니다. 원문을 확인하세요.'); return { pass, fail, ask, note, bucket: fail.length ? 'no' : 'check', checkGroup: 'source' }; }
     // 대상 유형
     const t = k.targets || [];
     const biz = ['중소기업', '소상공인', '중견기업', '창업기업', '사회적경제기업'];
     if (t.length) {
       if (!c.type && t.length === 1 && t[0] === '예비창업자') ask.push('사업자 형태 확인 — 예비창업자만');
       else if (c.type === '예비') { if (t.includes('예비창업자')) pass.push('대상: 예비창업자 가능'); else if (t.includes('개인')) ask.push('개인 대상 공고의 예비창업자 신청 가능 여부'); else fail.push('대상: ' + t.join('·')); }
+      else if (t.includes('중소기업') && size.state === 'ok') { pass.push('대상: 중소기업(추정 — ' + size.text + ')'); note.push(SME_NOTE); }
+      else if (t.includes('중소기업') && size.state === 'unknown') ask.push('연매출(중소기업 여부 확인)');
+      else if (t.includes('중소기업')) ask.push('기업 유형 확인 — ' + t.join('·') + ' · ' + size.text + '라 중소기업확인서 확인 필요');
       else if (t.some((x) => biz.includes(x) && x !== '소상공인')) ask.push('기업 유형 확인 — ' + t.join('·'));
       else if (t.includes('소상공인')) {
         const lim = /제조|건설|운수/.test(c.ind) ? 10 : 5;
@@ -691,6 +760,7 @@
       else if (t.every((x) => ['기관·대학', '단체·협회'].includes(x))) fail.push('대상: 기관·단체만 신청');
       else if (t.length === 1 && t[0] === '예비창업자') fail.push('대상: 예비창업자만');
       else if (t.length === 1 && t.includes('농어업인') && c.ind && c.ind !== '농림·어업·식품') fail.push('대상: 농어업인');
+      else if (otherTarget(k, c)) fail.push('대상: ' + t.join('·') + '만');
       else ask.push('대상 유형 — ' + t.join('·'));
     }
     // 업력
@@ -759,13 +829,14 @@
         const exact = { '제조업': '제조업', '건설업': '건설업', '도소매업': '도·소매업', '도·소매업': '도·소매업', '정보통신업': '정보통신(IT·SW)', '운수업': '운수·물류', '교육서비스업': '교육서비스' };
         const onlyBroad = k.industries_include.map((x) => exact[String(x).trim()]);
         if (c.ind && onlyBroad.length && onlyBroad.every(Boolean) && !onlyBroad.includes(c.ind)) fail.push('업종: ' + k.industries_include.join('·') + ' 대상');
+        else if (otherIndustry(k, c, d.title)) fail.push('업종: ' + k.industries_include.slice(0, 4).join('·') + ' 대상');
         else if (broad.length === k.industries_include.length && !industryEvidenceExtra(k, 'industries_include').length) pass.push('업종: ' + broad.join('·'));
         else {
           const detail = products.length ? productIndustry(k, c, 'industries_include') : null;
           if (detail && detail.matched) {
             pass.push('업종: ' + detail.proofs.map((p) => p.target + ' ↔ ' + p.product).join(' · '));
             detail.extra.forEach((x) => ask.push('업종 근거의 추가 조건 — ' + x));
-            (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+            extras.forEach((x) => ask.push('추가 신청 자격 — ' + x));
           } else ask.push('업종 해당 여부 — 대상: ' + k.industries_include.slice(0, 4).join('·') + (products.length ? '' : ' · 주요 제품·서비스 입력 시 판정 가능'));
         }
       }
@@ -777,10 +848,10 @@
     if (!['법인', '개인', '예비'].includes(c.type) && formClauses.some((x) => /법인|개인사업자/.test(x))) ask.push('사업자 형태 확인');
     if (c.type === '법인' && formClauses.some((x) => /개인사업자(?:만|에 한함|에 한정)/.test(x))) fail.push('사업자 형태: 개인사업자만 신청');
     if (c.type === '개인' && formClauses.some((x) => /법인(?:사업자|기업)?(?:만|에 한함|에 한정)|국내\s*법인사업자|개인사업자.{0,8}지원\s*불가/.test(x))) fail.push('사업자 형태: 법인만 신청');
-    (k.other_required || []).forEach((x) => ask.push('추가 신청 자격 — ' + x));
+    extras.forEach((x) => ask.push('추가 신청 자격 — ' + x));
     if (!(k.evidence || []).some((e) => e.quote)) ask.push('신청 자격의 원문 근거 확인');
     if (k.confidence === 'low') ask.push('공고 조건 정리가 불확실합니다. 원문을 꼭 확인하세요.');
-    const result = { pass, fail, ask: [...new Set(ask)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
+    const result = { pass, fail, ask: [...new Set(ask)], note: [...new Set(note)], bucket: fail.length ? 'no' : (ask.length ? 'check' : 'ok') };
     result.checkGroup = reviewGroup(result, k); return result;
   }
   /* ---------- '우리 회사와 맞는 순' 재료 (2026-12-21 법인영업 검수 제안 8) ----------
@@ -1107,7 +1178,7 @@
     const meta = [R.agency(d), k.region_assumed || (k.region_basis === 'implied' && area === '전국') ? '전국 추정' : k.region_basis === 'implied' ? area + ' 관내 추정' : area, d.field,
       opts.catalog && catalog.targets(k)[0] === catalog.unknown && '대상 확인 필요'].filter(Boolean).join(' · ');
     const ev = (k.evidence || []).map((e) => `<li><span class="b2-ev-f">${esc(fieldName(e.field))}</span> “${esc(e.quote)}”</li>`).join('');
-    const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`)].join('') : '';
+    const reasons = j ? [...j.fail.map((x) => `<li class="is-no">${esc(x)}</li>`), ...j.ask.map((x) => `<li class="is-ask">${esc(x)}</li>`), ...j.pass.map((x) => `<li class="is-ok">${esc(x)}</li>`), ...(j.note || []).map((x) => `<li>${esc(x)}</li>`)].join('') : '';
     const memo = S.memoDrafts.has(n.id) ? S.memoDrafts.get(n.id) : ((S.saved.get(n.id) || {}).memo || '');
     return `<li class="b2-item${opts.customer ? ' b2-item--customer' : ''}" data-id="${esc(n.id)}">
       ${opts.heading ? `<div class="b2-group-heading">${esc(opts.heading)}</div>` : ''}
@@ -1121,6 +1192,7 @@
           ${opts.seen || (!opts.customer && j?.bucket === 'ok' && !closed ? '<span class="b2-read-slot"></span>' : '')}
         </div>
         ${!closed && j?.bucket === 'check' ? checkpoints(j, opts.customer || opts.comparing) : ''}
+        ${!closed && j?.bucket === 'ok' && j.note?.length ? `<p class="b2-hint">신청 전 확인할 것 ${j.note.length}가지가 '자세히'에 있어요.</p>` : ''}
         ${opts.comparing && j?.bucket === 'no' ? `<p class="b2-checkpoints">${esc(j.fail[0])}</p>` : ''}
         <div class="b2-save-action"><button type="button" class="${opts.customer ? 'b2-star-text' : 'b2-star'}" ${opts.customer ? 'data-star-label' : ''} data-star="${esc(n.id)}" aria-pressed="${saved}" aria-label="관심 공고 ${saved ? '해제' : '저장'}" ${!S.savedReady || S.saving.has(n.id) ? 'disabled' : ''}>${opts.customer ? (saved ? '관심 해제' : '관심 저장') : starIcon}</button></div>
       </div>
@@ -1669,14 +1741,14 @@
     const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(noticeURL(n.data.url))}</td></tr>`;
     $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
       <p>작성일 ${printDate()} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
-      <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev ?? '-'}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
+      <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev == null ? '-' : c.rev.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
       <h2>화면에 표시된 공고 (${rows.length}건)</h2><table><thead><tr><th>공고와 판정</th><th>기관</th><th>접수 일정</th><th>지원</th><th>원문</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>
       <h2>대표자에게 확인할 것</h2><ul>${[...asks].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>
       <p class="b2-foot">지원사업 안내는 보험계약 체결과 무관합니다. 신청 대행·선정 보장 안내 금지. 신청 전 원문 확인. 세무·법률·노무는 전문가 확인.</p>`;
     return true;
   }
 
-  window.B2BCore = { S, judge, fit, fitProfile, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
+  window.B2BCore = { S, judge, requirement, smeSize, fit, fitProfile, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(() => { if (!(window.paToolReady || {}).b2b && $('b2-gate') && !$('b2-gate').hidden && /확인하는 중/.test($('b2-gate-msg').textContent)) $('b2-load-error').hidden = false; }, 15000);
 })();

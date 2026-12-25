@@ -100,7 +100,7 @@ test('서비스워커는 문서·API·개인 파일·다른 출처를 저장 대
 });
 test('법인영업 자산 참조와 서비스워커 캐시 이름 형식을 확인한다',()=>{
   const refs=[...source('members/b2b/index.html').matchAll(/\/assets\/(b2b[\w.-]+)\?v=([^"]+)/g)];
-  assert.equal(refs.length,10);
+  assert.equal(refs.length,11);
   for(const [,file,version] of refs){
     assert.match(version,/^\d{8}-\d+$/);
     assert.equal(version,refs[0][2]);

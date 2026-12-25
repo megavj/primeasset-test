@@ -93,9 +93,11 @@ test('맞는 순 대상: 개인·농어업인·예비창업자뿐인 공고는 �
   assert.equal(fitOf(personal(['예비창업자']), { ...seoul, type: '예비' }).far, false);
   assert.equal(fitOf(personal(['개인']), { ...seoul, type: '개인' }).far, false);
   assert.equal(fitOf(personal(['농어업인', '예비창업자']), { ...seoul, type: '', ind: '' }).far, false);
-  // 뒤로 미뤄도 판정은 바뀌지 않는다: '대상 유형' 확인이 그대로 남는다.
+  // 2026-12-25: 회사가 될 수 없는 대상뿐이면 '해당 없음'. 원문에 기업·법인이 함께 적혀 있으면 확인으로 남긴다.
   const [row] = rowsFor(seoul, [personal(['개인', '농어업인'])]);
-  assert.equal(row.j.bucket, 'check'); assert.ok(row.j.ask.some(x => x.startsWith('대상 유형')));
+  assert.equal(row.j.bucket, 'no'); assert.ok(row.j.fail.some(x => x.startsWith('대상:')));
+  const [mixed] = rowsFor(seoul, [notice('농업 지원', { targets: ['개인', '농어업인'], cond: { other_required: ['농업법인도 신청'] } })]);
+  assert.equal(mixed.j.bucket, 'check'); assert.ok(mixed.j.ask.some(x => x.startsWith('대상 유형')));
 });
 
 test('맞는 순 낱말: 제목 3 · 대상 업종이나 요약 2 · 업종이 맞음 1 · 조건 없음 0 · 다른 업종만 적힘 -1', () => {
@@ -127,7 +129,7 @@ const list = [
   notice('2026년 전용판매장 참여기업 모집', { include: ['화장품'], deadline: '2026-12-29' }),
   notice('2026년 중소기업 K-뷰티론 정책자금', { deadline: '2026-12-31' }),
   notice('[서울] 2026년 화장품 수출 상담회', { regions: ['서울'], deadline: '2026-12-31' }),
-  notice('2027년 청년농 지원', { targets: ['개인', '농어업인'], deadline: '2026-12-22' })
+  notice('2027년 청년농 지원', { targets: ['개인', '농어업인'], deadline: '2026-12-22', cond: { other_required: ['대표자 교육 이수', '농업법인 포함'] } })
 ];
 const titles = (rows, sort) => R.results(rows, '', 'all', sort).list.map(r => r.n.data.title);
 
@@ -204,7 +206,7 @@ test('고치기: 대표 주민번호 칸은 자동으로 채우지 않고 후보
   const code = source('b2b-customers.js');
   const auto = code.match(/if \((.*?)unique\.length === 1 && !input\.value && candidates\.some\(c => !c\.reviewed\)\)/);
   assert.ok(auto, '자동 입력 조건을 찾지 못함');
-  assert.equal(auto[1].trim(), "k !== 'rrn' &&");
+  assert.equal(auto[1].trim(), "k !== 'rrn' && !mixed &&");
   assert.match(code, /자동으로 넣지 않아요\. 원본에서 대표자 주민번호가 맞는지 확인한 뒤 골라 주세요\./);
   // 후보를 고르는 버튼과 저장 경로(암호화 함수)는 그대로다.
   assert.match(code, /data-pick="\$\{k\}" data-index="\$\{i\}"/);

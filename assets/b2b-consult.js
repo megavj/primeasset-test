@@ -21,6 +21,13 @@
     return n != null && n >= 0 ? n : null;
   };
   const won = n => n.toLocaleString('ko-KR') + '원';
+  // 큰 금액을 한눈에 읽는 보조 표시. 정확한 금액 옆에만 쓴다.
+  function approx(n) {
+    if (!Number.isFinite(n) || Math.abs(n) < 10000) return '';
+    const size = Math.abs(n), sign = n < 0 ? '-' : '', man = Math.round(size / 10000);
+    const text = man < 10000 ? man.toLocaleString('ko-KR') + '만' : (Math.round(size / 10000000) / 10).toLocaleString('ko-KR') + '억';
+    return '약 ' + sign + text + ' 원';
+  }
   const balance = n => n === 0 ? '부족분 없음 · 0원' : won(Math.abs(n)) + (n > 0 ? ' 부족' : ' 여유');
 
   function gap(input) {
@@ -247,7 +254,7 @@
     return { fields, updated_at: row.updated_at };
   }
 
-  const api = { finance, gapFields, amount, won, balance, gap, finances, startValues, questions,
+  const api = { finance, gapFields, integer, amount, won, approx, balance, gap, finances, startValues, questions,
     firstThree, validDate, certifications, additions, before, sensitive, appointment, loadCustomers, saveAppointment };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.B2BConsult = api;

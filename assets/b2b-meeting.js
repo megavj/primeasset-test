@@ -131,12 +131,25 @@
     !(facts.mismatch && ['assets', 'liabilities', 'equity'].includes(k));
   const source = item => item.document ? '서류' : '직접 입력';
   // 출력 경계. 고객 객체·자유 입력문·판정 근거를 복제하지 않는다.
-  function sheetHTML({ facts, confirmed, rows, gap, today, date, tasks, ready }) {
+  const eligible = rows => rows.filter(({ j }) => j.bucket === 'ok' || (j.bucket === 'check' && j.checkGroup === 'near'));
+  const wonText = n => M.won(n) + (M.approx(n) ? ` <small>(${M.approx(n)})</small>` : '');
+  function scheduleText(s) {
+    if (M.validDate(s?.deadline)) return (s.kind === 'before' && M.validDate(s.start) ? '접수 ' + s.start + '부터 · ' : '') + '마감 ' + s.deadline;
+    return s?.window || ['budget', 'first', 'quota', 'rolling', 'rounds'].includes(s?.kind) ? esc(s.label) : '일정 확인';
+  }
+  function debtRatio(facts, confirmed) {
+    if (!['liabilities', 'equity'].every(k => confirmed.has(k) && canVerify(facts, k))) return '';
+    const debt = facts.items.liabilities.value, equity = facts.items.equity.value;
+    if (equity <= 0) return '<p>자본이 0원 이하라 부채비율은 계산하지 않았습니다. 결산서 원문을 함께 확인합니다.</p>';
+    const ratio = Math.round(debt / equity * 100).toLocaleString('ko-KR');
+    return `<p>부채비율 ${ratio}% · 자본 100원에 부채 ${ratio}원</p>`;
+  }
+  function sheetHTML({ facts, confirmed, rows, gap, today, date, tasks, ready, company, picked }) {
     const known = [], unknown = [];
     for (const [k, label] of Object.entries(M.finance)) {
       const item = facts.items[k];
       if (!confirmed.has(k) || !canVerify(facts, k) || !Number.isSafeInteger(item.value)) { unknown.push(label); continue; }
-      known.push(`<div><dt>${label} · ${source(item)}</dt><dd>${M.won(item.value)}</dd></div>`);
+      known.push(`<div><dt>${label} · ${source(item)}</dt><dd>${wonText(item.value)}</dd></div>`);
     }
     const year = known.length && Number.isInteger(facts.year) ? ' · ' + facts.year + '년' : '';
     if (!facts.year) unknown.unshift('재무 기준연도');
@@ -146,27 +159,28 @@
       <p class="bm-print-balance">1달 뒤 ${M.balance(comparison.one)}　·　3달 뒤 ${M.balance(comparison.three)}</p>
       <p>월별 변동과 실제 지급일에 따라 달라질 수 있습니다.</p>` : '';
     if (!amounts) unknown.push('부재 중 지출과 회수 가능액');
-    const top = ready ? rows.filter(({ j }) => j.bucket === 'ok' || (j.bucket === 'check' && j.checkGroup === 'near')).slice(0, 3) : [];
+    const top = ready ? eligible(rows).filter(({ n }) => !picked || picked.has(n.id)).slice(0, 3) : [];
     const notices = top.map(({ n, j }) => `<li><span>${esc(publicTitle(n.data.title))}</span>
-      <span>${j.bucket === 'ok' ? '신청 검토' : '한 가지 확인'} · ${M.validDate(n.schedule?.deadline) ? '마감 ' + n.schedule.deadline : '일정 확인'}</span></li>`).join('');
+      <span>${j.bucket === 'ok' ? '신청 검토' : '한 가지 확인'} · ${scheduleText(n.schedule)}</span></li>`).join('');
     return `<article class="bm-sheet">
-      <div class="bm-sheet-head"><h1>대표와 보는 한 장</h1><span>상담일 ${dateOr(today, '미정')}</span></div>
-      <h2>함께 확인한 숫자${year}</h2>${known.length ? `<dl>${known.join('')}</dl>` : '<p>아직 확인한 결산 금액이 없습니다.</p>'}
+      <div class="bm-sheet-head"><h1>대표와 보는 한 장${company ? `<small>${esc(company)}</small>` : ''}</h1><span>상담일 ${dateOr(today, '미정')}</span></div>
+      <h2>함께 확인한 숫자${year}</h2>${known.length ? `<dl>${known.join('')}</dl>${debtRatio(facts, confirmed)}` : '<p>아직 확인한 결산 금액이 없습니다.</p>'}
       ${amounts}
       <h2>아직 모르는 점</h2><p>${unknown.length ? unknown.join(' · ') : '입금일과 지급일이 바뀌는지 확인합니다.'}</p>
-      <h2>함께 살펴볼 공고</h2>${notices ? `<ol>${notices}</ol>` : `<p>${ready ? '현재 조건에 맞는 상위 공고가 없습니다.' : '회사 정보와 최신 공고를 확인해야 합니다.'}</p>`}
+      <h2>함께 살펴볼 공고</h2>${notices ? `<ol>${notices}</ol>` : `<p>${ready ? picked && eligible(rows).length ? '이번 자료에는 공고를 넣지 않았습니다.' : '현재 조건에 맞는 상위 공고가 없습니다.' : '회사 정보와 최신 공고를 확인해야 합니다.'}</p>`}
       <h2>다음 할 일과 약속</h2>
       <p>대표　${actions[0][tasks[0]] || actions[0][0]}<br>담당자　${actions[1][tasks[1]] || actions[1][0]}</p>
       <p class="bm-print-balance">다음 약속　${dateOr(date, '날짜 미정')}</p>
       <p class="b2-foot">보험 가입과 무관 · 선정 보장 없음 · 신청 전 원문 확인</p></article>`;
   }
 
-  function prepareSheet(host, facts, getReport) {
+  function prepareSheet(host, facts, getReport, name) {
+    const start = getReport(), choices = start.ready ? eligible(start.rows).slice(0, 10) : [];
     const warning = facts.mismatch ? '자산과 부채·자본 합계가 다릅니다. 원문 대조가 필요해요.' :
       facts.mixed ? '서류 연도가 다릅니다. 저장한 기준연도와 일치하는지 확인하세요.' : '';
     const boxes = Object.entries(M.finance).map(([k, label]) => {
       const item = facts.items[k], show = canVerify(facts, k);
-      const line = show ? M.won(item.value) + ' · ' + source(item) : item.value == null && !item.conflict ? '미입력' : '원문 재확인';
+      const line = show ? [M.won(item.value), M.approx(item.value), source(item)].filter(Boolean).join(' · ') : item.value == null && !item.conflict ? '미입력' : '원문 재확인';
       return `<label class="bm-check"><input autocomplete="off" type="checkbox" data-fact="${k}" ${show ? '' : 'disabled'}>
         <span><b>${label}</b><span>${line}</span></span></label>`;
     });
@@ -174,16 +188,23 @@
       ${warning ? `<p class="bc-low">${warning}</p>` : ''}
       <div class="bm-facts">${boxes.join('')}</div>
       <label class="bm-check"><input type="checkbox" autocomplete="off" data-include-gap disabled><span>이번에 확인한 자금 공백 입력과 결과도 포함</span></label>
+      ${name ? `<label class="bm-check"><input type="checkbox" autocomplete="off" data-include-name checked><span>회사 이름 표시 · ${esc(name)}</span></label>` : ''}
+      ${choices.length ? `<fieldset class="bm-picks"><legend>넣을 공고 (3건까지)</legend>${choices.map(({ n, j }, i) => `<label class="bm-check"><input type="checkbox" autocomplete="off" data-pick-notice="${esc(n.id)}" ${i < 3 ? 'checked' : ''}><span>${esc(n.data.title)}<span>${j.bucket === 'ok' ? '신청 검토' : '한 가지 확인'} · ${scheduleText(n.schedule)}</span></span></label>`).join('')}</fieldset>` : ''}
       <div class="bm-tasks">${actions.map((options, i) => `<label class="b2-f">${i ? '담당자' : '대표'}가 할 일<select class="pa-in" data-todo autocomplete="off">${options.map(t => `<option>${t}</option>`).join('')}</select></label>`).join('')}</div>
       <div class="bm-print-row"><button type="button" class="g-btn g-btn--pri" data-rep-print>대표와 보는 한 장 인쇄</button>
         <p class="bm-note">A4 한 장 · 저장된 약속일만 표시합니다. 사유와 고객 메모는 빠집니다.</p></div>`;
+    const picks = [...host.querySelectorAll('[data-pick-notice]')];
+    const limit = () => { const full = picks.filter(el => el.checked).length >= 3; picks.forEach(el => { el.disabled = full && !el.checked; }); };
+    picks.forEach(el => el.addEventListener('change', limit)); limit();
     host.querySelector('[data-rep-print]').addEventListener('click', () => {
       const report = document.getElementById('b2-report');
       const confirmed = new Set([...host.querySelectorAll('[data-fact]:checked')].map(el => el.dataset.fact));
       const tasks = [...host.querySelectorAll('[data-todo]')].map(el => el.selectedIndex);
       const data = getReport();
       const gap = host.querySelector('[data-include-gap]').checked ? data.gap : null;
-      report.innerHTML = sheetHTML({ ...data, facts, confirmed, tasks, gap });
+      report.innerHTML = sheetHTML({ ...data, facts, confirmed, tasks, gap,
+        company: host.querySelector('[data-include-name]')?.checked ? name : '',
+        picked: picks.length ? new Set(picks.filter(el => el.checked).map(el => el.dataset.pickNotice)) : null });
       try { window.print(); } finally { report.replaceChildren(); }
     });
   }
@@ -192,8 +213,8 @@
   function certGuides(host, rows, profile, ready, judge, today) {
     const cards = M.certifications.map(cert => {
       const r = M.additions(ready ? rows : [], profile, cert.name, judge);
-      const total = !ready ? '공고 비교 대기' : r.owned ? '이미 보유 · 추가 0건' : `신청 검토 +${r.ok}건`;
-      const other = ready && !r.owned ? `<p class="bm-note">한 가지 확인 +${r.near}건 · 목록에 새로 들어온 공고 ${r.newMatches}건</p>` : '';
+      const total = !ready ? '공고 비교 대기' : r.owned ? '이미 보유 · 추가 0건' : r.ok ? `신청 검토 +${r.ok}건` : r.near ? `한 가지 확인 +${r.near}건` : '지금은 추가 공고 없음';
+      const other = ready && !r.owned && (r.ok || r.newMatches) ? `<p class="bm-note">한 가지 확인 +${r.near}건 · 목록에 새로 들어온 공고 ${r.newMatches}건</p>` : '';
       const changed = r.extra.slice(0, 3).map(({ n, ok }) =>
         `<li>${esc(n.data.title)}<br><span>${ok ? '신청 검토' : '한 가지 확인'} · ${esc(n.schedule?.deadline || n.schedule?.label || '일정 확인')}</span></li>`).join('');
       return `<section class="bm-cert">
@@ -249,6 +270,7 @@
       <div class="bm-tools">
         <details data-section="gap"><summary>부재 시 자금 공백 계산<span>1달·3달 비교</span></summary><div class="bm-body"></div></details>
         <details data-section="sheet"><summary>대표와 보는 한 장<span>A4 인쇄</span></summary><div class="bm-body"></div></details>
+        <details data-section="draft"><summary>제안서 초안<span>AI 작성 · 직접 고치기</span></summary><div class="bm-body"></div></details>
         <details data-section="cert"><summary>인증·공고 준비 일정<span>추가 공고 수</span></summary><div class="bm-body"></div></details>
       </div>
       <button type="button" data-expert-link class="bc-text-action">전문가에게 물을 질문 보기 →</button>`;
@@ -261,11 +283,17 @@
       option.disabled = !gapBox.open || !r?.values || r.pending;
     }
     prepareSheet(sheet, facts, () => ({ rows: matches, ready, today: C.today(),
-      date: customer.status === '종료' ? null : customer.next_contact_on, gap: gapBox.open ? calc?.read() : null }));
+      date: customer.status === '종료' ? null : customer.next_contact_on, gap: gapBox.open ? calc?.read() : null }), customer.name === '새 법인고객' ? '' : customer.name);
     gapBox.addEventListener('toggle', () => {
       if (gapBox.open) calc = calculator(gapHost, M.startValues(facts), syncInclude);
       else { calc?.erase(); calc = null; gapHost.replaceChildren(); }
       syncInclude();
+    });
+    const draftBox = host.querySelector('[data-section="draft"]');
+    draftBox.addEventListener('toggle', () => {
+      const body = draftBox.querySelector('.bm-body');
+      if (draftBox.open) window.B2BDraft.open(body, customer, ready ? eligible(matches).slice(0, 10) : [], scheduleText);
+      else body.replaceChildren();
     });
     const certBox = host.querySelector('[data-section="cert"]');
     certBox.addEventListener('toggle', () => {
