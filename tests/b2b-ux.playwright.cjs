@@ -226,7 +226,7 @@ async function example(width, dir) {
     await save();
     stats.actions={taps,inputs};assert.deepEqual(stats.actions,{taps:6,inputs:1});
     stats.done=await measure('#bc-message');
-    assert.ok(stats.done.visible && (await measure('#bc-tab-support')).visible && (await measure('#bc-tab-meeting')).visible);
+    assert.ok(stats.done.visible && (await measure('#bc-tab-support')).visible && (await measure('#bc-tab-company')).visible);
     await shot('06-done');
     const savedValues=()=>page.evaluate(()=>window.trial.saves.at(-1).fields);
     await click('#b2-tab-find');
@@ -265,7 +265,7 @@ async function example(width, dir) {
     await $('#f-female').selectOption('no');await $('#f-region').selectOption('충북');
     await click('#f-certs label');await click('#f-want label');
     const edited=await openDraft('[data-corp=register]');
-    assert.deepEqual(edited,{...initial,employees:'0',products:'금형',revenue:'215000000',representative_age:'52',female:'no',region:'충북',certifications:'벤처기업'});
+    assert.deepEqual(edited,{...initial,employees:'0',products:'금형',revenue:'215,000,000',representative_age:'52',female:'no',region:'충북',certifications:'벤처기업'});
     await click('[data-omit=certifications]');await save();
     assert.deepEqual((await savedValues()).certifications,[]);
     assert.equal((await savedValues()).employees,0);
@@ -311,16 +311,17 @@ async function example(width, dir) {
     await click('[data-action=copy-all]');
     const copied=await page.evaluate(()=>trial.copies[0]);
     assert.match(copied,/누리기계/);assert.doesNotMatch(copied,/대표 주민번호|000000-0000000|메모|모의 내부 전용/);
-    stats.copyFields=copied.split('\n').length;assert.equal(stats.copyFields,28);
+    stats.copyFields=copied.split('\n').length;assert.equal(stats.copyFields,25);
     await shot('19-copy');
-    await click('[aria-label="대표 주민번호 복사"]');await click('[aria-label="메모 복사"]');
-    assert.deepEqual(await page.evaluate(()=>trial.copies.slice(1)),['000000-0000000','모의 내부 전용']);
+    await click('[aria-label="대표 주민번호 복사"]');
+    assert.deepEqual(await page.evaluate(()=>trial.copies.slice(1)),['000000-0000000']);
     assert.deepEqual(await trial(),{inserts:0,saves:0});
-    await click('#bc-tab-meeting');await shot('14-meeting');
-    await page.evaluate(()=>{window.print=()=>{trial.printed=document.getElementById('b2-report').innerText}});
-    await click('[data-section=sheet] summary');await click('[data-rep-print]');
+    await click('#bc-tab-support');
+    await page.evaluate(()=>{window.print=()=>{trial.printed=document.getElementById('b2-report').textContent}});
+    await click('[data-action=sheet]');await shot('14-sheet');await click('#b2-sheet [data-print]');
     const printed=await page.evaluate(()=>trial.printed);
-    assert.match(printed,/대표와 보는 한 장/);assert.doesNotMatch(printed,/대표 주민번호|000000-0000000|모의 내부 전용/);
+    assert.match(printed,/지원사업 안내/);assert.doesNotMatch(printed,/대표 주민번호|000000-0000000|모의 내부 전용/);
+    await click('#b2-sheet .bs-head button');
 
     await start(false,true);await card('누리');
     assert.match(await $('#b2-corp-match').innerText(),/사업자번호 일치/);

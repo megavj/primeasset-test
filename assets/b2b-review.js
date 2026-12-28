@@ -162,9 +162,8 @@
   }
   const newsRows = (rows, today) => rows.filter(r => isNews(r.n, today) && group(r.j) !== 'no' && !r.fit?.far).sort(compare('fit'));
   function tasks(customers, links, news, notice, today) {
-    const contact = [], fresh = [], due = [], people = new Map(customers.map(c => [c.id, c]));
+    const fresh = [], due = [], people = new Map(customers.map(c => [c.id, c]));
     for (const c of customers) {
-      if (c.status !== '종료' && c.next_contact_on && c.next_contact_on <= today) contact.push({ c });
       if (!c.confirmed_at) continue;
       const seen = new Set(c.seen_notice_ids || []);
       for (const { n, j } of news(c)) if (!seen.has(n.id)) fresh.push({ c, n, j });
@@ -173,9 +172,8 @@
       const c = people.get(link.customer_id), n = notice(link.notice_id);
       if (c && inProgress(link, n)) due.push({ c, n, link });
     }
-    contact.sort((a, b) => a.c.next_contact_on.localeCompare(b.c.next_contact_on));
     due.sort((a, b) => byDeadline(a.n, b.n)); // 새 공고는 고객별 '맞는 순'을 그대로 쓴다.
-    return { contact, fresh, due };
+    return { fresh, due };
   }
 
   // 다른 탭에서 읽은 공고도 보존한다. 행이 바뀌면 최신 배열을 다시 읽어 한 건만 합친다.

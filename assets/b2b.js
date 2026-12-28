@@ -52,7 +52,6 @@
     catalog: [], catalogShown: 0, savedRows: [], savedShown: 0, savedVersion: 0 };
   const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   const today = () => koreaDate.format(new Date());
-  const printDate = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
   const rules = new WeakMap();
   function prepareNotice(n, day = today()) {
     n.schedule = R.schedule(n, day);
@@ -95,10 +94,9 @@
     if (window.PA_SIGNUP && !p.querySelector('.pa-signup-guide') && /가입|로그인/.test(html)) { try { p.append(window.PA_SIGNUP.guide()); } catch (e) { /* 안내 없이 */ } }
   }
 
-  function clearMeeting() {
+  function clearPrivate() {
     window.B2BCorpInfo?.reset();
-    window.B2BCustomers?.closeMeeting();
-    window.paB2BTools?.showGap(false);
+    window.B2BSheet?.close();
     $('b2-report').replaceChildren();
   }
 
@@ -119,11 +117,11 @@
     S.signedInAt = session.user.last_sign_in_at;
     S.sb.auth.onAuthStateChange((_ev, s) => {
       if (!s || s.user.id !== S.uid) {
-        S.invalidated = true; $('b2-app').hidden = true; window.B2BCorpInfo?.forgetRecent(); clearMeeting();
+        S.invalidated = true; $('b2-app').hidden = true; window.B2BCorpInfo?.forgetRecent(); clearPrivate();
         location.reload();
       }
     });
-    window.addEventListener('pagehide', clearMeeting);
+    window.addEventListener('pagehide', clearPrivate);
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     let prof = null;
     try {
@@ -220,13 +218,7 @@
     $('b2-q').addEventListener('input', () => renderList());
     $('b2-sort').addEventListener('change', () => renderList());
     $('b2-more').addEventListener('click', () => renderList(true));
-    $('b2-print').addEventListener('click', () => { if (prepareReport()) window.print(); });
-    window.addEventListener('beforeprint', () => {
-      if (!$('b2-pane-customers').hidden && $('bc-panel-meeting')?.hidden === false &&
-          $('b2-report').firstElementChild?.classList.contains('bm-sheet')) return;
-      if (!$('b2-find-area').hidden && !$('b2-pane-find').hidden) prepareReport();
-      else if ($('b2-resources-area').hidden || $('b2-pane-prep').hidden) $('b2-report').replaceChildren();
-    });
+    $('b2-print').addEventListener('click', openSheet);
     window.addEventListener('afterprint', () => $('b2-report').replaceChildren());
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach((b) => b.addEventListener('click', () => {
       S.bucket = b.dataset.bucket; S.shown = 0;
@@ -244,10 +236,8 @@
     $('b2-save-customer').addEventListener('click', registerCompany);
     window.addEventListener('b2b:customers-updated', refreshCustomerSelect);
     bindQuestions();
-    buildCatalog(); buildPrep();
+    buildCatalog();
     if (window.paB2BTools) window.paB2BTools.init();
-    const toolNames = { checklist: '방문 준비', finance: '재무 점검', links: '공식 조회', glossary: '쉬운 용어' };
-    Object.entries(toolNames).forEach(([key, label]) => { const b = $('b2-tool-tab-' + key); if (b) b.textContent = label; });
     ['b2-list', 'b2-catalog-list', 'b2-saved-list'].forEach((id) => bindStars($(id)));
     bindComparisons($('b2-saved-list'));
     $('b2-saved-more').addEventListener('click', () => paintSaved(true));
@@ -302,7 +292,7 @@
     $('b2-q').value = ''; $('b2-sort').value = 'fit';
     $('b2-answered').textContent = $('b2-summary').textContent = $('b2-result-count').textContent = '';
     $('b2-result-label').textContent = '찾은 결과';
-    $('b2-print').disabled = true; $('b2-print').title = '';
+    $('b2-print').disabled = true;
     $('b2-more').hidden = true; $('b2-more').textContent = '';
     document.querySelectorAll('.b2-buckets [data-bucket]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bucket === 'all')));
     for (const key of ['ok', 'near', 'source', 'no', 'check']) $('n-' + key).textContent = '0';
@@ -396,7 +386,6 @@
   }
   function scopeDeviceStorage() {
     LS = LEGACY_LS + ':' + S.uid;
-    PREP_KEY = 'pa-b2b-prep-v1:' + S.uid;
     // 계정이 적혀 있지 않은 옛 기기 자료의 소유자는 확인할 수 없다.
   }
 
@@ -1244,8 +1233,7 @@
     paintPage('b2-list', visible, start);
     S.shown = visible.length;
     S.visible = visible;
-    $('b2-print').disabled = !S.shown;
-    $('b2-print').title = `화면에 표시한 ${S.shown}건만 인쇄합니다.`;
+    $('b2-print').disabled = !visible.some(r => r.j.bucket !== 'no');
     $('b2-more').hidden = list.length <= S.shown;
     $('b2-more').textContent = `더 보기 (${S.shown}/${list.length})`;
   }
@@ -1457,8 +1445,8 @@
     const linked = customer && api.isLinked(customer.id, n.id);
     const closed = n.schedule.kind === 'closed';
     let action = '';
-    if (linked) action = '<button type="button" class="work-button" data-saved-progress>진행 보기</button>';
-    else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '연결 중…' : '대행 연결'}</button>`;
+    if (linked) action = '<button type="button" class="work-button" data-saved-progress>대행 중 · 고객 열기</button>';
+    else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '표시 중…' : '대행 중으로 표시'}</button>`;
     const prompt = status === 'error' ? '고객 조회 실패 · 위에서 다시 시도' : status !== 'ready' ? '고객을 불러오는 중…' :
       !customers.length ? '확인·저장한 고객이 없습니다' : '고객 선택';
     const picker = status === 'ready' && customers.length ? `<label>내 고객
@@ -1529,12 +1517,12 @@
       const api = window.B2BCustomers;
       if (b.hasAttribute('data-saved-progress')) return api.openProgress(choice.id, id);
       if (choice.pending || !S.saved.has(id)) return;
-      choice.pending = true; b.disabled = true; b.textContent = '연결 중…';
+      choice.pending = true; b.disabled = true; b.textContent = '표시 중…';
       let message;
       try {
         await api.linkNotice(choice.id, S.savedRows.find(n => n.id === id));
-        message = '대행 공고로 연결했습니다.';
-      } catch (_) { message = '연결하지 못했습니다. 다시 시도해 주세요.'; }
+        message = '대행 중으로 표시했습니다.';
+      } catch (_) { message = '표시하지 못했습니다. 다시 시도해 주세요.'; }
       finally { choice.pending = false; }
       if (S.comparisons.get(id)?.id !== choice.id) return;
       const current = [...list.children].find(el => el.dataset.id === id);
@@ -1569,7 +1557,7 @@
       const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
       if (want) { try { openGuide(decodeURIComponent(want)); } catch (e) { /* 잘못된 링크는 목록 표시 */ } }
     } catch (e) {
-      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 읽어볼 자료 탭을 다시 선택해 주세요.</li>';
+      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 상담 자료를 다시 선택해 주세요.</li>';
     } finally { S.guidesLoading = false; }
   }
   function openGuide(slug) {
@@ -1623,35 +1611,31 @@
       if (toggle) $('b2-account').append(toggle);
     }
     const main = ['find', 'customers', 'resources'];
-    const findViews = ['find', 'catalog', 'saved'], resourceViews = ['prep', 'guide'];
+    const findViews = ['find', 'catalog', 'saved'];
+    // 예전 주소(#guide·#links·#glossary·#prep 등)도 상담 자료 한 화면으로 연다.
+    const resourceNames = ['resources', 'guide', 'links', 'glossary', 'prep', 'finance', 'checklist', 'gap', 'experts'];
     const findButton = (n) => $(n === 'find' ? 'b2-view-find' : 'b2-tab-' + n);
     // 2026-12-21 기능검수 11번: 탭을 바꾸면 방문 기록에 남겨(pushState) '뒤로가기'로 앞 탭에 돌아온다.
     //   처음 열 때와 같은 탭을 다시 누를 때는 기록을 늘리지 않고 주소만 맞춘다(replaceState).
     let current = 'find'; // 지금 열린 탭. 처음 화면은 '회사 조건으로 찾기'
     function open(name, updateHash = true) {
-      const area = findViews.includes(name) ? 'find' : resourceViews.includes(name) || name === 'resources' ? 'resources' : 'customers';
+      const area = findViews.includes(name) ? 'find' : resourceNames.includes(name) ? 'resources' : 'customers';
       main.forEach((n) => {
         const active = n === area, tab = $('b2-tab-' + n);
         tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1;
         $(n === 'customers' ? 'b2-pane-customers' : 'b2-' + n + '-area').hidden = !active;
       });
       if (area === 'find') findViews.forEach((n) => { const active = n === name, tab = findButton(n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
-      if (area === 'resources') {
-        if (name === 'resources') name = 'prep';
-        resourceViews.forEach((n) => { const active = n === name, tab = $('b2-tab-' + n); tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; $('b2-pane-' + n).hidden = !active; });
-      }
+      if (area === 'resources') name = 'resources';
       if (updateHash) history[name !== current ? 'pushState' : 'replaceState'](null, '', '#' + name);
       current = name;
       window.B2BCustomers?.closeTasks();
-      if (name !== 'customers') window.B2BCustomers?.closeMeeting();
-      window.paB2BTools?.showGap(name === 'prep');
       if (name === 'customers' && window.B2BCustomers) window.B2BCustomers.open();
       if (name === 'saved') renderSaved();
-      if (name === 'guide') loadGuides();
+      if (name === 'resources') loadGuides();
     }
     main.forEach((n) => $('b2-tab-' + n).addEventListener('click', () => open(n)));
     findViews.forEach((n) => findButton(n).addEventListener('click', () => open(n)));
-    resourceViews.forEach((n) => $('b2-tab-' + n).addEventListener('click', () => open(n)));
     document.querySelectorAll('.b2-tabs, .b2-view-tabs').forEach((rail) => {
       const buttons = [...rail.querySelectorAll('[role="tab"]')];
       buttons.forEach((button, i) => button.addEventListener('keydown', (e) => {
@@ -1662,9 +1646,10 @@
     // 주소(#탭)에 맞춰 탭을 연다. 기록은 늘리지 않는다. 이미 그 탭이면 다시 열지 않는다(뒤로가기 때 popstate·hashchange 가 함께 와도 한 번만 처리).
     const fromHash = () => {
       const hash = location.hash.slice(1), name = hash.split('=')[0].replace(/^b2-(?:tab|pane)-/, '');
-      if (['finance', 'glossary', 'links', 'checklist', 'gap', 'experts'].includes(name)) { if (current !== 'prep') open('prep', false); const tab = $('b2-tool-tab-' + name); if (tab) tab.click(); }
-      else if ([...main, ...findViews, ...resourceViews].includes(name)) {
-        if ((name === 'resources' ? 'prep' : name) !== current) open(name, false);
+      if ([...main, ...findViews, ...resourceNames].includes(name)) {
+        const resource = resourceNames.includes(name);
+        if ((resource ? 'resources' : name) !== current) open(name, false);
+        if (resource) $('b2-res-' + name)?.scrollIntoView({ block: 'start' });
         if (name === 'guide' && hash.includes('=') && S.guides.length) { try { openGuide(decodeURIComponent(hash.slice(hash.indexOf('=') + 1))); } catch (e) { /* 잘못된 주소 */ } }
       }
       else if (!hash && current !== 'find') open('find', false); // 뒤로가기로 탭 표시가 없는 처음 주소에 돌아온 경우
@@ -1672,85 +1657,14 @@
     window.addEventListener('hashchange', fromHash); window.addEventListener('popstate', fromHash); fromHash();
   }
 
-  /* ---------- 업종별 첫 방문 준비(이 기기만) ---------- */
-  let PREP_KEY = 'pa-b2b-prep-v1';
-  const PREP_COMMON = [
-    ['목적 확인', '이번 상담에서 확인할 경영 과제와 원하는 지원 분야를 정했나요?'],
-    ['기본 현황', '소재지·설립월·주요 업종·상시 근로자·매출의 기준 시점을 확인했나요?'],
-    ['자료 준비', '사업자등록증·최근 재무제표·인증서의 보유 여부를 확인했나요?'],
-    ['공고 검토', '신청 대상·세부 지역·접수 시각·자부담·중복지원 제한을 원문에서 확인했나요?'],
-    ['다음 상담', '확인할 업무와 다음 상담 일정을 정했나요?'],
-    ['전문가 확인', '세무·법률·노무 질문을 해당 전문가에게 확인할 항목으로 구분했나요?']
-  ];
-  const PREP_INDUSTRY = {
-    '제조업': ['생산 설비의 교체·증설 계획과 중단 시 영향을 확인했나요?', '주요 납품처·수출 여부·기술 인증 현황을 확인했나요?'],
-    '건설업': ['진행 현장과 예정 공사의 일정·대금 회수 계획을 확인했나요?', '현장별 근로자 구성과 안전관리 담당 업무를 확인했나요?'],
-    '도·소매업': ['판매 채널별 매출과 재고·외상대금 회수 흐름을 확인했나요?', '온라인 판로·물류·매장 개선 계획을 확인했나요?'],
-    '음식·숙박업': ['성수기·비수기 매출과 임차료 등 고정비 부담을 확인했나요?', '시설 개선·위생 관리·인력 운영 계획을 확인했나요?'],
-    '정보통신(IT·SW)': ['제품 개발 단계와 매출·투자 계획을 확인했나요?', '핵심 개발인력·지식재산·서비스 중단 대응을 확인했나요?'],
-    '전문·과학·기술서비스': ['진행 프로젝트와 핵심 인력의 업무 분담을 확인했나요?', '연구개발·인증·지식재산 관련 계획을 확인했나요?'],
-    '운수·물류': ['차량·창고 운영 현황과 대체 운송 계획을 확인했나요?', '물동량 변동·운전자 구성·안전관리 업무를 확인했나요?'],
-    '보건·의료': ['시설·장비 교체와 운영 중단 시 대응을 확인했나요?', '핵심 인력·정보 관리·전문 자격 확인 업무를 파악했나요?'],
-    '교육서비스': ['수강생 수의 계절 변화와 강사 운영 계획을 확인했나요?', '교육 공간·온라인 서비스·시설 안전관리 계획을 확인했나요?'],
-    '농림·어업·식품': ['계절별 생산·원재료 조달·유통 계획을 확인했나요?', '시설·가공·보관 설비와 관련 인증 현황을 확인했나요?'],
-    '문화·콘텐츠·관광': ['작품·행사·관광상품의 제작과 판매 일정을 확인했나요?', '계약·저작권·핵심 인력·행사 중단 대응을 확인했나요?'],
-    '환경·에너지': ['기술 실증·사업화 단계와 설비 투자 계획을 확인했나요?', '인증·인허가 확인 담당자와 일정이 정해져 있나요?'],
-    '기타 서비스': ['주요 고객·계약 갱신 주기와 인력 운영 계획을 확인했나요?', '서비스 중단 시 업무를 이어갈 방법을 확인했나요?']
-  };
-  let prep = { industry: '', checked: {} }, prepStored = true;
-  function prepRows() {
-    const ind = $('b2-prep-ind').value;
-    return PREP_COMMON.map(([title, text], i) => ({ id: 'common-' + i, title, text }))
-      .concat((PREP_INDUSTRY[ind] || []).map((text, i) => ({ id: ind + '-' + i, title: ind, text })));
-  }
-  function savePrep() {
-    prep.industry = $('b2-prep-ind').value;
-    try { localStorage.setItem(PREP_KEY, JSON.stringify(prep)); prepStored = true; } catch (e) { prepStored = false; }
-  }
-  function prepProgress() {
-    const rows = prepRows(), done = rows.filter((r) => prep.checked[r.id]).length;
-    $('b2-prep-progress').textContent = `${done}/${rows.length}개 확인${prepStored ? '' : ' · 기기 저장 불가 (현재 화면에서만 유지)'}`;
-  }
-  function renderPrep() {
-    $('b2-prep-list').innerHTML = prepRows().map((r) => `<label class="b2-checklist-row"><input type="checkbox" data-prep="${esc(r.id)}" ${prep.checked[r.id] ? 'checked' : ''}><span><strong>${esc(r.title)}</strong>${esc(r.text)}</span></label>`).join('');
-    prepProgress();
-  }
-  function buildPrep() {
-    $('b2-prep-ind').insertAdjacentHTML('beforeend', Object.keys(INDS).map((x) => `<option value="${esc(x)}">${esc(easyLabel(x))}</option>`).join(''));
-    try { const old = JSON.parse(localStorage.getItem(PREP_KEY)); if (old && old.checked && typeof old.checked === 'object' && !Array.isArray(old.checked)) prep = { industry: old.industry || '', checked: old.checked }; } catch (e) { /* 초기 상태 */ }
-    $('b2-prep-ind').value = PREP_INDUSTRY[prep.industry] ? prep.industry : '';
-    $('b2-prep-ind').addEventListener('change', () => { savePrep(); renderPrep(); });
-    $('b2-prep-list').addEventListener('change', (e) => {
-      if (!e.target.matches('[data-prep]')) return;
-      prep.checked[e.target.dataset.prep] = e.target.checked; savePrep(); prepProgress();
-    });
-    $('b2-prep-reset').addEventListener('click', () => {
-      if (!confirm('현재 업종의 체크 표시를 초기화할까요?')) return;
-      prepRows().forEach((r) => { delete prep.checked[r.id]; }); savePrep(); renderPrep();
-    });
-    $('b2-prep-print').addEventListener('click', () => {
-      $('b2-report').innerHTML = `<h1>첫 방문 체크리스트</h1><p>${esc($('b2-prep-ind').value || '공통 질문')} · ${printDate()}</p><table><thead><tr><th>확인</th><th>항목</th><th>질문</th></tr></thead><tbody>${prepRows().map((r) => `<tr><td>${prep.checked[r.id] ? '완료' : '미확인'}</td><td>${esc(r.title)}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody></table><h2>다음 상담에서 확인할 업무</h2><div class="b2-print-notes"></div><p class="b2-foot">사전 검토용 · 보험계약과 무관 · 공고 원문 확인</p>`;
-      window.print();
-    });
-    renderPrep();
-  }
-
-  /* ---------- 인쇄용 상담 준비 보고서(내부용) ---------- */
-  function prepareReport() {
-    $('b2-report').replaceChildren();
-    if (!S.res || !S.visible.length) return false;
-    const c = S.company, rows = S.visible, asks = new Map();
-    rows.forEach(r => new Set(r.j.ask.map(a => a.split(/[(—]/)[0].trim())).forEach(key => {
-      asks.set(key, (asks.get(key) || 0) + 1);
-    }));
-    const row = ({ n, j }) => `<tr><td>${esc(n.data.title)}<br><strong>${R.labels[R.group(j)]}</strong></td><td>${esc(R.agency(n.data))}</td><td>${deadlineLabel(n)}</td><td>${esc(n.data.cond?.support_amount || '')}</td><td class="b2-url">${esc(noticeURL(n.data.url))}</td></tr>`;
-    $('b2-report').innerHTML = `<h1>상담 준비 보고서 <small>(설계사 내부용 · 고객 제출용 아님)</small></h1>
-      <p>작성일 ${printDate()} · 출처: 기업마당 공고 · 이 보고서는 사전 검토 자료이며 선정·지원을 보장하지 않습니다.</p>
-      <h2>기업 정보</h2><p>${esc(c.name || '(이름 미입력)')} · ${esc(c.region || '-')} · ${esc(c.ind || '-')} · 제품·서비스 ${esc(c.products || '-')} · ${esc(c.type)} · 설립 ${esc(c.est || '-')} · 근로자 ${c.emp ?? '-'}명 · 매출 ${c.rev == null ? '-' : c.rev.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 · 인증 ${esc(c.certs.join(', ') || '없음')}</p>
-      <h2>화면에 표시된 공고 (${rows.length}건)</h2><table><thead><tr><th>공고와 판정</th><th>기관</th><th>접수 일정</th><th>지원</th><th>원문</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>
-      <h2>대표자에게 확인할 것</h2><ul>${[...asks].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `<li>${esc(k)} <small>(공고 ${v}건 관련)</small></li>`).join('') || '<li>없음</li>'}</ul>
-      <p class="b2-foot">지원사업 안내는 보험계약 체결과 무관합니다. 신청 대행·선정 보장 안내 금지. 신청 전 원문 확인. 세무·법률·노무는 전문가 확인.</p>`;
-    return true;
+  /* ---------- 고객에게 줄 한 장 ---------- */
+  function openSheet() {
+    const rows = (S.visible || []).filter(r => r.j.bucket !== 'no');
+    if (!S.res || !rows.length) return;
+    const c = S.company;
+    window.B2BSheet.open({ name: c.name, customerId: S.imported?.id, rows, today: today(),
+      company: { industry: c.ind, opened_on: c.est?.length === 7 ? c.est + '-01' : c.est },
+      facts: window.B2BConsult.finances({ revenue: c.rev == null ? null : Math.round(c.rev * 100000000) }, []) });
   }
 
   window.B2BCore = { S, judge, requirement, smeSize, fit, fitProfile, card, savedCard, esc, REGIONS, INDS, CERTS, today, prepareNotice, loadNotices, showConditions, deadlineLabel, bindCardQuestions, bindStars, syncStars, importCompany, company, hasCondition, beginChange, prepareCard, enterConditions, registerCompany, scopeDeviceStorage };

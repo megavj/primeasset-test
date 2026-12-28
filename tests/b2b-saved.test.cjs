@@ -59,7 +59,7 @@ test('관심 공고에서 고객별로 다시 판정하고 한 고객만 대행 
   const { sb, inserts } = db();
   links.push(await R.saveLink(sb, 'me', 'A', n.id));
   assert.deepEqual(inserts, [{ owner: 'me', customer_id: 'A', notice_id: 'N', stage: '검토', memo: '' }]);
-  assert.match(html(), /data-saved-progress>진행 보기/);
+  assert.match(html(), /data-saved-progress>대행 중 · 고객 열기/);
   assert.doesNotMatch(html(), /data-saved-link/);
   choice('B');
   assert.match(html(), /해당 없음/);

@@ -58,12 +58,12 @@ test('A4 소유자와 저장 확인이 맞는 응답에만 상호와 완료 표�
   for(const bad of [null,[],{...existing,id:'b'},{...existing,owner:'other'},{...existing,confirmed_at:null}])
     assert.throws(()=>completedSave(bad,'a','mine',true),/save_response/);
 });
-test('C 전체 복사만 대표 주민번호와 내부 메모를 값·레이블 모두 제외하고 개별 순서를 유지한다',()=>{
+test('C 전체 복사만 대표 주민번호를 제외하고, 화면에서 뺀 메모는 어느 복사에도 넣지 않는다',()=>{
   const row={...existing,representative:'예시 대표',memo:'외부 공유 금지',corporate_no:'0000000000000'};
   const all=copyValues(true,row,'000000-0000000'), each=copyValues(false,row,'000000-0000000');
-  assert.deepEqual(all,each.filter(([key])=>!['대표 주민번호','메모'].includes(key)));
-  assert.equal(each.length,30);assert.deepEqual(each[4],['대표 주민번호','000000-0000000']);
-  assert.deepEqual(each.at(-1),['메모',row.memo]);
+  assert.deepEqual(all,each.filter(([key])=>key!=='대표 주민번호'));
+  assert.equal(each.length,26);assert.deepEqual(each[4],['대표 주민번호','000000-0000000']);
+  assert.doesNotMatch(JSON.stringify(each),/메모|외부 공유 금지/);
   assert.doesNotMatch(JSON.stringify(all),/주민번호|000000-0000000|메모|외부 공유 금지/);
   assert.equal(Object.fromEntries(all)['법인등록번호'],row.corporate_no);
 });
@@ -110,15 +110,15 @@ test('D13 정확한 이름은 후보로만 제시하고, 복수·다른 이름·
   const two=matchCustomers(dart,[{...row,corp_code:dart.corp_code},{...row,id:'b',corp_code:dart.corp_code}],'mine');
   assert.equal(two.direct,false);assert.doesNotMatch(matchPanel(two),/내 고객 열기/);
 });
-test('D13 코드 열이 없는 환경은 기존 열로 재조회하고 연락 사유 호환 및 권한 오류를 구분한다',async()=>{
+test('D13 코드 열이 없는 환경은 기존 열로 재조회하고 권한 오류를 구분한다',async()=>{
   const reads=[];
   const result=await readCustomers(async columns=>{
     reads.push(columns);
-    for(const key of ['corp_code','next_contact_reason']) if(columns.includes(key)) throw {code:'42703',message:'column '+key+' does not exist'};
+    if(columns.includes('corp_code')) throw {code:'42703',message:'column corp_code does not exist'};
     return [existing];
   });
-  assert.deepEqual(result,{customers:[existing],hasCode:false,supported:false});
-  assert.equal(reads.length,3);
+  assert.deepEqual(result,{customers:[existing],hasCode:false});
+  assert.equal(reads.length,2);
   assert.ok((await readCustomers(async()=>[])).hasCode);
   await assert.rejects(readCustomers(async()=>{throw {code:'42501',message:'corp_code'}}),e=>e.code==='42501');
 });

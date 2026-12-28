@@ -1,13 +1,9 @@
-/* 대표 미팅 준비. 이 파일은 계산·질문 선택만 담당하며 고객 행을 바꾸지 않는다. */
+/* 고객에게 줄 한 장에 넣을 질문 선택과 금액 읽기. 고객 행을 바꾸지 않는다. */
 (function () {
   'use strict';
   const finance = {
     revenue: '매출', operating_profit: '영업이익', net_profit: '당기순이익',
     assets: '자산', liabilities: '부채', equity: '자본'
-  };
-  const gapFields = {
-    spend: '월 필수 지출', collect: '월 회수 가능액', cash: '당장 쓸 현금',
-    once1: '1달 동안 일시 지출', once3: '3달 동안 일시 지출 합계'
   };
   function integer(value) {
     if (typeof value !== 'number' && typeof value !== 'string') return null;
@@ -28,28 +24,8 @@
     const text = man < 10000 ? man.toLocaleString('ko-KR') + '만' : (Math.round(size / 10000000) / 10).toLocaleString('ko-KR') + '억';
     return '약 ' + sign + text + ' 원';
   }
-  const balance = n => n === 0 ? '부족분 없음 · 0원' : won(Math.abs(n)) + (n > 0 ? ' 부족' : ' 여유');
-
-  function gap(input) {
-    const values = {}, missing = [], invalid = [];
-    for (const key of Object.keys(gapFields)) {
-      const raw = input[key];
-      values[key] = amount(raw);
-      if (values[key] === null) (raw == null || String(raw).trim() === '' ? missing : invalid).push(key);
-    }
-    if (invalid.length || missing.length) return { missing, invalid };
-    const { spend, collect, cash, once1, once3 } = values;
-    if (once3 < once1) return { error: '3달 합계에 첫 달 일시 지출을 포함해 주세요.' };
-    const month = spend - collect, one = month + once1 - cash, three = month * 3 + once3 - cash;
-    if (![month + once1, month * 3, month * 3 + once3, one, three].every(Number.isSafeInteger)) {
-      return { error: '계산 범위를 넘었어요. 원 단위를 확인해 주세요.' };
-    }
-    return { values, one, three };
-  }
-
   // 원 단위 숫자만 읽는다. 파일명·근거 문장·고객 메모·개인 식별 필드는 가져오지 않는다.
-  const numeric = [...Object.keys(finance), 'current_assets', 'current_liabilities', 'interest_expense',
-    'monthly_essential', 'monthly_collectible', 'available_cash'];
+  const numeric = [...Object.keys(finance), 'current_assets', 'current_liabilities'];
   const money = (k, v) => ['operating_profit', 'net_profit', 'equity'].includes(k) ? integer(v) : amount(v);
   function finances(customer, docs) {
     const fields = docs.filter(d => d.status === 'done').map(d => d.extracted?.fields || {});
@@ -75,23 +51,6 @@
       assets.value !== liabilities.value + equity.value;
     return { year: selectedYear >= 1900 && selectedYear <= 2200 ? selectedYear : null,
       items, extracted, mixed, mismatch };
-  }
-
-  // 시작값 = [금액, 계산식, 출처]. 서류에서 읽은 값을 먼저 쓰고, 없으면 고객 정보에 저장한 값(손으로 넣은 값 포함)을 쓴다.
-  // 서류와 저장한 값이 서로 다른 항목은 쓰지 않는다(2026-12-21 법인영업 검수 제안 11).
-  function startValues({ extracted: f, items = {} }) {
-    const pick = k => f[k] != null ? [f[k], '서류'] : items[k] && !items[k].conflict && items[k].value != null ? [items[k].value, '저장'] : null;
-    const revenue = pick('revenue'), profit = pick('operating_profit');
-    const costs = revenue && profit ? amount(revenue[0] - profit[0]) : null;
-    const from = (...used) => used.some(x => x[1] === '저장') ? '저장' : '서류';
-    const label = (text, origin) => (origin === '저장' ? '저장한 ' : '') + text;
-    const start = {};
-    if (f.monthly_essential != null) start.spend = [f.monthly_essential, '서류의 월 필수 지출', '서류'];
-    else if (costs != null) start.spend = [Math.round(costs / 12), label('(연매출 − 영업이익) ÷ 12', from(revenue, profit)), from(revenue, profit)];
-    if (f.monthly_collectible != null) start.collect = [f.monthly_collectible, '서류의 월 회수 가능액', '서류'];
-    else if (revenue && amount(revenue[0]) != null) start.collect = [Math.round(revenue[0] / 12), label('연매출 ÷ 12', revenue[1]), revenue[1]];
-    if (f.available_cash != null) start.cash = [f.available_cash, '서류의 가용 현금', '서류'];
-    return start;
   }
 
   // 각 문항은 업종, 업력, 공고 조건 또는 숫자에 따라 선택된다. 입력문이나 원문을 질문에 붙이지 않는다.
@@ -149,6 +108,7 @@
     return null;
   }
 
+  const certifications = ['벤처기업', '이노비즈', '메인비즈', '기업부설연구소'];
   function noticeQuestion(matches) {
     const near = matches.find(r => r.j.bucket === 'check' && r.j.checkGroup === 'near');
     if (!near) return matches.some(r => r.j.bucket === 'ok') ? question('apply', '신청 검토 공고가 있어 준비 일정과 자부담을 먼저 확인해요.') : null;
@@ -156,8 +116,8 @@
       [/^필수 인증/, 'cert'], [/지역|소재지/, 'region'], [/근로자/, 'staff'], [/업력|설립일/, 'opening'],
       [/매출/, 'sales'], [/업종|제품/, 'product']
     ].find(([pattern]) => pattern.test(near.j.ask[0]))?.[1] || 'qualification';
-    const cert = type === 'cert' && certifications.find(c => compact(near.j.ask[0]) === '필수인증—' + c.name);
-    return question(type, cert ? '한 가지 확인 공고에 ' + cert.name + ' 요건이 있어요. 원문의 기준일을 확인해요.' :
+    const cert = type === 'cert' && certifications.find(name => near.j.ask[0].replace(/\s/g, '') === '필수인증—' + name);
+    return question(type, cert ? '한 가지 확인 공고에 ' + cert + ' 요건이 있어요. 원문의 기준일을 확인해요.' :
       '이 조건을 확인하면 맞춤 공고를 다시 검토할 수 있어요. 신청 전 원문을 함께 봐요.');
   }
 
@@ -185,77 +145,7 @@
       question('collection', '매출과 입금일을 나눠 봐요.')].filter(Boolean).slice(0, 3);
   }
 
-  // 조사 자료 P07~P11(2026-12-19)의 운영기관 안내만 사용한다.
-  const certifications = [
-    { name: '벤처기업', cost: '혁신성장유형 일반 경로 · 기업 부담 455,000원', step: '신청 유형과 기술의 성장성을 보여줄 자료를 확인하세요.', period: '결과 안내는 접수 완료일(수수료 납부일)부터 45일 이내', url: 'https://www.smes.go.kr/venturein/institution/requireGuide?rgCd=C' },
-    { name: '이노비즈', cost: '신규 평가 770,000원', step: '기술혁신 활동과 평가 자료를 준비하세요.', url: 'https://www.innobiz.net/authen/authen1.asp', renewal: 'https://www.innobiz.net/authen/authen3_1.asp' },
-    // 2026-12-21 기능검수 8번: 옛 주소(mainbiz.or.kr/business/mainbiz.asp)가 서버 오류로 열리지 않아, '읽어볼 자료'와 같은 인증시스템(smes.go.kr)의 '절차 및 방법' 안내로 바꿈.
-    { name: '메인비즈', cost: '신규 평가 550,000원', step: '경영혁신 활동과 성과 자료를 확인하세요.', url: 'https://www.smes.go.kr/mainbiz/usr/mainbizInfo/mainbizGuide.do' },
-    { name: '기업부설연구소', cost: '신고 비용은 기관 확인 필요', step: '연구 인력과 전용 공간 요건을 갖춘 뒤 신고하세요.', url: 'https://www.rnd.or.kr/user/info/outline.do' }
-  ];
-  const compact = s => String(s).replace(/\s/g, '');
-  function additions(rows, profile, name, judge) {
-    const certs = profile.certs || [], owned = certs.some(c => compact(c) === name);
-    const extra = [], checked = new Set();
-    if (!owned) {
-      const trial = { ...profile, certs: [...certs, name] };
-      for (const { n, j } of rows) {
-        if (n.active === false || n.is_latest === false || n.schedule?.kind === 'closed' || checked.has(n.id)) continue;
-        checked.add(n.id);
-        // 판정기가 인증을 참조하는 유일한 항목. 무관한 공고는 다시 계산하지 않는다.
-        if (j.bucket === 'ok' || !(n.data.cond?.certs_required || []).some(x => compact(x) === name)) continue;
-        const after = judge(n, trial);
-        const wasNear = j.bucket === 'check' && j.checkGroup === 'near';
-        if (after.bucket === 'ok' || (!wasNear && after.bucket === 'check' && after.checkGroup === 'near')) {
-          extra.push({ n, ok: after.bucket === 'ok', wasNear });
-        }
-      }
-      extra.sort((a, b) => Number(b.ok) - Number(a.ok) || (a.n.schedule?.deadline || '9999').localeCompare(b.n.schedule?.deadline || '9999'));
-    }
-    return { owned, extra, ok: extra.filter(r => r.ok).length, near: extra.filter(r => !r.ok).length,
-      newMatches: extra.filter(r => !r.wasNear).length };
-  }
-  function before(date, days) {
-    if (!validDate(date) || !Number.isInteger(days) || days < 0 || days > 3650) return null;
-    return new Date(Date.parse(date) - days * 86400000).toISOString().slice(0, 10);
-  }
-
-  const reasonKey = 'next_contact_reason';
-  const sensitive = () => false; // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
-  function appointment(date, reason, status, supported) {
-    const text = supported ? String(reason ?? '').trim() : '';
-    if (sensitive(text)) return { error: '주민번호 등 개인 식별번호는 사유에 쓸 수 없어요.' };
-    if (text.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text)) return { error: '연락 사유는 80자 이내 한 줄로 적어 주세요.' };
-    if (date && !validDate(date)) return { error: '연락일을 확인해 주세요.' };
-    if (!date && text) return { error: '사유와 함께 연락일을 정하거나 사유를 비워 주세요.' };
-    if (!['등록', '상담 중', '보류', '종료'].includes(status)) return { error: '상담 상태를 확인해 주세요.' };
-    const fields = { next_contact_on: date || null, status };
-    if (supported) fields[reasonKey] = text || null;
-    return { fields };
-  }
-  const missingColumn = e => ['42703', 'PGRST204'].includes(e?.code) && String(e.message || '').includes(reasonKey);
-  async function loadCustomers(read, columns) {
-    try {
-      return { customers: await read(columns + ',' + reasonKey), supported: true };
-    } catch (e) {
-      if (!missingColumn(e)) throw e;
-      return { customers: await read(columns), supported: false };
-    }
-  }
-  async function saveAppointment(sb, owner, id, date, reason, status, supported) {
-    const change = appointment(date, reason, status, supported);
-    if (change.error) return change;
-    const fields = change.fields;
-    const result = await sb.from('b2b_customers').update(fields).eq('owner', owner).eq('id', id)
-      .select('id,owner,updated_at,' + Object.keys(fields).join(',')).single();
-    if (result.error) throw result.error;
-    const row = result.data;
-    if (row?.id !== id || row.owner !== owner || Object.keys(fields).some(k => row[k] !== fields[k])) throw new Error('appointment mismatch');
-    return { fields, updated_at: row.updated_at };
-  }
-
-  const api = { finance, gapFields, integer, amount, won, approx, balance, gap, finances, startValues, questions,
-    firstThree, validDate, certifications, additions, before, sensitive, appointment, loadCustomers, saveAppointment };
+  const api = { finance, integer, amount, won, approx, finances, questions, firstThree, validDate };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.B2BConsult = api;
 })();

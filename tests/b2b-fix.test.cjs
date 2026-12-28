@@ -8,8 +8,8 @@ const source = name => fs.readFileSync(path.join(__dirname, '../assets/', name),
 const page = fs.readFileSync(path.join(__dirname, '../members/b2b/index.html'), 'utf8');
 const window = { B2BReview: R, B2BConsult: M, matchMedia: () => ({ matches: false }), addEventListener() {} };
 const env = vm.createContext({ window, URL, document: { readyState: 'loading', addEventListener() {} }, setTimeout() {} });
-for (const name of ['b2b.js', 'b2b-meeting.js', 'b2b-tools.js']) vm.runInContext(source(name), env);
-const core = window.B2BCore, meeting = window.B2BMeeting, tools = window.paB2BTools, today = core.S.day = '2026-12-21';
+for (const name of ['b2b.js', 'b2b-sheet.js', 'b2b-tools.js']) vm.runInContext(source(name), env);
+const core = window.B2BCore, today = core.S.day = '2026-12-21';
 
 let seq = 0;
 // 가상 공고. regions: 수집 태그의 지역, quote: 소재지 근거 문장.
@@ -231,89 +231,9 @@ test('서류 경고: 예전에 읽은 서류의 영어 항목 이름을 한글�
 const doc = values => ({ status: 'done', extracted: { fields: Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value, source: '근거원문' }])) } });
 const saved = { financial_year: 2025, revenue: 5400251234, operating_profit: 300130567, net_profit: 250070891, assets: 1800900123, liabilities: 1100600045, equity: 700300078 };
 
-test('자금 계산 시작값: 저장한 재무 숫자(손으로 넣은 값 포함)를 쓰고 출처를 밝힌다', () => {
-  const start = M.startValues(M.finances(saved, []));
-  assert.deepEqual(start.spend, [Math.round((5400251234 - 300130567) / 12), '저장한 (연매출 − 영업이익) ÷ 12', '저장']);
-  assert.deepEqual(start.collect, [Math.round(5400251234 / 12), '저장한 연매출 ÷ 12', '저장']);
-  assert.equal(start.cash, undefined);
-  // 영업손실인 회사도 (매출 − 영업이익)으로 계산한다.
-  const loss = M.startValues(M.finances({ revenue: 2400500000, operating_profit: -360250000 }, []));
-  assert.equal(loss.spend[0], Math.round((2400500000 + 360250000) / 12));
-  // 서류에서 읽은 값이 있으면 서류가 먼저이고 표시는 예전과 같다.
-  const both = M.startValues(M.finances(saved, [doc({ financial_year: 2025, revenue: 5400251234, operating_profit: 300130567 })]));
-  assert.deepEqual([both.spend[1], both.spend[2], both.collect[1], both.collect[2]], ['(연매출 − 영업이익) ÷ 12', '서류', '연매출 ÷ 12', '서류']);
-  // 한쪽만 서류에 있으면 섞어 쓴 것이므로 '저장'으로 밝힌다.
-  const half = M.startValues(M.finances(saved, [doc({ financial_year: 2025, revenue: 5400251234 })]));
-  assert.deepEqual([half.spend[2], half.collect[2]], ['저장', '서류']);
-  // 서류와 저장한 값이 다르면 그 항목은 쓰지 않는다.
-  assert.deepEqual(M.startValues(M.finances(saved, [doc({ financial_year: 2025, revenue: 1 })])), {});
-  // 매출만 저장돼 있으면 회수 가능액만 채운다. 아무것도 없으면 빈칸.
-  assert.deepEqual(Object.keys(M.startValues(M.finances({ revenue: 1200 }, []))), ['collect']);
-  assert.deepEqual(M.startValues(M.finances({}, [])), {});
-  assert.deepEqual(M.startValues(M.finances({ revenue: '모름', operating_profit: null }, [])), {});
-  // 예전 호출 형식(extracted만)도 그대로 동작한다.
-  assert.deepEqual(M.startValues({ extracted: { revenue: 1200 } }), { collect: [100, '연매출 ÷ 12', '서류'] });
-});
-
-test('대표와 보는 한 장: 저장한 값에서 나온 추정은 저장값 기반 추정으로 적고 임의 글자는 찍지 않는다', () => {
-  const judged = n => ({ n, j: core.judge(n, seoul) });
-  const sheet = origins => meeting.sheetHTML({ facts: M.finances(saved, []), confirmed: new Set(['revenue']), rows: [judged(list[2])], today, date: '2027-01-05', tasks: [0, 0], ready: true,
-    gap: { values: { spend: 40000000, collect: 20000000, cash: 30000000, once1: 0, once3: 0 }, pending: false, origins } });
-  const html = sheet({ spend: '저장값 기반 추정', collect: '서류 기반 추정' });
-  assert.match(html, /월 필수 지출 40,000,000원 \(저장값 기반 추정\)/);
-  assert.match(html, /월 회수 가능액 20,000,000원 \(서류 기반 추정\)/);
-  assert.match(html, /당장 쓸 현금 30,000,000원 \(직접 입력\)/);
-  assert.match(html, /매출 · 직접 입력/);
-  assert.doesNotMatch(sheet({ spend: '<img src=x>' }), /<img/);
-  assert.match(source('b2b-meeting.js'), /input\.dataset\.estimate = seed\[2\] === '저장' \? '저장' : '서류'/);
-});
-
 test('미팅 질문: 새 처리기가 읽어 두는 유동자산·유동부채로 유동비율을 계산한다', () => {
   const facts = M.finances({ financial_year: 2025 }, [doc({ financial_year: 2025, current_assets: 2000, current_liabilities: 8000, liabilities: 300, equity: 200 })]);
   const q = M.firstThree({ industry: '제조업', opened_on: '2019-05-16' }, facts, [], today);
   assert.ok(q.some(x => x.key === 'liquid' && /유동비율 25%/.test(x.why)));
 });
 
-test('재무 간이 점검의 저장된 고객 불러오기: 원을 백만 원으로 정확히 바꾸고 없는 칸은 비워 둔다', () => {
-  const savedFinance = facts => plain(tools.savedFinance(facts));
-  const only = savedFinance(M.finances(saved, []));
-  assert.deepEqual(only.values, { assets: '1800.900123', liabilities: '1100.600045', equity: '700.300078',
-    revenue: '5400.251234', 'operating-profit': '300.130567', 'net-profit': '250.070891' });
-  assert.deepEqual(only.empty, ['유동자산', '유동부채', '이자비용']);
-  assert.equal(only.year, 2025); assert.equal(only.differ, false);
-  // 바꾼 값으로도 자산 = 부채 + 자본이 그대로 맞는다(반올림하지 않는다).
-  assert.ok(Math.abs(only.values.assets - only.values.liabilities - only.values.equity) < 1e-6);
-  assert.equal(tools.loadedText(only), '2025년 결산 숫자 6개를 백만 원으로 바꿔 넣었어요. 유동자산·유동부채·이자비용은 저장된 값이 없어 비워 뒀어요.');
-  // 새 처리기로 읽은 서류가 있으면 유동자산·유동부채·이자비용도 채운다. 손실은 음수 그대로.
-  const full = savedFinance(M.finances({ ...saved, operating_profit: -360250000 },
-    [doc({ financial_year: 2025, current_assets: 1500400000, current_liabilities: 600200000, interest_expense: 30100000 })]));
-  assert.deepEqual([full.values['current-assets'], full.values['current-liabilities'], full.values.interest, full.values['operating-profit']],
-    ['1500.4', '600.2', '30.1', '-360.25']);
-  assert.deepEqual(full.empty, []);
-  assert.equal(tools.loadedText(full), '2025년 결산 숫자 9개를 백만 원으로 바꿔 넣었어요.');
-  // 서류와 저장한 값이 다르면 저장한 값을 넣고 알려 준다.
-  const differ = savedFinance(M.finances(saved, [doc({ financial_year: 2025, revenue: 1 })]));
-  assert.equal(differ.values.revenue, '5400.251234'); assert.equal(differ.differ, true);
-  assert.match(tools.loadedText(differ), /서류와 저장한 값이 다른 항목은 저장한 값을 넣었어요\.$/);
-  // 저장한 값 없이 서류끼리만 다르면 그 칸은 비워 두고, '저장한 값을 넣었다'고 말하지 않는다.
-  const apart = savedFinance(M.finances({ financial_year: 2025 }, [doc({ financial_year: 2025, revenue: 1000000, assets: 5000000 }), doc({ financial_year: 2025, revenue: 2000000 })]));
-  assert.deepEqual(apart.values, { assets: '5' }); assert.equal(apart.differ, false);
-  assert.ok(apart.empty.includes('매출'));
-  assert.doesNotMatch(tools.loadedText(apart), /저장한 값을 넣었어요/);
-  // 저장된 숫자가 하나도 없을 때.
-  const none = savedFinance(M.finances({}, []));
-  assert.deepEqual(none.values, {}); assert.match(tools.loadedText(none), /저장된 재무 숫자가 없어요/);
-  // 조사: 받침이 없는 말로 끝나면 '는'.
-  assert.match(tools.loadedText({ values: { assets: '1' }, empty: ['부채'], differ: false, year: null }), /^숫자 1개를 백만 원으로 바꿔 넣었어요\. 부채는 저장된 값이 없어/);
-});
-
-test('재무 간이 점검 불러오기는 읽기만 한다: 저장·전송 경로가 없고 이름·메모·식별번호를 넘기지 않는다', () => {
-  const toolsCode = source('b2b-tools.js'), customerCode = source('b2b-customers.js');
-  assert.doesNotMatch(toolsCode, /localStorage|sessionStorage|indexedDB|navigator\.sendBeacon|fetch\(|XMLHttpRequest|\.rpc\(|\.insert\(|\.update\(|\.delete\(/);
-  assert.match(toolsCode, /<span>저장된 고객 불러오기<\/span><select id="b2-finance-customer"/);
-  const api = customerCode.match(/async financeOf\(id\) \{[\s\S]*?\n    \},/)[0];
-  assert.match(api, /return M\.finances\(c, docs\);/);
-  assert.doesNotMatch(api, /\.rpc\(|\.insert\(|\.update\(|\.delete\(|memo|rrn/);
-  const facts = M.finances({ ...saved, name: '내부정보', representative: '표시금지', memo: '기밀', business_no: '0000000000' }, []);
-  assert.doesNotMatch(JSON.stringify(facts), /내부정보|표시금지|기밀|0000000000/);
-});

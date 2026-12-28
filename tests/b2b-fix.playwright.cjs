@@ -96,7 +96,7 @@ function mock() {
           return { data };
         },
         insert(row) { trial.writes.push({ table, row }); return this; }, update(row) { trial.writes.push({ table, row }); return this; },
-        delete() { trial.writes.push({ table, remove: true }); return this; }, async single() { return { data: null }; } };
+        delete() { trial.writes.push({ table, remove: true }); return this; }, async single() { const w = trial.writes.at(-1)?.row; return { data: table === 'b2b_customer_notices' && w ? { stage: '검토', memo: null, updated_at: '2026-12-21T00:00:00Z', ...w, id: 'link1' } : null }; } };
       return q;
     },
     async rpc(name, args) {
@@ -104,7 +104,10 @@ function mock() {
       if (name === 'b2b_get_rrn') return { data: null };
       if (name === 'b2b_list_rrn_masks') return { data: [] };
       if (name === 'b2b_doc_get_rrn') return { data: '9001011234567' };   // 서류에서 읽힌 번호(가상의 예시 번호). 예전에는 이 값이 주민번호 칸에 자동으로 들어갔다.
+      if (name === 'b2b_biz_check') return { data: null };   // 휴업·폐업 자동 조회(읽기)
+      if (name === 'b2b_draft_latest') return { data: trial.draft || null };
       trial.writes.push({ rpc: name, args });
+      if (name === 'b2b_draft_request') { trial.draft = { status: 'done', result: { text: '가상 소개 글\n1. 회사 소개\n시험용 글입니다.' } }; return { data: 'draft1' }; }
       return { data: null };
     }
   };
@@ -195,32 +198,25 @@ async function run(width, dir) {
     if (!baseline) {
       assert.equal(stats.sort, 'fit');
       assert.deepEqual(stats.sortOptions, ['우리 회사와 맞는 순', '판정별 마감순', '전체 마감순']);
-      // 묶음(한 가지 확인 → 원문 확인)은 그대로, 그 안에서 낱말이 겹치는 공고 → 우리 시·군·구 → 우리 시·도 → 전국 순.
+      // 묶음(신청 검토 → 한 가지 확인 → 원문 확인)은 그대로, 그 안에서 낱말이 겹치는 공고 → 우리 시·군·구 → 우리 시·도 → 전국 순.
       const order = [
-        ['한 가지 확인', '[서울] 2026년 직장 내 성희롱 예방'],
-        ['원문 확인', '2026년 소상공인 온라인판로'],
-        ['', '2026년 중소기업 K-뷰티론'],
+        ['신청 검토', '[서울] 2026년 직장 내 성희롱 예방'],
+        ['한 가지 확인', '2026년 소상공인 온라인판로'],
         ['', '[서울] 강서구 2026년 소상공인'],
         ['', '[서울] 2026년 중소기업육성자금'],
         ['', '2026년 경영 상담 지원사업'],
+        ['한 가지 확인 · 다른 지역·대상으로 보이는 공고', '[서울] 서초구 2026년 하반기'],
+        ['원문 확인', '2026년 중소기업 K-뷰티론'],
         ['', '미래자동차 부품 전문기업'],
         ['', '2027년 기능성표시식품'],
-        ['원문 확인 · 다른 지역·대상으로 보이는 공고', '[서울] 서초구 2026년 하반기'],
-        ['', '[부산] 서구 2026년 수산식품']];
+        ['원문 확인 · 다른 지역·대상으로 보이는 공고', '[부산] 서구 2026년 수산식품']];
       assert.deepEqual(head(stats.top, order), order);
-      assert.match(stats.info, /신청 검토 0건 · 한 가지 확인 1건 · 원문 확인 11건/);   // 13건 중 경기 용인시 공고 1건만 '해당 없음'
+      assert.match(stats.info, /신청 검토 1건 · 한 가지 확인 5건 · 원문 확인 4건/);
       assert.ok(await fontSize('#bc-match-sort') >= 14);
-      // 뒤로 미룬 공고도 지워지지 않는다: 더 보기로 12건이 모두 나온다.
-      await click('#bc-matches-more');
-      const all = await cards(), tail = ['[충남] 보령시 2027년 청년어촌', '2027년 청년농업인 창업'];
-      assert.equal(all.length, 12);
-      assert.deepEqual(titles(all.slice(10), tail), tail);
-      assert.deepEqual(all.map(x => x[0]).filter(Boolean), ['한 가지 확인', '원문 확인', '원문 확인 · 다른 지역·대상으로 보이는 공고']);
+      assert.equal((await cards()).length, 10);
       // 기존 순서 두 가지는 그대로 고를 수 있다.
       await $('#bc-match-sort').selectOption('review');
-      const review = await cards(), dated = ['[서울] 2026년 직장 내 성희롱', '[부산] 서구 2026년 수산식품', '[충남] 보령시 2027년 청년어촌'];
-      assert.deepEqual(titles(review, dated), dated);
-      assert.deepEqual(review.map(x => x[0]).filter(Boolean), ['한 가지 확인', '원문 확인']);
+      assert.deepEqual((await cards()).map(x => x[0]).filter(Boolean), ['신청 검토', '한 가지 확인', '원문 확인']);
       await $('#bc-match-sort').selectOption('deadline');
       assert.deepEqual((await cards()).map(x => x[0]).filter(Boolean), []);
       await $('#bc-match-sort').selectOption('fit');
@@ -264,58 +260,53 @@ async function run(width, dir) {
     await shot('3-읽은값확인-새고객', '#bc-form');
     if (!baseline) {
       assert.deepEqual(stats.fresh, { name: '가상신규(주)', business_no: '123-81-45674', corporate_no: '110111-0000003', rrn: '', business_item: '화장품 · 전자상거래 소매업',
-        financial_year: '2025', revenue: '5400251234', operating_profit: '300130567', assets: '1800900123', liabilities: '1100600045', equity: '700300078' });
+        financial_year: '2025', revenue: '5,400,251,234', operating_profit: '300,130,567', assets: '1,800,900,123', liabilities: '1,100,600,045', equity: '700,300,078' });
       // 화면이 모르는 새 항목(유동자산·대표 업태 등)은 칸을 만들지 않고 넘어간다.
       assert.equal(await page.locator('#bc-f-current_assets, #bc-f-main_business_type').count(), 0);
     }
     page.once('dialog', d => d.accept());
     await click('#bc-edit-cancel').catch(() => {});
 
-    // ── 4. 미팅 준비 > 자금 공백 계산: 저장한 숫자가 시작값 ─────────────────
+    // ── 4. 2026-12-28 간소화: 탭 2개, 고객에게 줄 한 장, 대행 중 표시, 상담 자료 한 화면 ─────────
     await open('c0'); await $('#bc-matches li.b2-item').waitFor();
-    await click('#bc-tab-meeting'); await click('[data-section="gap"] > summary'); await $('[data-gap="spend"]').waitFor();
-    const gap = () => page.evaluate(() => Object.fromEntries(['spend', 'collect', 'cash'].map(k => [k, [document.querySelector(`[data-gap="${k}"]`).value, document.querySelector(`[data-origin="${k}"]`).textContent]])));
-    stats.gap = await gap();
-    await shot('4-자금계산-가상화장품', '[data-section="gap"]');
-    if (!baseline) {
-      assert.deepEqual(stats.gap, { spend: ['230,062,500', '추정 시작값 · 저장한 (연매출 − 영업이익) ÷ 12'], collect: ['200,041,667', '추정 시작값 · 저장한 연매출 ÷ 12'], cash: ['', ''] });
-      assert.ok(await fontSize('[data-origin="spend"]') >= 14);
-      // 서류에서 읽은 값만 있는 고객은 예전 문구 그대로.
-      await open('c1'); await $('#bc-matches li.b2-item').waitFor();
-      await click('#bc-tab-meeting'); await click('[data-section="gap"] > summary'); await $('[data-gap="spend"]').waitFor();
-      assert.deepEqual(await gap(), { spend: ['90,000,000', '추정 시작값 · (연매출 − 영업이익) ÷ 12'], collect: ['100,000,000', '추정 시작값 · 연매출 ÷ 12'], cash: ['', ''] });
-    }
+    assert.deepEqual(await page.locator('[data-customer-tab]').allTextContents(), ['맞는 공고', '회사 정보·서류']);
+    assert.doesNotMatch(await $('#b2-app').innerText(), /다음 약속|연락일|상담 상태|자금 공백|동의받은|미팅 준비|오늘 연락/);
+    const calls = () => page.evaluate(() => window.trial.writes.length);
+    await click('#bc-matches [data-link]'); await $('#bc-progress [data-unlink]').waitFor();
+    assert.match(await $('#bc-progress').innerText(), /대행 중 1건/);
+    assert.equal(await calls(), 1);
+    await shot('4-대행중', '.bc-detail-title');
+    await click('[data-action="sheet"]'); await $('#b2-sheet [data-print]').waitFor();
+    assert.equal(await page.locator('#b2-sheet [data-pick]:checked').count(), 3);
+    assert.ok(await $('#b2-sheet [data-pick="5"]').isDisabled());
+    assert.equal(await calls(), 1, '창을 여는 것만으로 글을 요청하지 않는다');
+    await shot('4-한장고르기');
+    await click('#b2-sheet [data-draft]'); await page.clock.fastForward(4100);
+    await $('#b2-sheet [data-text]').waitFor();
+    assert.match(await $('#b2-sheet [data-text]').inputValue(), /가상 소개 글/);
+    await shot('4-한장소개글');
+    await page.evaluate(() => { window.print = () => { window.trial.printed = document.getElementById('b2-report').innerText || document.getElementById('b2-report').textContent; }; });
+    await click('#b2-sheet [data-print]');
+    const printed = await page.evaluate(() => window.trial.printed);
+    assert.match(printed, /가상화장품\(주\) 지원사업 안내/); assert.match(printed, /가상 소개 글/);
+    assert.doesNotMatch(printed, /대표 주민번호|1238145672|원문 확인 \d/);
+    await page.emulateMedia({ media: 'print' });
+    await page.screenshot({ path: path.join(shots, 'after-4-인쇄물-' + width + '.png'), fullPage: true });
+    if (!phone) await page.pdf({ path: path.join(shots, 'after-4-인쇄물.pdf'), preferCSSPageSize: true });
+    await page.emulateMedia({ media: 'screen' });
+    await click('#b2-sheet .bs-head button');
+    assert.ok(await $('#b2-sheet').isHidden());
+    await click('#bc-tab-company'); await shot('4-회사정보서류', '.bc-detail-title');
 
-    // ── 5. 상담 자료 > 재무 점검: 저장된 고객 불러오기 ───────────────────
-    await click('#b2-tab-resources'); await click('#b2-tool-tab-finance'); await $('#fin-assets').waitFor();
-    const finance = () => page.evaluate(() => ({
-      inputs: Object.fromEntries([...document.querySelectorAll('#b2-finance-form input')].map(i => [i.id.replace('fin-', ''), i.value])),
-      ratios: Object.fromEntries([...document.querySelectorAll('.b2-ratio-value')].map(d => [d.id.replace('ratio-', ''), d.textContent])),
-      note: document.getElementById('b2-finance-loaded')?.textContent ?? null, status: document.getElementById('b2-finance-status').textContent }));
-    stats.loader = await page.locator('#b2-finance-customer').count();
-    if (baseline) { stats.finance = await finance(); await shot('5-재무점검', '#b2-tool-finance'); }
-    else {
-      assert.deepEqual(await $('#b2-finance-customer').evaluate(el => [...el.options].map(o => o.text)), ['선택 없이 직접 입력', '가상화장품(주)', '가상식품(주)']);
-      await $('#b2-finance-customer').selectOption('c0');
-      await page.waitForFunction(() => /바꿔 넣었어요/.test(document.getElementById('b2-finance-loaded').textContent));
-      stats.finance = await finance();
-      assert.deepEqual(stats.finance.inputs, { assets: '12000', liabilities: '9600', equity: '2400', 'current-assets': '', 'current-liabilities': '',
-        revenue: '2400.5', 'operating-profit': '-360.25', 'net-profit': '-480', interest: '' });
-      assert.deepEqual([stats.finance.ratios.debt, stats.finance.ratios.equity, stats.finance.ratios.operating, stats.finance.ratios.net], ['400%', '20%', '-15.01%', '-20%']);
-      assert.equal(stats.finance.note, '2025년 결산 숫자 6개를 백만 원으로 바꿔 넣었어요. 유동자산·유동부채·이자비용은 저장된 값이 없어 비워 뒀어요.');
-      assert.equal(stats.finance.status, '6개 중 4개 지표 계산');
-      assert.ok(await fontSize('#b2-finance-loaded') >= 14 && await fontSize('#b2-finance-customer') >= 14);
-      await shot('5-재무점검-가상화장품', '#b2-tool-finance');
-      // 새 처리기로 읽은 서류가 있는 고객은 유동자산·유동부채·이자비용까지 채워 여섯 지표가 모두 나온다.
-      await $('#b2-finance-customer').selectOption('c1');
-      await page.waitForFunction(() => /숫자 9개/.test(document.getElementById('b2-finance-loaded').textContent));
-      const second = await finance();
-      assert.deepEqual([second.inputs['current-assets'], second.inputs['current-liabilities'], second.inputs.interest, second.inputs.assets], ['300', '400', '16', '900']);
-      assert.deepEqual(second.ratios, { debt: '125%', current: '75%', equity: '44.44%', operating: '10%', net: '7.5%', interest: '7.5배' });
-      await shot('5-재무점검-가상식품', '#b2-tool-finance');
-      // 입력 지우기는 고른 고객과 안내까지 지운다.
-      await click('#b2-finance-reset');
-      assert.deepEqual([await $('#b2-finance-customer').inputValue(), await $('#fin-assets').inputValue(), await $('#b2-finance-loaded').textContent()], ['', '', '']);
+    // ── 5. 상담 자료 한 화면. 예전 주소도 같은 화면으로 연다 ──────────────
+    await click('#b2-tab-resources'); await $('#b2-res-links a').waitFor();
+    for (const id of ['links', 'glossary', 'guide']) assert.ok(await $('#b2-res-' + id).isVisible());
+    assert.ok(await $('#b2-glossary-list').isHidden());
+    await $('#b2-res-glossary input').fill('가지급금'); assert.ok(await $('#b2-glossary-list').isVisible());
+    await shot('5-상담자료', '#b2-tab-resources');
+    for (const old of ['prep', 'finance', 'glossary', 'guide']) {
+      await click('#b2-tab-find'); await page.evaluate(h => { location.hash = h; }, old);
+      await page.waitForFunction(() => !document.getElementById('b2-res-links').closest('[hidden]'));
     }
 
     // ── 6. 지원사업 찾기: 저장된 고객을 불러오면 같은 순서 ────────────────────
@@ -333,9 +324,9 @@ async function run(width, dir) {
       assert.ok(stats.find.rows.some(x => x[0].includes('다른 지역·대상으로 보이는 공고')));
     }
 
-    // 어떤 장면에서도 저장·삭제 요청을 보내지 않았고, 페이지 오류와 바깥 요청이 없다.
+    // 누른 두 가지 외에는 저장·삭제 요청을 보내지 않았고, 페이지 오류와 바깥 요청이 없다.
     stats.writes = await page.evaluate(() => window.trial.writes.length);
-    assert.equal(stats.writes, 0);
+    assert.equal(stats.writes, 2);   // 대행 중 표시 1번, AI 글 요청 1번뿐
     assert.deepEqual(errors, []); assert.equal(stats.external, 0);
     return stats;
   } finally { await browser.close(); }
@@ -348,5 +339,5 @@ async function run(width, dir) {
   try { for (const width of [390, 1440]) results.push(await run(width, dir)); }
   finally { fs.rmSync(dir, { recursive: true, force: true }); }
   fs.writeFileSync(path.join(shots, phase + '-b2b-fix.json'), JSON.stringify(results, null, 1));
-  for (const r of results) console.log(JSON.stringify({ width: r.width, phase: r.phase, controls: r.controls, small: r.small, sort: r.sort, rrn: r.edit.rrn.value ? '자동 입력됨' : '빈칸', 값다름: r.edit.business_no.conflict, loader: r.loader, gap: r.gap.spend[0] || '빈칸', writes: r.writes }));
+  for (const r of results) console.log(JSON.stringify({ width: r.width, phase: r.phase, controls: r.controls, small: r.small, sort: r.sort, rrn: r.edit.rrn.value ? '자동 입력됨' : '빈칸', 값다름: r.edit.business_no.conflict, writes: r.writes }));
 })().catch(e => { console.error(e); process.exit(1); });

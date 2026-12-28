@@ -5,10 +5,8 @@
   const M = typeof window !== 'undefined' ? window.B2BConsult : require('./b2b-consult.js');
   let C, root, timer, viewVersion = 0;
   const state = {
-    ready: false, loadError: false, hasReason: false, work: null, task: '', taskLimit: 10, marking: new Set(),
-    detailRows: null, customers: [], links: [], docs: [], selected: null, rrn: '', rrnLoaded: true, masks: new Map(), notices: new Map(), candidates: {}, touched: new Set(), search: '', filter: '', loading: false, busy: false, pollBusy: false, detailTab: 'support', editing: false, registration: '', progressId: null, matchLimit: 10, draft: null };
-  const statuses = ['등록', '상담 중', '보류', '종료'];
-  const stages = ['검토', '서류 준비', '신청 완료', '결과 대기', '선정', '탈락', '포기'];
+    ready: false, loadError: false, work: null, task: '', taskLimit: 10, marking: new Set(),
+    detailRows: null, customers: [], links: [], docs: [], selected: null, rrn: '', rrnLoaded: true, masks: new Map(), notices: new Map(), candidates: {}, touched: new Set(), search: '', loading: false, busy: false, pollBusy: false, detailTab: 'support', editing: false, matchLimit: 10, draft: null };
   const fields = [
     ['name', '상호', 'text'], ['business_no', '사업자번호', 'text'], ['corporate_no', '법인등록번호', 'text'],
     ['representative', '대표자', 'text'], ['rrn', '대표 주민번호', 'text'], ['opened_on', '개업일', 'date'],
@@ -28,7 +26,6 @@
   const docColumns = 'id,customer_id,owner,kind,file_name,size,storage_path,status,extracted,rrn_found,created_at,updated_at';
   const readDocs = id => rows('b2b_customer_docs', docColumns, q => q.eq('customer_id', id).eq('owner', C.S.uid).order('created_at').order('id'));
   let docsVersion = 0;
-  const progressSaving = new Set();
   const mask = rrn => rrn ? rrn.replace(/\D/g, '').slice(0, 6) + '-*******' : '';
   const formatRRN = rrn => rrn ? String(rrn).replace(/^(\d{6})(\d{7})$/, '$1-$2') : '';
   const safeSource = source => String(source || ''); // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
@@ -98,8 +95,6 @@
   // 읽기는 보통 30초 안에 끝난다. 2분이 넘으면 늦어지고 있다고 알린다.
   const isSlow = (docs, now) => docs.some(d => ['queued', 'working'].includes(d.status) && now - Date.parse(d.created_at) > 120000);
   const publishCustomers = () => window.dispatchEvent(new CustomEvent('b2b:customers-updated'));
-  const contactReason = c => state.hasReason && c.next_contact_on && typeof c.next_contact_reason === 'string'
-    && !M.sensitive(c.next_contact_reason) ? c.next_contact_reason : '';
   function message(text, bad = false) { const el = $('bc-message'); if (el) { el.removeAttribute('tabindex'); el.textContent = text; el.classList.toggle('is-error', bad); } }
   function friendly(error) {
     const code = [error && error.code, error && error.message].filter(Boolean).join(' ');
@@ -155,13 +150,13 @@
     const rows = codes.length ? codes : numbers.length ? numbers : names;
     return { rows, direct: rows.length === 1 && rows !== names && !rows[0].conflict };
   }
-  // 회사코드 열이 없는 버전에서도 기존 고객 조회와 연락 사유 호환 처리를 유지한다.
+  // 회사코드 열이 없는 버전에서도 기존 고객을 조회한다.
   async function readCustomers(read) {
     try {
-      return { ...await M.loadCustomers(read, columns + ',corp_code'), hasCode: true };
+      return { customers: await read(columns + ',corp_code'), hasCode: true };
     } catch (e) {
       if (!['42703', 'PGRST204'].includes(e?.code) || !String(e.message).includes('corp_code')) throw e;
-      return { ...await M.loadCustomers(read, columns), hasCode: false };
+      return { customers: await read(columns), hasCode: false };
     }
   }
   // 고객 저장 또는 공고 갱신 때만 다시 비교한다. 검색·읽음·대행 단계 변경은 기존 판정을 쓴다.
@@ -190,7 +185,6 @@
   const notice = id => C.S.byId?.get(id) || state.notices.get(id);
   const countFor = (key, c) => state.work?.[key].filter(item => item.c.id === c.id).length;
   const taskText = {
-    contact: ['오늘 연락', '오늘까지 연락할 고객', '곳'],
     fresh: ['새 공고', '최근 7일 안에 올라온 공고 중 고객 조건과 어긋나지 않는 공고', '건'],
     due: ['대행 마감', '오늘부터 7일 이내 마감하는 대행 공고', '건']
   };
@@ -212,7 +206,7 @@
         <button type="button" class="work-button" data-start="retry">다시 시도</button>`;
       return;
     }
-    if (!state.work) { bar.textContent = '오늘 할 일을 불러오는 중…'; return; }
+    if (!state.work) { bar.textContent = '공고 소식을 불러오는 중…'; return; }
     if (!state.customers.length) {
       state.task = '';
       bar.innerHTML = `<div class="b2-task-bar">
@@ -232,11 +226,10 @@
     panel.hidden = false;
     panel.innerHTML = `<div class="b2-task-heading"><h2 tabindex="-1">${heading}</h2>
       <button type="button" class="bc-text-action" data-start="close">닫기</button></div>
-      <ul>${items.slice(0, state.taskLimit).map(({ c, n, j, link }, i) => `<li>
+      <ul>${items.slice(0, state.taskLimit).map(({ c, n, j }, i) => `<li>
         <button type="button" data-task-row="${i}">
           <span>${esc(c.name || '새 법인고객')}</span>
-          ${n ? `<strong>${esc(n.data.title)}</strong><span class="b2-task-date">${link ? esc(link.stage) + ' · ' : j ? R.labels[R.group(j)] + ' · ' : ''}${esc(n.schedule.label)}</span>` :
-            `<strong>${esc([c.status, contactReason(c)].filter(Boolean).join(' · '))}</strong><time datetime="${esc(c.next_contact_on)}">${esc(c.next_contact_on)}</time>`}
+          <strong>${esc(n.data.title)}</strong><span class="b2-task-date">${j ? R.labels[R.group(j)] + ' · ' : ''}${esc(n.schedule.label)}</span>
         </button>${state.task === 'fresh' ? readAction(c, n.id) : ''}
       </li>`).join('') || '<li class="b2-empty">해당하는 항목이 없습니다.</li>'}</ul>
       ${items.length > state.taskLimit ? button('더 보기', 'data-start="more"') : ''}`;
@@ -293,29 +286,26 @@
         <div id="bc-list-heading">
           <h2>내 법인고객</h2>
           <input class="pa-in work-search" id="bc-search" type="search" aria-label="고객 검색" placeholder="상호·대표자·사업자번호" value="${esc(state.search)}">
-          <select class="pa-in" id="bc-filter" aria-label="상담 상태"><option value="">전체 상태</option>${statuses.map(s => `<option ${state.filter === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
           ${button(icon('M21 4v6h-6M3 20v-6h6M20.8 9.4a9 9 0 0 0-16.6-2M3.2 14.6a9 9 0 0 0 16.6 2') + '<span>새로고침</span>', 'data-action="reload" aria-label="새로고침"')}
           ${button(icon('M5 12h14M12 5v14') + '법인고객 등록', 'id="bc-new" data-action="new"', '', true)}
         </div>
         <div id="bc-list"></div>
       </div><div id="bc-detail" class="work-panel" hidden></div>`;
     $('bc-search').addEventListener('input', e => { state.search = e.target.value; renderList(); });
-    $('bc-filter').addEventListener('change', e => { state.filter = e.target.value; renderList(); });
   }
   function renderList() {
     const list = $('bc-list'); if (!list) return;
     if (state.loadError) { list.innerHTML = '<p class="b2-empty">고객 정보를 불러오지 못했어요. 위에서 다시 시도해 주세요.</p>'; return; }
     const q = state.search.trim().toLocaleLowerCase();
-    const customers = state.customers.filter(c => (!state.filter || state.filter === c.status) && (!q || [c.name, c.business_no, c.representative].join(' ').toLocaleLowerCase().includes(q)));
+    const customers = state.customers.filter(c => (!q || [c.name, c.business_no, c.representative].join(' ').toLocaleLowerCase().includes(q)));
     if (!customers.length) {
-      list.innerHTML = `<p class="b2-empty" role="status">${state.loading ? '고객을 불러오는 중…' : q || state.filter ? '찾는 고객이 없어요.' : '아직 등록한 고객이 없어요. 서류를 올리거나 직접 입력해 주세요.'}</p>`;
+      list.innerHTML = `<p class="b2-empty" role="status">${state.loading ? '고객을 불러오는 중…' : q ? '찾는 고객이 없어요.' : '아직 등록한 고객이 없어요. 서류를 올리거나 직접 입력해 주세요.'}</p>`;
       return;
     }
     const body = customers.map(c => {
       const result = matches(c), fresh = countFor('fresh', c), urgent = countFor('due', c);
       const ok = result.filter(r => r.j.bucket === 'ok').length, near = result.length - ok;
       const id = esc(c.id), name = esc(c.name || '새 법인고객'), masked = state.masks.get(c.id);
-      const badge = c.status === '상담 중' ? 'work-badge--green' : c.status === '등록' ? 'work-badge--blue' : '';
       const sector = industries.get(c.industry) || 'M3 21h18M5 21V4l10-2v19m0-13 5 1v12M9 7h2M9 11h2M9 15h2M9 21v-3h2v3';
       return `<tr>
         <th scope="row" class="bc-company" aria-label="${name}">
@@ -326,9 +316,6 @@
           ${masked ? `<small class="bc-mask">대표 주민번호 <span>${esc(masked)}</span></small>` : ''}
         </th>
         <td class="bc-region">${esc(c.region || '—')}</td>
-        <td class="bc-state"><span class="work-badge ${badge}">${esc(c.status)}</span></td>
-        <td class="bc-contact"><span class="bc-label" aria-hidden="true">다음 연락일</span>${c.next_contact_on ? `<time datetime="${esc(c.next_contact_on)}">${esc(c.next_contact_on).replace(/-/g, '.')}</time>` : '미정'}
-          ${contactReason(c) ? `<span class="bc-reason">${esc(contactReason(c))}</span>` : ''}</td>
         <td class="bc-ok"><span class="bc-label" aria-hidden="true">신청 검토</span>${state.work && c.confirmed_at ? ok + '건' : '—'}</td>
         <td class="bc-near"><span class="bc-label" aria-hidden="true">한 가지 확인</span>${state.work && c.confirmed_at ? near + '건' : '—'}</td>
         <td class="bc-news">${fresh ? `<span>새 공고 ${fresh}</span>` : ''}${urgent ? `<span class="bc-urgent">대행 마감 ${urgent}</span>` : ''}${!fresh && !urgent ? '<span class="bc-none">—</span>' : ''}</td>
@@ -336,7 +323,7 @@
       </tr>`;
     }).join('');
     list.innerHTML = `<table class="work-table" role="table" aria-label="내 법인고객 목록">
-      <thead><tr><th scope="col">기업명</th><th scope="col">지역</th><th scope="col">상담 상태</th><th scope="col">다음 연락일</th>
+      <thead><tr><th scope="col">기업명</th><th scope="col">지역</th>
         <th scope="col">신청 검토</th><th scope="col">한 가지 확인</th><th scope="col">공고 소식</th><th scope="col">회사 정보</th></tr></thead>
       <tbody>${body}</tbody></table>`;
   }
@@ -345,9 +332,9 @@
     state.loading = true; state.loadError = false; updateWork(); publishCustomers();
     try {
       const read = select => rows('b2b_customers', select, q => q.eq('owner', C.S.uid).order('created_at', { ascending: false }).order('id'));
-      const [{ customers, supported, hasCode }, links] = await Promise.all([readCustomers(read),
+      const [{ customers, hasCode }, links] = await Promise.all([readCustomers(read),
         rows('b2b_customer_notices', '*', q => q.eq('owner', C.S.uid).order('id'))]);
-      state.hasReason = supported; state.hasCode = hasCode;
+      state.hasCode = hasCode;
       state.notices.clear();
       const missing = [...new Set(links.map(l => l.notice_id))].filter(id => !notice(id));
       for (let i = 0; i < missing.length; i += 100) {
@@ -409,62 +396,25 @@
     else input = `<input ${attrs} type="${type}" value="${esc(val(value))}" ${type === 'number' ? `step="1" ${key === 'financial_year' ? 'min="1900" max="2200"' : key === 'representative_age' ? 'min="0" max="150"' : key === 'employees' ? 'min="0"' : ''}` : key === 'name' ? 'maxlength="200"' : key === 'opened_on' ? 'max="' + C.today() + '"' : 'maxlength="2000"' } ${key === 'rrn' ? 'inputmode="numeric" autocomplete="off" placeholder="000000-0000000"' : ''}>`;
     return `<div class="bc-field"><label class="b2-f" for="bc-f-${key}">${label}${input}</label><div class="bc-evidence" data-evidence="${key}"></div></div>`;
   }
-  // 두 화면에서 같은 입력칸을 이동해 쓴다. 회사 정보 수정 중에도 약속만 따로 저장할 수 있다.
-  function closeMeeting() {
-    const host = $('bc-panel-meeting');
-    if (!host?.firstElementChild) return;
-    $('bc-company-appointment').append($('bc-appointment'));
-    window.B2BMeeting.clear(host);
+  // 화면에 보이는 공고에서 고르게 한다. 대행 중인 공고가 있으면 맨 앞에 둔다.
+  function openSheet() {
+    const c = state.selected;
+    if (!c?.confirmed_at || !state.detailRows) return;
+    const linked = linkedIds(c), shown = R.results(state.detailRows, '', 'all', $('bc-match-sort').value).list;
+    const pinned = shown.filter(r => r.n.id === state.pinned && !linked.has(r.n.id));
+    const first = [...shown.filter(r => linked.has(r.n.id)), ...pinned];
+    const rows = [...first, ...shown.filter(r => !first.includes(r)).slice(0, state.matchLimit)];
+    if (!rows.length) return message('넣을 공고가 없어요.', true);
+    window.B2BSheet.open({ name: c.name, customerId: c.id, rows, today: C.today(), company: c, facts: M.finances(c, state.docs) });
   }
-  function showMeeting(refresh = false) {
-    const host = $('bc-panel-meeting'), c = state.selected;
-    if (!host || !c || state.detailTab !== 'meeting' || $('b2-pane-customers').hidden || C.S.invalidated) return;
-    if (refresh) closeMeeting();
-    if (host.firstElementChild) return;
-    const ready = !!(C.S.loaded && !C.S.loading && c.confirmed_at);
-    window.B2BMeeting.meeting(host, c, state.docs, state.detailRows || [], ready ? matches(c) : [], profile(c), ready);
-    $('bc-appointment-slot').append($('bc-appointment'));
-    host.querySelector('[data-action="appointment"]').disabled = state.busy;
-  }
-  const appointmentInput = () => [$('bc-f-next_contact_on').value, $('bc-f-next_contact_reason')?.value,
-    $('bc-f-status').value, state.hasReason];
-  async function saveAppointment() {
-    const c = state.selected, info = $('bc-appointment-info');
-    if (state.busy || !c || !info) return;
-    const input = appointmentInput();
-    let invalid = false;
-    state.busy = true; setBusy(true); info.textContent = '저장 중…';
-    try {
-      const result = await M.saveAppointment(C.S.sb, C.S.uid, c.id, ...input);
-      if (result.error) { info.textContent = result.error; invalid = true; return; }
-      if (state.selected !== c) return;
-      Object.assign(c, result.fields, { updated_at: result.updated_at });
-      Object.keys(result.fields).forEach(k => state.touched.delete(k));
-      if (!state.touched.size) $('bc-unsaved').textContent = '';
-      updateWork(); renderCopy();
-      const text = '약속을 저장했어요.' + (c.status === '종료' ? ' 종료한 고객은 오늘 연락에서 빠져요.' : '');
-      if ($('bc-appointment-info')) $('bc-appointment-info').textContent = text;
-      else message(text);
-    } catch (_) {
-      const text = '약속을 저장하지 못했어요. 고객 목록을 새로고침하고 다시 시도해 주세요.';
-      if ($('bc-appointment-info')) $('bc-appointment-info').textContent = text;
-      else message(text, true);
-    } finally {
-      state.busy = false; setBusy(false);
-      if (invalid) ($('bc-f-next_contact_reason') || $('bc-f-next_contact_on')).focus();
-    }
-  }
+  const linkedIds = c => new Set(state.links.filter(l => l.customer_id === c.id).map(l => l.notice_id));
   function setDetailView(tab, editing = state.editing) {
     state.detailTab = tab; state.editing = editing;
     root.querySelectorAll('[data-customer-panel]').forEach(el => { el.hidden = el.dataset.customerPanel !== tab; });
     root.querySelectorAll('[data-customer-tab]').forEach(el => { const active = el.dataset.customerTab === tab; el.setAttribute('aria-selected', String(active)); el.tabIndex = active ? 0 : -1; });
     $('bc-form').hidden = !editing;
     $('bc-copy').hidden = editing;
-    $('bc-registration').hidden = state.registration !== 'choice';
-    if (state.registration === 'choice') root.querySelectorAll('[data-customer-panel]').forEach(el => { el.hidden = true; });
     $('bc-edit-cancel').hidden = !state.selected.confirmed_at;
-    if (tab === 'meeting') showMeeting();
-    else closeMeeting();
   }
   function revealField(field) {
     if (!field) return;
@@ -476,36 +426,18 @@
   function renderSummary() {
     if (!$('bc-summary') || !state.selected) return;
     const c = state.selected;
-    const contact = c.next_contact_on ? `<time datetime="${esc(c.next_contact_on)}">${esc(c.next_contact_on)}</time>` : '미정';
     const stats = state.work ? `<span>새 공고 ${countFor('fresh', c)}건</span><span>대행 마감 7일 이내 ${countFor('due', c)}건</span>` : '';
-    $('bc-summary').innerHTML = `<span>${esc(c.status || '등록')}</span><span>다음 연락 ${contact}</span>${stats}`;
+    $('bc-summary').innerHTML = stats; $('bc-summary').hidden = !stats || !c.confirmed_at;
   }
   function renderDetail() {
     const c = state.selected; if (!c) return;
-    const drafts = progressDrafts();
     $('bc-list-view').hidden = true; $('bc-list-heading').hidden = true; $('bc-detail').hidden = false; $('bc-new').hidden = true;
     $('bc-detail').innerHTML = `<div class="bc-detail-heading"><button type="button" class="bc-back" data-action="back">← 고객 목록</button><div class="bc-detail-title"><h3>${esc(c.name || '새 법인고객')}</h3><span class="bc-status work-badge">${c.confirmed_at ? '저장된 고객' : '확인 전'}</span></div><p id="bc-summary" class="bc-summary"></p><p id="bc-biz" role="status" hidden></p></div>
-      <div id="bc-registration" class="bc-registration-choice"><h3>고객을 어떻게 등록할까요?</h3><div>${button('<strong>서류 올리기</strong><span>추천 · 사업자등록증으로 시작</span>', 'data-action="register-docs"', '', true)}${button('<strong>직접 입력</strong><span>아는 항목부터 입력</span>', 'data-action="register-manual"')}</div></div>
-      <div class="bc-detail-tabs work-tabs" role="tablist" aria-label="고객 상세" ${state.registration === 'choice' ? 'hidden' : ''}>${[['support', '지원사업'], ['progress', '대행 진행'], ['company', '회사 정보'], ['docs', '서류'], ['meeting', '미팅 준비']].map(([key,label]) => `<button type="button" id="bc-tab-${key}" role="tab" data-customer-tab="${key}" aria-controls="bc-panel-${key}" aria-selected="false">${label}</button>`).join('')}</div>
-      <section id="bc-panel-support" class="bc-section bc-detail-panel" data-customer-panel="support" role="tabpanel" aria-labelledby="bc-tab-support"><div class="bc-heading bc-match-heading"><h3>지원사업 검토</h3><select id="bc-match-sort" class="pa-in" aria-label="고객 공고 정렬"><option value="fit">우리 회사와 맞는 순</option><option value="review">판정별 마감순</option><option value="deadline">전체 마감순</option></select><button type="button" class="bc-text-action" data-action="import" ${c.confirmed_at ? '' : 'disabled'}>이 고객으로 더 찾아보기</button></div><p id="bc-match-info" class="b2-hint"></p>${!c.confirmed_at ? button('회사 정보 확인하기', 'data-action="edit"', '', true) : ''}<ul id="bc-matches" class="b2-list"></ul><button type="button" id="bc-matches-more" class="g-btn g-btn--ghost b2-more" data-action="more-matches" hidden>더 보기</button></section>
-      <section id="bc-panel-meeting" class="bm bc-section bc-detail-panel" data-customer-panel="meeting" role="tabpanel" aria-labelledby="bc-tab-meeting" hidden></section>
-      <section id="bc-panel-progress" class="bc-section bc-detail-panel" data-customer-panel="progress" role="tabpanel" aria-labelledby="bc-tab-progress"><h3>대행 진행</h3><div id="bc-progress"></div></section>
-      <section id="bc-panel-company" class="bc-section bc-detail-panel" data-customer-panel="company" role="tabpanel" aria-labelledby="bc-tab-company"><div id="bc-copy" class="bc-company-view"></div>
-      <form id="bc-form" autocomplete="off" class="bc-company-editor"><div class="bc-heading"><h3>${state.draft ? '고객 등록' : c.confirmed_at ? '회사 정보 고치기' : '읽은 값 확인 · 직접 입력'}</h3>${button('취소', 'id="bc-edit-cancel" data-action="cancel-edit"')}</div><p class="b2-hint">${state.draft ? '확인한 값만 남겨 주세요. 비운 항목은 등록되지 않습니다.' : '아는 항목만 입력하세요. 금액은 같은 연도 기준으로 확인하세요.'}</p><div class="bc-alerts" data-doc-alerts role="status" hidden></div><div id="bc-review-needed" class="bc-review-needed"><h4 id="bc-review-title">먼저 확인할 항목</h4><div id="bc-priority-fields" class="bc-fields"></div></div><details id="bc-review-rest" class="bc-review-rest"><summary>나머지 회사 정보</summary><div id="bc-other-fields" class="bc-fields">${fields.map(([k, l, t]) => control(k, l, t, k === 'rrn' ? state.rrn : k === 'name' && !c.confirmed_at && c.name === '새 법인고객' ? '' : c[k])).join('')}</div></details>
-      <details class="bc-management"><summary>고객 관리 · 연락일</summary>
-        <div id="bc-company-appointment"><div id="bc-appointment" class="bc-fields">
-          <label class="b2-f">상담 상태<select id="bc-f-status" autocomplete="off" class="pa-in">${statuses.map(s => `<option ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-          <label class="b2-f">다음 연락일<input id="bc-f-next_contact_on" autocomplete="off" class="pa-in" type="date" value="${esc(c.next_contact_on || '')}"></label>
-          ${state.hasReason ? `<label class="b2-f">연락 사유 (선택)<input type="text" autocomplete="off" class="pa-in" id="bc-f-next_contact_reason" maxlength="80" placeholder="예) 자금 공백 계산 결과 설명" value="${esc(contactReason(c))}"></label>`
-            : '<p class="b2-hint">사유 저장을 준비 중이에요. 연락일과 상태는 저장할 수 있어요.</p>'}
-        </div></div>
-        <div class="bc-fields"><label class="b2-f">동의받은 날짜 (선택)<input id="bc-f-consent_on" class="pa-in" type="date" value="${esc(c.consent_on || '')}"></label><label class="b2-f bc-wide">메모<textarea id="bc-f-memo" class="pa-in" rows="3" maxlength="5000">${esc(c.memo || '')}</textarea></label></div></details><div class="bc-actions bc-save-actions"><button id="bc-save" class="g-btn g-btn--pri" type="submit">확인하고 저장</button><span id="bc-unsaved" class="b2-hint"></span></div></form>
-      <div class="bc-delete-area"><button type="button" class="bc-text-action" data-action="delete-customer">고객 삭제</button></div></section>
-      <section id="bc-panel-docs" class="bc-section bc-detail-panel" data-customer-panel="docs" role="tabpanel" aria-labelledby="bc-tab-docs"><div class="bc-heading"><h3>서류</h3>${button('읽은 값 확인하기', 'data-action="review"')}</div><p class="b2-hint">원본 내려받기 가능 · 한 개 20MB, 하루 100개까지</p><div id="bc-drop" class="bc-drop"><label class="g-btn g-btn--pri">서류 고르기<input id="bc-upload" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/*"></label><label class="g-btn g-btn--ghost">사진 촬영<input id="bc-camera" type="file" accept="image/*" capture="environment"></label><span>서류를 여기로 끌어 놓아도 돼요.</span></div><div id="bc-upload-result" class="bc-alerts" role="status" hidden></div><div class="bc-alerts" data-doc-alerts role="status" hidden></div><div class="bc-doc-list"><ul id="bc-docs" class="bc-docs"></ul><p id="bc-doc-status" role="status"></p></div></section>`;
-    $('bc-appointment').addEventListener('input', e => {
-      state.touched.add(e.target.id.slice(5));
-      if ($('bc-appointment-info')) $('bc-appointment-info').textContent = '아직 저장하지 않은 약속이에요.';
-    });
+      <div class="bc-detail-tabs work-tabs" role="tablist" aria-label="고객 상세">${[['support', '맞는 공고'], ['company', '회사 정보·서류']].map(([key,label]) => `<button type="button" id="bc-tab-${key}" role="tab" data-customer-tab="${key}" aria-controls="bc-panel-${key}" aria-selected="false">${label}</button>`).join('')}</div>
+      <section id="bc-panel-support" class="bc-section bc-detail-panel" data-customer-panel="support" role="tabpanel" aria-labelledby="bc-tab-support"><div id="bc-progress"></div><div class="bc-heading bc-match-heading"><h3>맞는 공고</h3><select id="bc-match-sort" class="pa-in" aria-label="고객 공고 정렬"><option value="fit">우리 회사와 맞는 순</option><option value="review">판정별 마감순</option><option value="deadline">전체 마감순</option></select><button type="button" class="bc-text-action" data-action="import" ${c.confirmed_at ? '' : 'disabled'}>조건 바꿔 찾기</button><button type="button" class="g-btn g-btn--pri" data-action="sheet" ${c.confirmed_at ? '' : 'disabled'}>고객에게 줄 한 장</button></div><p id="bc-match-info" class="b2-hint"></p>${!c.confirmed_at ? button('회사 정보 확인하기', 'data-action="edit"', '', true) : ''}<ul id="bc-matches" class="b2-list"></ul><button type="button" id="bc-matches-more" class="g-btn g-btn--ghost b2-more" data-action="more-matches" hidden>더 보기</button></section>
+      <section id="bc-panel-company" class="bc-section bc-detail-panel" data-customer-panel="company" role="tabpanel" aria-labelledby="bc-tab-company"><div id="bc-docs-area" class="bc-docs-area" ${state.draft ? 'hidden' : ''}><div class="bc-heading"><h3>서류</h3>${c.confirmed_at ? button('읽은 값 확인하기', 'data-action="review"') : ''}</div><p class="b2-hint">원본 내려받기 가능 · 한 개 20MB, 하루 100개까지</p><div id="bc-drop" class="bc-drop"><label class="g-btn g-btn--pri">서류 고르기<input id="bc-upload" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,.webp,application/pdf,image/*"></label><label class="g-btn g-btn--ghost">사진 촬영<input id="bc-camera" type="file" accept="image/*" capture="environment"></label><span>서류를 여기로 끌어 놓아도 돼요.</span></div><div id="bc-upload-result" class="bc-alerts" role="status" hidden></div><div class="bc-alerts" data-doc-alerts role="status" hidden></div><div class="bc-doc-list"><ul id="bc-docs" class="bc-docs"></ul><p id="bc-doc-status" role="status"></p></div></div><div id="bc-copy" class="bc-company-view"></div>
+      <form id="bc-form" autocomplete="off" class="bc-company-editor"><div class="bc-heading"><h3>${state.draft ? '고객 등록' : c.confirmed_at ? '회사 정보 고치기' : '회사 정보 입력'}</h3>${button('취소', 'id="bc-edit-cancel" data-action="cancel-edit"')}</div><p class="b2-hint">${state.draft ? '확인한 값만 남겨 주세요. 비운 항목은 등록되지 않습니다.' : c.confirmed_at ? '아는 항목만 입력하세요. 금액은 같은 연도 기준으로 확인하세요.' : '서류를 올리면 아래 칸이 채워져요. 서류가 없으면 아는 항목만 직접 입력하세요.'}</p><div id="bc-review-needed" class="bc-review-needed"><h4 id="bc-review-title">먼저 확인할 항목</h4><div id="bc-priority-fields" class="bc-fields"></div></div><details id="bc-review-rest" class="bc-review-rest"><summary>나머지 회사 정보</summary><div id="bc-other-fields" class="bc-fields">${fields.map(([k, l, t]) => control(k, l, t, k === 'rrn' ? state.rrn : k === 'name' && !c.confirmed_at && c.name === '새 법인고객' ? '' : c[k])).join('')}</div></details><div class="bc-actions bc-save-actions"><button id="bc-save" class="g-btn g-btn--pri" type="submit">확인하고 저장</button><span id="bc-unsaved" class="b2-hint"></span></div></form>
+      <div class="bc-delete-area"><button type="button" class="bc-text-action" data-action="delete-customer">고객 삭제</button></div></section>`;
     $('bc-form').addEventListener('input', e => { if (e.target.dataset.money != null) showApprox(e.target); });
     $('bc-form').addEventListener('focusin', e => { if (e.target.dataset.money != null) e.target.value = e.target.value.replaceAll(',', ''); });
     $('bc-form').addEventListener('focusout', e => { if (e.target.dataset.money != null) e.target.value = comma(e.target.value); if (['bc-f-address', 'bc-f-head_office_address'].includes(e.target.id)) renderAlerts(); });
@@ -522,7 +454,7 @@
     $('bc-match-sort').addEventListener('change', () => { state.matchLimit = 10; state.pinned = ''; renderMatches(); });
     C.bindStars($('bc-matches'));
     C.bindCardQuestions($('bc-matches'), () => ({ company: profile(c), id: c.id }));
-    renderDocs(); renderEvidence(); renderCopy(); renderMatches(); renderProgress(drafts); renderSummary(); setDetailView(state.detailTab); setBusy(state.busy);
+    renderDocs(); renderEvidence(); renderCopy(); renderMatches(); renderProgress(); renderSummary(); setDetailView(state.detailTab); setBusy(state.busy);
     if (!state.rrnLoaded) $('bc-f-rrn').disabled = true;
     window.B2BBiz?.show($('bc-biz'), c);
   }
@@ -541,15 +473,15 @@
     try {
       const [docs, secret] = await Promise.all([readDocs(id), C.S.sb.rpc('b2b_get_rrn', { customer_id: id }).then(r => r, () => ({ error: true }))]);
       if (version !== viewVersion) return;
-      state.selected = c; state.docs = docs; state.detailRows = null; state.matchLimit = 10; state.pinned = item?.j ? item.n.id : ''; state.detailTab = c.confirmed_at ? 'support' : docs.some(d => ['queued', 'working'].includes(d.status)) ? 'docs' : docs.length ? 'company' : 'support'; state.editing = !c.confirmed_at; state.registration = !c.confirmed_at && !docs.length ? 'choice' : ''; state.progressId = null; state.rrnLoaded = !secret.error; state.rrn = secret.error ? '' : formatRRN(secret.data);
-      if (item?.link) { state.detailTab = 'progress'; state.progressId = item.link.id; state.registration = ''; }
+      state.selected = c; state.docs = docs; state.detailRows = null; state.matchLimit = 10; state.pinned = item?.j ? item.n.id : ''; state.detailTab = c.confirmed_at ? 'support' : 'company'; state.editing = !c.confirmed_at; state.rrnLoaded = !secret.error; state.rrn = secret.error ? '' : formatRRN(secret.data);
+      if (item?.link) state.detailTab = 'support';
       else if (item?.n) state.matchLimit = Math.max(10, matches(c).findIndex(r => r.n.id === item.n.id) + 1);
       renderDetail();
       if (!item) {
         const heading = $('bc-detail').querySelector('h3');
         heading.tabIndex = -1; heading.focus();
       } else {
-        const target = item.link ? [...root.querySelectorAll('[data-progress-open]')].find(b => b.dataset.progressOpen === item.link.id) :
+        const target = item.link ? progressRow(item.link.id) :
           item.n ? [...$('bc-matches').children].find(row => row.dataset.id === item.n.id) : null;
         const focus = target || $('bc-detail').querySelector('h3');
         if (!focus.matches('button')) focus.tabIndex = -1;
@@ -569,7 +501,7 @@
       const docs = await readDocs(id);
       if (version !== viewVersion || revision !== docsVersion || state.busy) return;
       const changed = JSON.stringify(state.docs.map(d => [d.id, d.status, d.updated_at])) !== JSON.stringify(docs.map(d => [d.id, d.status, d.updated_at]));
-      if (changed) { state.docs = docs; renderDocs(); showMeeting(true); await collectCandidates(version); } else renderDocStatus();
+      if (changed) { state.docs = docs; renderDocs(); await collectCandidates(version); } else renderDocStatus();
     } catch (_) { if (version === viewVersion) message('서류 상태를 확인하지 못했어요. 연결되면 다시 확인할게요.', true); }
     finally { state.pollBusy = false; }
   }
@@ -756,7 +688,7 @@
       } finally { state.busy = false; setBusy(false); }
     }
   }
-  function setBusy(busy) { root.querySelectorAll('[data-action="appointment"],#bc-appointment input,#bc-appointment select,#bc-save,#bc-upload,#bc-camera,#bc-new,#bc-edit-cancel,[data-pick],[data-action="delete-customer"],[data-doc-delete],[data-action="back"],[data-action="reload"]').forEach(el => { el.disabled = busy; }); root.querySelectorAll('#bc-form input,#bc-form select,#bc-form textarea').forEach(el => { el.disabled = busy; }); if ($('bc-save')) $('bc-save').disabled = busy || !state.rrnLoaded; if ($('bc-f-rrn')) $('bc-f-rrn').disabled = busy || !state.rrnLoaded; }
+  function setBusy(busy) { root.querySelectorAll('#bc-save,#bc-upload,#bc-camera,#bc-new,#bc-edit-cancel,[data-pick],[data-action="delete-customer"],[data-doc-delete],[data-action="back"],[data-action="reload"]').forEach(el => { el.disabled = busy; }); root.querySelectorAll('#bc-form input,#bc-form select,#bc-form textarea').forEach(el => { el.disabled = busy; }); if ($('bc-save')) $('bc-save').disabled = busy || !state.rrnLoaded; if ($('bc-f-rrn')) $('bc-f-rrn').disabled = busy || !state.rrnLoaded; }
   // 조회·조건·공고에서 같은 초안을 연다. 설립월이나 월 단위 답으로 실제 개업일을 만들지 않는다.
   function registrationFields(seed) {
     const dart = seed.dart;
@@ -775,8 +707,8 @@
     ++viewVersion; clearDetail();
     state.draft = seed;
     state.selected = registrationFields(seed);
-    state.registration = 'draft'; state.detailTab = 'company'; state.editing = true;
-    state.rrnLoaded = true; state.progressId = null;
+    state.detailTab = 'company'; state.editing = true;
+    state.rrnLoaded = true;
     renderDetail();
     root.querySelector('.bc-detail-tabs').hidden = true;
     root.querySelector('.bc-delete-area').hidden = true;
@@ -823,10 +755,7 @@
     if (!data.name) { message('상호를 입력해 주세요.', true); revealField($('bc-f-name')); return; }
     if (data.business_no) { data.business_no = data.business_no.replace(/\D/g, ''); if (data.business_no.length !== 10) { message('사업자번호는 숫자 10자리로 입력해 주세요.', true); revealField($('bc-f-business_no')); return; } }
     if (data.corporate_no) { data.corporate_no = data.corporate_no.replace(/\D/g, ''); if (data.corporate_no.length !== 13) { message('법인등록번호는 숫자 13자리로 입력해 주세요.', true); revealField($('bc-f-corporate_no')); return; } }
-    const contact = M.appointment(...appointmentInput());
-    if (contact.error) { message(contact.error, true); revealField($('bc-f-next_contact_reason') || $('bc-f-next_contact_on')); return; }
-    Object.assign(data, contact.fields);
-    ['memo', 'consent_on'].forEach(k => { data[k] = $('bc-f-' + k).value.trim() || null; });
+    // 화면에서 뺀 상담 상태·연락일·메모·동의일은 보내지 않는다. 서버가 저장된 값을 그대로 둔다.
     const misplaced = Object.keys(data).find(k => k !== 'corporate_no' && typeof data[k] !== 'number' && R.containsRRN(val(data[k])));
     if (misplaced) { message('주민번호는 대표 주민번호 칸에만 입력해 주세요.', true); revealField($('bc-f-' + misplaced)); return; }
     const registering = !state.selected.confirmed_at;
@@ -848,7 +777,7 @@
       state.customers = state.customers.map(x => x.id === id ? c : x); state.selected = c; state.rrn = formatRRN(rrn.replace(/-/g, '')); state.masks.set(id, mask(rrn)); state.touched.clear();
       for (const items of Object.values(state.candidates)) items.forEach(candidate => { candidate.reviewed = true; });
       if (state.draft && (C.S.dart || null) === state.draft.dart && C.company().name === state.draft.name) C.S.edited = false;
-      state.editing = false; state.registration = ''; state.draft = null;
+      state.editing = false; state.draft = null;
       state.detailTab = tab; state.detailRows = null;
       updateWork(); renderDetail(); publishCustomers();
       message(text);
@@ -867,13 +796,12 @@
     const values = fields.filter(([k]) => !all || k !== 'rrn').map(([k, label]) => {
       const v = k === 'rrn' ? rrn : c[k];
       return [label, v == null || v === '' ? '' : k === 'female' ? ({yes:'예',no:'아니오',unknown:'모름'})[v] || '모름' : money.includes(k) ? year + Number(v).toLocaleString('ko-KR') + '원' : val(v)];
-    }).concat([['상태', c.status || '등록'], ['다음 연락일', c.next_contact_on || ''], ['동의받은 날짜', c.consent_on || '']]);
-    if (!all) values.push(['메모', c.memo || '']);
+    });
     return values;
   }
   function renderCopy() {
     const c = state.selected;
-    $('bc-copy').innerHTML = `<div class="bc-heading"><h3>회사 정보</h3><div class="bc-actions">${button('전체 복사', 'data-action="copy-all"', c.confirmed_at ? '' : 'disabled')}${button('고치기', 'data-action="edit"', '', true)}</div></div>${c.confirmed_at ? `<p class="b2-hint">전체 복사에서 대표 주민번호와 메모는 제외됩니다.</p><dl class="bc-copy-grid">${copyValues().map(([label, value], i) => `<div><dt>${esc(label)}</dt><dd><span>${esc(value || '미입력')}</span>${button('복사', `data-copy="${i}" aria-label="${esc(label)} 복사"`, value ? '' : 'disabled')}</dd></div>`).join('')}</dl>` : '<p class="b2-hint">정보를 확인하고 저장하면 복사할 수 있어요.</p>'}`;
+    $('bc-copy').innerHTML = `<div class="bc-heading"><h3>회사 정보</h3><div class="bc-actions">${button('전체 복사', 'data-action="copy-all"', c.confirmed_at ? '' : 'disabled')}${button('고치기', 'data-action="edit"', '', true)}</div></div>${c.confirmed_at ? `<p class="b2-hint">전체 복사에서 대표 주민번호는 제외됩니다.</p><dl class="bc-copy-grid">${copyValues().map(([label, value], i) => `<div><dt>${esc(label)}</dt><dd><span>${esc(value || '미입력')}</span>${button('복사', `data-copy="${i}" aria-label="${esc(label)} 복사"`, value ? '' : 'disabled')}</dd></div>`).join('')}</dl>` : '<p class="b2-hint">정보를 확인하고 저장하면 복사할 수 있어요.</p>'}`;
   }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); message('복사했어요.'); }
@@ -900,7 +828,7 @@
   }
   function renderMatches() {
     if (!$('bc-matches') || !state.selected) return;
-    const c = state.selected, linked = new Set(state.links.filter(l => l.customer_id === c.id).map(l => l.notice_id));
+    const c = state.selected, linked = linkedIds(c);
     const info = $('bc-match-info'), list = $('bc-matches'), more = $('bc-matches-more');
     if (!c.confirmed_at || !C.S.loaded) {
       info.textContent = !c.confirmed_at ? '회사 정보를 확인하고 저장하면 지원사업을 비교해요.' :
@@ -925,8 +853,8 @@
       const id = r.n.id, key = R.group(r.j);
       const heading = R.heading(result[i - 1], r, sort);
       const seen = fresh.has(id) ? readAction(c, id) : '';
-      const action = linked.has(id) ? `<button type="button" class="bc-text-action" data-progress-notice="${esc(id)}">대행 진행 보기</button>` :
-        button('대행 연결', `data-link="${esc(id)}"`, '', true);
+      const action = linked.has(id) ? '<span class="work-badge work-badge--green">대행 중</span>' :
+        button('대행 중으로 표시', `data-link="${esc(id)}"`);
       return C.card(r, { customer: true, heading, seen, action });
     }).join('') || '<li class="b2-empty">검토할 공고가 없습니다.</li>';
     more.hidden = result.length <= state.matchLimit;
@@ -951,53 +879,19 @@
       state.marking.delete(cid); buttons().forEach(x => { x.disabled = false; });
     }
   }
-  function renderProgress(drafts = new Map()) {
+  // 대행은 '대행 중' 표시와 마감일만 보여 준다. 단계·메모 열은 DB에 그대로 있다.
+  function renderProgress() {
     if (!$('bc-progress')) return;
     const links = state.links.filter(l => l.customer_id === state.selected.id);
-    if (!links.some(l => l.id === state.progressId)) state.progressId = links[0]?.id || null;
-    $('bc-progress').innerHTML = links.map(l => {
-      const n = notice(l.notice_id), urgent = R.inProgress(l, n), active = l.id === state.progressId;
-      return `<article class="bc-progress-item"><button type="button" class="bc-progress-heading" data-progress-open="${esc(l.id)}" aria-expanded="${active}" aria-controls="bc-progress-${esc(l.id)}"><strong>${esc(n?.data?.title || '공고 정보를 확인할 수 없어요.')}</strong><span>${esc(l.stage)} · ${n ? C.deadlineLabel(n) : '원문 일정 확인'} ${urgent ? '<span class="work-badge is-urgent">마감 임박</span>' : ''}</span></button><form id="bc-progress-${esc(l.id)}" class="bc-progress-row" data-progress="${esc(l.id)}" ${active ? '' : 'hidden'}><label class="b2-f">진행 단계<select class="pa-in" name="stage">${stages.map(s => `<option ${s === l.stage ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label class="b2-f">대행 메모<textarea class="pa-in" name="memo" maxlength="5000" rows="2">${esc(l.memo || '')}</textarea></label><div class="bc-actions"><button type="submit" class="g-btn g-btn--pri">진행 저장</button><button type="button" class="bc-text-action" data-unlink="${esc(l.id)}">연결 해제</button></div></form></article>`;
-    }).join('') || '<p class="b2-hint">지원사업에서 ‘대행 연결’을 눌러 시작하세요.</p>';
-    root.querySelectorAll('[data-progress]').forEach(form => {
-      const id = form.dataset.progress, draft = drafts.get(id);
-      if (draft) { form.elements.stage.value = draft.stage; form.elements.memo.value = draft.memo; }
-      form.querySelector('[type="submit"]').disabled = progressSaving.has(id);
-      form.addEventListener('submit', async e => {
-        e.preventDefault();
-        if (progressSaving.has(id)) return;
-        progressSaving.add(id);
-        form.querySelector('[type="submit"]').disabled = true;
-        try {
-          const data = { stage: form.elements.stage.value, memo: form.elements.memo.value };
-          if (R.containsRRN(data.memo)) { message('대행 메모에서 주민번호를 지워 주세요.', true); form.elements.memo.focus(); return; }
-          const saved = await checked(C.S.sb.from('b2b_customer_notices').update(data).eq('id', id).eq('owner', C.S.uid).select('*').single());
-          if (saved?.id !== id || saved.owner !== C.S.uid) throw new Error('progress mismatch');
-          state.links = state.links.map(l => l.id === saved.id ? saved : l);
-          if (state.selected?.id === saved.customer_id) { refreshProgress(); message('진행 상황을 저장했어요.'); }
-          updateWork();
-        } catch (err) { message(friendly(err), true); } finally {
-          progressSaving.delete(id);
-          for (const current of root.querySelectorAll('[data-progress]')) {
-            if (current.dataset.progress === id) current.querySelector('[type="submit"]').disabled = false;
-          }
-        }
-      });
-    });
+    $('bc-progress').innerHTML = links.length ? `<h3>대행 중 <small>${links.length}건</small></h3><ul class="bc-progress-list">${links.map(l => {
+      const n = notice(l.notice_id);
+      return `<li data-progress="${esc(l.id)}" tabindex="-1"><strong>${esc(n?.data?.title || '공고 정보를 확인할 수 없어요.')}</strong><span class="${R.inProgress(l, n) ? 'is-soon' : ''}">${n ? C.deadlineLabel(n) : '원문 일정 확인'}</span><button type="button" class="bc-text-action" data-unlink="${esc(l.id)}">표시 해제</button></li>`;
+    }).join('')}</ul>` : '';
   }
-  function progressDrafts() {
-    return new Map([...root.querySelectorAll('[data-progress]')].map(form => [form.dataset.progress, {
-      stage: form.elements.stage.value, memo: form.elements.memo.value
-    }]));
-  }
-  function refreshProgress() { renderProgress(progressDrafts()); }
+  const progressRow = id => [...root.querySelectorAll('[data-progress]')].find(row => row.dataset.progress === id);
   function canLeave() {
     if (!state.selected) return true;
-    const changed = [...progressDrafts()].some(([id, draft]) => {
-      const row = state.links.find(l => l.id === id);
-      return row && (draft.stage !== row.stage || draft.memo !== (row.memo || ''));
-    });
-    return (!state.touched.size && !changed) || confirm('저장하지 않은 회사 정보나 대행 기록이 있어요. 변경을 버리고 이동할까요?');
+    return !state.touched.size || confirm('저장하지 않은 회사 정보가 있어요. 변경을 버리고 이동할까요?');
   }
   function clearDetail() {
     // 아무것도 입력·저장하지 않고 빠져나온 새 고객은 바로 지운다.
@@ -1006,7 +900,7 @@
       state.customers = state.customers.filter(x => x !== leaving); discardBlank(leaving); updateWork(); publishCustomers();
     }
     clearInterval(timer); ++docsVersion;
-    closeMeeting();
+    window.B2BSheet?.close();
     state.selected = null; state.rrn = ''; state.docs = []; state.candidates = {};
     state.touched.clear(); state.draft = null; state.detailRows = null;
     $('bc-detail').replaceChildren(); $('bc-detail').hidden = true;
@@ -1032,7 +926,7 @@
       if (!state.customers.some(c => c.id === cid)) return;
       if (!notice(n.id)) state.notices.set(n.id, n);
       if (!linkFor(cid, n.id)) state.links.push(row);
-      if (state.selected?.id === cid) { renderMatches(); refreshProgress(); }
+      if (state.selected?.id === cid) { renderMatches(); renderProgress(); }
       updateWork();
       return row;
     });
@@ -1044,16 +938,16 @@
     if (!link || state.busy || !state.customers.some(c => c.id === cid && c.confirmed_at)) return;
     if (state.selected?.id === cid) {
       if ($('b2-pane-customers').hidden && !enterCustomer(cid)) return;
-      state.progressId = link.id; refreshProgress(); setDetailView('progress');
-      [...root.querySelectorAll('[data-progress-open]')].find(b => b.dataset.progressOpen === link.id)?.focus();
+      renderProgress(); setDetailView('support');
+      progressRow(link.id)?.focus();
       return;
     }
     if (!canLeave()) return;
     return openCustomer(cid, { link });
   }
-  function startRegistration(tab) {
-    state.registration = ''; root.querySelector('.bc-detail-tabs').hidden = false;
-    setDetailView(tab, true);
+  function editCompany() {
+    setDetailView('company', true); organizeReview();
+    $('bc-form').scrollIntoView({ block: 'start' });
   }
   async function action(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -1066,9 +960,6 @@
         input.focus(); return;
       }
       if (b.dataset.customerTab) { setDetailView(b.dataset.customerTab); return; }
-      if (b.dataset.action === 'appointment') return saveAppointment();
-      if (b.dataset.progressNotice) return openProgress(state.selected.id, b.dataset.progressNotice);
-      if (b.dataset.progressOpen) { state.progressId = b.dataset.progressOpen; root.querySelectorAll('[data-progress]').forEach(form => { form.hidden = form.dataset.progress !== state.progressId; }); root.querySelectorAll('[data-progress-open]').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.progressOpen === state.progressId))); return; }
       if (b.dataset.pick) { const item = state.candidates[b.dataset.pick][Number(b.dataset.index)]; $('bc-f-' + b.dataset.pick).value = shown(b.dataset.pick, item.value); showApprox($('bc-f-' + b.dataset.pick)); renderAlerts(); state.touched.add(b.dataset.pick); const field = $('bc-f-' + b.dataset.pick).closest('.bc-field'); field.classList.add('is-reviewed'); const label = field.querySelector('.bc-compare-label'); if (label) label.textContent = '값 선택 완료 · 저장 전'; $('bc-unsaved').textContent = '고른 값을 저장해 주세요.'; return; }
       if (b.dataset.copy != null) return copy(copyValues()[Number(b.dataset.copy)][1]);
       if (b.dataset.download) {
@@ -1091,22 +982,22 @@
         b.disabled = true;
         const cid = state.selected.id;
         await linkNotice(cid, notice(b.dataset.link));
-        if (state.selected?.id === cid) message('대행 공고로 연결했어요.');
+        if (state.selected?.id === cid) message('대행 중으로 표시했어요. 마감이 다가오면 위에 알려 드려요.');
         return;
       }
       if (b.dataset.unlink) {
-        if (progressSaving.has(b.dataset.unlink) || !confirm('이 공고의 대행 단계와 메모도 함께 지울까요?')) return;
+        const memo = state.links.find(l => l.id === b.dataset.unlink)?.memo;
+        if (!confirm('이 공고의 대행 중 표시를 지울까요?' + (memo ? ' 예전에 적은 대행 메모도 함께 지워져요.' : ''))) return;
         b.disabled = true;
         await removeOwned('b2b_customer_notices', b.dataset.unlink);
         state.links = state.links.filter(l => l.id !== b.dataset.unlink);
-        renderMatches(); refreshProgress(); updateWork(); publishCustomers(); return;
+        renderMatches(); renderProgress(); updateWork(); publishCustomers(); return;
       }
       switch (b.dataset.action) {
         case 'new': return newCustomer();
         case 'more-matches': { const shown = state.matchLimit; state.matchLimit += 10; renderMatches(); const next = $('bc-matches').children[shown]; if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); } return; }
-        case 'register-docs': return startRegistration('docs');
-        case 'register-manual': startRegistration('company'); $('bc-f-name').focus(); return;
-        case 'edit': case 'review': startRegistration('company'); organizeReview(); return;
+        case 'edit': case 'review': return editCompany();
+        case 'sheet': return openSheet();
         case 'cancel-edit': state.editing = false; state.touched.clear(); renderDetail(); return;
         case 'reload': return load();
         case 'back': if (!canLeave()) return; ++viewVersion; clearDetail(); renderList(); $('bc-search').focus(); break;
@@ -1147,11 +1038,11 @@
     },
     open() {
       if (!root) return;
-      if (state.selected) { startPolling(); poll(); renderMatches(); renderSummary(); showMeeting(); }
+      if (state.selected) { startPolling(); poll(); renderMatches(); renderSummary(); }
       else if (!state.ready && !state.loadError) load();
       else renderList();
     },
-    closeTasks, closeMeeting, syncReadActions, customerStatus, linkNotice, openProgress,
+    closeTasks, syncReadActions, customerStatus, linkNotice, openProgress,
     matchCompany(seed) {
       if (C.S.invalidated || customerStatus() !== 'ready') return null;
       return matchCustomers(seed, state.customers, C.S.uid);
@@ -1163,19 +1054,10 @@
       const day = C.today();
       state.notices.forEach(n => C.prepareNotice(n, day));
       updateWork();
-      if (state.selected) { renderMatches(); refreshProgress(); showMeeting(true); }
+      if (state.selected) { renderMatches(); renderProgress(); }
     },
     getSaved() { return state.customers.filter(c => c.confirmed_at).map(c => ({ id: c.id, name: c.name || '법인고객', confirmedAt: c.confirmed_at, profile: profile(c) })); },
     importSaved(id) { const c = state.customers.find(c => c.id === id && c.confirmed_at); return !!c && C.importCompany(profile(c), c.id); },
-    // 상담 자료 > 재무 간이 점검의 '저장된 고객 불러오기'가 쓰는 읽기 전용 값.
-    // 저장한 숫자와 서류에서 읽은 숫자만 돌려준다(이름·메모·식별번호는 넘기지 않는다). 아무것도 저장하지 않는다.
-    async financeOf(id) {
-      const c = state.customers.find(x => x.id === id && x.confirmed_at);
-      if (!c) return null;
-      let docs = [];
-      try { docs = state.selected?.id === id ? state.docs : await readDocs(id); } catch (_) { /* 서류를 못 읽으면 저장한 값만 쓴다 */ }
-      return M.finances(c, docs);
-    },
     openSaved(id) {
       if (!root || state.busy || state.loading || !state.customers.some(c => c.id === id && c.confirmed_at)) return;
       if (state.selected?.id === id) {

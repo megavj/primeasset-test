@@ -117,7 +117,7 @@ test('검색 후 모든 분류의 건수와 화면·인쇄용 범위가 함께 �
   assert.deepEqual(R.results(rows, '없는 조건', 'all', 'review', 10).visible, []);
 });
 
-test('오늘 연락은 미룬 연락 포함, 새 공고는 고객별, 대행은 단일 마감의 진행 건만 센다', () => {
+test('새 공고는 고객별, 대행은 단일 마감의 진행 건만 센다', () => {
   const customers = [
     { id: 'A', confirmed_at: today, next_contact_on: today, seen_notice_ids: ['late'] },
     { id: 'B', confirmed_at: today, next_contact_on: '2026-12-12' },
@@ -129,7 +129,6 @@ test('오늘 연락은 미룬 연락 포함, 새 공고는 고객별, 대행은 
   const calculate = () => R.tasks(customers, links.map(([customer_id, notice_id, stage]) => ({ customer_id, notice_id, stage })),
     () => news, id => rows.find(x => x.n.id === id)?.n, today);
   const work = calculate();
-  assert.deepEqual(work.contact.map(x => x.c.id), ['B', 'A']);
   assert.deepEqual(ids(work.due), ['source', 'late']);
   assert.equal(work.fresh.length, 9);
   assert.equal(calculate().fresh.length, 9);

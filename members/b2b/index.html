@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/member-tools.css?v=80fd25cfa1">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=20261218-4">
-<link rel="stylesheet" href="/assets/b2b.css?v=20261228-1">
+<link rel="stylesheet" href="/assets/b2b.css?v=20261228-2">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
 <link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
 <link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
@@ -79,8 +79,8 @@
       <button type="button" role="tab" id="b2-tab-resources" aria-controls="b2-resources-area" aria-selected="false" tabindex="-1">상담 자료</button>
     </nav>
 
-    <section id="b2-today" class="work-panel" aria-label="오늘 할 일">
-      <div id="b2-tasks" role="status">오늘 할 일을 불러오는 중…</div>
+    <section id="b2-today" class="work-panel" aria-label="공고 소식">
+      <div id="b2-tasks" role="status">공고 소식을 불러오는 중…</div>
       <div id="b2-task-list" hidden></div>
     </section>
 
@@ -179,7 +179,7 @@
               <option value="review">판정별 마감순</option>
               <option value="deadline">전체 마감순</option>
             </select>
-            <button type="button" id="b2-print" class="g-btn g-btn--ghost"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4q-2 0-2-2v-5q0-2 2-2h16q2 0 2 2v5q0 2-2 2h-3M7 14h10v7H7zM17 11h1"/></svg>내부용 인쇄</button>
+            <button type="button" id="b2-print" class="g-btn g-btn--ghost"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4q-2 0-2-2v-5q0-2 2-2h16q2 0 2 2v5q0 2-2 2h-3M7 14h10v7H7zM17 11h1"/></svg>고객에게 줄 한 장</button>
           </div>
         </div>
         <p id="b2-summary" class="qa-sr" role="status"></p>
@@ -246,43 +246,20 @@
 
     </section>
     <section id="b2-resources-area" role="tabpanel" aria-labelledby="b2-tab-resources" hidden>
-    <nav class="b2-view-tabs work-tabs" role="tablist" aria-label="상담 자료 보기">
-      <button type="button" role="tab" id="b2-tab-prep" aria-controls="b2-pane-prep" aria-selected="true">상담에 쓰는 도구</button>
-      <button type="button" role="tab" id="b2-tab-guide" aria-controls="b2-pane-guide" aria-selected="false" tabindex="-1">읽어볼 자료</button>
-    </nav>
-    <!-- 상담 준비 -->
-    <section id="b2-pane-prep" class="work-panel b2-section" role="tabpanel" aria-labelledby="b2-tab-prep">
-      <nav id="b2-tool-nav" class="b2-tool-nav work-tabs" role="tablist" aria-label="상담 도구 선택"></nav>
-      <section id="b2-tool-checklist" role="tabpanel" aria-labelledby="b2-tool-tab-checklist">
-      <div class="b2-section-head"><h2 class="pa-h3">첫 방문 준비</h2><span class="b2-hint">입력 내용 기억(이 기기)</span></div>
-      <div class="b2-prep-toolbar">
-        <label class="b2-f"><span>상담 업종</span><select id="b2-prep-ind" class="pa-in"><option value="">공통 질문</option></select></label>
-        <div class="b2-prep-tools">
-          <button type="button" id="b2-prep-print" class="g-btn g-btn--pri">준비 목록 인쇄</button>
-          <button type="button" id="b2-prep-reset" class="g-btn g-btn--ghost">표시 지우기</button>
-        </div>
-      </div>
-      <p id="b2-prep-progress" class="b2-summary" role="status"></p>
-      <div id="b2-prep-list" class="b2-prep-list"></div>
-      </section>
-      <section id="b2-tool-gap" class="bm" role="tabpanel" aria-labelledby="b2-tool-tab-gap" hidden></section>
-      <section id="b2-tool-experts" class="bm" role="tabpanel" aria-labelledby="b2-tool-tab-experts" hidden></section>
-      <section id="b2-tool-finance" role="tabpanel" aria-labelledby="b2-tool-tab-finance" hidden></section>
-      <section id="b2-tool-links" role="tabpanel" aria-labelledby="b2-tool-tab-links" hidden></section>
-      <section id="b2-tool-glossary" role="tabpanel" aria-labelledby="b2-tool-tab-glossary" hidden></section>
-    </section>
-
-    <!-- 자료실 -->
-    <section id="b2-pane-guide" role="tabpanel" aria-labelledby="b2-tab-guide" hidden>
+    <section id="b2-res-links" class="work-panel b2-section"></section>
+    <section id="b2-res-glossary" class="work-panel b2-section"></section>
+    <section id="b2-res-guide" class="work-panel b2-section">
+      <div class="b2-section-head"><h2 class="pa-h3">읽을 자료</h2></div>
       <div class="b2-guide">
-        <nav class="pa-card b2-toc" aria-label="자료 목록"><ol id="b2-toc"></ol></nav>
-        <article id="b2-doc" class="pa-card b2-doc" tabindex="-1"><p class="b2-hint">목록에서 자료를 고르세요.</p></article>
+        <nav class="b2-toc" aria-label="자료 목록"><ol id="b2-toc"></ol></nav>
+        <article id="b2-doc" class="b2-doc" tabindex="-1"><p class="b2-hint">목록에서 자료를 고르세요.</p></article>
       </div>
     </section>
     </section>
   </div>
 
-  <!-- 인쇄용 상담 준비 보고서 -->
+  <dialog id="b2-sheet" class="b2-sheet" aria-labelledby="b2-sheet-title"></dialog>
+  <!-- 인쇄용: 고객에게 줄 한 장 -->
   <section id="b2-report" class="b2-report" aria-hidden="true"></section>
 </main>
 <footer class="g-foot work-width">
@@ -295,17 +272,16 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
-<script src="/assets/b2b-content.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-consult.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-meeting.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-draft.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-bizstatus.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-tools.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-review.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-catalog.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-customers.js?v=20261228-1" defer></script>
-<script src="/assets/b2b-corpinfo.js?v=20261228-1" defer></script>
-<script src="/assets/b2b.js?v=20261228-1" defer></script>
+<script src="/assets/b2b-content.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-consult.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-sheet.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-bizstatus.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-tools.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-review.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-catalog.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-customers.js?v=20261228-2" defer></script>
+<script src="/assets/b2b-corpinfo.js?v=20261228-2" defer></script>
+<script src="/assets/b2b.js?v=20261228-2" defer></script>
 <script src="/assets/quick-panels.js?v=944067d5e4" defer></script>
 <script src="/assets/mobile-tools56.js?v=dc570a301f" defer></script>
 </body>
