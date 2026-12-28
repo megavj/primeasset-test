@@ -176,16 +176,27 @@
     matchCache.set(c, { notices: C.S.notices, rows });
     return rows;
   }
+  // 새 공고는 원문 확인이 남은 것까지 세므로 따로 판정한다. 최근 7일 등록분만 보아 고객이 많아도 가볍다.
+  const newsCache = new WeakMap();
+  function news(c) {
+    if (!c.confirmed_at || !C.S.loaded) return [];
+    const cached = newsCache.get(c), day = C.today();
+    if (cached?.notices === C.S.notices && cached.day === day) return cached.rows;
+    const company = profile(c), words = C.fitProfile(company, { item: c.business_item });
+    const rows = R.newsRows(C.S.notices.filter(n => R.isNews(n, day)).map(n => { const j = C.judge(n, company); return { n, j, fit: C.fit(n, j, words) }; }), day);
+    newsCache.set(c, { notices: C.S.notices, day, rows });
+    return rows;
+  }
   const notice = id => C.S.byId?.get(id) || state.notices.get(id);
   const countFor = (key, c) => state.work?.[key].filter(item => item.c.id === c.id).length;
   const taskText = {
     contact: ['오늘 연락', '오늘까지 연락할 고객', '곳'],
-    fresh: ['새 공고', '아직 확인하지 않은 고객별 신청 검토 공고', '건'],
+    fresh: ['새 공고', '최근 7일 안에 올라온 공고 중 고객 조건과 어긋나지 않는 공고', '건'],
     due: ['대행 마감', '오늘부터 7일 이내 마감하는 대행 공고', '건']
   };
   function updateWork() {
     state.work = state.ready && C.S.loaded && !state.loading && !state.loadError
-      ? R.tasks(state.customers, state.links, matches, notice, C.today()) : null;
+      ? R.tasks(state.customers, state.links, news, notice, C.today()) : null;
     renderTasks(); renderList(); renderSummary(); syncReadActions();
   }
   function closeTasks() {
@@ -213,7 +224,7 @@
     bar.innerHTML = `<div class="b2-task-bar">${Object.entries(taskText).map(([key, [label, title, unit]]) => {
       const count = state.work[key].length;
       return `<button type="button" data-task="${key}" aria-controls="b2-task-list" aria-expanded="${state.task === key}" title="${title}">
-        <span>${label}${key === 'due' ? '<small> 7일 이내</small>' : ''}</span>
+        <span>${label}${key === 'due' ? '<small> 7일 이내</small>' : key === 'fresh' ? '<small> 최근 7일</small>' : ''}</span>
         <b class="${key === 'due' && count ? 'is-soon' : ''}">${count.toLocaleString()}<small>${unit}</small></b></button>`;
     }).join('')}</div>`;
     if (!state.task) return;
@@ -221,10 +232,10 @@
     panel.hidden = false;
     panel.innerHTML = `<div class="b2-task-heading"><h2 tabindex="-1">${heading}</h2>
       <button type="button" class="bc-text-action" data-start="close">닫기</button></div>
-      <ul>${items.slice(0, state.taskLimit).map(({ c, n, link }, i) => `<li>
+      <ul>${items.slice(0, state.taskLimit).map(({ c, n, j, link }, i) => `<li>
         <button type="button" data-task-row="${i}">
           <span>${esc(c.name || '새 법인고객')}</span>
-          ${n ? `<strong>${esc(n.data.title)}</strong><span class="b2-task-date">${link ? esc(link.stage) + ' · ' : ''}${esc(n.schedule.label)}</span>` :
+          ${n ? `<strong>${esc(n.data.title)}</strong><span class="b2-task-date">${link ? esc(link.stage) + ' · ' : j ? R.labels[R.group(j)] + ' · ' : ''}${esc(n.schedule.label)}</span>` :
             `<strong>${esc([c.status, contactReason(c)].filter(Boolean).join(' · '))}</strong><time datetime="${esc(c.next_contact_on)}">${esc(c.next_contact_on)}</time>`}
         </button>${state.task === 'fresh' ? readAction(c, n.id) : ''}
       </li>`).join('') || '<li class="b2-empty">해당하는 항목이 없습니다.</li>'}</ul>
@@ -508,7 +519,7 @@
     }));
     ['bc-upload', 'bc-camera'].forEach(id => $(id).addEventListener('change', e => { upload(e.target.files); e.target.value = ''; }));
     const drop = $('bc-drop'); drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('is-dragging'); }); drop.addEventListener('dragleave', () => drop.classList.remove('is-dragging')); drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('is-dragging'); upload(e.dataTransfer.files); });
-    $('bc-match-sort').addEventListener('change', () => { state.matchLimit = 10; renderMatches(); });
+    $('bc-match-sort').addEventListener('change', () => { state.matchLimit = 10; state.pinned = ''; renderMatches(); });
     C.bindStars($('bc-matches'));
     C.bindCardQuestions($('bc-matches'), () => ({ company: profile(c), id: c.id }));
     renderDocs(); renderEvidence(); renderCopy(); renderMatches(); renderProgress(drafts); renderSummary(); setDetailView(state.detailTab); setBusy(state.busy);
@@ -530,7 +541,7 @@
     try {
       const [docs, secret] = await Promise.all([readDocs(id), C.S.sb.rpc('b2b_get_rrn', { customer_id: id }).then(r => r, () => ({ error: true }))]);
       if (version !== viewVersion) return;
-      state.selected = c; state.docs = docs; state.detailRows = null; state.matchLimit = 10; state.detailTab = c.confirmed_at ? 'support' : docs.some(d => ['queued', 'working'].includes(d.status)) ? 'docs' : docs.length ? 'company' : 'support'; state.editing = !c.confirmed_at; state.registration = !c.confirmed_at && !docs.length ? 'choice' : ''; state.progressId = null; state.rrnLoaded = !secret.error; state.rrn = secret.error ? '' : formatRRN(secret.data);
+      state.selected = c; state.docs = docs; state.detailRows = null; state.matchLimit = 10; state.pinned = item?.j ? item.n.id : ''; state.detailTab = c.confirmed_at ? 'support' : docs.some(d => ['queued', 'working'].includes(d.status)) ? 'docs' : docs.length ? 'company' : 'support'; state.editing = !c.confirmed_at; state.registration = !c.confirmed_at && !docs.length ? 'choice' : ''; state.progressId = null; state.rrnLoaded = !secret.error; state.rrn = secret.error ? '' : formatRRN(secret.data);
       if (item?.link) { state.detailTab = 'progress'; state.progressId = item.link.id; state.registration = ''; }
       else if (item?.n) state.matchLimit = Math.max(10, matches(c).findIndex(r => r.n.id === item.n.id) + 1);
       renderDetail();
@@ -905,11 +916,15 @@
     }
     const sort = $('bc-match-sort').value;
     const { counts, list: result } = R.results(state.detailRows, '', 'all', sort);
+    // '새 공고'에서 고른 공고는 원문 확인 묶음 뒤쪽에 있어도 바로 보이게 맨 위에 둔다.
+    const pinned = result.findIndex(r => r.n.id === state.pinned);
+    if (pinned > 0) result.unshift(...result.splice(pinned, 1));
     info.textContent = `신청 검토 ${counts.ok}건 · 한 가지 확인 ${counts.near}건 · 원문 확인 ${counts.source}건`;
+    const fresh = new Set((state.work?.fresh || []).filter(x => x.c.id === c.id).map(x => x.n.id));
     list.innerHTML = result.slice(0, state.matchLimit).map((r, i) => {
       const id = r.n.id, key = R.group(r.j);
       const heading = R.heading(result[i - 1], r, sort);
-      const seen = key === 'ok' ? readAction(c, id) : '';
+      const seen = fresh.has(id) ? readAction(c, id) : '';
       const action = linked.has(id) ? `<button type="button" class="bc-text-action" data-progress-notice="${esc(id)}">대행 진행 보기</button>` :
         button('대행 연결', `data-link="${esc(id)}"`, '', true);
       return C.card(r, { customer: true, heading, seen, action });

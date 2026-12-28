@@ -125,16 +125,25 @@ test('오늘 연락은 미룬 연락 포함, 새 공고는 고객별, 대행은 
   ];
   const links = [['A','late','검토'], ['A','round','검토'], ['B','budget','신청 완료'], ['B','early','탈락'],
     ['B','late','선정'], ['B','near','포기'], ['B','source','서류 준비'], ['A','missing','검토']];
+  const news = rows.filter(r => ['round', 'late', 'early', 'near', 'source'].includes(r.n.id));
   const calculate = () => R.tasks(customers, links.map(([customer_id, notice_id, stage]) => ({ customer_id, notice_id, stage })),
-    () => rows, id => rows.find(x => x.n.id === id)?.n, today);
+    () => news, id => rows.find(x => x.n.id === id)?.n, today);
   const work = calculate();
   assert.deepEqual(work.contact.map(x => x.c.id), ['B', 'A']);
   assert.deepEqual(ids(work.due), ['source', 'late']);
-  assert.equal(work.fresh.length, 5);
-  assert.equal(calculate().fresh.length, 5);
+  assert.equal(work.fresh.length, 9);
+  assert.equal(calculate().fresh.length, 9);
   customers[0].seen_notice_ids.push('round');
-  assert.equal(calculate().fresh.length, 4);
+  assert.equal(calculate().fresh.length, 8);
   assert.deepEqual(calculate().fresh.filter(x => x.n.id === 'round').map(x => x.c.id), ['B']);
+});
+
+test('새 공고는 최근 7일 등록분 중 안 맞는 공고와 다른 지역·대상 공고를 뺀다', () => {
+  const at = (id, group, reg_date, extra = {}) => { const r = row(id, group, fixed('2027-01-20')); r.n.data = { ...r.n.data, reg_date }; return { ...r, ...extra }; };
+  const day = '2026-12-28';
+  const list = [at('source', 'source', '2026-12-24'), at('ok', 'ok', '2026-12-21'), at('old', 'ok', '2026-12-20'), at('no', 'no', '2026-12-24'),
+    at('future', 'ok', '2026-12-29'), at('blank', 'ok', ''), at('far', 'source', '2026-12-24', { fit: { far: true, tier: 0, match: 0, local: 0 } })];
+  assert.deepEqual(ids(R.newsRows(list, day)), ['ok', 'source']);
 });
 
 test('확인했어요는 소유자·고객을 제한하고 동시 변경을 합치며 같은 공고는 중복 저장하지 않는다', async () => {

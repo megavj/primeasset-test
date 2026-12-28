@@ -153,22 +153,28 @@
 
   const inProgress = (link, n) => ['검토', '서류 준비', '신청 완료', '결과 대기'].includes(link.stage)
     && !!n?.schedule?.soon && n.active !== false;
-  function tasks(customers, links, matches, notice, today) {
+  // '새 공고'는 기업마당 등록일이 최근 7일 안이고, 회사 조건과 어긋나지 않는 공고다(2026-12-28 이사님 결정).
+  // 원문에서 더 확인할 조건이 남은 공고도 세되, 다른 지역·대상으로 보이는 공고는 뺀다.
+  const NEWS_DAYS = 7;
+  function isNews(n, today) {
+    const days = (Date.parse(today) - Date.parse(n?.data?.reg_date || '')) / 86400000;
+    return days >= 0 && days <= NEWS_DAYS && n.active !== false && n.schedule?.kind !== 'closed';
+  }
+  const newsRows = (rows, today) => rows.filter(r => isNews(r.n, today) && group(r.j) !== 'no' && !r.fit?.far).sort(compare('fit'));
+  function tasks(customers, links, news, notice, today) {
     const contact = [], fresh = [], due = [], people = new Map(customers.map(c => [c.id, c]));
     for (const c of customers) {
       if (c.status !== '종료' && c.next_contact_on && c.next_contact_on <= today) contact.push({ c });
       if (!c.confirmed_at) continue;
       const seen = new Set(c.seen_notice_ids || []);
-      for (const { n, j } of matches(c)) {
-        if (j.bucket === 'ok' && !seen.has(n.id)) fresh.push({ c, n });
-      }
+      for (const { n, j } of news(c)) if (!seen.has(n.id)) fresh.push({ c, n, j });
     }
     for (const link of links) {
       const c = people.get(link.customer_id), n = notice(link.notice_id);
       if (c && inProgress(link, n)) due.push({ c, n, link });
     }
     contact.sort((a, b) => a.c.next_contact_on.localeCompare(b.c.next_contact_on));
-    [fresh, due].forEach(items => items.sort((a, b) => byDeadline(a.n, b.n)));
+    due.sort((a, b) => byDeadline(a.n, b.n)); // 새 공고는 고객별 '맞는 순'을 그대로 쓴다.
     return { contact, fresh, due };
   }
 
@@ -208,7 +214,7 @@
   }
 
   const containsRRN = () => false; // 2026-12-22 이사님 지시: 개인정보를 이유로 막거나 가리지 않는다
-  const review = { schedule, labels, group, agency, compare, byDeadline, heading, farLabel, results, inProgress, tasks, acknowledge, saveLink, containsRRN };
+  const review = { schedule, labels, group, agency, compare, byDeadline, heading, farLabel, results, inProgress, isNews, newsRows, tasks, acknowledge, saveLink, containsRRN };
   if (typeof module === 'object' && module.exports) module.exports = review;
   else window.B2BReview = review;
 })();
