@@ -4,7 +4,8 @@
    저장은 기존 회원 표(members)·확인 규칙(checkedUpdate)을 그대로 쓴다. 최근 접속은 admin_member_activity, AI 사용량은 AI 질문 서버의 관리자 전용 요청.
    2026-12-10 화면 개선(이사님 승인 '11-1'): 숫자 요약 = 빠른 필터, 표는 이름·본부·등급·상태·최근 접속·가입일 한 줄씩(휴대폰은 카드),
    상태는 점 + 글자, 상세 창 맨 위에 등급·상태 바꾸기, 등급을 바꾸기 전에 메뉴·AI 질문 변화를 미리 보여 줌, 확인 창 문구 정리.
-   서버로 보내는 요청(표·값·조건)·권한·확인 절차(확인 창·위험 버튼 길게 누르기)는 그대로다. 모양은 admin-members-refresh.css. */
+   서버로 보내는 요청(표·값·조건)·권한·확인 절차(확인 창·위험 버튼 길게 누르기)는 그대로다. 모양은 admin-members-refresh.css.
+   2026-12-28 이사님 승인: 목록에 연락처 표시(휴대폰은 누르면 전화), 본부 고르기, 본부별로 묶기(제목을 누르면 접고 펼침, 묶을 때는 쪽을 나누지 않음). */
 (function () {
   'use strict';
   const DAY = 86400000, RECENT_DAYS = 30, DORMANT_DAYS = 30, PAGE = 50;
@@ -62,11 +63,16 @@
       admin: m => !!m.is_admin,
       suspended: m => m.status === 'suspended'
     };
+    const NO_BRANCH = '본부 미입력';
+    const branchOf = m => String(m.branch || '').trim() || NO_BRANCH;
+    // 본부 번호순, 번호 없는 소속은 그다음, 미입력은 맨 아래
+    const branchRank = b => b === NO_BRANCH ? Infinity : /^\d+/.test(b) ? parseInt(b, 10) : 1e9;
+    const byBranch = (a, b) => { const x = branchRank(a), y = branchRank(b); return x === y ? a.localeCompare(b, 'ko-KR') : x < y ? -1 : 1; };
     const dormant = m => !!(activity && match.dormant(m));
     const norm = v => String(v || '').toLocaleLowerCase('ko-KR').replace(/\s/g, '');
     const phone = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : (v || ''); };
     // 줄 아무 곳이나 눌러도 상세 창(선택 칸·버튼·링크를 누른 경우는 제외)
-    const rowOpen = (m, open) => e => { if (!e.target.closest('input,label,button,a,select,textarea')) open(m); };
+    const rowOpen = (m, open) => e => { if (!String(window.getSelection?.() || '') && !e.target.closest('input,label,button,a,select,textarea')) open(m); };
     const hit = (q, m) => !q || norm([m.name, m.email, m.branch, m.memo, m.phone].join(' ')).includes(q);
     // 상태 표시: 점 + 글자(색은 사용 중·승인 대기·정지만, 정보 미입력·오래 미접속은 중립색)
     const dot = kind => el('span', { class: 'adm-mm-dot adm-mm-dot--' + kind, 'aria-hidden': 'true' });
@@ -80,11 +86,15 @@
       if (CHIPS.some(c => c[0] === p.get('filter'))) f.status = p.get('filter');
       if (SORTS.some(s => s[0] === p.get('sort'))) f.sort = p.get('sort');
       if (/^\d+$/.test(p.get('grade') || '') && S.grades.some(g => String(g.id) === p.get('grade'))) f.grade = p.get('grade');
+      if (S.members.some(m => branchOf(m) === p.get('branch'))) f.branch = p.get('branch');
+      if (p.get('group') === 'branch') f.group = true;
       if (/^\d+$/.test(p.get('page') || '')) f.page = Math.max(1, +p.get('page'));
     }
     function writeUrl(f) {
       const p = new URLSearchParams();
       if (f.status) p.set('filter', f.status);
+      if (f.branch) p.set('branch', f.branch);
+      if (f.group) p.set('group', 'branch');
       if (f.grade) p.set('grade', f.grade);
       if (f.sort && f.sort !== 'joined-desc') p.set('sort', f.sort);
       if (f.page > 1) p.set('page', String(f.page));
@@ -180,7 +190,7 @@
       const f = filters.members;
       if (!f.sort) f.sort = 'joined-desc';
       if (!urlRead) { urlRead = true; readUrl(f); }
-      const selected = new Set();
+      const selected = new Set(), closed = f.closed || (f.closed = new Set()); // closed: 묶어 볼 때 접어 둔 본부(저장 뒤 다시 그려도 유지)
       let detailOpen = null;
       let searchTimer = null, composing = false;
       const root = el('div', { class: 'adm-stack adm-mm' });
@@ -193,14 +203,19 @@
       q.removeAttribute('data-draft'); q.classList.add('adm-filter');
       const sort = el('select', { class: 'adm-input adm-filter', 'aria-label': '정렬' }, ...SORTS.map(([v, t]) => el('option', { value: v, selected: v === f.sort }, t)));
       const grade = el('select', { class: 'adm-input adm-filter', 'aria-label': '등급으로 거르기' }, el('option', { value: '' }, '모든 등급'), ...S.grades.map(g => el('option', { value: String(g.id), selected: String(g.id) === String(f.grade) }, g.name)));
+      const branchCount = new Map();
+      S.members.forEach(m => branchCount.set(branchOf(m), (branchCount.get(branchOf(m)) || 0) + 1));
+      if (f.branch && !branchCount.has(f.branch)) f.branch = '';
+      const branchPick = el('select', { class: 'adm-input adm-filter', 'aria-label': '본부로 거르기' }, el('option', { value: '' }, '모든 본부'), ...[...branchCount.keys()].sort(byBranch).map(b => el('option', { value: b, selected: b === f.branch }, `${b} (${num(branchCount.get(b))}명)`)));
       const chipBox = el('div', { class: 'adm-mm-chips', role: 'group', 'aria-label': '회원 수 요약 · 누르면 그 회원만 봅니다' });
 
       const filtered = () => {
         const nq = norm(f.q);
-        const list = S.members.filter(m => hit(nq, m) && (!f.grade || String(m.grade_id) === String(f.grade)) && (match[f.status] || match[''])(m));
+        const list = S.members.filter(m => hit(nq, m) && (!f.branch || branchOf(m) === f.branch) && (!f.grade || String(m.grade_id) === String(f.grade)) && (match[f.status] || match[''])(m));
         const [key, dir] = f.sort.split('-'), sign = dir === 'asc' ? 1 : -1;
         const val = m => key === 'name' ? (m.name || m.email || '') : key === 'seen' ? (seen(m) ? Date.parse(seen(m)) : 0) : (Date.parse(m.created_at) || 0);
         return list.sort((a, b) => {
+          const g = f.group ? byBranch(branchOf(a), branchOf(b)) : 0; if (g) return g;
           const x = val(a), y = val(b);
           if (key === 'name') return sign * String(x).localeCompare(String(y), 'ko-KR');
           if (key === 'seen' && (!x || !y)) return x ? -1 : y ? 1 : 0; // 기록 없는 회원은 항상 맨 아래
@@ -221,11 +236,11 @@
       }
       function resetFilters() {
         clearTimeout(searchTimer);
-        Object.assign(f, { q: '', status: '', grade: '', sort: 'joined-desc', page: 1 });
-        q.value = ''; sort.value = f.sort; grade.value = ''; selected.clear(); draw();
+        Object.assign(f, { q: '', status: '', grade: '', branch: '', sort: 'joined-desc', page: 1 });
+        q.value = ''; sort.value = f.sort; grade.value = ''; branchPick.value = ''; selected.clear(); draw();
       }
       // 지금 걸린 조건을 말로(빈 결과 안내)
-      const conditions = () => [f.status ? `'${CHIPS.find(c => c[0] === f.status)?.[1] || f.status}'` : '', f.grade ? `'${gname(+f.grade)}' 등급` : '', f.q ? `'${f.q}' 검색` : ''].filter(Boolean).join(' · ');
+      const conditions = () => [f.status ? `'${CHIPS.find(c => c[0] === f.status)?.[1] || f.status}'` : '', f.branch ? `'${f.branch}'` : '', f.grade ? `'${gname(+f.grade)}' 등급` : '', f.q ? `'${f.q}' 검색` : ''].filter(Boolean).join(' · ');
       function retryActivity() {
         loadActivity(() => { if (root.isConnected) draw(); }, true);
         draw();
@@ -419,7 +434,7 @@
           bulkRender(list); syncAll(list);
         } });
         const seenText = activity ? (s ? ago(s) : '기록 없음') : activityError ? '확인 못 함' : '확인 중…';
-        const branch = m.branch || '본부 미입력';
+        const branch = branchOf(m), tel = phone(m.phone), digits = String(m.phone || '').replace(/\D/g, '');
         const me = isMe(m) ? el('span', { class: 'adm-mm-me' }, '내 계정') : null;
         if (media.matches) {
           const open = el('button', { type: 'button', class: 'adm-mm-name', 'data-member': m.id, onclick: () => openDetail(m) }, el('strong', {}, m.name || '이름 미입력', me), m.name ? null : el('small', {}, m.email || '이메일 없음'));
@@ -427,32 +442,42 @@
             el('div', { class: 'adm-mm-card-main' },
               el('div', { class: 'adm-mm-card-top' }, open, stateMark(st)),
               el('p', { class: 'adm-mm-card-meta' }, `${branch} · ${gname(m.grade_id)}${m.is_admin ? ' · 관리자' : ''}`),
+              digits.length >= 9 ? el('a', { class: 'adm-mm-tel', href: 'tel:' + digits, 'aria-label': `${m.name || '회원'} ${tel} 전화 걸기` }, tel) : el('p', { class: 'adm-mm-card-meta' }, tel || '연락처 미입력'),
               el('p', { class: 'adm-mm-card-meta' }, sleepy ? mark('dormant') : null, sleepy ? ' · ' : null, `접속 ${seenText} · 가입 ${fmtDate(m.created_at)}`)),
             icon(ICON.next, 'adm-mm-go'));
         }
         const open = el('button', { type: 'button', class: 'adm-mm-name', 'data-member': m.id, onclick: () => openDetail(m) }, el('strong', {}, m.name || '이름 미입력', me), el('small', {}, m.email || '이메일 없음'));
         return el('tr', { class: 'adm-mm-tr' + (selected.has(m.id) ? ' is-selected' : ''), onclick: rowOpen(m, openDetail) }, el('td', { class: 'adm-mm-pick' }, el('label', { class: 'adm-check' }, box)), el('td', { class: 'adm-mm-who' }, open),
-          el('td', { class: 'adm-mm-branch' }, branch), el('td', {}, gname(m.grade_id), m.is_admin ? el('small', { class: 'adm-mm-sub' }, '관리자') : null), el('td', {}, stateMark(st)),
+          el('td', { class: 'adm-mm-branch' }, branch), el('td', { class: 'adm-mm-phone' }, tel || '미입력'), el('td', {}, gname(m.grade_id), m.is_admin ? el('small', { class: 'adm-mm-sub' }, '관리자') : null), el('td', {}, stateMark(st)),
           el('td', { title: s ? fmtLong(s) : '' }, seenText, sleepy ? mark('dormant') : null), el('td', { class: 'adm-mm-date' }, fmtDate(m.created_at)));
       }
       let pageAll = null;
+      // 지금 화면에 보이는 회원: 묶어 볼 때는 펼친 본부 전부, 아니면 이 쪽
+      const shown = list => f.group ? list.filter(m => !closed.has(branchOf(m))) : list.slice((f.page - 1) * PAGE, f.page * PAGE);
+      // 묶어 보기: [본부, 회원들] 순서대로(목록은 이미 본부순)
+      const groups = list => { const map = new Map(); list.forEach(m => { const b = branchOf(m); map.has(b) ? map.get(b).push(m) : map.set(b, [m]); }); return [...map]; };
+      const groupHead = (b, rows) => el('button', { type: 'button', class: 'adm-mm-group-btn', 'data-branch': b, 'aria-expanded': String(!closed.has(b)), onclick: () => {
+        closed.has(b) ? closed.delete(b) : closed.add(b); draw();
+        [...listBox.querySelectorAll('.adm-mm-group-btn')].find(x => x.dataset.branch === b)?.focus();
+      } }, icon(ICON.next, 'adm-mm-group-icon'), el('strong', {}, b), el('span', {}, `${num(rows.length)}명`));
       function syncAll(list) {
         if (!pageAll) return;
-        const page = list.slice((f.page - 1) * PAGE, f.page * PAGE);
+        const page = shown(list);
         pageAll.checked = page.length > 0 && page.every(m => selected.has(m.id));
         pageAll.indeterminate = !pageAll.checked && page.some(m => selected.has(m.id));
       }
       function draw() {
         clearTimeout(searchTimer);
-        const list = filtered(), pages = Math.max(1, Math.ceil(list.length / PAGE));
+        const list = filtered(), pages = f.group ? 1 : Math.max(1, Math.ceil(list.length / PAGE));
         f.page = Math.min(Math.max(1, f.page || 1), pages);
-        const page = list.slice((f.page - 1) * PAGE, f.page * PAGE);
+        const page = shown(list);
         drawChips(); writeUrl(f);
-        const none = !S.members.length, filtering = !!(f.q || f.status || f.grade);
+        const none = !S.members.length, filtering = !!(f.q || f.status || f.grade || f.branch);
+        groupBtn.setAttribute('aria-pressed', String(!!f.group));
         tools.hidden = chipBox.hidden = toolrow.hidden = none;
         reset.hidden = !filtering && f.sort === 'joined-desc' && f.page === 1;
         const activityMissing = f.status === 'dormant' && !activity;
-        const range = list.length > PAGE ? ` · ${num((f.page - 1) * PAGE + 1)}~${num((f.page - 1) * PAGE + page.length)}번째 표시` : '';
+        const range = f.group ? (list.length ? ` · ${num(groups(list).length)}개 묶음` : '') : list.length > PAGE ? ` · ${num((f.page - 1) * PAGE + 1)}~${num((f.page - 1) * PAGE + page.length)}번째 표시` : '';
         status.textContent = activityMissing ? (activityError ? '접속 기록을 확인하지 못했습니다' : '접속 기록을 확인하는 중입니다')
           : filtering ? `조건에 맞는 회원 ${num(list.length)}명 · 전체 ${num(S.members.length)}명${range}` : `전체 회원 ${num(S.members.length)}명${range}`;
         helpLine.hidden = !f.status;
@@ -461,7 +486,7 @@
         activityNotice.replaceChildren(...(activityError && !activityMissing ? [el('p', {}, dot('suspended'), '최근 접속을 확인하지 못했습니다. 회원 정보와 다른 관리 기능은 그대로 쓸 수 있습니다.'), button('접속 기록 다시 확인', retryActivity)] : []));
         listBox.setAttribute('aria-busy', String(activityMissing && !activityError));
         csv.disabled = !list.length || activityMissing;
-        pageAll = el('input', { type: 'checkbox', 'aria-label': '이 쪽에 보이는 회원 모두 선택', onchange: e => { page.forEach(m => e.target.checked ? selected.add(m.id) : selected.delete(m.id)); draw(); pageAll.focus(); } });
+        pageAll = el('input', { type: 'checkbox', 'aria-label': f.group ? '펼쳐진 회원 모두 선택' : '이 쪽에 보이는 회원 모두 선택', disabled: !page.length, onchange: e => { page.forEach(m => e.target.checked ? selected.add(m.id) : selected.delete(m.id)); draw(); pageAll.focus(); } });
         const pager = pages > 1 ? el('div', { class: 'adm-pagination adm-mm-pager' }, el('span', { class: 'adm-note' }, `${f.page} / ${pages}쪽 · 한 쪽에 ${PAGE}명`),
           button('이전', () => { f.page--; draw(); root.scrollIntoView({ block: 'start' }); }, 'secondary', { disabled: f.page <= 1 }),
           button('다음', () => { f.page++; draw(); root.scrollIntoView({ block: 'start' }); }, 'secondary', { disabled: f.page >= pages })) : null;
@@ -479,14 +504,15 @@
           if (activityError) content.append(button('접속 기록 다시 확인', retryActivity));
         } else if (!list.length) {
           content = empty('조건에 맞는 회원이 없습니다', `${conditions()}에 맞는 회원이 없습니다. 검색어를 줄이거나 조건을 지워 보세요.`);
-          if (f.q || f.grade || f.status) content.append(button('조건 지우고 전체 회원 보기', () => { resetFilters(); q.focus(); }));
+          if (filtering) content.append(button('조건 지우고 전체 회원 보기', () => { resetFilters(); q.focus(); }));
         }
-        else if (media.matches) content = el('div', { class: 'adm-mm-panel' }, el('div', { class: 'adm-mm-panel-head' }, el('label', { class: 'adm-select-page' }, pageAll, el('span', {}, `이 쪽 ${num(page.length)}명 모두 선택`))),
-          el('ul', { class: 'adm-mm-cards', 'aria-label': '회원 목록' }, ...page.map(m => row(m, list))));
+        else if (media.matches) content = el('div', { class: 'adm-mm-panel' }, el('div', { class: 'adm-mm-panel-head' }, el('label', { class: 'adm-select-page' }, pageAll, el('span', {}, `${f.group ? '펼쳐진' : '이 쪽'} ${num(page.length)}명 모두 선택`))),
+          el('ul', { class: 'adm-mm-cards', 'aria-label': '회원 목록' }, ...(f.group ? groups(list).flatMap(([b, rows]) => [el('li', { class: 'adm-mm-group' }, groupHead(b, rows)), ...(closed.has(b) ? [] : rows.map(m => row(m, list)))]) : page.map(m => row(m, list)))));
         else content = el('div', { class: 'adm-table-scroll adm-matrix adm-mm-table', tabindex: '0', role: 'region', 'aria-label': '회원 목록' },
           el('table', { class: 'adm-table' }, el('caption', { class: 'sr' }, '회원 목록'),
-            el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'adm-mm-pick' }, el('label', { class: 'adm-check' }, pageAll)), headCell('이름', 'name'), el('th', { scope: 'col' }, '본부'), el('th', { scope: 'col' }, '등급'), el('th', { scope: 'col' }, '상태'), headCell('최근 접속', 'seen'), headCell('가입일', 'joined'))),
-            el('tbody', {}, ...page.map(m => row(m, list)))));
+            el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'adm-mm-pick' }, el('label', { class: 'adm-check' }, pageAll)), headCell('이름', 'name'), el('th', { scope: 'col' }, '본부'), el('th', { scope: 'col' }, '연락처'), el('th', { scope: 'col' }, '등급'), el('th', { scope: 'col' }, '상태'), headCell('최근 접속', 'seen'), headCell('가입일', 'joined'))),
+            ...(f.group ? groups(list).map(([b, rows]) => el('tbody', {}, el('tr', { class: 'adm-mm-group' }, el('th', { scope: 'rowgroup', colspan: '8' }, groupHead(b, rows))), ...(closed.has(b) ? [] : rows.map(m => row(m, list)))))
+              : [el('tbody', {}, ...page.map(m => row(m, list)))])));
         listBox.replaceChildren(content, pager || el('span'));
         bulkRender(list); syncAll(list);
         const undo = lastBulk && Date.now() - lastBulk.at < 30 * 60000;
@@ -515,19 +541,21 @@
       });
       sort.addEventListener('change', () => { f.sort = sort.value; f.page = 1; draw(); });
       grade.addEventListener('change', () => { f.grade = grade.value; f.page = 1; selected.clear(); draw(); });
+      branchPick.addEventListener('change', () => { f.branch = branchPick.value; f.page = 1; selected.clear(); draw(); });
+      const groupBtn = button('본부별로 묶기', () => { f.group = !f.group; f.page = 1; closed.clear(); draw(); }, 'secondary', { class: 'adm-button adm-button--secondary adm-mm-groupbtn', 'aria-pressed': 'false' });
       const csv = button('엑셀로 내려받기', () => {
         const list = filtered(), memoBox = el('input', { type: 'checkbox' });
         const { close } = dialog('회원 목록을 엑셀(CSV) 파일로 내려받을까요?',
           el('p', { class: 'adm-mm-privacy' }, el('strong', {}, '개인정보가 들어 있습니다. '), '이름·휴대폰·이메일이 담깁니다. 업무에만 쓰고, 다 쓰면 지워 주세요. 다른 사람에게 보내거나 공용 컴퓨터에 남기지 마세요.'),
-          el('p', {}, `지금 목록의 조건에 맞는 회원 ${num(list.length)}명을 내려받습니다. 전체를 받으려면 위 숫자 칸에서 '전체'를 고르고 검색어를 지워 주세요.`),
+          el('p', {}, `지금 목록의 조건에 맞는 회원 ${num(list.length)}명을 내려받습니다. 전체를 받으려면 위 숫자 칸에서 '전체'를 고르고 검색어와 본부·등급 조건을 지워 주세요.`),
           el('label', { class: 'adm-check adm-mm-memo' }, memoBox, el('span', {}, '관리 메모도 넣기(필요할 때만)')),
           el('p', { class: 'adm-note' }, '엑셀에서 한글이 깨지지 않게 저장합니다. 내려받은 기록(시각·인원 수)은 변경 기록에 남습니다.'),
           el('div', { class: 'adm-actions adm-dialog-actions' }, button('취소', () => close()), button(`${num(list.length)}명 내려받기`, () => { close(); csvDownload(list, memoBox.checked); toast(`회원 ${num(list.length)}명 파일을 내려받았습니다. 다 쓰면 지워 주세요.`); }, 'primary', { disabled: !list.length })));
       });
       const reset = button('조건 모두 지우기', () => { resetFilters(); q.focus(); });
       const tools = el('div', { class: 'adm-mm-tools' }, el('label', { class: 'adm-field adm-mm-searchfield' }, el('span', {}, '회원 찾기'), q),
-        el('label', { class: 'adm-field' }, el('span', {}, '등급'), grade), el('label', { class: 'adm-field' }, el('span', {}, '정렬'), sort));
-      const toolrow = el('div', { class: 'adm-mm-toolrow' }, el('div', { class: 'adm-mm-resultbox' }, status, helpLine), el('div', { class: 'adm-actions' }, reset, csv));
+        el('label', { class: 'adm-field' }, el('span', {}, '본부'), branchPick), el('label', { class: 'adm-field' }, el('span', {}, '등급'), grade), el('label', { class: 'adm-field' }, el('span', {}, '정렬'), sort));
+      const toolrow = el('div', { class: 'adm-mm-toolrow' }, el('div', { class: 'adm-mm-resultbox' }, status, helpLine), el('div', { class: 'adm-actions' }, reset, groupBtn, csv));
       const onMedia = () => { if (root.isConnected) draw(); else media.removeEventListener('change', onMedia); };
       media.addEventListener('change', onMedia);
       setDirty(false);
