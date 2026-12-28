@@ -1445,8 +1445,8 @@
     const linked = customer && api.isLinked(customer.id, n.id);
     const closed = n.schedule.kind === 'closed';
     let action = '';
-    if (linked) action = '<button type="button" class="work-button" data-saved-progress>대행 중 · 고객 열기</button>';
-    else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '표시 중…' : '대행 중으로 표시'}</button>`;
+    if (linked) action = '<button type="button" class="work-button" data-saved-progress>신청 진행 중 · 고객 열기</button>';
+    else if (customer && !closed) action = `<button type="button" class="g-btn g-btn--pri" data-saved-link ${choice.pending ? 'disabled' : ''}>${choice.pending ? '표시 중…' : '신청 진행 중으로 표시'}</button>`;
     const prompt = status === 'error' ? '고객 조회 실패 · 위에서 다시 시도' : status !== 'ready' ? '고객을 불러오는 중…' :
       !customers.length ? '확인·저장한 고객이 없습니다' : '고객 선택';
     const picker = status === 'ready' && customers.length ? `<label>내 고객
@@ -1521,7 +1521,7 @@
       let message;
       try {
         await api.linkNotice(choice.id, S.savedRows.find(n => n.id === id));
-        message = '대행 중으로 표시했습니다.';
+        message = '신청 진행 중으로 표시했습니다.';
       } catch (_) { message = '표시하지 못했습니다. 다시 시도해 주세요.'; }
       finally { choice.pending = false; }
       if (S.comparisons.get(id)?.id !== choice.id) return;

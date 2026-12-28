@@ -186,7 +186,7 @@
   const countFor = (key, c) => state.work?.[key].filter(item => item.c.id === c.id).length;
   const taskText = {
     fresh: ['새 공고', '최근 7일 안에 올라온 공고 중 고객 조건과 어긋나지 않는 공고', '건'],
-    due: ['대행 마감', '오늘부터 7일 이내 마감하는 대행 공고', '건']
+    due: ['진행 중 마감', '오늘부터 7일 이내 마감하는 신청 진행 중 공고', '건']
   };
   function updateWork() {
     state.work = state.ready && C.S.loaded && !state.loading && !state.loadError
@@ -318,7 +318,7 @@
         <td class="bc-region">${esc(c.region || '—')}</td>
         <td class="bc-ok"><span class="bc-label" aria-hidden="true">신청 검토</span>${state.work && c.confirmed_at ? ok + '건' : '—'}</td>
         <td class="bc-near"><span class="bc-label" aria-hidden="true">한 가지 확인</span>${state.work && c.confirmed_at ? near + '건' : '—'}</td>
-        <td class="bc-news">${fresh ? `<span>새 공고 ${fresh}</span>` : ''}${urgent ? `<span class="bc-urgent">대행 마감 ${urgent}</span>` : ''}${!fresh && !urgent ? '<span class="bc-none">—</span>' : ''}</td>
+        <td class="bc-news">${fresh ? `<span>새 공고 ${fresh}</span>` : ''}${urgent ? `<span class="bc-urgent">진행 중 마감 ${urgent}</span>` : ''}${!fresh && !urgent ? '<span class="bc-none">—</span>' : ''}</td>
         <td class="bc-verify">${c.confirmed_at ? '<span class="bc-complete">저장 완료</span>' : `<span class="bc-label" aria-hidden="true">회사 정보</span><button type="button" data-customer="${id}" aria-label="${name} 정보 확인 후 저장">정보 확인 후 저장</button>`}</td>
       </tr>`;
     }).join('');
@@ -426,7 +426,7 @@
   function renderSummary() {
     if (!$('bc-summary') || !state.selected) return;
     const c = state.selected;
-    const stats = state.work ? `<span>새 공고 ${countFor('fresh', c)}건</span><span>대행 마감 7일 이내 ${countFor('due', c)}건</span>` : '';
+    const stats = state.work ? `<span>새 공고 ${countFor('fresh', c)}건</span><span>진행 중 마감 7일 이내 ${countFor('due', c)}건</span>` : '';
     $('bc-summary').innerHTML = stats; $('bc-summary').hidden = !stats || !c.confirmed_at;
   }
   // 이 고객 업종에 맞는 첫 방문 질문. 접어 두어 공고 목록을 밀지 않는다.
@@ -859,8 +859,8 @@
       const id = r.n.id, key = R.group(r.j);
       const heading = R.heading(result[i - 1], r, sort);
       const seen = fresh.has(id) ? readAction(c, id) : '';
-      const action = linked.has(id) ? '<span class="work-badge work-badge--green">대행 중</span>' :
-        button('대행 중으로 표시', `data-link="${esc(id)}"`);
+      const action = linked.has(id) ? '<span class="work-badge work-badge--green">신청 진행 중</span>' :
+        button('신청 진행 중으로 표시', `data-link="${esc(id)}"`);
       return C.card(r, { customer: true, heading, seen, action });
     }).join('') || '<li class="b2-empty">검토할 공고가 없습니다.</li>';
     more.hidden = result.length <= state.matchLimit;
@@ -889,7 +889,7 @@
   function renderProgress() {
     if (!$('bc-progress')) return;
     const links = state.links.filter(l => l.customer_id === state.selected.id);
-    $('bc-progress').innerHTML = links.length ? `<h3>대행 중 <small>${links.length}건</small></h3><ul class="bc-progress-list">${links.map(l => {
+    $('bc-progress').innerHTML = links.length ? `<h3>신청 진행 중 <small>${links.length}건</small></h3><ul class="bc-progress-list">${links.map(l => {
       const n = notice(l.notice_id);
       return `<li data-progress="${esc(l.id)}" tabindex="-1"><strong>${esc(n?.data?.title || '공고 정보를 확인할 수 없어요.')}</strong><span class="${R.inProgress(l, n) ? 'is-soon' : ''}">${n ? C.deadlineLabel(n) : '원문 일정 확인'}</span><button type="button" class="bc-text-action" data-unlink="${esc(l.id)}">표시 해제</button></li>`;
     }).join('')}</ul>` : '';
@@ -988,12 +988,12 @@
         b.disabled = true;
         const cid = state.selected.id;
         await linkNotice(cid, notice(b.dataset.link));
-        if (state.selected?.id === cid) message('대행 중으로 표시했어요. 마감이 다가오면 위에 알려 드려요.');
+        if (state.selected?.id === cid) message('신청 진행 중으로 표시했어요. 마감이 다가오면 위에 알려 드려요.');
         return;
       }
       if (b.dataset.unlink) {
         const memo = state.links.find(l => l.id === b.dataset.unlink)?.memo;
-        if (!confirm('이 공고의 대행 중 표시를 지울까요?' + (memo ? ' 예전에 적은 대행 메모도 함께 지워져요.' : ''))) return;
+        if (!confirm('이 공고의 신청 진행 중 표시를 지울까요?' + (memo ? ' 예전에 적은 진행 메모도 함께 지워져요.' : ''))) return;
         b.disabled = true;
         await removeOwned('b2b_customer_notices', b.dataset.unlink);
         state.links = state.links.filter(l => l.id !== b.dataset.unlink);

@@ -275,7 +275,7 @@ async function run(width, dir) {
     await click('.bc-talk summary'); await shot('4-업종질문', '.bc-detail-title'); await click('.bc-talk summary');
     const calls = () => page.evaluate(() => window.trial.writes.length);
     await click('#bc-matches [data-link]'); await $('#bc-progress [data-unlink]').waitFor();
-    assert.match(await $('#bc-progress').innerText(), /대행 중 1건/);
+    assert.match(await $('#bc-progress').innerText(), /신청 진행 중 1건/);
     assert.equal(await calls(), 1);
     await shot('4-대행중', '.bc-detail-title');
     await click('[data-action="sheet"]'); await $('#b2-sheet [data-print]').waitFor();
