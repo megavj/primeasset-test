@@ -19,10 +19,11 @@
       const d = n.data, k = d.cond || {}, asks = (j?.ask || []).slice(0, 2).map(x => short(x, 60));
       return `<li><strong>${esc(d.title)}</strong>
         <span>${esc([window.B2BReview.agency(d), scheduleText(n.schedule)].filter(Boolean).join(' · '))}</span>
-        ${k.support_amount ? `<span>지원 내용　${esc(short(k.support_amount, 110))}</span>` : ''}
-        ${asks.length ? `<span>함께 확인할 조건　${asks.map(esc).join(' / ')}</span>` : ''}</li>`;
+        ${!text && k.support_amount ? `<span>지원 내용　${esc(short(k.support_amount, 110))}</span>` : ''}
+        ${!text && asks.length ? `<span>함께 확인할 조건　${asks.map(esc).join(' / ')}</span>` : ''}</li>`;
     }).join('');
-    return `<article class="bs-print">
+    // 소개 글에 지원 내용·확인할 점이 들어 있으므로 목록은 이름과 마감만 두어 한 장에 맞춘다.
+    return `<article class="bs-print${text ? ' has-text' : ''}">
       <div class="bs-print-head"><h1>${name ? esc(name) + ' ' : ''}지원사업 안내</h1><span>${esc(today)}</span></div>
       ${text ? `<div class="bs-print-text">${esc(text)}</div>` : ''}
       <h2>함께 살펴볼 지원사업</h2><ol>${items}</ol>

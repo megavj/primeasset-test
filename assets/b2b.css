@@ -716,6 +716,12 @@ body.g-b2b .b2-item--customer {grid-template-columns:minmax(0,1fr) auto auto; co
   .b2-report .bs-print-head h1 {margin:0; font-size:19pt; font-weight:740; letter-spacing:-.025em}
   .bs-print h2 {padding-left:7pt; border-left:2.5pt solid #b98649}
   .bs-print-text {margin-top:10pt; white-space:pre-wrap; line-height:1.65}
+  .bs-print.has-text .bs-print-text {margin-top:7pt; font-size:9.8pt; line-height:1.5}
+  .bs-print.has-text h2 {margin:9pt 0 2pt; font-size:11.5pt}
+  .bs-print.has-text ol li {padding:4pt 0}
+  .bs-print.has-text ol strong {font-size:10.5pt}
+  .bs-print.has-text ol span {font-size:9pt}
+  .bs-print.has-text .b2-foot {margin-top:7pt; padding-top:4pt; font-size:8.5pt}
   .bs-print ol {margin:0; padding:0; list-style:none}
   .bs-print ol li {padding:8pt 0; border-bottom:.6pt solid #b2bfce}
   .bs-print ol strong {display:block; font-size:12pt}
