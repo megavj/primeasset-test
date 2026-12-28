@@ -1547,25 +1547,21 @@
   async function loadGuides() {
     if (S.guides.length || S.guidesLoading) return;
     S.guidesLoading = true;
-    $('b2-toc').innerHTML = '<li class="b2-hint">불러오는 중…</li>';
     try {
       const r = await S.sb.from('b2b_guides').select('slug,title,body_md,sort,updated_at').order('sort');
       if (r.error) throw r.error;
       S.guides = r.data || [];
-      $('b2-toc').innerHTML = S.guides.map((g) => `<li><button type="button" data-guide="${esc(g.slug)}">${esc(g.title)}</button></li>`).join('') || '<li class="b2-hint">자료를 준비 중입니다.</li>';
-      $('b2-toc').querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', () => openGuide(b.dataset.guide)));
-      const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
-      if (want) { try { openGuide(decodeURIComponent(want)); } catch (e) { /* 잘못된 링크는 목록 표시 */ } }
+      window.paB2BTools.setGuides(S.guides, md);
+      showResource();
     } catch (e) {
-      $('b2-toc').innerHTML = '<li class="b2-hint">자료를 불러오지 못했습니다. 상담 자료를 다시 선택해 주세요.</li>';
+      window.paB2BTools.setFailed();
     } finally { S.guidesLoading = false; }
   }
-  function openGuide(slug) {
-    const g = S.guides.find((x) => x.slug === slug); if (!g) return;
-    $('b2-toc').querySelectorAll('[data-guide]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.guide === slug)));
-    $('b2-doc').innerHTML = md(g.body_md);
-    history.replaceState(null, '', '#guide=' + encodeURIComponent(slug));
-    $('b2-doc').focus(); $('b2-doc').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  // 주소가 #guide=글이름이면 그 글을, 아니면 상황 화면을 보여 준다.
+  function showResource() {
+    const want = (location.hash.match(/^#guide=(.+)$/) || [])[1];
+    if (!want) return window.paB2BTools.showTopic();
+    try { window.paB2BTools.showGuide(decodeURIComponent(want)); } catch (e) { /* 잘못된 주소는 상황 화면을 그대로 둔다 */ }
   }
   /* 작은 마크다운 변환기(우리 자료 전용): 먼저 전부 이스케이프한 뒤 허용 문법만 태그로 바꾼다. */
   function md(src) {
@@ -1650,7 +1646,7 @@
         const resource = resourceNames.includes(name);
         if ((resource ? 'resources' : name) !== current) open(name, false);
         if (resource) $('b2-res-' + name)?.scrollIntoView({ block: 'start' });
-        if (name === 'guide' && hash.includes('=') && S.guides.length) { try { openGuide(decodeURIComponent(hash.slice(hash.indexOf('=') + 1))); } catch (e) { /* 잘못된 주소 */ } }
+        if (resource && S.guides.length) showResource();
       }
       else if (!hash && current !== 'find') open('find', false); // 뒤로가기로 탭 표시가 없는 처음 주소에 돌아온 경우
     };

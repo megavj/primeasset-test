@@ -23,52 +23,52 @@
   window.PA_B2B_CONTENT = {
     links: [
       {
-        title: '국세청 홈택스 · 첫 화면',
+        title: '국세청 홈택스 · 첫 화면', group: '회사 확인',
         url: 'https://www.hometax.go.kr/',
         description: '전체메뉴에서 ‘사업자상태 조회(사업자등록번호)’를 찾아 휴·폐업 상태 확인.'
       },
       {
-        title: '금융감독원 DART · 기업 공시',
+        title: '금융감독원 DART · 기업 공시', group: '회사 확인',
         url: 'https://dart.fss.or.kr/',
         description: '공시된 사업보고서·감사보고서와 재무제표 검색.'
       },
       {
-        title: '기업마당 · 지원사업 공고',
+        title: '기업마당 · 지원사업 공고', group: '지원사업 공고',
         url: 'https://www.bizinfo.go.kr/sii/siia/selectSIIA200View.do',
         description: '지역·분야별 지원사업의 최신 공고와 신청 자격 확인.'
       },
       {
-        title: 'K-스타트업 · 창업지원포털',
+        title: 'K-스타트업 · 창업지원포털', group: '지원사업 공고',
         url: 'https://www.k-startup.go.kr/web',
         description: '모집 중인 창업지원사업과 창업 단계별 지원 정보 확인.'
       },
       {
-        title: '고용24 · 기업 지원',
+        title: '고용24 · 기업 지원', group: '지원사업 공고',
         url: 'https://www.work24.go.kr/',
         description: '첫 화면에서 기업 서비스를 선택해 고용지원·채용·훈련 정보 확인.'
       },
       {
-        title: '중소기업현황정보시스템 · SMINFO',
+        title: '중소기업현황정보시스템 · SMINFO', group: '회사 확인',
         url: 'https://sminfo.mss.go.kr/',
         description: '중소기업 기준과 중소기업확인서 발급 절차·제출자료 확인.'
       },
       {
-        title: '신용보증기금',
+        title: '신용보증기금', group: '정책자금·보증',
         url: 'https://www.kodit.or.kr/index.do',
         description: '대표 홈페이지와 디지털 플랫폼 온비즈에서 보증 관련 안내 확인.'
       },
       {
-        title: '기술보증기금',
+        title: '기술보증기금', group: '정책자금·보증',
         url: 'https://www.kibo.or.kr/main/index.do',
         description: '기술보증·기술평가 제도와 영업점 안내 확인.'
       },
       {
-        title: '신용보증재단중앙회 · 비대면 보증 안내',
+        title: '신용보증재단중앙회 · 비대면 보증 안내', group: '정책자금·보증',
         url: 'https://www.koreg.or.kr/haedream/om/ontact/ontactView.do?cntntsId=1152&noChkout=Y',
         description: '지역신용보증재단의 보증 개념과 비대면 이용 절차 확인.'
       },
       {
-        title: '소상공인시장진흥공단 · 정책자금',
+        title: '소상공인시장진흥공단 · 정책자금', group: '정책자금·보증',
         url: 'https://www.semas.or.kr/web/SUP01/SUP0103/SUP010301.kmdc',
         description: '소상공인 정책자금의 대상·제외 요건과 직접·대리대출 절차 확인.'
       }

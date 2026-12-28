@@ -88,7 +88,7 @@ function mock() {
     auth: { getSession: async () => ({ data: { session: { user: { id: owner } } } }), onAuthStateChange() {} },
     from(table) {
       const q = { filters: {},
-        select(s) { this.columns = s; return this; }, order() { return this; }, in() { return this; },
+        select(s) { this.columns = s; return this; }, order() { return table === 'b2b_guides' ? Promise.resolve({ data: window.B2BTalk.topics.flatMap(t => t.guides).sort().map(slug => ({ slug, title: slug.slice(3), body_md: '# ' + slug.slice(3) + '\n\n## 쉽게 이해하는 개념\n\n모의 본문입니다.\n\n- 모의낱말' + slug.slice(0, 2) + ' 설명' })) }) : this; }, in() { return this; },
         eq(k, v) { this.filters[k] = v; return this; },
         range: async function () {
           const data = table === 'b2b_notices' ? notices : table === 'b2b_customers' ? customers :
@@ -271,6 +271,8 @@ async function run(width, dir) {
     await open('c0'); await $('#bc-matches li.b2-item').waitFor();
     assert.deepEqual(await page.locator('[data-customer-tab]').allTextContents(), ['맞는 공고', '회사 정보·서류']);
     assert.doesNotMatch(await $('#b2-app').innerText(), /다음 약속|연락일|상담 상태|자금 공백|동의받은|미팅 준비|오늘 연락/);
+    assert.match(await $('.bc-talk summary').innerText(), /물어볼 질문 \d개/); assert.ok(await $('.bc-talk li').isHidden());
+    await click('.bc-talk summary'); await shot('4-업종질문', '.bc-detail-title'); await click('.bc-talk summary');
     const calls = () => page.evaluate(() => window.trial.writes.length);
     await click('#bc-matches [data-link]'); await $('#bc-progress [data-unlink]').waitFor();
     assert.match(await $('#bc-progress').innerText(), /대행 중 1건/);
@@ -300,10 +302,26 @@ async function run(width, dir) {
 
     // ── 5. 상담 자료 한 화면. 예전 주소도 같은 화면으로 연다 ──────────────
     await click('#b2-tab-resources'); await $('#b2-res-links a').waitFor();
-    for (const id of ['links', 'glossary', 'guide']) assert.ok(await $('#b2-res-' + id).isVisible());
+    for (const id of ['search', 'guide', 'glossary', 'links']) assert.ok(await $('#b2-res-' + id).isVisible());
+    assert.equal(await page.locator('#b2-topics button').count(), 6);
+    assert.equal(await $('#b2-topics [aria-pressed=true]').innerText(), '첫 방문');
     assert.ok(await $('#b2-glossary-list').isHidden());
-    await $('#b2-res-glossary input').fill('가지급금'); assert.ok(await $('#b2-glossary-list').isVisible());
-    await shot('5-상담자료', '#b2-tab-resources');
+    await shot('5-상담자료', '#b2-res-search');
+    await click('[data-sector="음식점"]'); assert.match(await $('#b2-sector').innerText(), /덕트 점검/);
+    await click('[data-topic=fund]'); assert.match(await $('#b2-doc').innerText(), /보증서만 있으면/);
+    await click('.b2-replies summary'); await shot('5-상황', '#b2-topics');
+    await click('[data-guide="02_정부지원사업의이해"]');
+    assert.ok(await $('.b2-full li').isHidden()); assert.match(decodeURIComponent(page.url()), /#guide=02_/);
+    await shot('5-글', '#b2-topics');
+    await page.goBack(); await $('#b2-doc [data-back]').waitFor({ state: 'detached' });
+    assert.equal(await $('#b2-topics [aria-pressed=true]').innerText(), '정책자금·지원사업');
+    await $('#b2-res-q').fill('가 지급금'); assert.ok(await $('#b2-res-guide').isHidden());
+    assert.match(await $('#b2-res-found').innerText(), /용어[\s\S]*가지급금[\s\S]*대표가 이렇게 말하면/);
+    await shot('5-검색', '#b2-res-search');
+    await $('#b2-res-q').fill('모의낱말13'); await click('#b2-res-found [data-guide]');
+    assert.ok(await $('.b2-full .is-found').isVisible()); assert.equal(await $('#b2-res-q').inputValue(), '');
+    await $('#b2-res-q').fill('<img src=x>'); assert.match(await $('#b2-res-count').innerText(), /찾는 내용이 없습니다/);
+    await $('#b2-res-q').fill('');
     for (const old of ['prep', 'finance', 'glossary', 'guide']) {
       await click('#b2-tab-find'); await page.evaluate(h => { location.hash = h; }, old);
       await page.waitForFunction(() => !document.getElementById('b2-res-links').closest('[hidden]'));
