@@ -536,7 +536,25 @@
     modal.innerHTML='<h2 id="adminTitle">관리자 모드</h2><p role="status">불러오는 중…</p><button class="ghost" id="adminClose">닫기</button>';
     document.getElementById('adminClose').onclick=function(){overlay.close();};overlay.showModal();
     var generation=guard.current();
-    try{var stats=await api('adminData',{},generation);guard.check(generation);renderStats(stats);}catch(e){if(generation!==guard.current())return;modal.innerHTML='<h2 id="adminTitle">관리자 모드</h2><p role="alert">'+esc(e.message)+'</p><button class="ghost" id="adminClose">닫기</button>';document.getElementById('adminClose').onclick=function(){overlay.close();};}
+    try{var stats=await api('adminData',{},generation);guard.check(generation);await nameStats(stats);guard.check(generation);renderStats(stats);}catch(e){if(generation!==guard.current())return;modal.innerHTML='<h2 id="adminTitle">관리자 모드</h2><p role="alert">'+esc(e.message)+'</p><button class="ghost" id="adminClose">닫기</button>';document.getElementById('adminClose').onclick=function(){overlay.close();};}
+  }
+  // 2026-12-28 이사님 지시: 관리자 통계에 회원 번호 대신 본부·이름·연락처를 그대로 표시한다. 탈퇴 등으로 못 찾으면 기존 번호 유지.
+  async function nameStats(s){
+    var map={};
+    try{
+      for(var from=0;;from+=1000){
+        var r=await SB.from('members').select('id,name,branch,phone').order('id').range(from,from+999);
+        if(r.error)return;
+        (r.data||[]).forEach(function(m){
+          var key='회원 '+String(m.id).slice(0,8),d=String(m.phone||'').replace(/\D/g,'');
+          var label=[m.branch,m.name,d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):m.phone].filter(Boolean).join(' · ');
+          map[key]=map[key]===undefined?label:'';
+        });
+        if((r.data||[]).length<1000)break;
+      }
+    }catch(e){return;}
+    (Array.isArray(s.agents)?s.agents:[]).forEach(function(a){a.name=map[a.name]||a.name;});
+    (Array.isArray(s.recent)?s.recent:[]).forEach(function(x){x.who=map[x.who]||x.who;});
   }
   function renderStats(s){
     var daily=Array.isArray(s.daily)?s.daily:[],agents=Array.isArray(s.agents)?s.agents:[],keywords=Array.isArray(s.keywords)?s.keywords:[],recent=Array.isArray(s.recent)?s.recent:[];
@@ -551,7 +569,7 @@
       +'<div class="sec">최근 14일 추이</div><div class="bars" role="list" aria-label="최근 14일 사용 횟수">'+daily.map(function(d){return '<div class="bar" role="listitem" aria-label="'+esc(d.date)+' '+esc(d.count)+'회"><div class="fill" style="height:'+(Math.max(0,Number(d.count)||0)/maxd*100)+'%"></div><div class="d">'+esc(d.date)+'</div></div>';}).join('')+'</div>'
       +'<div class="sec">설계사별 사용 TOP</div><div class="kw">'+(agents.length?agents.map(function(a){return '<span>'+esc(a.name)+' <b>'+esc(a.count)+'</b></span>';}).join(''):'<span>데이터 없음</span>')+'</div>'
       +'<div class="sec">자주 묻는 키워드</div><div class="kw">'+(keywords.length?keywords.map(function(k){return '<span>'+esc(k.word)+' <b>'+esc(k.count)+'</b></span>';}).join(''):'<span>데이터 없음</span>')+'</div>'
-      +'<div class="sec">최근 기록 (마스킹)</div><div class="coach-table"><table><caption class="sr-only">최근 사용 기록</caption><thead><tr><th scope="col">시각</th><th scope="col">설계사</th><th scope="col">모드</th><th scope="col">내용</th></tr></thead><tbody>'
+      +'<div class="sec">최근 기록</div><div class="coach-table"><table><caption class="sr-only">최근 사용 기록</caption><thead><tr><th scope="col">시각</th><th scope="col">설계사</th><th scope="col">모드</th><th scope="col">내용</th></tr></thead><tbody>'
       +(recent.length?recent.map(function(r){return '<tr><td>'+esc(r.time)+'</td><td>'+esc(r.who)+'</td><td>'+esc(r.mode)+'</td><td>'+esc(r.q)+'</td></tr>';}).join(''):'<tr><td colspan="4">데이터 없음</td></tr>')+'</tbody></table></div>'
       +'<div class="foot">'+(safeUrl(s.sheetUrl)?'<a href="'+esc(s.sheetUrl)+'" target="_blank" rel="noopener noreferrer">전체 시트 열기 ↗</a>':'<span></span>')+'<button class="ghost" id="adC2">닫기</button></div>';
     modal.innerHTML=html;
