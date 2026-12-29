@@ -103,16 +103,6 @@
     const greeting = welcome.querySelector('h2');
     if (greeting && profile.name) greeting.replaceChildren(el('span', { class: 'nx-hi-name' }, profile.name + '님'), ' ', el('span', { class: 'nx-hi-ask' }, '무엇을 도와드릴까요?'));
 
-    /* 2. 단축키 안내(팝오버). 팝오버를 지원하는 브라우저에서만 단추를 만든다. */
-    if ('popover' in HTMLElement.prototype) {
-      const mod = mac ? '⌘' : 'Ctrl';
-      const keys = [[['/'], 'AI 질문 칸으로 이동'], [[mod, 'K'], '도구·자료 통합검색'], [[mod, 'Enter'], '질문 보내기'], [['Esc'], '열린 창 닫기']];
-      const pop = el('div', { class: 'nx-pop', id: 'nx-keys-pop', popover: 'auto' }, el('h4', {}, '단축키'),
-        el('dl', {}, keys.map(([combo, text]) => [el('dt', {}, combo.map(key => el('kbd', {}, key))), el('dd', {}, text)])));
-      controls.prepend(el('button', { type: 'button', class: 'nx-keys', popovertarget: 'nx-keys-pop', 'aria-label': '단축키 안내' }, icon(PATH.keys), '단축키'));
-      askNode.append(pop);
-    }
-
     /* 3. 업무 도구 벤토 격자. 자주 쓰는 순서(고정 → 자주 쓰는 도구 → 메뉴 순서)는 기존 '바로 가기' 목록이 정한 것을 그대로 따른다. */
     const splitName = name => { const m = String(name).match(/^(.+?)\s*\(([^()]+)\)$/); return m ? [m[1], m[2]] : [String(name), '']; };
     const workOf = tool => tool.work || '그 밖의 도구';
@@ -144,7 +134,6 @@
       const [main, sub] = splitName(tool.name), usable = tool.unlocked && tool.url;
       const text = el('span', { class: 'nx-tile-text' },
         el('span', { class: 'nx-tile-title' }, el('b', { class: 'nx-tile-name' }, main), sub ? el('small', { class: 'nx-tile-sub' }, sub) : null),
-        kind === 'tile' ? el('span', { class: 'nx-tile-desc' }, tool.description || '') : null,
         usable ? null : el('span', { class: 'nx-tile-lock' }, icon(PATH.lock), tool.unlocked ? '주소 준비 중' : '잠김'),
         usable && tool.newTab ? el('span', { class: 'sr' }, '(새 창)') : null);
       const inner = kind === 'tile'
@@ -158,35 +147,25 @@
       if (naming) item.style.viewTransitionName = 'nx-t-' + slug(tool.key);
       return item;
     }
-    const toolsCount = el('span', { class: 'nx-count' });
-    const toolsTitle = el('h3', { id: 'nx-tools-title', tabindex: '-1' }, '업무 도구', toolsCount);
+    const toolsTitle = el('h3', { id: 'nx-tools-title', tabindex: '-1' }, '업무 도구');
     const bento = el('ul', { class: 'nx-bento' }), groups = el('div', { class: 'nx-groups' });
     const quick = el('ul', { class: 'nx-quick' });
-    const quickHint = ['보험사 전화·팩스·메일', '보험사 전산 바로 열기'];
-    [...sidebar.querySelectorAll('#pa-quick button.pa-side-link')].forEach((source, index) => {
+    [...sidebar.querySelectorAll('#pa-quick button.pa-side-link')].forEach(source => {
       const glyph = source.querySelector('svg');
       quick.append(el('li', { class: source.closest('.pa-pc-only') ? 'pa-pc-only' : null }, el('button', { type: 'button', class: 'nx-q', 'aria-haspopup': 'dialog', onclick: () => source.click() },
         el('span', { class: 'nx-q-ico' }, glyph ? glyph.cloneNode(true) : icon(PATH.tool)),
-        el('span', { class: 'nx-q-text' }, el('b', {}, source.textContent.trim()), quickHint[index] ? el('span', {}, quickHint[index]) : null))));
+        el('span', { class: 'nx-q-text' }, el('b', {}, source.textContent.trim())))));
     });
     const guide = sidebar.querySelector('#pa-quick a.pa-side-guide');
     if (guide) {
       const glyph = guide.querySelector('svg');
       quick.append(el('li', {}, el('a', { class: 'nx-q', href: guide.getAttribute('href'), target: '_blank', rel: 'noopener' },
         el('span', { class: 'nx-q-ico' }, glyph ? glyph.cloneNode(true) : icon(PATH.tool)),
-        el('span', { class: 'nx-q-text' }, el('b', {}, guide.textContent.trim()), el('span', {}, '이용 방법 안내')), el('span', { class: 'sr' }, '(새 창)'))));
+        el('span', { class: 'nx-q-text' }, el('b', {}, guide.textContent.trim())), el('span', { class: 'sr' }, '(새 창)'))));
     }
-    // 2026-12-21 기능검수 19번: 숫자는 이 구역에 실제로 보이는 칸 수로 센다(업무 도구 + 연락망·전산접속·가이드 같은 빠른 칸).
-    // 2026-12-23: 768px 이하에서 숨기는 PC 전용 칸(원수사 전산접속)은 개수에서도 뺀다. home-next-a.css 의 .pa-pc-only 와 같은 폭.
-    const phone = matchMedia('(max-width: 768px)');
-    const drawCount = () => {
-      const hidden = phone.matches ? quick.querySelectorAll(':scope > .pa-pc-only').length : 0;
-      toolsCount.textContent = (tools.length + quick.childElementCount - hidden) + '개';
-    };
-    drawCount();
     const toolsSection = el('section', { class: 'nx-tools', id: 'nx-tools', 'aria-labelledby': 'nx-tools-title' },
       el('div', { class: 'nx-sec-head' }, toolsTitle,
-        el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', onclick: () => openPalette(true) }, icon(PATH.search), '도구만 찾기')),
+        el('button', { type: 'button', class: 'nx-sec-act', 'aria-haspopup': 'dialog', 'aria-label': '업무 도구만 찾기', title: '업무 도구만 찾기', onclick: () => openPalette(true) }, icon(PATH.search))),
       quick.childElementCount ? quick : null, bento, groups);
     quickTools.after(toolsSection);
     let toolsKey = '';
@@ -472,7 +451,6 @@
         watch(sidebar, { attributes: true, attributeFilter: ['aria-hidden'] }, onSidebarState);
         if (narrow.addEventListener) narrow.addEventListener('change', onBreakpoint); else if (narrow.addListener) narrow.addListener(onBreakpoint);
         document.addEventListener('visibilitychange', onVisible); window.addEventListener('focus', onVisible);
-        phone.addEventListener?.('change', drawCount); drawCount();
         palette.append(sidebar); shell.append(palette);
         body.classList.add('nx-live', 'nx-ready');
         syncTalk();
@@ -490,7 +468,6 @@
         document.removeEventListener('keydown', onKey);
         if (narrow.removeEventListener) narrow.removeEventListener('change', onBreakpoint); else if (narrow.removeListener) narrow.removeListener(onBreakpoint);
         document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible);
-        phone.removeEventListener?.('change', drawCount);
         if (isOpen()) { if (modal) { palette.removeEventListener('close', afterClose); palette.close(); } else palette.classList.remove('is-open'); }
         findButton.remove();
         body.classList.remove('nx-live', 'nx-ready', 'nx-talk', 'nx-palette-open');

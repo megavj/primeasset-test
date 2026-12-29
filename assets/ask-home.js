@@ -81,21 +81,6 @@
         form, lockBox, progress, answer);
       const thread = el('div', { class: 'pa-chat-thread', role: 'region', 'aria-label': '업무 질문 대화', tabindex: '0' });
       const welcome = el('div', { class: 'pa-chat-welcome' }, el('h2', {}, '무엇을 도와드릴까요?'));
-      const examples = el('div', { class: 'pa-chat-examples', role: 'group', 'aria-labelledby': 'pa-examples-title' },
-        el('span', { class: 'pa-chat-examples-title', id: 'pa-examples-title' }, '예시 질문'),
-        ...[
-          ['실손 청구 서류', '실손의료비 청구에 필요한 서류는 무엇인가요?'],
-          ['계약 전 알릴 의무', '계약 전 알릴 의무를 설명해 주세요.'],
-          ['보험금 청구 절차', '보험금 청구 절차를 알려 주세요.']
-        ].map(([label, question]) => el('button', { type: 'button', onclick: () => {
-          const separator = q.value && !q.value.endsWith('\n') ? '\n' : '';
-          const next = q.value + separator + question;
-          if (next.length <= q.maxLength) {
-            q.value = next;
-            q.dispatchEvent(new Event('input'));
-          }
-          q.focus();
-        } }, label)));
       const body = el('div', { class: 'pa-chat-body' }, welcome, thread);
       const needsResize = chat && !CSS.supports('field-sizing', 'content');
       function resizeInput() {
@@ -109,11 +94,13 @@
         q.placeholder = 'AI에게 업무 질문을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
         // 2026-12-10 홈 정리: 남은 횟수를 질문 상자 안 [질문하기] 옆으로(낭독 상태 알림 role=status 그대로)
         form.insertBefore(quota, form.querySelector('.pa-ask-controls'));
-        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문')), body, lockBox, form, historyMatch, examples);
+        // 2026-12-29 이사님 지시: 평소에는 남은 횟수를 보이지 않는다(내 정보에서 확인). 권한·확인 실패 안내만 보인다.
+        quota.hidden = approved;
+        node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문')), body, lockBox, form, historyMatch);
       }
       const firstPlaceholder = q.placeholder;
       function beginTurn(question) {
-        node.classList.add('has-turn'); welcome.hidden = true; examples.hidden = true;
+        node.classList.add('has-turn'); welcome.hidden = true;
         q.placeholder = '이어서 질문하세요';
         resizeInput();
         progress = makeProgress();
@@ -128,7 +115,7 @@
         thread.replaceChildren(); answer = makeAnswer(); q.value = ''; out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch(); syncRetryPriority();
-        node.classList.remove('has-turn'); welcome.hidden = false; examples.hidden = false; q.placeholder = firstPlaceholder; resizeInput(); q.focus();
+        node.classList.remove('has-turn'); welcome.hidden = false; q.placeholder = firstPlaceholder; resizeInput(); q.focus();
         return true;
       }
       async function openHistory(item) {
@@ -169,7 +156,7 @@
         access = 'denied'; node.classList.add('is-locked');   // 2026-11-17 UX: 잠겼을 때는 예시 질문도 숨김(눌러도 질문할 수 없으므로)
         setRecentHistory([]);
         form.hidden = true; lockBox.hidden = false; progress.hidden = true;
-        quota.textContent = 'AI 질문 이용 권한 없음';
+        quota.textContent = 'AI 질문 이용 권한 없음'; quota.hidden = false;
         controls();
       }
       function unlock() {
@@ -195,7 +182,7 @@
         api.dispose(); q.value = ''; last = null; q.disabled = true; submit.disabled = true;
         setRecentHistory([]);
         answer.replaceChildren(); thread.replaceChildren(); answer.hidden = true; progress.hidden = true; suggestions.replaceChildren(); suggestions.hidden = true;
-        retry.hidden = true; retryNote.hidden = true; quota.textContent = '로그인·이용 권한 확인 필요';
+        retry.hidden = true; retryNote.hidden = true; quota.textContent = '로그인·이용 권한 확인 필요'; quota.hidden = false;
         out.textContent = '이전 질문과 답변을 비웠습니다. 로그인·이용 권한을 확인한 뒤 다시 열어 주세요.';
         if (onAuthFailure) onAuthFailure();
         return true;
@@ -235,10 +222,11 @@
         if (value.allowed === false) { lock(); return; }
         if (value.allowed === true) unlock();
         if (Number(value.limit) > 0) limit = Math.floor(Number(value.limit));
+        quota.hidden = chat;
         if (value.exempt === true) { quota.textContent = '관리자 계정 · 질문 횟수 제한 없음'; quotaKnown = true; remaining = null; controls(); return; }
         const parsed = Number(value.remaining);
         if (value.remaining == null || value.remaining === '' || !Number.isFinite(parsed) || parsed < 0) {
-          quota.textContent = `남은 질문 수를 확인하지 못했습니다 · ${limitText()}`;
+          quota.textContent = `남은 질문 수를 확인하지 못했습니다 · ${limitText()}`; quota.hidden = false;
           return;
         }
         quotaKnown = true;
@@ -255,7 +243,7 @@
         catch (e) {
           if (invalidateAuth(e)) return;
           if (e.code === 'ask_forbidden') { lock(); return; }
-          if (alive && !quotaKnown && access !== 'denied') quota.textContent = e.code === 'ask_policy_unavailable' ? '이용 권한을 확인하지 못했습니다. 잠시 후 다시 확인합니다.' : `남은 질문 수를 확인하지 못했습니다 · ${limitText()}`;
+          if (alive && !quotaKnown && access !== 'denied') quota.hidden = false, quota.textContent = e.code === 'ask_policy_unavailable' ? '이용 권한을 확인하지 못했습니다. 잠시 후 다시 확인합니다.' : `남은 질문 수를 확인하지 못했습니다 · ${limitText()}`;
         }
       }
       function matchTools() {

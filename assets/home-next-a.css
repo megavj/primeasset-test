@@ -443,10 +443,6 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 /* 이어서 확인할 결과가 있으면 그 단추를 채우고 [질문하기]는 한 단계 낮춘다(기존 규칙 유지) */
 .nx-a .pa-resume-first .pa-ask-controls > button:enabled { border-color: var(--nx-line); background: var(--nx-card); color: var(--nx-ink); }
 .nx-a .pa-resume-first > button.g-btn:enabled { border-color: transparent; background: var(--nx-accent); color: var(--nx-on-accent); }
-.nx-a .nx-keys { display: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--nx-r-s); background: none; color: var(--nx-ink-3); font-size: var(--nx-t-meta); cursor: pointer; }
-.nx-a .nx-keys:hover { background: var(--nx-paper-2); color: var(--nx-ink); }
-.nx-a .nx-keys svg { width: 18px; height: 18px; }
-@media (hover: hover) and (pointer: fine) and (min-width: 900px) { .nx-a .nx-keys { display: inline-flex; } }
 /* 질문 권한이 없는 등급 */
 .nx-a .pa-ask-lock { width: 100%; max-width: var(--nx-ask); margin: 0 auto; padding: 22px 24px; border-radius: var(--nx-r-l); background: var(--nx-paper-2); }
 .nx-a .pa-ask-lock-title { display: flex; align-items: center; gap: 10px; font-weight: 650; }
@@ -459,35 +455,27 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .pa-history-match::before { content: "답변 다시 보기"; content: "답변 다시 보기" / ""; flex: none; color: var(--nx-accent); font-size: var(--nx-t-meta); font-weight: 650; }
 .nx-a .pa-history-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-a .pa-history-match time { flex: none; color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-variant-numeric: tabular-nums; }
-/* 예시 질문 */
-.nx-a .pa-chat-examples { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: var(--nx-ask); margin: 16px auto 0; }
-.nx-a .pa-chat-examples-title { margin-right: 4px; color: var(--nx-ink-3); font-size: var(--nx-t-meta); }
-.nx-a .pa-chat-examples button {
-  min-height: 44px; padding: 0 18px; border: 1px solid var(--nx-rule-2); border-radius: 999px; background: none; color: var(--nx-ink-2); cursor: pointer;
-  transition: border-color .16s ease, color .16s ease, background-color .16s ease;
-}
-.nx-a .pa-chat-examples button:hover { border-color: var(--nx-ink); color: var(--nx-ink); background: var(--nx-card); }
 .nx-a .pa-chat.is-locked :is(.pa-chat-examples, .pa-history-match) { display: none; }
 .nx-a.nx-ready .pa-home-tools { display: none; }
 
 /* ───────── 9. 업무 도구 — 작은 칸 격자(시안 B, 2026-12-22 이사님 승인): 빠른 칸 → 주요 도구 → 묶음 나란히 ───────── */
-.nx-a .nx-tools { width: 100%; margin-top: clamp(48px, 7vw, 88px); container: nx-tools / inline-size; }
+.nx-a .nx-tools { width: 100%; margin-top: clamp(32px, 4vw, 48px); container: nx-tools / inline-size; }
 .nx-a .nx-sec-head, .nx-a .nx-list-head, .nx-a .pa-latest-head {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding-bottom: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--nx-ink);
 }
 .nx-a :is(.nx-sec-head, .nx-list-head, .pa-latest-head) h3 { font-size: var(--nx-t-lead); font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
-.nx-a .nx-count { margin-left: 6px; color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .nx-a :is(.nx-sec-act, .nx-list-all, .pa-latest-all) {
   flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--nx-accent);
   font-size: var(--nx-t-meta); font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .nx-a :is(.nx-sec-act, .nx-list-all, .pa-latest-all):hover { text-decoration: underline; text-underline-offset: 4px; }
-.nx-a .nx-sec-act svg { width: 16px; height: 16px; }
-.nx-a .nx-bento { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(76px, auto); gap: 10px; margin-top: 12px; padding: 0; }
+.nx-a .nx-sec-act { justify-content: center; min-width: 44px; border-radius: var(--nx-r-s); }
+.nx-a .nx-sec-act svg { width: 20px; height: 20px; }
+.nx-a .nx-bento { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 12px; margin-top: 12px; padding: 0; }
 .nx-a .nx-cell { position: relative; display: grid; min-width: 0; }
 .nx-a .nx-tile {
   --nx-tint: 0%;
-  position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 14px 16px;
+  position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px;
   border: 1px solid var(--nx-rule); border-radius: var(--nx-r-l); background: var(--nx-card); color: var(--nx-ink); text-decoration: none;
   transition: border-color .2s ease, transform .28s var(--nx-ease), box-shadow .28s var(--nx-ease), --nx-tint .28s ease;
 }
@@ -501,7 +489,6 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-tile-name { font-weight: 650; line-height: 1.35; letter-spacing: -.015em; overflow-wrap: anywhere; } /* 글자를 아주 크게 본 좁은 화면: 낱말이 칸보다 길면 낱말 안에서 줄을 바꾼다 */
 .nx-a .nx-tile-sub { color: var(--nx-ink-3); font-size: var(--nx-t-meta); font-weight: 400; letter-spacing: 0; }
 .nx-a .nx-tile .nx-tile-sub { display: block; }
-.nx-a .nx-tile-desc { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--nx-ink-3); font-size: var(--nx-t-meta); line-height: 1.4; }
 /* 고정 단추(작은 칸은 오른쪽 위 모서리 · 목록 줄은 오른쪽) */
 .nx-a .nx-pin {
   position: absolute; right: 6px; bottom: 6px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
@@ -520,7 +507,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-quick { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; }
 .nx-a .nx-quick > li { display: grid; min-width: 0; }
 .nx-a .nx-q {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; border-radius: var(--nx-r-l); background: var(--nx-paper-2); color: var(--nx-ink);
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; border-radius: var(--nx-r-l); background: var(--nx-paper-2); color: var(--nx-ink);
   text-align: left; text-decoration: none; cursor: pointer; transition: background-color .2s ease, transform .28s var(--nx-ease);
 }
 @media (hover: hover) { .nx-a .nx-q:hover { background: var(--nx-paper-3); transform: translateY(-2px); } }
@@ -528,7 +515,6 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-q-ico svg { width: 22px; height: 22px; }
 .nx-a .nx-q-text { display: grid; min-width: 0; }
 .nx-a .nx-q-text b { font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; }
-.nx-a .nx-q-text span { color: var(--nx-ink-3); font-size: var(--nx-t-meta); }
 /* 나머지 도구: 묶음마다 한 칸씩 나란히 */
 .nx-a .nx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
 .nx-a .nx-empty { padding: 20px 0; color: var(--nx-ink-3); }
@@ -951,7 +937,6 @@ body.nx-a dialog.pa-profile-prompt .pa-profile-later { display: block; width: 10
 @supports (anchor-name: --a) and (position-anchor: --a) {
   .nx-a .pa-side-more[aria-expanded="true"] { anchor-name: --nx-more; }
   .nx-a .pa-pin-menu { position-anchor: --nx-more; left: auto !important; top: anchor(bottom) !important; right: anchor(right); margin-top: 4px; position-try-fallbacks: flip-block; }
-  .nx-a .nx-keys { anchor-name: --nx-keys; }
   .nx-a .nx-pop { position-anchor: --nx-keys; inset: auto; top: anchor(bottom); right: anchor(right); margin: 8px 0 0; position-try-fallbacks: flip-block; }
 }
 /* 긴 대화: 화면 밖에 있는 지난 문답은 그리지 않는다(한 번 그린 높이를 기억해 스크롤이 튀지 않음) */
@@ -1037,10 +1022,7 @@ body.nx-a dialog.pa-profile-prompt .pa-profile-later { display: block; width: 10
   .nx-a .pa-home-news-text { flex: 1 1 60%; }
   .nx-a .pa-chat-welcome { text-align: left; }
   .nx-a .pa-chat .pa-ask-form { padding: 14px 10px 10px 18px; border-radius: 20px; }
-  .nx-a .pa-chat #pa-q { min-height: 56px; }
-  .nx-a .pa-chat-examples { justify-content: flex-start; flex-wrap: nowrap; margin-right: calc(var(--nx-pad) * -1); margin-left: calc(var(--nx-pad) * -1); padding: 0 var(--nx-pad); width: auto; max-width: none; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-  .nx-a .pa-chat-examples::-webkit-scrollbar { display: none; }
-  .nx-a .pa-chat-examples > * { flex: none; scroll-snap-align: start; scroll-margin-left: var(--nx-pad); }
+  .nx-a .pa-chat #pa-q { min-height: 44px; }
   .nx-a.nx-talk .pa-chat .pa-ask-form { padding: 6px 6px 6px 16px; }
   .nx-a .pa-row { flex-wrap: wrap; }
   .nx-a .pa-row > .g-btn { flex: 1 1 auto; }
@@ -1126,3 +1108,10 @@ body.nx-a dialog.pa-profile-prompt .pa-profile-later { display: block; width: 10
 }
 /* '도구만 찾기'로 연 창: 자료 · 질문 · 고정 구역을 감추고 업무 도구 목록만 보인다 */
 .nx-a .nx-palette.is-tools-only :is(#pa-pinned, #news, #pa-chat-history, .pa-side-searchempty) { display: none; }
+
+/* ───────── 18. 2026-12-29 이사님 지시: 홈 보조 문구 삭제 뒤 칸 정리 ───────── */
+/* 남은 횟수가 빠진 자리: 넓은 화면에서는 입력칸과 [질문하기]를 한 줄에 둔다 */
+@media (min-width: 700px) {
+  .nx-a:not(.nx-talk) .pa-chat .pa-ask-form { grid-template-areas: "input ctrl" "msg msg" "sugg sugg" "quota quota" "retry retry" "note note"; align-items: end; padding: 14px 14px 14px 24px; }
+  .nx-a:not(.nx-talk) .pa-chat #pa-q { min-height: 44px; padding: 8px 10px 8px 0; }
+}
