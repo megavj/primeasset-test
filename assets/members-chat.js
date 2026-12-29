@@ -197,7 +197,8 @@
             if (src.href.startsWith(articleStore) && /\.(?:png|webp|jpe?g|avif)$/i.test(src.pathname)) {
               const img = el('img', { class: 'pa-latest-thumb', width: '72', height: '48', alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
               img.addEventListener('load', () => link.prepend(img), { once: true });
-              img.src = src.href;
+              img.addEventListener('error', () => { img.src = src.href; }, { once: true });   // 작은 그림이 없으면 원본
+              img.src = src.href.replace(/\/([^/]+)\.\w+$/, '/s400-$1.jpg');
             }
           } catch (_) { /* 유효한 표지가 없으면 제목으로 시작한다. */ }
         }

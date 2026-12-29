@@ -278,8 +278,8 @@
       if (fresh) tags.prepend(el('li', { class: 'is-new' }, '새 글'));
       return el('article', { class: 'art-card', 'data-article': x.id },
         x.thumb ? el('a', { class: 'art-thumb', href: open, tabindex: '-1', 'aria-hidden': 'true' },
-          el('img', { src: x.thumb, alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '107',
-            onerror: event => event.currentTarget.parentElement?.remove() })) : null,
+          el('img', { src: x.thumb.replace(/\/([^/]+)\.\w+$/, '/s400-$1.jpg'), alt: '', loading: 'lazy', decoding: 'async', width: '160', height: '107',
+            onerror: event => { const i = event.currentTarget; if (i.src !== x.thumb) i.src = x.thumb; else i.parentElement?.remove(); } })) : null,
         el('div', { class: 'art-card-body' },
           tags,
           K.seriesLabel(x.tags) ? el('p', { class: 'art-series' }, K.seriesLabel(x.tags)) : null,

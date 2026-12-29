@@ -125,7 +125,7 @@
       const status = el('p', { class: 'art-status', role: 'status', 'aria-live': 'polite' });
       const t = x.tags || {}, href = '/members/articles/#a=' + x.id, u = up.get(x.id), canMark = !!moved;
       return el('li', { onpointerenter: warm, onfocusin: warm, ontouchstart: warm },
-        x.thumb ? el('img', { class: 'art-locker-thumb', src: x.thumb, alt: '', loading: 'lazy', width: '96', height: '64' }) : el('span', { class: 'art-locker-thumb', 'aria-hidden': 'true' }),
+        x.thumb ? el('img', { class: 'art-locker-thumb', src: x.thumb.replace(/\/([^/]+)\.\w+$/, '/s400-$1.jpg'), alt: '', loading: 'lazy', width: '96', height: '64', onerror: event => { const i = event.currentTarget; if (i.src !== x.thumb) i.src = x.thumb; } }) : el('span', { class: 'art-locker-thumb', 'aria-hidden': 'true' }),
         el('div', { class: 'art-locker-text' }, el('h3', {}, el('a', { href }, x.title)),
           el('p', { class: 'art-locker-meta' }, [u ? `${kDate(u.uploaded_at)} 업로드 완료` : null, t.draft ? `최신 내용 반영 초안 · ${kDate(x.created_at)} 작성` : `${kDate(x.claimed_at)} 보관`, K.isProduct && K.isProduct(t) ? K.PRODUCT_LABEL : null, t.insurance, t.format, x.chars ? `약 ${Number(x.chars).toLocaleString('ko-KR')}자` : null].filter(Boolean).join(' · ')),
           K.searchMeta(t)),
