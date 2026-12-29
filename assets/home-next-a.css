@@ -516,7 +516,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a .nx-q-text { display: grid; min-width: 0; }
 .nx-a .nx-q-text b { font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; }
 /* 나머지 도구: 묶음마다 한 칸씩 나란히 */
-.nx-a .nx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
+.nx-a .nx-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin-top: 12px; }
 .nx-a .nx-empty { padding: 20px 0; color: var(--nx-ink-3); }
 .nx-a .nx-group { min-width: 0; padding: 14px 8px 8px; border: 1px solid var(--nx-rule); border-radius: var(--nx-r-l); background: var(--nx-paper-2); }
 .nx-a .nx-group > h4 { padding: 0 10px 6px; color: var(--nx-ink); font-size: var(--nx-t-meta); font-weight: 600; }

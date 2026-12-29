@@ -340,12 +340,13 @@
   //   메뉴의 추가·삭제·권한·주소는 DB 그대로 따른다. 2026-12-23부터 회원 화면의 분류 이름과 '상담코치' 명칭만 아래 규칙으로 표시한다.
   //   보험위키·보험노트 두 바로가기만 모든 회원에게 늘 보이는 고정 링크(메뉴 권한 표 밖)로 둔다.
   const SITE_LINKS = [
-    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "상품분석·보험자료" },
-    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "외부 업무사이트" }
+    { key: "site:0", name: "보험위키", description: "보장·용어·청구 가이드", url: "/wiki/", work: "보험 소식·지식" },
+    { key: "site:2", name: "보험노트", description: "보험노트 공식 홈페이지", url: "https://bohumnote.com/", work: "고객 확보 활동" }
   ];
   const sameSite = url => { try { return new URL(url, location.origin).origin === location.origin; } catch { return false; } };
   // 2026-12-23 이사님 승인(3·10·15): 표시 이름과 업무 분류만 정한다. 저장된 이름·권한·주소·고정 키(menu:번호)는 바꾸지 않는다.
-  const WORK_GROUPS = ['AI 업무지원', '상품분석·보험자료', '법인영업', '고객관리·영업지원', '외부 업무사이트'];
+  // 2026-12-29 이사님 지정: 프라임에셋부터 보험커뮤니티까지 여섯 칸의 이름과 순서. 앞의 두 분류는 홈 위쪽 큰 칸(바로 가기)의 도구다.
+  const WORK_GROUPS = ['AI 업무지원', '상품분석·보험자료', '프라임에셋', '보험 소식·지식', '영업자료', '고객 확보 활동', '영업지원', '보험커뮤니티'];
   const COACH_ALIASES = ['AI영업비서', '프리미엄 실전상담 통합코치']; // 예전 이름으로도 검색되게
   const linkOf = url => { try { return url ? new URL(url, location.origin) : null; } catch { return null; } };
   const ownHost = link => link.origin === location.origin || /(?:^|\.)primeasset\.info$/.test(link.hostname);
@@ -362,17 +363,20 @@
     return text.replace(/\s*\(?\s*이전(?:\s*버전)?\s*\)?\s*/, ' ').trim() + ' (구버전)';
   };
   const describe = value => String(value || '').replace(/AI\s*영업\s*비서(?:\s*\(?\s*상담\s*코치\s*\)?)?|프리미엄\s*실전\s*상담\s*통합\s*코치/g, '상담코치');
-  // 관리자가 다섯 분류와 같은 이름의 묶음을 고르면 그대로 따르고, 그 밖에는 도구의 성격으로 나눈다. 맞는 규칙이 없어도 빠지는 도구는 없다.
+  // 관리자가 위 분류와 같은 이름의 묶음을 고르면 그대로 따르고, 그 밖에는 도구의 성격으로 나눈다. 맞는 규칙이 없어도 빠지는 도구는 없다.
   const workFor = (name, url, category) => {
     const text = String(name || ''), group = String(category || '').trim();
     if (WORK_GROUPS.includes(group)) return group;
     const link = linkOf(url), path = link && ownHost(link) ? link.pathname : '';
-    const outside = link ? !ownHost(link) && link.hostname !== 'script.google.com' : /외부|사이트|카페/.test(group);
-    if (/법인|정부\s*지원|지원\s*사업/.test(text) || path.startsWith('/members/b2b/')) return '법인영업';
+    if (/법인|정부\s*지원|지원\s*사업/.test(text) || path.startsWith('/members/b2b/')) return '영업지원';
     if (isCoach(text, url) || /답변기|비서|코치|챗봇|GPT/i.test(text) || /(?:^|[^A-Za-z])AI(?![A-Za-z])/.test(text) || /^\/members\/(?:claim|it)\//.test(path)) return 'AI 업무지원';
-    if (outside || /카페|보험노트/.test(text)) return '외부 업무사이트';
-    if (/상품|분석|비교|약관|보험자료|위키|뉴스|소식|중요한\s*내용/.test(text) || /^\/(?:product|qa|wiki|news)\//.test(path)) return '상품분석·보험자료';
-    return '고객관리·영업지원';
+    if (/팜스|pams/i.test(text) || /(?:^|\.)pams\.kr$/.test(link ? link.hostname : '')) return '프라임에셋';
+    if (/위키|뉴스|소식/.test(text) || /^\/(?:wiki|news)\//.test(path)) return '보험 소식·지식';
+    if (/설계사끼리|보험라이브|커뮤니티/.test(text)) return '보험커뮤니티';
+    if (/작성글|보험노트|다보이는/.test(text)) return '고객 확보 활동';
+    if (/자료\s*검색|저장소|카페/.test(text)) return '영업자료';
+    if (/상품|분석|비교|약관|보험자료|중요한\s*내용/.test(text) || /^\/(?:product|qa)\//.test(path)) return '상품분석·보험자료';
+    return '영업지원';
   };
   let renderEpoch = 0;
   async function intranetView(p, banner, epoch, storageOwner) {
@@ -413,7 +417,7 @@
       });
     }
     const available = r => r.unlocked && r.url;
-    const works = [...new Set([...tools].sort((a, b) => a.workRank - b.workRank).map(r => r.work))]; // 다섯 분류 순서, 도구가 있는 분류만(분류 안 순서는 메뉴 관리 그대로)
+    const works = [...new Set([...tools].sort((a, b) => a.workRank - b.workRank).map(r => r.work))]; // 위 분류 순서, 도구가 있는 분류만(분류 안 순서는 메뉴 관리 그대로)
     const tile = r => el("article", { class: "pa-work-card" + (!r.unlocked ? " is-locked" : ""), "data-resource-key": r.key },
       available(r) ? el("a", { class: "pa-work-link", href: r.url, title: r.description || r.name, ...(r.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {}) }, el("b", {}, r.name)) : el("b", { class: "pa-locked-name" }, r.name),
       r.description ? el("p", { class: "pa-tool-purpose" }, r.description) : null,

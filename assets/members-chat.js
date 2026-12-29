@@ -25,7 +25,7 @@
     [/설계안/, 'plan'], [/비교/, 'compare'], [/중요한\s*내용/, 'now'], [/실적/, 'chart'], [/위키/, 'wiki'], [/보험자료/, 'library'], [/작성글/, 'write']
   ];
   const kindIcon = t => { const n = t.name || '', own = TOOL_GLYPHS.find(([rx]) => rx.test(n));
-    return own ? own[1] : /카페/.test(n) ? 'people' : /답변기/.test(n) ? 'bubble' : /뉴스/.test(n) ? 'news' : /검색/.test(n) ? 'search' : /분석/.test(n) ? 'analyze'
+    return own ? own[1] : /카페|저장소|설계사끼리|보험라이브/.test(n) ? 'people' : /답변기/.test(n) ? 'bubble' : /뉴스/.test(n) ? 'news' : /검색/.test(n) ? 'search' : /분석/.test(n) ? 'analyze'
       : /노트/.test(n) ? 'note' : /AI|비서/.test(n) ? 'spark' : null; };
   const splitName = n => { const m = String(n).match(/^(.+?)\s*\(([^()]+)\)$/); return m ? [m[1], m[2]] : [String(n), '']; };
   const read = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fallback : v; } catch (_) { return fallback; } };
@@ -430,7 +430,7 @@
         toolsSection.hidden = terms.length > 0 && !found.length;
         if (!found.length) { toolsBody.replaceChildren(el('p', { class: 'pa-side-note', role: 'status' }, '맞는 도구가 없습니다.')); return; }
         if (terms.length) { toolsBody.replaceChildren(...found.map(t => row(asTool(t), { list: true }))); return; }
-        // 2026-12-23: 검색어가 없으면 다섯 업무 분류로 나눠 보여 줍니다(분류 안 순서는 메뉴 관리 그대로, 도구가 없는 분류는 나오지 않음).
+        // 2026-12-23: 검색어가 없으면 업무 분류로 나눠 보여 줍니다(분류 안 순서는 메뉴 관리 그대로, 도구가 없는 분류는 나오지 않음).
         const works = [...new Set([...found].sort((a, b) => (a.workRank ?? 99) - (b.workRank ?? 99)).map(t => t.work || '그 밖의 도구'))];
         toolsBody.replaceChildren(...works.map(w => {
           const items = found.filter(t => (t.work || '그 밖의 도구') === w);

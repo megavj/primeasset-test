@@ -180,7 +180,7 @@
       bento.replaceChildren(...top.map(tool => cell(tool, 'tile', pins)));
       bento.dataset.n = String(top.length); bento.hidden = !top.length;
       const rest = tools.filter(tool => !top.includes(tool));
-      const works = [...new Set([...tools].sort((a, b) => (a.workRank ?? 99) - (b.workRank ?? 99)).map(workOf))]; // 다섯 업무 분류 순서(glass-members.js)
+      const works = [...new Set([...tools].sort((a, b) => (a.workRank ?? 99) - (b.workRank ?? 99)).map(workOf))]; // 업무 분류 순서(glass-members.js)
       groups.replaceChildren(...works.map(work => {
         const items = rest.filter(tool => workOf(tool) === work);
         const same = work === '업무 도구'; // 묶음 이름이 구역 제목과 같으면 화면에서는 숨긴다(낭독용 이름표는 유지 — 기존 규칙)

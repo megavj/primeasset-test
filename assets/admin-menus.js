@@ -201,7 +201,7 @@
         el('div', { class: 'adm-mn-form' },
           el('div', { class: 'adm-field' }, lbl(id + '-name', '메뉴 이름', true), name, el('small', { class: 'adm-note' }, `회원 화면 칸 제목 · ${NAME_MAX}자 이내`)),
           el('fieldset', { class: 'adm-field adm-mn-fs' }, el('legend', {}, '주소'), el('div', { class: 'adm-mn-radios' }, ...kinds), urlBox, urlHelp, pages),
-          el('div', { class: 'adm-field' }, lbl(id + '-group', '묶음', true), group, el('small', { class: 'adm-note' }, '관리용 묶음입니다. 회원 화면은 AI 업무지원, 상품분석·보험자료, 법인영업, 고객관리·영업지원, 외부 업무사이트로 자동 분류되며, 이 이름과 똑같은 묶음을 고르면 그 분류에 들어갑니다.')), newGroupField,
+          el('div', { class: 'adm-field' }, lbl(id + '-group', '묶음', true), group, el('small', { class: 'adm-note' }, '관리용 묶음입니다. 회원 화면은 AI 업무지원, 상품분석·보험자료, 프라임에셋, 보험 소식·지식, 영업자료, 고객 확보 활동, 영업지원, 보험커뮤니티로 자동 분류되며, 이 이름과 똑같은 묶음을 고르면 그 분류에 들어갑니다.')), newGroupField,
           el('div', { class: 'adm-field' }, lbl(id + '-desc', '쉬운 설명 한 줄'), desc, descCount),
           el('div', { class: 'adm-field' }, lbl(id + '-where', '순서(위치)'), where),
           el('div', { class: 'adm-mn-switches' },
