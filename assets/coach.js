@@ -484,7 +484,7 @@
       if(fb.compliance) html+='<div class="compl"><b>준법 체크</b><br>'+esc(fb.compliance)+'</div>';
       setPanel(html, ms);
       var see=document.createElement('button'); see.type='button'; see.className='fbpill';
-      see.innerHTML='<b>'+esc(String(fb.score==null?'-':fb.score))+'점</b> 피드백 보기';
+      see.innerHTML='<b>'+esc(String(fb.score==null?'-':fb.score).split('/')[0])+'점</b> 피드백 보기';
       see.onclick=function(){ setPanel(html,ms); if(right.getBoundingClientRect().top>left.getBoundingClientRect().top+40)right.scrollIntoView({block:'start'}); rwrap.focus({preventScroll:true}); };
       kchat.appendChild(see); }
     else setPanel('<div class="rempty">고객 카톡에 설계사처럼 답해보세요. 답변하면 점수·피드백·모범화법이 표시됩니다.</div>');
