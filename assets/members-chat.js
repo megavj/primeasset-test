@@ -228,8 +228,8 @@
       const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '최근 질문 10개'));
       const newChat = el('button', { type: 'button', class: 'pa-side-new', onclick: () => {
         if (ask.resetChat()) { if (isMobile()) setDrawer(false); }
-        else announce.textContent = '답변을 확인한 뒤 새 대화를 시작해 주세요.';
-      } }, icon('plus'), '새 대화');
+        else announce.textContent = '답변을 확인한 뒤 새로운 질문을 시작해 주세요.';
+      } }, icon('plus'), '새로운 질문하기');
       const sidebar = el('aside', { class: 'pa-chat-sidebar', id: 'pa-chat-sidebar', 'aria-label': '업무 바로가기' },
         quickSection,
         el('div', { class: 'pa-side-top' }, newChat, query),
