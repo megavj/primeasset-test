@@ -326,6 +326,21 @@
       note('아직 질문 기록이 없습니다. 인트라넷에서 첫 질문을 남겨 보세요.'))];
     const rows = recent.map((item, index) => recentQuestion(ctx, item, index));
     const list = el('ol', { class: 'ask-account-questions', id: 'me-questions' }, rows);
+    // 2026-12-30 이사님 지시: 처음에는 10개, [더 보기]를 누를 때마다 10개씩 지난 질문을 펼친다. 찾기는 펼치지 않은 질문까지 모두 찾는다.
+    const STEP = 10;
+    let shown = STEP;
+    const more = button('더 보기', () => {
+      const first = shown; shown += STEP; page();
+      const next = rows[first] && rows[first].querySelector('button'); if (next) next.focus({ preventScroll: true });
+    });
+    more.setAttribute('aria-controls', list.id);
+    const moreBox = el('div', { class: 'ask-account-actions me-history-more' }, more);
+    function page() {
+      rows.forEach((row, i) => { row.hidden = i >= shown; });
+      moreBox.hidden = rows.length <= shown;
+      more.textContent = '더 보기 (남은 질문 ' + (rows.length - shown) + '개)';
+    }
+    page();
     const bar = el('div', { class: 'me-history-bar' }, note('저장된 답변은 다시 보거나 복사해도 질문 횟수가 줄지 않습니다.'));
     if (rows.length === 1) return [bar, list];
     const search = el('input', { type: 'search', class: 'ask-account-input pa-in work-search', autocomplete: 'off',
@@ -335,16 +350,18 @@
     const keys = recent.map(item => norm(mask(item.question || '질문 내용 없음') + ' ' + mask(item.category || '미분류')));
     search.addEventListener('input', () => {
       const terms = search.value.split(/\s+/).filter(Boolean).map(norm);
+      if (!terms.length) { page(); list.hidden = false; status.textContent = ''; return; }
+      moreBox.hidden = true;
       let found = 0;
       rows.forEach((row, i) => {
         row.hidden = !terms.every(term => keys[i].includes(term));
         if (!row.hidden) found++;
       });
       list.hidden = !found;
-      status.textContent = !terms.length ? '' : found ? '질문 ' + found + '개 찾음' : '찾는 질문이 없습니다. 검색어를 바꿔 보세요.';
+      status.textContent = found ? '질문 ' + found + '개 찾음' : '찾는 질문이 없습니다. 검색어를 바꿔 보세요.';
     });
     bar.append(search);
-    return [bar, status, list];
+    return [bar, status, list, moreBox];
   }
   async function loadStats(ctx, container) {
     if (ctx.profile.status !== 'active') { container.replaceChildren(note('가입 승인이 완료되면 AI 질문 기록을 볼 수 있습니다.')); return; }
@@ -352,7 +369,7 @@
     try {
       // 연결한 계정에 묶인 Ask 클라이언트가 요청 직전 현재 세션과 토큰을 확인한다.
       ctx.check();
-      const response = await ctx.client.request('askMyStats', {});
+      const response = await ctx.client.request('askMyStats', { recentLimit: 1000 });
       ctx.check();
       const stats = response.stats;
       if (!stats || typeof stats !== 'object') throw new Error('invalid_stats');
@@ -365,7 +382,7 @@
       quota ||= {};
       const quotaKnown = quota.remaining != null && quota.remaining !== '' && Number.isFinite(Number(quota.remaining));
       const canAsk = quota.allowed !== false && (quota.exempt === true || (quotaKnown && Number(quota.remaining) > 0));
-      const recent = Array.isArray(stats.recent) ? stats.recent.slice(0, 10) : [];
+      const recent = Array.isArray(stats.recent) ? stats.recent : [];
       const results = stats.resultCounts || {};
       const feedback = stats.feedback || {};
       const samples = stats.responseSampleCount;
