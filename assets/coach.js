@@ -365,7 +365,7 @@
     var generation=guard.current(), owner=draft, mode=MODE, convo=owner.messages;
     // 진단 재시도도 마지막 사용자 입력을 중복해서 쌓지 않습니다.
     if(convo.length&&convo[convo.length-1].role==='user')convo.pop();
-    convo.push({role:'user',content:text});owner.busy=true;updateControls();owner.lastRequest={text:text,files:files};
+    convo.push({role:'user',content:text});owner.busy=true;if(mode!=='diagnostic')app.classList.add('talking');updateControls();owner.lastRequest={text:text,files:files};
     if(MODE!=='diagnostic')addDay();
     var t=document.createElement('div');t.className='typing';t.setAttribute('role','status');t.innerHTML='<i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><b class="tstage">질문 분석 중…</b>';
     var stg=['질문 분석 중…','상황 정리 중…','멘트 작성 중…','마무리 중…'],si=0;

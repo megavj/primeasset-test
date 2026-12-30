@@ -248,6 +248,7 @@ body.g-coach .inwrap:not(:has(.achip)):has(#input:placeholder-shown) .talk-send,
 }
 /* 분석·피드백이 더 이어지면 아래쪽을 옅게 해 스크롤할 내용이 있음을 알린다. */
 .coach-app:not(.mob):is([data-mode=coach],[data-mode=roleplay]) .rwrap:not(:has(> .rempty)) { padding-bottom:28px; mask-image:linear-gradient(#000 calc(100% - 30px),transparent); }
+[data-mode=roleplay]:not(.talking) #newChat { display:none; }
 
 /* 분석 · 코칭, 상담 피드백, 진단 결과 */
 .coach-app .rwrap { overflow-wrap:anywhere; }
