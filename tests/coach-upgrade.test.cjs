@@ -50,7 +50,7 @@ async function fixture(){
       style:{removeProperty(){}},classList:{toggle(key,on){if(on)flags.add(key);else flags.delete(key);},contains:key=>flags.has(key),add(){},remove(){}},
       addEventListener(type,fn){this.events[type]=fn;},focus(){},remove(){},scrollIntoView(){},
       getBoundingClientRect(){return {top:0,bottom:0};},
-      appendChild(el){this.childNodes.push(el);},append(...els){this.childNodes.push(...els);},
+      appendChild(el){this.childNodes.push(el);},append(...els){this.childNodes.push(...els);},insertBefore(el){this.childNodes.unshift(el);},
       replaceChildren(...els){this.childNodes=els;},insertAdjacentHTML(){},
       querySelectorAll(){return [];},querySelector(q){return q==='span'||(q==='.score'&&this.innerHTML?.includes('class="score"'))?element():null;},
       get childElementCount(){return this.innerHTML?1:this.childNodes.length;},
@@ -97,7 +97,8 @@ test('모바일 화법 예시는 초안에 붙고 한글 조합 중에는 보내
   assert.match(dom.rwrap.innerHTML,/분석 내용/);
   dom.newChat.onclick();
   assert.equal(dom.recent.childNodes.length,0);
-  assert.equal(dom.right.hidden,true);
+  assert.equal(dom.right.hidden,false);
+  assert.match(dom.rwrap.innerHTML,/class="rempty"/);
 });
 
 test('새 고객과 다시 연습은 이전 답변 없이 새 세션으로 상담시작을 한 번만 전송한다',async()=>{

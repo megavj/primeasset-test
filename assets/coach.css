@@ -35,7 +35,7 @@ body.g-coach .coach-hero { margin:0 0 8px; }
 body.g-coach .coach-hero h1 {
   margin:4px 0 0; font-size:32px; line-height:1.35; font-weight:760; letter-spacing:-.035em; color:var(--work-navy);
 }
-.coach-utility,.coach-status-row,.coach-toolbar,.coach-row,.coach-actions,.coach-app .acts {
+.coach-utility,.coach-status-row,.coach-toolbar,.coach-row,.coach-app .acts {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px;
 }
 .coach-utility,.coach-legacy,.coach-utility a,.coach-legacy a { font-size:14px; color:var(--work-muted); }
@@ -75,14 +75,16 @@ body.g-coach .coach-data-note {
 }
 .coach-data-note svg { width:16px; height:16px; margin-top:3px; }
 
-/* 화법은 요청·답변과 분석을 같은 폭에 둔다. 연습과 진단은 작성한 내용과 결과를 나란히 본다. */
-.coach-main {
-  display:grid; grid-template-columns:minmax(0,1fr) min(60%,var(--coach-col));
-  gap:var(--work-gap); align-items:start;
-}
-[data-mode=coach] .coach-main { grid-template-columns:minmax(0,min(65%,var(--coach-col))) minmax(0,1fr); }
-#coach-side { display:grid; grid-column:2; grid-row:1/3; gap:var(--work-gap); }
-[data-mode=coach] .right { grid-column:1; }
+/* 대화방과 분석을 6:4로 나란히 둔다. 상황 예시와 최근 기록은 대화방 바로 아래, 진단은 한 열로 넓게 쓴다. */
+.coach-main { display:grid; grid-template-columns:minmax(0,var(--coach-col)) minmax(0,1fr); gap:16px var(--work-gap); align-items:start; }
+[data-mode=coach] .coach-main { grid-template-columns:minmax(0,var(--coach-col)) minmax(0,1fr); }
+[data-mode=diagnostic] .coach-main { grid-template-columns:minmax(0,1fr); }
+[data-mode=diagnostic] .right { order:-1; }
+#coach-side { display:flex; flex-direction:column; gap:14px; }
+[data-mode=coach] #coach-side { grid-column:1; }
+.coach-app:not(.mob):is([data-mode=coach],[data-mode=roleplay]) .right { align-self:stretch; display:flex; flex-direction:column; padding-right:12px; }
+[data-mode=coach] .right { grid-column:2; grid-row:1/3; }
+.coach-app:not(.mob):is([data-mode=coach],[data-mode=roleplay]) .rwrap { flex:1 1 0px; min-height:0; overflow-y:auto; padding-right:12px; scrollbar-width:thin; }
 .coach-app .work-panel {
   min-width:0; padding:var(--work-pad); scroll-margin-block:calc(var(--work-nav) + 12px) 16px;
 }
@@ -93,74 +95,159 @@ body.g-coach .coach-data-note {
 .coach-row { flex-wrap:nowrap; margin-bottom:12px; }
 .coach-row:has(button:not([hidden])) { margin-block:-6px 6px; }
 .coach-row #newChat { margin-right:-6px; flex:none; }
-#coach-side h2 { font-size:18px; }
-#coach-side p { color:var(--work-muted); margin:4px 0 0; font-size:14px; }
-#coach-side .work-panel { padding-bottom:12px; }
-#chips,#recent { margin-top:12px; }
+body.g-coach #coach-side .work-panel { padding:0; border:0; background:none; }
+body.g-coach #coach-side h2 { display:inline; font-size:15px; }
+#coach-side p { display:inline; margin:0 0 0 8px; color:var(--work-muted); font-size:14px; }
+#examples { order:-1; }
+#chips,#recent { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 #coach-side button {
-  display:flex; align-items:center; gap:10px; width:100%; min-height:46px; text-align:left; padding:9px 6px;
-  border:0; background:transparent; border-radius:0; font-size:16px; line-height:1.5; font-weight:500; color:var(--work-ink);
+  display:inline-flex; align-items:center; gap:6px; max-width:100%; min-height:44px; padding:8px 15px; text-align:left;
+  background:white; border:1px solid var(--work-rule); border-radius:999px; font-size:15px; line-height:1.4; font-weight:540; color:var(--work-ink);
 }
-#coach-side button + button { border-top:1px solid var(--work-rule); }
-#coach-side button:enabled:hover,#recent button[aria-current=true] { background:var(--work-current); color:var(--work-active); }
+#coach-side button:enabled:hover { border-color:var(--work-edge); background:var(--work-current); }
 #coach-side button:disabled { color:var(--work-muted); }
-#coach-side .cicon { width:17px; height:17px; color:var(--work-muted); }
-.chip .cicon { margin-left:auto; }
-#recent button { font-size:15px; overflow-wrap:anywhere; }
-#recent button[aria-current=true] { font-weight:660; }
-#recent button[aria-current=true] .cicon { color:var(--work-active); }
+#coach-side .chip .cicon { display:none; }
+#recent .cicon { width:16px; height:16px; color:var(--work-muted); }
+#recent span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#recent button[aria-current=true] { border-color:var(--work-active); color:var(--work-active); font-weight:660; }
 
-/* 글이 짧으면 내용만큼만 차지한다. 대화가 길어져도 첫 추천과 입력칸을 함께 볼 수 있게 한다. */
-body.g-coach .coach-app .kchat {
-  min-height:0; display:flex; flex-direction:column; gap:10px; max-height:clamp(250px,43svh,520px);
-  overflow-y:auto; overflow-wrap:anywhere; scrollbar-width:thin;
+/* 대화방: 최신 카카오톡 채팅방의 비율을 따른다(2026-12-30 이사님 요청).
+   방 높이는 고정하고 안에서만 스크롤한다. 입력창은 방 아래에 떠 있다. 카카오 로고·캐릭터는 쓰지 않는다. */
+body.g-coach .coach-app {
+  --room:clamp(500px,100svh - 306px,760px);
+  --talk-bg:#bacee0; --talk-me:#fee500; --talk-ink:#191919; --talk-sub:#43566a;
 }
+.coach-app:is([data-mode=coach],[data-mode=roleplay]) .left {
+  --bar:64px; display:flex; flex-direction:column; height:var(--room); padding:0; overflow:hidden;
+  background:var(--talk-bg); border-color:#a9bfd3; border-radius:18px;
+}
+.coach-app:is([data-mode=coach],[data-mode=roleplay]) .talk-head {
+  flex:none; margin:0; padding:10px 10px 10px 16px; gap:10px; justify-content:flex-start; color:var(--talk-ink);
+}
+.talk-name { min-width:0; flex:1; }
+.coach-app .talk-name h2 { font-size:17px; line-height:1.35; letter-spacing:-.02em; font-weight:700; color:var(--talk-ink); }
+.coach-app .talk-name .stage { display:block; font-size:14px; line-height:1.4; color:var(--talk-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.coach-app .talk-head #newChat { margin:0; color:#2c3e50; border-radius:999px; padding-inline:12px; }
+.coach-app .talk-head #newChat:enabled:hover { background:rgb(255 255 255 / 45%); }
+.coach-app .talk-head #newChat:disabled { background:transparent; color:#5b7084; }
+[data-mode=diagnostic] .talk-name { display:none; }
+.coach-app .stage { font-size:15px; line-height:1.65; color:var(--work-muted); word-break:keep-all; }
+body.g-coach .coach-app .rempty { font-size:15px; line-height:1.65; color:var(--work-muted); word-break:keep-all; }
+
+.ava { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:16px; overflow:hidden; background:var(--work-navy); }
+.ava--cust { background:#8fb0cf; }
+.talk-head .ava { width:38px; height:38px; border-radius:14px; }
+.talk-head .ava img { width:20px; height:auto; }
+
+.coach-app .kchat {
+  flex:1; min-height:0; display:flex; flex-direction:column; padding:6px 16px calc(var(--bar) + 14px);
+  overflow-y:auto; overscroll-behavior:contain; overflow-wrap:anywhere; scrollbar-width:thin; scrollbar-color:rgb(40 60 80 / 32%) transparent;
+}
+body.g-coach .kchat:focus-visible { outline-offset:-4px; border-radius:14px; }
 .kchat > * { flex:none; }
-.coach-app .kb,.coach-app .req { max-width:100%; white-space:pre-wrap; line-height:1.75; }
-.coach-app .kb span { display:block; }
-.coach-app .phase:not(:has(~ .phase)) { display:none; }
-body.g-coach .coach-app .kb.sys,.coach-app .stage,body.g-coach .coach-app .rempty {
-  font-size:15px; line-height:1.65; color:var(--work-muted); word-break:keep-all;
+.msg { display:flex; gap:8px; margin-top:14px; max-width:100%; }
+.msg.cont { margin-top:5px; }
+.msg.them.cont { padding-left:50px; }
+.msg.mine { justify-content:flex-end; }
+.mcol { min-width:0; max-width:min(86%,520px); }
+.who { margin:0 0 5px 1px; font-size:14px; line-height:1.3; font-weight:520; color:#2f4256; }
+.mline { display:flex; align-items:flex-end; gap:5px; }
+.mine .mline { flex-direction:row-reverse; }
+.bub {
+  position:relative; min-width:0; padding:9px 13px; border-radius:18px; background:white; color:var(--talk-ink);
+  font-size:16px; line-height:1.55; letter-spacing:-.015em;
 }
-[data-mode=coach] .kchat > .sys:first-child:not(:only-child) { display:none; }
-.coach-app .req { background:var(--work-head); padding:10px 12px; font-size:15px; border-radius:8px; }
-.kchat:has(.req ~ .req) .req.current { box-shadow:inset 3px 0 var(--signature); }
-.coach-app .klabel { font-size:15px; font-weight:660; color:var(--work-active); }
-[data-mode=coach] .klabel { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
-body.g-coach .coach-app[data-mode=coach] .kb.me { border-radius:0; }
-[data-mode=coach] .kb.me + .kb.me { margin-top:4px; padding-top:10px; border-top:1px solid var(--work-rule); }
-.g-coach .kc { flex:none; margin-left:auto; }
-body.g-coach .kchat .kc:focus-visible { outline-offset:-3px; }
-[data-mode=roleplay] .left .coach-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; }
-#rolebar { display:contents; }
-#rolebar #startBtn { min-height:48px; }
-[data-mode=roleplay] .kb:is(.you,.ai,.me) { background:var(--work-head); padding:12px 16px; align-self:flex-start; }
-[data-mode=roleplay] .kb.me { align-self:flex-end; background:var(--work-current); }
-[data-mode=roleplay] .kc { display:flex; }
-.typing { display:flex; gap:5px; align-items:center; color:var(--work-active); }
-.typing i { width:5px; height:5px; border-radius:50%; background:currentColor; }
-.typing .tstage { font-size:15px; font-weight:550; margin-left:6px; }
-.coach-app .retrybtn { align-self:center; margin:5px; }
-.coach-app .drop {
-  display:none; position:absolute; inset:12px; padding:16px; z-index:5; justify-content:center; align-items:center;
-  border:2px dashed var(--work-active); border-radius:10px; color:var(--work-active); pointer-events:none; text-align:center;
+.bub > span { display:block; white-space:pre-wrap; }
+.mine .bub { background:var(--talk-me); }
+.msg:not(.cont) .bub:not(.bub--img)::before {
+  content:""; position:absolute; top:5px; left:-6px; width:16px; height:13px; background:inherit;
+  clip-path:path("M0 1.5C3 2.6 6 2 9 0L16 5 9 13C7.5 8 4.5 4 0 1.5Z");
 }
-.coach-app .left.drag .drop { display:flex; }
+.mine.msg:not(.cont) .bub:not(.bub--img)::before { left:auto; right:-6px; transform:scaleX(-1); }
+.tm { flex:none; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start; padding-bottom:1px; font-size:12px; line-height:1.25; letter-spacing:-.01em; color:var(--talk-sub); white-space:nowrap; }
+.mine .tm { align-items:flex-end; }
+.msg:has(+ .msg.them.cont).them time,.msg:has(+ .msg.mine.cont).mine time { display:none; }
+.un { font-style:normal; font-weight:700; font-size:12px; color:#fee500; text-shadow:0 0 1px rgb(60 60 0 / 55%); }
+.msg.wait .tm { display:none; }
+.bub--img { padding:0; overflow:hidden; background:none; }
+.bub--img img { display:block; max-width:min(240px,100%); max-height:280px; border-radius:16px; }
+.bub--file { display:flex; align-items:center; gap:9px; }
+.more { display:block; width:100%; margin-top:8px; padding:6px 0 0; border:0; border-top:1px solid rgb(0 0 0 / 10%); background:none; font-size:14px; color:#4d4600; }
+/* 추천 문구 카드: 문구 아래에 전체 폭 복사 버튼 */
+.bub--card { padding:12px 14px; }
+.klabel { margin-bottom:4px; font-size:14px; line-height:1.45; font-weight:680; color:var(--work-active); }
+.g-coach .bub--card .kc { display:flex; width:100%; margin-top:11px; padding:8px; border-radius:10px; background:#f2f3f5; color:#26323e; font-size:15px; font-weight:600; }
+.g-coach .bub--card .kc:enabled:hover { background:#e6e9ed; color:#26323e; }
+.g-coach .mcopy { display:grid; place-items:center; min-width:32px; min-height:32px; margin:0 -5px 2px 0; padding:0; border:0; border-radius:50%; background:none; color:var(--talk-sub); }
+.mcopy svg { width:16px; height:16px; }
+.g-coach .mcopy:hover { background:rgb(255 255 255 / 45%); }
+@media (hover:hover) { .mcopy { opacity:0; } .msg:hover .mcopy,.mcopy:focus-visible { opacity:1; } }
+/* 날짜·안내 */
+.coach-app .kb.sys { align-self:center; max-width:88%; margin:14px 0 4px; padding:5px 13px; border-radius:15px; background:rgb(48 71 94 / 72%); color:white; font-size:14px; line-height:1.5; text-align:center; word-break:keep-all; }
+.coach-app .kb.sys span { white-space:pre-wrap; }
+.coach-app .kb.day { margin-top:6px; }
+.g-coach .fbpill { align-self:flex-end; margin:8px 0 2px; padding:6px 15px; border:0; border-radius:999px; background:rgb(255 255 255 / 78%); color:#26323e; font-size:14px; font-weight:560; }
+.g-coach .fbpill:hover { background:white; }
+.fbpill b { color:var(--work-active); }
+.coach-app .retrybtn { align-self:center; margin:8px; border-radius:999px; }
+.typing { display:flex; gap:5px; align-items:center; min-height:25px; color:#6b7a89; }
+.typing i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+.typing .tstage { font-size:15px; font-weight:500; margin-left:5px; color:#44525f; }
+@media (prefers-reduced-motion:no-preference) {
+  .msg { animation:talk-in .24s cubic-bezier(.2,.7,.2,1) both; transform-origin:0 100%; }
+  .msg.mine { transform-origin:100% 100%; }
+  .typing i { animation:talk-dot 1.2s ease-in-out infinite; }
+  .typing i:nth-child(2) { animation-delay:.15s; }
+  .typing i:nth-child(3) { animation-delay:.3s; }
+}
+@keyframes talk-in { from { opacity:0; transform:translateY(10px) scale(.96); } }
+@keyframes talk-dot { 30% { transform:translateY(-4px); opacity:.55; } 60% { transform:none; } }
 
-.inwrap { margin-top:18px; scroll-margin-block:calc(var(--work-nav) + 12px) 16px; }
-body.g-coach #input { display:block; min-height:118px; line-height:1.65; }
-body.g-coach :is([data-mode=roleplay],.coach-app:has(.req)) #input { min-height:80px; }
-.coach-actions { margin-top:14px; gap:10px; }
-.coach-actions .hint { flex:1 1 160px; }
-#hint,#reuseNote { color:var(--work-muted); font-size:14px; line-height:1.5; }
-#reuseNote:empty,#hint:has(+ #reuseNote:not(:empty)) { display:none; }
-body.g-coach .coach-app #send { min-height:48px; min-width:120px; font-size:16px; margin-left:auto; }
-.coach-app .attach { display:none; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+/* 연습 시작 전에는 방 가운데에 시작 버튼을 둔다. */
+#rolebar { position:absolute; inset:0 0 auto; top:44%; display:grid; place-items:center; pointer-events:none; }
+.talking #rolebar { display:none; }
+body.g-coach #rolebar #startBtn { pointer-events:auto; min-height:52px; padding-inline:34px; border-radius:999px; font-size:17px; }
+
+/* 떠 있는 입력창 */
+.coach-app .inwrap { position:absolute; inset:auto 0 0; padding:6px 12px 12px; pointer-events:none; scroll-margin-block:calc(var(--work-nav) + 12px) 16px; }
+.coach-app .inwrap > * { pointer-events:auto; }
+.talk-bar { display:flex; align-items:flex-end; gap:4px; padding:5px; border-radius:27px; background:rgb(255 255 255 / 96%); box-shadow:0 2px 12px rgb(30 50 75 / 18%); }
+.talk-bar:focus-within { box-shadow:0 0 0 2px var(--work-active),0 2px 12px rgb(30 50 75 / 18%); }
+body.g-coach .talk-bar #input {
+  flex:1; display:block; min-height:44px; height:44px; max-height:130px; padding:10px 8px; border:0; border-radius:0; outline:0; box-shadow:none;
+  background:transparent; resize:none; font-size:16px; line-height:24px; color:var(--talk-ink); scrollbar-width:thin;
+}
+body.g-coach .talk-bar #input::placeholder { color:#66727e; }
+[data-mode=roleplay] .talk-bar #input { padding-left:14px!important; }
+body.g-coach .talk-bar button { flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; }
+body.g-coach .talk-plus { background:#f0f2f4; color:#26323e; }
+body.g-coach .talk-plus:enabled:hover { background:#e3e7eb; }
+body.g-coach .talk-send { background:var(--talk-me); color:var(--talk-ink); transition:background-color .18s,color .18s,transform .12s; }
+body.g-coach .talk-send:enabled:active { transform:scale(.92); }
+body.g-coach .inwrap:not(:has(.achip)):has(#input:placeholder-shown) .talk-send,body.g-coach .talk-send:disabled { background:#eceff2; color:#7b8791; }
+#reuseNote { width:fit-content; margin:0 auto 8px; padding:5px 13px; border-radius:999px; background:rgb(48 71 94 / 88%); color:white; font-size:14px; line-height:1.5; }
+#reuseNote:empty { display:none; }
+.coach-app .attach { display:none; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
 .coach-app .attach.on { display:flex; }
-.achip { display:inline-flex; align-items:center; gap:8px; max-width:100%; padding-left:10px; border-radius:8px; background:var(--work-head); font-size:14px; }
+.achip { display:inline-flex; align-items:center; gap:8px; max-width:100%; padding-left:12px; border-radius:16px; background:white; box-shadow:0 1px 6px rgb(30 50 75 / 16%); font-size:14px; }
 .achip .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:210px; }
 .achip .x { border:0; background:transparent; color:var(--work-action); }
 .cicon { flex:none; vertical-align:middle; }
+.g-coach .to-bottom { position:absolute; right:14px; bottom:calc(var(--bar) + 8px); display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:rgb(255 255 255 / 94%); color:#26323e; box-shadow:0 2px 8px rgb(30 50 75 / 20%); }
+.coach-app .drop {
+  display:none; position:absolute; inset:12px; padding:16px; z-index:5; justify-content:center; align-items:center;
+  border:2px dashed var(--work-active); border-radius:12px; background:rgb(236 243 253 / 92%); color:var(--work-active); pointer-events:none; text-align:center;
+}
+.coach-app .left.drag .drop { display:flex; }
+@media (max-width:760px) {
+  body.g-coach .coach-app { --room:clamp(440px,100svh - 150px,680px); }
+  .coach-app .kchat { padding-inline:11px; }
+  .mcol { max-width:88%; }
+  .ava { width:38px; height:38px; border-radius:14px; }
+  .msg.them.cont { padding-left:46px; }
+}
+/* 분석·피드백이 더 이어지면 아래쪽을 옅게 해 스크롤할 내용이 있음을 알린다. */
+.coach-app:not(.mob):is([data-mode=coach],[data-mode=roleplay]) .rwrap:not(:has(> .rempty)) { padding-bottom:28px; mask-image:linear-gradient(#000 calc(100% - 30px),transparent); }
 
 /* 분석 · 코칭, 상담 피드백, 진단 결과 */
 .coach-app .rwrap { overflow-wrap:anywhere; }
@@ -191,6 +278,33 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
 .g-coach :is(.diagsubmit,.btn):enabled { background:var(--work-action); border-color:var(--work-action); color:white; min-height:48px; }
 .g-coach :is(.diagsubmit,.btn):enabled:hover { background:var(--accent-hover); }
 .coach-app .diagsubmit { width:100%; font-size:16px; }
+
+/* 진단: 작성은 두 칸씩, 결과는 위에 넓게 */
+.diagbody { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 28px; margin-top:20px; }
+.diagbody .dq { margin:0; display:flex; flex-direction:column; }
+.diagbody .dq textarea { flex:1 0 auto; min-height:104px; }
+.diagbody :is(.diagerr,.diagactions) { grid-column:1/-1; margin:0; }
+.diagactions { text-align:center; }
+.coach-app .diagactions .diagsubmit { width:min(100%,360px); }
+#diagToggle { margin-top:16px; }
+.dg-top { display:grid; grid-template-columns:200px minmax(0,1fr); gap:28px; align-items:center; }
+.dg-total { text-align:center; padding:18px 12px; border-radius:12px; background:var(--work-current); }
+.coach-app .dg-total .score { font-size:46px; }
+.coach-app .dg-top .qsum { margin-top:0; color:var(--work-ink); }
+.coach-app .dg-top .compl { margin-top:0; }
+.dg-scores,.dg-acts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
+.coach-app :is(.dg-scores,.dg-acts) .scard { margin:0; }
+.dg-name { display:flex; justify-content:space-between; gap:12px; }
+.dg-bar { height:6px; margin:8px 0 10px; border-radius:9px; background:#dfe6ef; overflow:hidden; }
+.dg-bar i { display:block; height:100%; border-radius:9px; background:var(--work-active); }
+.dg-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 28px; }
+.dg-list { margin:0; padding-left:20px; line-height:1.75; }
+.dg-two .sec { margin-top:24px!important; }
+@media (max-width:760px) {
+  .diagbody,.dg-two { grid-template-columns:minmax(0,1fr); }
+  .dg-top { grid-template-columns:minmax(0,1fr); gap:16px; }
+}
+.coach-app.mob :is(.diagbody,.dg-two,.dg-top) { grid-template-columns:minmax(0,1fr); }
 
 /* 관리자 */
 .g-coach .overlay{width:min(720px,calc(100% - 32px));max-height:88vh;margin:auto;padding:0;border:1px solid var(--line-2);border-radius:16px;background:var(--bg-1);color:var(--text);box-shadow:var(--shadow-2)}
@@ -229,14 +343,10 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
 
 /* 한 열 보기와 좁은 화면 */
 .coach-app.mob .coach-main { grid-template-columns:minmax(0,1fr); max-width:var(--coach-col); margin-inline:auto; }
-.coach-app.mob #coach-side { grid-column:auto; grid-row:auto; }
-@media (min-width:860px) and (min-height:740px) {
-  .coach-app:not(.mob) #coach-side:not(:has(#recent button:nth-child(2))) {
-    position:sticky; top:calc(var(--work-nav) + 12px);
-  }
-}
+.coach-app.mob :is(#coach-side,.right) { grid-column:auto; grid-row:auto; }
+.coach-app.mob[data-mode=coach] .right:has(> .rwrap > .rempty:only-child) { display:none; }
 @media (min-width:761px) and (max-width:1100px) {
-  .coach-app:not(.mob,[data-mode=coach]) .coach-main { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .coach-app:not(.mob,[data-mode=diagnostic]) .coach-main { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
 }
 @media (max-width:859px) {
   body.g-coach:has(.coach-app.mob) { --work-width:min(var(--coach-col),100% - 32px); }
@@ -254,58 +364,25 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
   .coach-toolbar .acts { margin-left:auto; }
   body.g-coach .coach-data-note { padding:12px 0; }
   body.g-coach .coach-main { grid-template-columns:minmax(0,1fr); }
-  body.g-coach #coach-side { grid-column:auto; grid-row:auto; }
-  .coach-row { flex-wrap:wrap; gap:4px; }
+  .coach-row:not(.talk-head) { flex-wrap:wrap; gap:4px; }
   .coach-row #newChat { margin-left:auto; }
   #diagbar { flex:1 1 150px; }
-  #rolebar .stage { grid-area:2 / 1 / 3 / -1; margin-top:6px; }
-  [data-mode=roleplay] #newChat { grid-area:1 / 3; }
   .coach-app h2,.diagintro b { font-size:18px; }
-  body.g-coach .coach-app[data-mode=coach] .kchat { max-height:52svh; }
   .hint-drag { display:none; }
+  #chips { flex-wrap:nowrap; overflow-x:auto; margin-inline:-16px; padding-inline:16px; scrollbar-width:none; }
+  #coach-side .chip { flex:none; }
   .coach-app .scard :is(.scopy,.suse,.copyrec,.copyfollow) { font-size:14px; padding-inline:10px; }
-  .coach-app .inwrap { margin-top:14px; }
-  .coach-actions { gap:6px; margin-top:10px; }
-  body.g-coach .coach-app #send { min-width:100px; }
-  .coach-actions .hint { flex-basis:100%; order:1; }
   .g-coach .modal { padding:20px 16px; }
   .g-coach .foot { gap:8px; }
 }
 @media (max-height:560px) {
   body.g-coach { --work-nav:0px; }
-  body.g-coach .coach-app[data-mode] .kchat { max-height:50svh; }
+  body.g-coach .coach-app { --room:max(300px,100svh - 24px); }
 }
 @media print {
   body.g-coach #coach-side { display:none; }
-  body.g-coach .coach-app[data-mode] .kchat { max-height:none; overflow:visible; }
+  body.g-coach .coach-app .left { height:auto!important; overflow:visible; }
+  .coach-app .inwrap { display:none; }
+  .coach-app .rwrap { overflow:visible!important; flex:none!important; }
 }
 
-/* 카톡형 말풍선(2026-12-21 이사님 요청): 내가 쓴 말=오른쪽 금색, 상대(고객·AI)=왼쪽 흰색, 안내=가운데. 모양만 바꾸고 복사·다시 받기·입력 보관 기능은 그대로. */
-body.g-coach .coach-app { --talk-me:#f7edd3; --talk-me-line:#e4d2a4; }
-body.g-coach .coach-app .kchat { gap:8px; padding:16px 14px; background:var(--bg-0); border-radius:10px; }
-body.g-coach .coach-app .kb {
-  max-width:80%; padding:11px 14px; font-size:16px; line-height:1.7;
-  border:1px solid var(--line-2); border-radius:16px;
-}
-/* 상대 말: 상담코치의 AI 추천 답변, 역할연습의 고객 */
-body.g-coach .coach-app:is([data-mode=coach],[data-mode=roleplay]) .kb:is(.you,.ai),
-body.g-coach .coach-app[data-mode=coach] .kb.me {
-  align-self:flex-start; background:var(--bg-1); color:var(--text); border:1px solid var(--line-2); border-radius:16px; border-top-left-radius:4px; padding:11px 14px;
-}
-body.g-coach .coach-app[data-mode=coach] .kb.me + .kb.me { margin-top:0; padding-top:11px; border-top:1px solid var(--line-2); }
-/* 내 말: 상담코치에 보낸 질문, 역할연습에서 내가 한 답 */
-body.g-coach .coach-app[data-mode=roleplay] .kb.me,
-body.g-coach .coach-app .req {
-  align-self:flex-end; max-width:80%; text-align:left; font-size:16px; line-height:1.7; color:var(--text);
-  background:var(--talk-me); border:1px solid var(--talk-me-line); border-radius:16px; border-top-right-radius:4px; padding:11px 14px; margin:10px 0 2px;
-}
-body.g-coach .coach-app .kchat:has(.req ~ .req) .req.current { box-shadow:none; }
-body.g-coach .coach-app .kb.sys {
-  align-self:center; max-width:100%; background:transparent; border:0; text-align:center; font-size:14px; padding:2px 8px; margin:4px 0;
-}
-body.g-coach .coach-app[data-mode=coach] .kb.me .klabel { color:var(--work-active); }
-@media (max-width:760px) {
-  body.g-coach .coach-app .kchat { padding:12px 10px; }
-  body.g-coach .coach-app :is(.kb,.req) { max-width:86%; }
-  body.g-coach .coach-app[data-mode=roleplay] .kb.me, body.g-coach .coach-app .req { max-width:86%; }
-}

@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/assets/signup-guide.css?v=7cc929d4ab">
 <link rel="stylesheet" href="/assets/intranet-tokens.css?v=8087aab8c0">
 <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
-<link rel="stylesheet" href="/assets/coach.css?v=6fba7328ab">
+<link rel="stylesheet" href="/assets/coach.css?v=2518b38933">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
 <link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
 <link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
@@ -53,19 +53,23 @@
     <div class="coach-main">
       <section class="left work-panel" id="left">
         <div class="drop">PDF · 이미지 · 텍스트를 놓으세요 (텍스트 파일당 20만 자까지)</div>
-        <div class="coach-row">
-          <h2 id="chatTitle"><label for="input">상담 내용</label></h2>
-          <div id="rolebar" hidden>
-            <button class="g-btn g-btn--pri" id="startBtn" aria-describedby="stage">상담시작</button>
-            <span class="stage" id="stage">버튼을 누르면 무작위 고객이 카톡을 보냅니다</span>
+        <div class="coach-row talk-head">
+          <span class="ava" id="roomAva" aria-hidden="true"></span>
+          <div class="talk-name">
+            <h2 id="chatTitle"><label for="input" id="roomName">AI 상담코치</label></h2>
+            <span class="stage" id="stage" hidden>버튼을 누르면 무작위 고객이 카톡을 보냅니다</span>
           </div>
           <span class="stage" id="diagbar" hidden>핵심 6문항 · 최근 1개월 실제 활동 기준 · 약 3분</span>
           <button class="ghost" id="newChat"><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>새로 시작</button>
         </div>
         <div class="kchat" id="kchat" tabindex="0" role="log" aria-label="상담 대화" aria-live="polite" aria-relevant="additions"></div>
+        <div id="rolebar" hidden><button class="g-btn g-btn--pri" id="startBtn" aria-describedby="stage">상담시작</button></div>
+        <button class="to-bottom" id="toBottom" type="button" aria-label="맨 아래로" hidden><svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <section class="diagform" id="diagform" aria-label="영업능력 진단 6문항">
-          <div class="diagintro"><b>나의 영업능력 진단</b><span>잘 보이기 위한 답보다 실제 숫자와 행동을 적을수록 정확합니다. 작성 내용은 진단에만 사용하고 입력한 상담 원문은 이용 기록에 저장하지 않습니다.</span></div>
-          <div class="diagprogress"><span>작성 현황</span><b id="diagCount" aria-live="polite">0 / 6</b></div>
+          <div class="diagintro"><b>나의 영업능력 진단</b><span>잘 보이기 위한 답보다 실제 숫자와 행동을 적을수록 정확합니다. 작성 내용은 진단에만 사용하고 입력한 상담 원문은 이용 기록에 저장하지 않습니다. 답을 마치면 총점·강점·보완점·7일 실행과제를 보여 드립니다.</span></div>
+          <div class="diagprogress" id="diagProgress"><span>작성 현황</span><b id="diagCount" aria-live="polite">0 / 6</b></div>
+          <button class="work-button" id="diagToggle" type="button" aria-expanded="false" aria-controls="diagBody" hidden>내 답변 보기</button>
+          <div class="diagbody" id="diagBody">
           <div class="dq"><label for="diagAnswer1"><span>1</span>최근 1개월 동안 실제 영업활동을 얼마나 했나요?</label><div class="ex" id="diagExample1">예: 연락한 고객 수, 상담 수, 제안 수, 하루·주간 활동 습관</div><textarea class="diaganswer" id="diagAnswer1" data-n="1" aria-describedby="diagExample1" placeholder="구체적인 횟수와 반복 습관을 적어주세요"></textarea></div>
           <div class="dq"><label for="diagAnswer2"><span>2</span>신규고객은 어떻게 찾고 첫 상담 약속까지 연결하나요?</label><div class="ex" id="diagExample2">예: 소개·DB·온라인·지인, 첫 연락 방식, 약속 성공 정도</div><textarea class="diaganswer" id="diagAnswer2" data-n="2" aria-describedby="diagExample2" placeholder="주요 고객발굴 경로와 실제 결과를 적어주세요"></textarea></div>
           <div class="dq"><label for="diagAnswer3"><span>3</span>상담에서 고객 상황과 필요를 어떻게 파악하나요?</label><div class="ex" id="diagExample3">예: 자주 묻는 질문, 정보수집 방식, 고객이 필요성을 느끼게 하는 과정</div><textarea class="diaganswer" id="diagAnswer3" data-n="3" aria-describedby="diagExample3" placeholder="실제 질문이나 상담 흐름을 적어주세요"></textarea></div>
@@ -74,16 +78,17 @@
           <div class="dq"><label for="diagAnswer6"><span>6</span>현재 가장 부족한 점과 앞으로 1개월간 바꾸고 싶은 행동은 무엇인가요?</label><div class="ex" id="diagExample6">준법·고지·설명 정확성에서 지키는 원칙도 함께 적어주세요</div><textarea class="diaganswer" id="diagAnswer6" data-n="6" aria-describedby="diagExample6" placeholder="부족한 점, 목표, 바꿀 행동을 솔직하게 적어주세요"></textarea></div>
           <div class="diagerr" id="diagErr" role="alert">6개 문항을 모두 작성해 주세요.</div>
           <div class="diagactions"><button class="diagsubmit" id="diagSubmit">진단 결과 보기</button></div>
+          </div>
         </section>
         <div class="inwrap">
           <div class="attach" id="attach"></div>
-          <textarea class="pa-in" id="input" rows="2" aria-labelledby="chatTitle" aria-describedby="data-note hint"></textarea>
-          <div class="coach-actions">
-            <button class="work-button" id="fileBtn" title="파일 첨부 · 텍스트 파일당 20만 자까지" aria-label="파일 첨부 (텍스트 파일당 20만 자까지)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15.7 6.7"/></svg>파일 첨부</button>
-            <div class="hint" id="hint"></div>
-            <div class="hint" id="reuseNote" role="status"></div>
-            <button class="g-btn g-btn--pri" id="send">전송<svg class="work-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+          <div class="hint" id="reuseNote" role="status"></div>
+          <div class="talk-bar">
+            <button class="talk-plus" id="fileBtn" title="파일 첨부 · 텍스트 파일당 20만 자까지" aria-label="파일 첨부 (텍스트 파일당 20만 자까지)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <textarea class="pa-in" id="input" rows="1" aria-labelledby="chatTitle" aria-describedby="data-note hint"></textarea>
+            <button class="talk-send" id="send" aria-label="전송"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
           </div>
+          <div class="hint sr-only" id="hint"></div>
           <input type="file" id="fileInput" aria-label="PDF·이미지·텍스트 첨부" accept=".pdf,.txt,.csv,.md,image/*" multiple style="display:none">
         </div>
       </section>
@@ -120,7 +125,7 @@
 <script src="/assets/pwa.js?v=41bd6570d7" defer></script>
 <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
 <script src="/assets/tool-session.js?v=8d8cda22e8" defer></script>
-<script src="/assets/coach.js?v=8edc4b6238" defer></script>
+<script src="/assets/coach.js?v=2b816606b4" defer></script>
 <script src="/assets/quick-panels.js?v=944067d5e4" defer></script>
 <script src="/assets/mobile-tools56.js?v=dc570a301f" defer></script>
 </body>
