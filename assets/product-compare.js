@@ -21,6 +21,10 @@
      맥미니가 응답하지 않으면 큰 그림 대신 작은 그림을 보여 준다. */
   const MAC = 'https://pa-compare.tail205942.ts.net';
   const MAC_WAIT = 30000;
+  /* 연결이 막혔을 때(2026-12-30 이사님 승인 '1'): 작은 그림을 먼저 보여 주고, 크게 보기를 열어 둔 동안 간격을 늘려 가며 스스로 다시 받는다. */
+  const MAC_SLOW = 4000;                          // 큰 그림이 이만큼 늦으면 안내를 띄운다
+  const MAC_RETRY = [3000, 10000, 30000, 60000];  // 다시 받기 전 쉬는 시간(마지막 값을 되풀이)
+  const retryIn = tries => MAC_RETRY[Math.min(tries, MAC_RETRY.length - 1)];
   async function macToken(from) {
     const res = from && from.auth && await from.auth.getSession();
     const token = res && res.data && res.data.session && res.data.session.access_token;
@@ -32,7 +36,11 @@
     const timer = ctl ? setTimeout(() => ctl.abort(), MAC_WAIT) : 0;
     try {
       const res = await fetch(MAC + path, { headers: { Authorization: 'Bearer ' + await macToken(from) }, signal: ctl ? ctl.signal : undefined, credentials: 'omit' });
-      if (!res.ok) throw new Error('mac ' + res.status);
+      if (!res.ok) {
+        const error = new Error('mac ' + res.status);
+        error.final = res.status >= 400 && res.status < 500;      // 권한 없음·없는 자료는 다시 받아도 같다
+        throw error;
+      }
       return res;
     } finally { clearTimeout(timer); }
   }
@@ -249,7 +257,8 @@
   const blobs = new Map();    // 경로 → { kind, url, promise, wants[], used, imgs }
   const pdfUrls = new Map();  // PDF 경로 → { url, at }
   const waiting = [];
-  let running = 0, clock = 0, watcher = null, pdfTimer = 0;
+  let running = 0, clock = 0, watcher = null, pdfTimer = 0, slowTimer = 0, bigRetry = 0, pdfRetry = 0;
+  const late = { big: '', pdf: '' };   // 크게 보기 안내: '' | 'slow' | 'retry' | 'fail'
   function pump() {
     while (running < PARALLEL && waiting.length) {
       const job = waiting.shift();
@@ -503,28 +512,56 @@
     note.hidden = true;
     img.alt = page.co + ' ' + page.doc + ' ' + page.page + '쪽';
     byId('cmp-zoom').setAttribute('aria-label', img.alt + ' 그림 확대');   // 버튼 이름에 어느 쪽인지도 담는다
+    clearTimeout(slowTimer); clearTimeout(bigRetry); clearTimeout(pdfRetry);
+    late.big = ''; late.pdf = '';
     const big = blobs.get(page.img), small = blobs.get(page.thumb);
     if (big && big.url) img.src = big.url;
     else if (small && small.url) img.src = small.url;          // 큰 그림이 오기 전까지 작은 그림을 먼저 보여 준다
-    else img.removeAttribute('src');
-    const failed = () => {
+    else {
+      img.removeAttribute('src');
+      if (page.thumb) blobUrl(page.thumb, 'thumb', () => turn === viewTurn, true, img)
+        .then(url => { if (url && turn === viewTurn && !img.getAttribute('src')) { img.src = url; notice(); } }).catch(() => {});
+    }
+    if (!page.img) { late.big = 'fail'; notice(); }
+    else bigImage(page, turn, 0);
+    slowTimer = setTimeout(() => {
       if (turn !== viewTurn) return;
-      note.textContent = '그림을 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.';
-      note.hidden = false;
-    };
-    if (!page.img) failed();
-    else blobUrl(page.img, 'big', null, true).then(url => {
+      const now = blobs.get(page.img);
+      if (page.img && !late.big && !(now && now.url)) late.big = 'slow';
+      if (page.pdf && !late.pdf && !pdfUrls.has(page.pdf)) late.pdf = 'slow';
+      notice();
+    }, MAC_SLOW);
+    pdfLink(page, turn);
+  }
+  function bigImage(page, turn, tries) {
+    blobUrl(page.img, 'big', null, true).then(url => {
       if (turn !== viewTurn || !url) return;
-      img.src = url;
+      byId('cmp-img').src = url;
+      late.big = ''; notice();
       const next = sibling(page, 1);                            // 다음 쪽은 미리 받아 둔다
       if (next && next.img) blobUrl(next.img, 'big', () => turn === viewTurn, false).catch(() => {});
-    }).catch(failed);
-    pdfLink(page, turn);
+    }).catch(error => {
+      if (turn !== viewTurn) return;
+      late.big = error && error.final ? 'fail' : 'retry'; notice();
+      if (late.big === 'retry') bigRetry = setTimeout(() => { if (turn === viewTurn) bigImage(page, turn, tries + 1); }, retryIn(tries));
+    });
+  }
+  /* 크게 보기 안내 한 줄. 할 말이 없으면 숨긴다. */
+  function notice() {
+    const note = byId('cmp-viewer-note'), parts = [], small = !!byId('cmp-img').getAttribute('src');
+    if (late.big === 'fail') parts.push('그림을 불러오지 못했습니다. 연결 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.');
+    else if (late.big) parts.push((small ? '미리보기를 먼저 보여 드립니다. ' : '') + (late.big === 'slow' ? '선명한 그림을 받고 있습니다.' : '연결이 늦어져 선명한 그림을 자동으로 다시 받고 있습니다.'));
+    if (late.pdf === 'fail') { if (!late.big) parts.push('원문 PDF를 열지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
+    else if (late.pdf) parts.push('원문 PDF는 연결되면 다시 열 수 있습니다.');
+    const words = parts.join(' ');
+    if (note.textContent !== words) note.textContent = words;    // 같은 말을 되풀이해 읽지 않게 한다
+    note.hidden = !words;
   }
   /* 원문 PDF 주소: 1시간짜리를 받아 두고, 받은 지 20분이 넘으면 새로 받는다.
      살아 있는 주소가 있으면 먼저 그것으로 열 수 있게 두고, 죽은 주소는 버튼째 숨긴다. */
   const pdfAge = path => { const hit = pdfUrls.get(path); return hit ? Date.now() - hit.at : Infinity; };
-  async function pdfLink(page, turn) {
+  async function pdfLink(page, turn, tries = 0) {
+    clearTimeout(pdfRetry);
     const link = byId('cmp-pdf');
     const put = () => {
       const alive = !!page.pdf && pdfAge(page.pdf) < PDF_ALIVE;
@@ -544,8 +581,16 @@
       }
       if (!/^https:\/\//.test(url) || mine !== epoch) return;
       pdfUrls.set(page.pdf, { url, at: Date.now() });
-      if (turn === viewTurn) put();
-    } catch (_) { /* 주소를 못 받으면 지금 상태(숨김 또는 살아 있는 주소) 그대로 둔다 */ }
+      if (turn === viewTurn) { put(); late.pdf = ''; notice(); }
+    } catch (error) {
+      /* 주소를 못 받으면 지금 상태(숨김 또는 살아 있는 주소) 그대로 두고 다시 받는다 */
+      if (turn !== viewTurn) return;
+      put();
+      if (error && error.final) { late.pdf = 'fail'; notice(); return; }
+      late.pdf = link.hidden ? 'retry' : ''; notice();
+      clearTimeout(pdfRetry);
+      pdfRetry = setTimeout(() => { if (turn === viewTurn) pdfLink(page, turn, tries + 1); }, retryIn(tries));
+    }
   }
   /* 크게 보기를 오래 열어 두었을 때: 주소가 낡았으면 새로 받아 바꿔 둔다. */
   function renewPdf() {
@@ -578,6 +623,8 @@
     document.documentElement.classList.remove('cmp-lock');
     viewTurn++; current = null;
     clearInterval(pdfTimer); pdfTimer = 0;
+    clearTimeout(slowTimer); clearTimeout(bigRetry); clearTimeout(pdfRetry);
+    late.big = ''; late.pdf = '';
     /* 닫힌 뒤에는 보던 자료의 이름·그림·주소를 남기지 않는다. */
     setText('cmp-viewer-title', ''); setText('cmp-viewer-page', '');
     byId('cmp-img').removeAttribute('src'); byId('cmp-img').alt = '';
