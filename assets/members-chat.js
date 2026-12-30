@@ -225,7 +225,7 @@
       const SEARCH_EMPTY = '맞는 도구·자료·질문이 없습니다. 다른 말로 찾아 보세요.';
       const searchEmpty = el('p', { class: 'pa-side-note pa-side-searchempty', hidden: '' }, SEARCH_EMPTY);
       const postSection = section('news', '최근 등록 보험자료', postBody, el('a', { class: 'pa-side-all', href: '/qa/' }, '전체 보기'));
-      const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '최근 질문 10개'));
+      const historySection = section('pa-chat-history', '최근 AI 질문', historyBody, el('a', { class: 'pa-side-all', href: '/members/me/#ask-history' }, '전체 보기'));
       const newChat = el('button', { type: 'button', class: 'pa-side-new', onclick: () => {
         if (ask.resetChat()) { if (isMobile()) setDrawer(false); }
         else announce.textContent = '답변을 확인한 뒤 새로운 질문을 시작해 주세요.';
@@ -395,7 +395,7 @@
       function drawPosts() {
         postsLoaded = true;
         const terms = searchTerms();
-        const list = terms.length ? posts.filter(x => hits(x.question, terms)).slice(0, 10) : posts.slice(0, 5);
+        const list = terms.length ? posts.filter(x => hits(x.question, terms)).slice(0, 10) : posts.slice(0, 10);
         postSection.hidden = terms.length > 0 && !list.length;
         postBody.replaceChildren(...(list.length ? list.map(x => row(asPost(x))) : [el('p', { class: 'pa-side-note' }, '등록된 보험자료가 없습니다.')]));
       }
