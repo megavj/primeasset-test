@@ -75,9 +75,9 @@ body.g-coach .coach-data-note {
 }
 .coach-data-note svg { width:16px; height:16px; margin-top:3px; }
 
-/* 대화방과 분석을 6:4로 나란히 둔다. 상황 예시와 최근 기록은 대화방 바로 아래, 진단은 한 열로 넓게 쓴다. */
-.coach-main { display:grid; grid-template-columns:minmax(0,var(--coach-col)) minmax(0,1fr); gap:16px var(--work-gap); align-items:start; }
-[data-mode=coach] .coach-main { grid-template-columns:minmax(0,var(--coach-col)) minmax(0,1fr); }
+/* 대화방은 카톡처럼 세로로 긴 600px, 나머지 폭은 분석에 쓴다. 상황 예시와 최근 기록은 대화방 바로 아래, 진단은 한 열로 넓게 쓴다. */
+.coach-main { display:grid; grid-template-columns:minmax(0,var(--talk-col)) minmax(0,1fr); gap:16px var(--work-gap); align-items:start; }
+[data-mode=coach] .coach-main { grid-template-columns:minmax(0,var(--talk-col)) minmax(0,1fr); }
 [data-mode=diagnostic] .coach-main { grid-template-columns:minmax(0,1fr); }
 [data-mode=diagnostic] .right { order:-1; }
 #coach-side { display:flex; flex-direction:column; gap:14px; }
@@ -114,7 +114,7 @@ body.g-coach #coach-side h2 { display:inline; font-size:15px; }
 /* 대화방: 최신 카카오톡 채팅방의 비율을 따른다(2026-12-30 이사님 요청).
    방 높이는 고정하고 안에서만 스크롤한다. 입력창은 방 아래에 떠 있다. 카카오 로고·캐릭터는 쓰지 않는다. */
 body.g-coach .coach-app {
-  --room:clamp(500px,100svh - 306px,760px);
+  --room:clamp(500px,100svh - var(--talk-top),900px); --talk-top:226px; --talk-col:600px;
   --talk-bg:#bacee0; --talk-me:#fee500; --talk-ink:#191919; --talk-sub:#43566a;
 }
 .coach-app:is([data-mode=coach],[data-mode=roleplay]) .left {
@@ -387,3 +387,14 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
   .coach-app .rwrap { overflow:visible!important; flex:none!important; }
 }
 
+
+/* PC: 돌아가기·제목·이용 횟수를 한 줄에 모아 대화방 세로 길이를 확보한다. */
+@media (min-width:761px) {
+  body.g-coach .coach-wrap { padding-top:6px; }
+  body.g-coach .coach-hero { display:flex; align-items:center; gap:16px; min-height:44px; margin:0; }
+  .coach-hero .coach-utility { display:contents; }
+  body.g-coach .coach-hero h1 { margin:0; font-size:24px; line-height:1.35; }
+  .coach-hero .coach-status-row { order:1; margin-left:auto; }
+  .coach-toolbar .work-tabs { min-height:46px; }
+  body.g-coach .coach-data-note { padding:8px 0 10px; }
+}

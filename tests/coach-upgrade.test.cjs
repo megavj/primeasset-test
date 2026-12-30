@@ -25,7 +25,7 @@ test('로고와 본문에 1168px 기준선을 맞추고 640px 읽기 폭을 확�
   for(const rule of [/\.g-nav\.pa-site-nav \.g-bar\s*\{[^}]*width:var\(--work-width\)/,/\.work-width\s*\{[^}]*width:var\(--work-width\)/])
     assert.match(shared,rule);
   assert.match(css,/--coach-col:calc\(640px \+ 2 \* var\(--work-pad\) \+ 2px\)/);
-  assert.match(css,/\[data-mode=coach\] \.coach-main \{[^}]*var\(--coach-col\)/);
+  assert.match(css,/\[data-mode=coach\] \.coach-main \{[^}]*var\(--talk-col\)/);
   assert.match(css,/@media \(max-width:760px\)[\s\S]*\.coach-main \{ grid-template-columns:minmax\(0,1fr\)/);
   assert.ok(html.indexOf('id="send"')<html.indexOf('id="chips"'));
 });
