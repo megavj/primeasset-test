@@ -21,6 +21,14 @@
     svg.append(body, shackle);
     return svg;
   };
+  // 2026-12-30 이어 묻기: [새로운 질문하기] 앞의 더하기 그림(lucide 'plus', ISC). 18px·선 1.5·옆 글자 색, 낭독은 옆 글자로
+  const plusIcon = () => {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    [['viewBox', '0 0 24 24'], ['width', '18'], ['height', '18'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.5'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true'], ['focusable', 'false']].forEach(([k, v]) => svg.setAttribute(k, v));
+    const line = document.createElementNS(ns, 'path'); line.setAttribute('d', 'M12 5v14M5 12h14');
+    svg.append(line);
+    return svg;
+  };
   const safeLink = value => {
     try { const u = new URL(value); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; }
   };
@@ -39,6 +47,9 @@
       q.setAttribute('aria-describedby', out.id);
       const suggestions = el('div', { class: 'pa-ask-suggestions', hidden: '', 'aria-label': '입력과 맞는 업무 도구' });
       let completedHistory = [], matchedHistory = null;
+      // 2026-12-30 이사님 승인 '이어 묻기': 지금 대화창에 보이는, 답변이 끝난 질문의 번호(오래된 것부터).
+      // 이어서 물으면 이 번호만 서버로 보낸다(글은 보내지 않는다). 서버가 본인 것·같은 대화인지 확인하고 저장된 기록에서 직접 읽는다.
+      let turns = [];
       const historyDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short' });
       const historyMatch = el('button', { class: 'pa-history-match', type: 'button', hidden: '', onclick: async () => {
         if (matchedHistory && access === 'allowed') {
@@ -70,6 +81,9 @@
       const retryNote = el('p', { class: 'pa-ask-help', hidden: '' });
       const retry = el('button', { class: 'g-btn g-btn--ghost', type: 'button', hidden: '', onclick: () => run(retryKind === 'new') }, '결과 다시 확인');
       // TASK-ADM: 등급에 'AI 질문' 권한이 없으면 질문창 대신 짧은 안내만 보여 줍니다(요청 버튼 없음 — 권한은 관리자가 등급으로 정함). 서버도 같은 기준으로 막습니다.
+      // 2026-12-30: 입력창 바로 위의 [새로운 질문하기]. 누르면 앞 내용 없이 새로 시작한다(지난 답변은 최근 AI 질문 기록에 남아 있다).
+      const freshRow = el('div', { class: 'pa-ask-fresh-row', hidden: '' },
+        el('button', { class: 'pa-ask-fresh', type: 'button', onclick: () => { resetChat(); } }, plusIcon(), '새로운 질문하기'));
       const lockBox = el('div', { class: 'pa-ask-lock', hidden: '', role: 'note' },
         el('p', { class: 'pa-ask-lock-title' }, lockIcon(), '현재 등급에서는 AI 질문을 이용할 수 없습니다'),
         el('p', { class: 'pa-ask-help' }, '업무 도구와 보험자료는 그대로 이용할 수 있습니다.'));
@@ -94,6 +108,7 @@
         q.placeholder = 'AI에게 업무 질문을 입력하세요';   // 2026-11-17 UX: 휴대폰에서 두 줄로 넘치던 안내를 한 줄로
         // 2026-12-10 홈 정리: 남은 횟수를 질문 상자 안 [질문하기] 옆으로(낭독 상태 알림 role=status 그대로)
         form.insertBefore(quota, form.querySelector('.pa-ask-controls'));
+        form.insertBefore(freshRow, q);
         // 2026-12-29 이사님 지시: 평소에는 남은 횟수를 보이지 않는다(내 정보에서 확인). 권한·확인 실패 안내만 보인다.
         quota.hidden = approved;
         node.replaceChildren(el('div', { class: 'pa-ask-heading' }, el('h2', { id: 'pa-ask-title' }, 'AI 업무 질문')), body, lockBox, form, historyMatch);
@@ -101,7 +116,7 @@
       const firstPlaceholder = q.placeholder;
       function beginTurn(question) {
         node.classList.add('has-turn'); welcome.hidden = true;
-        q.placeholder = '이어서 질문하세요';
+        q.placeholder = '위 내용에 이어서 질문하세요';
         resizeInput();
         progress = makeProgress();
         answer = makeAnswer();
@@ -112,7 +127,7 @@
       function resetChat() {
         if (!chat || busy || !alive) return false;
         answerGeneration++; clearTimeout(deepTimer); stopElapsed(); last = null; retryKind = '';
-        thread.replaceChildren(); answer = makeAnswer(); q.value = ''; out.textContent = '';
+        thread.replaceChildren(); turns = []; freshRow.hidden = true; answer = makeAnswer(); q.value = ''; out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch(); syncRetryPriority();
         node.classList.remove('has-turn'); welcome.hidden = false; q.placeholder = firstPlaceholder; resizeInput(); q.focus();
@@ -124,7 +139,7 @@
         const available = () => alive && answerGeneration === generation;
         busy = true; busyLabel = '불러오는 중…'; controls(); out.textContent = ''; suggestions.hidden = true;
         retry.hidden = true; retryNote.hidden = true; retryKind = ''; updateHistoryMatch();
-        clearTimeout(deepTimer); thread.replaceChildren();
+        clearTimeout(deepTimer); thread.replaceChildren(); turns = [];
         try {
           await verifySession();
           if (!available()) return false;
@@ -152,7 +167,7 @@
       }
       function lock() {
         if (!alive) return;
-        if (access === 'allowed') { answerGeneration++; thread.replaceChildren(); answer.replaceChildren(); answer.hidden = true; }
+        if (access === 'allowed') { answerGeneration++; thread.replaceChildren(); turns = []; answer.replaceChildren(); answer.hidden = true; }
         access = 'denied'; node.classList.add('is-locked');   // 2026-11-17 UX: 잠겼을 때는 예시 질문도 숨김(눌러도 질문할 수 없으므로)
         setRecentHistory([]);
         form.hidden = true; lockBox.hidden = false; progress.hidden = true;
@@ -179,7 +194,7 @@
         if (!alive) return true;
         effectsBusy(false);
         alive = false; answerGeneration++; clearTimeout(deepTimer); stopElapsed(); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause();
-        api.dispose(); q.value = ''; last = null; q.disabled = true; submit.disabled = true;
+        api.dispose(); q.value = ''; last = null; turns = []; freshRow.hidden = true; q.disabled = true; submit.disabled = true;
         setRecentHistory([]);
         answer.replaceChildren(); thread.replaceChildren(); answer.hidden = true; progress.hidden = true; suggestions.replaceChildren(); suggestions.hidden = true;
         retry.hidden = true; retryNote.hidden = true; quota.textContent = '로그인·이용 권한 확인 필요'; quota.hidden = false;
@@ -208,6 +223,7 @@
         effectsBusy(busy);
         q.disabled = busy || !approved;
         retry.disabled = busy;
+        freshRow.hidden = !chat || busy || !alive || access !== 'allowed' || !node.classList.contains('has-turn');
         syncRetryPriority();
         resizeInput();
       }
@@ -367,6 +383,12 @@
             if (alive && responseNode.isConnected) note.textContent = includeSources ? '답변과 근거를 복사했습니다.' : '답변을 복사했습니다.';
           } catch (error) { if (!invalidateAuth(error) && alive && responseNode.isConnected) note.textContent = '복사하지 못했습니다. 답변을 선택하여 복사해 주세요.'; }
         };
+        // 앞 내용을 이어받은 답변에만 붙는 한 줄(예: '폐암 4년 지난 고객 기준'). 서버 기록에 표시가 있을 때만 보인다.
+        const basisLine = value => {
+          const note = value && typeof value.contextNote === 'string' ? window.PA_ASK.maskResidentId(value.contextNote).replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+          return note ? el('p', { class: 'pa-ask-basis' }, el('span', { class: 'sr' }, '이어받은 앞 내용: '), note) : null;
+        };
+        if (chat && questionId && !turns.includes(questionId)) turns.push(questionId);
         const body = richBody(result.answer), sources = Array.isArray(result.sources) ? result.sources : [];
         const feedNote = el('p', { class: 'pa-ask-help', role: 'status' });
         const deep = el('section', { class: 'pa-ask-deep', hidden: '', 'aria-label': '더 깊게 다시 답변' });
@@ -403,6 +425,7 @@
               el('div', { class: 'pa-ask-answer-actions' },
                 el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(value, false, note) }, '다시 답변 복사'),
                 el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(value, true, note) }, '다시 답변 근거 포함 복사')), note);
+            const deepBasis = basisLine(value); if (deepBasis) deep.insertBefore(deepBasis, title.nextSibling);
           } else if (deepStatus === 'error') {
             deep.replaceChildren(title, el('p', { class: 'pa-ask-message', role: 'status' }, '다시 답변을 만들지 못했습니다'), el('p', { class: 'pa-ask-help' }, '횟수는 차감하지 않았습니다. 아쉬워요를 눌러 다시 시도할 수 있습니다.'));
           }
@@ -427,7 +450,7 @@
         stopElapsed();
         progress.hidden = true;
         const copyNote = el('p', { class: 'pa-ask-help', role: 'status', 'aria-live': 'polite' });
-        const content = el('div', { id: contentId }, body, window.PA_ASK_IMAGES?.render(result, last.question), references(sources),
+        const content = el('div', { id: contentId }, basisLine(result), body, window.PA_ASK_IMAGES?.render(result, last.question), references(sources),
           el('div', { class: 'pa-ask-answer-actions' },
             el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(result, false, copyNote) }, '답변 복사'),
             el('button', { type: 'button', class: 'g-btn g-btn--ghost', onclick: () => copyAnswer(result, true, copyNote) }, '근거 포함 복사')),
@@ -452,7 +475,7 @@
         if (fresh && (question.length < 3 || question.length > 1200)) { out.textContent = '질문을 3자 이상, 1,200자 이내로 적어 주세요.'; q.focus(); return; }
         // A second submit of an ambiguous request must also reuse its idempotency key.
         if (fresh && last && retryKind === 'resume' && !retry.hidden && last.question === question) fresh = false;
-        if (fresh) last = { question, requestId: uuid(), id: null };
+        if (fresh) last = Object.assign({ question, requestId: uuid(), id: null }, chat && turns.length ? { convId: turns[0], prevIds: turns.slice(-6) } : {});
         if (!last) return;
         busy = true; busyLabel = '답변 받는 중…'; controls(); out.textContent = ''; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch();
@@ -461,7 +484,7 @@
         try {
           await verifySession();
           if (!last.id) {
-            const submitted = await api.request('askSubmit', { question: last.question, length: 'normal', requestId: last.requestId });
+            const submitted = await api.request('askSubmit', Object.assign({ question: last.question, length: 'normal', requestId: last.requestId }, last.convId ? { convId: last.convId, prevIds: last.prevIds } : {}));
             if (!alive) return;
             last.id = submitted.id; setQuota(submitted.quota);
           }

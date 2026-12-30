@@ -365,8 +365,9 @@
     const syncDock = () => {
       if (!composer || !body.classList.contains('nx-talk')) { root.style.removeProperty('--nx-dock'); return; }
       const gap = parseFloat(getComputedStyle(composer).bottom) || 0;
-      root.style.setProperty('--nx-dock', Math.ceil(composer.offsetHeight + gap + 20) + 'px');
+      root.style.setProperty('--nx-dock', Math.ceil(composer.offsetHeight + (freshRow ? freshRow.offsetHeight : 0) + gap + 20) + 'px'); // 2026-12-30: 입력창 위 [새로운 질문하기] 줄 높이도 함께(숨어 있으면 0)
     };
+    const freshRow = composer && composer.querySelector('.pa-ask-fresh-row');
     const dockWatch = composer && typeof ResizeObserver === 'function' ? new ResizeObserver(syncDock) : null;
     function reveal(answer) {
       const turn = answer.closest('.pa-chat-turn'), progress = turn && turn.querySelector('.pa-ask-progress');
@@ -454,7 +455,7 @@
         palette.append(sidebar); shell.append(palette);
         body.classList.add('nx-live', 'nx-ready');
         syncTalk();
-        if (dockWatch) dockWatch.observe(composer);
+        if (dockWatch) { dockWatch.observe(composer); if (freshRow) dockWatch.observe(freshRow); }
         try { effects = window.PA_THREEUI_HOME?.mount({ shell, ask: askNode, form: composer, card: null }); } catch (_) { /* Keep the home usable without effects. */ }
       },
       dispose() {

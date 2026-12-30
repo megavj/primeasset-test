@@ -280,10 +280,8 @@
           newsLine.dataset.source = item.source;
       }
       const onVisible = () => { if (!document.hidden) renderNotice(); };
-      const newChatTop = el('button', { type: 'button', class: 'pa-chat-newtop', onclick: () => {
-        if (!ask.resetChat()) announce.textContent = '답변을 확인한 뒤 새 대화를 시작해 주세요.';
-      } }, icon('plus'), '새 대화');
-      const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener, newChatTop), ask.node);
+      // 2026-12-30 이사님 지시: 대화창 맨 위의 작은 '새 대화'는 없앴다. 같은 일은 입력창 바로 위 [새로운 질문하기](ask-home.js)가 한다.
+      const center = el('div', { class: 'pa-chat-center' }, el('div', { class: 'pa-chat-toolbar' }, opener), ask.node);
       ask.node.prepend(newsLine);   // 질문 상자와 같은 폭·왼쪽 선에 맞춤
       // 2026-11-11 대표 지시: 환영 문구에 이름 ('김상현님 무엇을 도와드릴까요?'), 빈 열을 만들던 '설계사 인트라넷' 글자 제거
       const hi = ask.node.querySelector('.pa-chat-welcome h2');

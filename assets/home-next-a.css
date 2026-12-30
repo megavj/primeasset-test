@@ -377,7 +377,6 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 /* 새 배치가 실패하면 기존 서랍 단추로 목록을 열어야 휴대폰과 접힌 PC에서 조작할 수 있다. */
 .nx-a:not(.nx-live) .pa-chat-sidebar[aria-hidden="true"],
 .nx-a:not(.nx-live) .pa-side-open[aria-expanded="true"],
-.nx-a:not(.nx-live) .pa-chat-newtop,
 .nx-a:not(.nx-live) .pa-side-close svg:first-child { display: none; }
 .nx-a:not(.nx-live) .pa-chat-toolbar { display: flex; align-items: center; gap: 16px; }
 .nx-a:not(.nx-live) .pa-chat-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; }
@@ -657,13 +656,7 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a.nx-talk :is(.nx-dateline, .pa-home-state, .pa-chat-welcome, .pa-chat-examples, .nx-tools, .nx-desk, .pa-home-latest, .pa-home-short), .nx-a.nx-talk + .g-foot, .nx-a.nx-talk .g-foot { display: none; }
 .nx-a:not(.nx-live) .pa-chat.has-turn :is(.pa-chat-welcome, .pa-chat-examples, .pa-home-tools, .pa-home-latest, .pa-home-short) { display: none; }
 .nx-a.nx-talk .pa-chat-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: var(--nx-read); margin: 0 auto; padding: 16px 0 8px; }
-.nx-a .pa-chat-newtop {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: -12px; padding: 0 14px 0 12px; border: 0; border-radius: var(--nx-r-s); background: none; color: var(--nx-ink-2);
-  font-weight: 500; cursor: pointer; transition: background-color .16s ease, color .16s ease;
-}
-.nx-a .pa-chat-newtop:hover { background: var(--nx-paper-3); color: var(--nx-ink); }
-.nx-a .pa-chat-newtop svg { width: 18px; height: 18px; }
-.nx-a.nx-talk .pa-ask.pa-chat { min-height: calc(100vh - var(--nx-bar) - 72px); min-height: calc(100dvh - var(--nx-bar) - 72px); padding-bottom: 0; }
+.nx-a.nx-talk .pa-ask.pa-chat { min-height: calc(100vh - var(--nx-bar) - 28px); min-height: calc(100dvh - var(--nx-bar) - 28px); padding-bottom: 0; } /* 2026-12-30: 위쪽 '새 대화' 단추(44px)를 없앤 만큼 72→28. 질문창이 예전처럼 화면 아래에 붙는다 */
 .nx-a.nx-talk .pa-chat-body { flex: 1 0 auto; padding-bottom: 28px; }
 .nx-a .pa-chat-turn { padding: 16px 0 44px; scroll-margin-top: calc(var(--nx-bar) + 16px); }
 .nx-a .pa-chat-turn + .pa-chat-turn { padding-top: 40px; border-top: 1px solid var(--nx-rule); }
@@ -754,6 +747,21 @@ html:not(.pa-in) .nx-a:not(.pa-logged):not(.pa-hero-off) :is(#pa-app, #pa-app > 
 .nx-a.nx-talk .pa-chat .pa-ask-message { margin-top: 8px; }
 .nx-a.nx-talk .pa-history-match, .nx-a.nx-talk .pa-ask-lock { max-width: var(--nx-read); }
 .nx-a.nx-talk .pa-ask.pa-chat::after { content: ""; flex: none; height: max(12px, env(safe-area-inset-bottom)); }
+/* 2026-12-30 이사님 승인 '이어 묻기': 답변이 끝나면 입력창 바로 위에 [새로운 질문하기]가 나온다(대화가 없는 첫 화면에는 없다).
+   입력창에 붙어 함께 움직이고, 뒤로 지나가는 글은 입력창과 같은 종이색으로 가린다. 단추는 보조 단추 모양(흰 바탕 + 선 1px), 누르는 높이 44px. */
+.nx-a .pa-chat .pa-ask-fresh-row { position: absolute; left: -12px; right: -12px; bottom: 100%; display: flex; padding: 0 12px 12px; background: var(--nx-paper); box-shadow: 0 -12px 12px 0 var(--nx-paper); }
+.nx-a .pa-chat .pa-ask-fresh-row[hidden] { display: none; }
+.nx-a .pa-ask-fresh {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--nx-line); border-radius: var(--nx-r-m); background: var(--nx-card); color: var(--nx-ink);
+  font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color .16s ease, border-color .16s ease, transform .12s ease;
+}
+.nx-a .pa-ask-fresh:hover { border-color: var(--nx-ink); background: var(--nx-paper-2); }
+.nx-a .pa-ask-fresh:active { transform: scale(.985); }
+.nx-a .pa-ask-fresh svg { flex: none; width: 18px; height: 18px; }
+/* 새 배치를 입히지 못한 기본 모양에서는 입력창이 글 바로 아래에 놓이므로, 단추가 들어갈 자리를 비워 둔다 */
+.nx-a:not(.nx-talk) .pa-chat.has-turn .pa-ask-form:has(> .pa-ask-fresh-row:not([hidden])) { margin-top: 64px; }
+/* 앞 내용을 이어받은 답변에만 맨 위에 붙는 한 줄(예: '폐암 4년 지난 고객 기준') */
+.nx-a .pa-ask-basis { display: inline-block; max-width: 100%; margin: 0 0 12px; padding: 6px 12px; border-radius: var(--nx-r-s); background: var(--nx-accent-tint); color: var(--nx-accent); font-weight: 600; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* ───────── 12. 명령창(찾기) — 예전 왼쪽 메뉴를 그대로 옮겨 담는다 ───────── */
 .nx-a .nx-palette { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: clamp(16px, 11vh, 120px) 16px 16px; border: 0; background: none; color: inherit; overflow: hidden; }
