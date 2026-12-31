@@ -217,7 +217,18 @@
     return list.length ? '같은 뜻으로 함께 찾음: ' + list.slice(0, 6).join(', ') + (list.length > 6 ? ' 외 ' + (list.length - 6) + '개' : '') : '';
   }
   const metaKind = page => page.kind ? page.kind + ' · ' : '';
-  const core = { norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
+  function screen(base,selection){
+    const agencies=new Set(['프라임에셋','A+에셋','인카금융']);
+    const pages=base.pages.filter(p=>{
+      const ref=selection.rows[p.id];
+      return ref && agencies.has(p.co) && ref[0]===p.co && ref[1]===p.month && ref[2]===p.head && ref[3]===p.img && ref[4]===p.doc && ref[5]===p.page;
+    }).map(p=>({...p,kind:p.kind==='인수·한도'?'인수·한도':'회사별 비교'}));
+    const count=(key,name)=>pages.filter(p=>p[key]?.includes(name)).length;
+    const tax=base.tax.map(g=>({...g,pages:count('g',g.group),subs:g.subs.map(s=>({...s,pages:count('d',s.name)})).filter(s=>s.pages)})).filter(g=>g.pages);
+    const bojong=base.bojong.map(b=>({...b,pages:count('bj',b.name)})).filter(b=>b.pages);
+    return {...base,pages,tax,bojong};
+  }
+  const core = { screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
 
   /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
   const use = {
@@ -356,7 +367,9 @@
         if (res.error || !res.data) throw res.error || new Error('no data');
         const blob = res.data;
         const base=JSON.parse(await blob.text());
-        const raw=window.paMonthly ? window.paMonthly.merge(base,await window.paMonthly.monthly()) : base;
+        const selected=await sb.storage.from(use.bucket).download('selection.json');
+        if(selected.error||!selected.data)throw Error('비교표 선정 목록을 읽을 수 없습니다.');
+        const raw=screen(base,JSON.parse(await selected.data.text()));
         const pages=use.prepare(raw);
         if (mine !== epoch) return;
         client = sb;
@@ -459,7 +472,7 @@
           if (count) b.append(el('span', 'cmp-n', count));
           return b;
         };
-        subs.append(chip('', '전체 ' + group.group, ''), ...group.subs.filter(sub => sub.pages >= 2 && (counts.get('d:' + sub.name) || pick.d === sub.name))
+        subs.append(chip('', '전체 ' + group.group, ''), ...group.subs.filter(sub => sub.pages >= 1 && (counts.get('d:' + sub.name) || pick.d === sub.name))
           .map(sub => chip(sub.name, sub.name, counts.get('d:' + sub.name) || 0)));
       }
     }
@@ -480,7 +493,7 @@
       box.value = values.some(([value]) => value === keep) ? keep : '';
     };
     fillSelect('cmp-co', '전체 자료 출처', [...new Set(data.pages.map(page => page.co))].sort().map(co => [co, co]));
-    const bojong = (raw && Array.isArray(raw.bojong) ? raw.bojong : []).filter(item => item && text(item.name) && Number(item.pages) >= 4);
+    const bojong = (raw && Array.isArray(raw.bojong) ? raw.bojong : []).filter(item => item && text(item.name) && Number(item.pages) >= 1);
     fillSelect('cmp-bj', '전체 보종', bojong.map(item => [text(item.name), text(item.name)]));
     syncChips();
   }

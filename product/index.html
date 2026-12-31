@@ -17,14 +17,14 @@
   <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
   <link rel="stylesheet" href="../assets/product.css?v=0e1dd747af">
   <link rel="stylesheet" href="../assets/brief56.css?v=1fe66af5ea">
-  <link rel="stylesheet" href="../assets/product-compare.css?v=6206c19c83">
+  <link rel="stylesheet" href="../assets/product-compare.css?v=823411c79d">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
   <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
   <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
   <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
   <script src="../assets/brief56.js?v=6aa36c8eb6" defer></script>
-  <script src="../assets/product-library.js?v=ec5f7e3335" defer></script>
-  <script src="../assets/product-compare.js?v=9dbc9cde04" defer></script>
+  <script src="../assets/product-library.js?v=647ac4c2ac" defer></script>
+  <script src="../assets/product-compare.js?v=3bfdef0bd3" defer></script>
   <script src="../assets/product.js?v=ef0fc34b47" defer></script>
 <link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
 <link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
@@ -136,7 +136,7 @@
           <h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2>
           <button id="news-retry" class="px-btn" type="button">새로고침</button>
         </div>
-        <p class="px-muted">보험사를 선택해 이번 달 상품과 시책, 인수 기준, 마감일을 확인하세요.</p>
+        <p class="px-muted">보험사를 선택하면 이달의 핵심 내용을 볼 수 있습니다.</p>
         <div id="nl-tools" class="px-tools" hidden>
           <div id="nl-kind" class="px-seg" role="group" aria-label="생명보험·손해보험 구분">
             <button type="button" class="px-seg-btn" data-kind="all" aria-pressed="true">전체 <span class="px-count"></span></button>
@@ -155,7 +155,7 @@
         <div class="px-section-top">
           <h2>상품비교자료 <span id="cmp-month" class="px-tag"></span></h2>
         </div>
-        <p class="px-muted">보험사 소식지와 대리점 비교표를 최신순으로 보여 드립니다. 큰 버튼에서 세부 담보를 고르거나 낱말로 찾으세요.</p>
+        <p class="px-muted">대리점이 같은 기준으로 비교한 표만 모았습니다. 보장 분야를 선택하거나 담보를 검색하세요.</p>
         <form id="cmp-form" class="cmp-search" role="search" novalidate>
           <label class="sr" for="cmp-q">상품비교자료에서 찾을 낱말</label>
           <input id="cmp-q" class="pa-in work-search" type="search" placeholder="예: 간병인, 표적항암" autocomplete="off" enterkeyhint="search" maxlength="40">
@@ -167,9 +167,7 @@
         <div class="cmp-filters">
           <div id="cmp-kinds" class="px-seg cmp-kinds" role="group" aria-label="자료 종류">
             <button type="button" class="px-seg-btn" data-kind="" aria-pressed="true">전체</button>
-            <button type="button" class="px-seg-btn" data-kind="회사별 비교" aria-pressed="false">회사별 비교</button>
-            <button type="button" class="px-seg-btn" data-kind="라인업·순위" aria-pressed="false">라인업·순위</button>
-            <button type="button" class="px-seg-btn" data-kind="상품 플랜" aria-pressed="false">상품 플랜</button>
+            <button type="button" class="px-seg-btn" data-kind="회사별 비교" aria-pressed="false">상품별 비교</button>
             <button type="button" class="px-seg-btn" data-kind="인수·한도" aria-pressed="false">인수·한도</button>
           </div>
           <label class="sr" for="cmp-co">자료 출처</label>
