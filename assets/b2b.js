@@ -413,20 +413,54 @@
     window.B2BCustomers?.refreshNotices();
   }
 
+  /* 2026-12-31 속도: 공고는 하루 2번만 바뀐다. 기기에 둔 공고와 서버의 번호·수정시각이 모두 같으면 다시 받지 않는다.
+     공개 지원사업 공고만 두고 고객·회사 자료는 넣지 않는다. 저장소를 못 쓰는 기기는 예전처럼 매번 받는다. */
+  function noticeCache(value) {
+    return new Promise((resolve) => {
+      let done = false, db;
+      const end = (v) => { if (done) return; done = true; if (db) db.close(); resolve(v); };
+      setTimeout(() => end(null), 1500);
+      try {
+        const open = indexedDB.open('pa-b2b-notices', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('all');
+        open.onerror = open.onblocked = () => end(null);
+        open.onsuccess = () => {
+          db = open.result;
+          if (done) return db.close();
+          const tx = db.transaction('all', value ? 'readwrite' : 'readonly'), store = tx.objectStore('all');
+          const r = value ? store.put(value, 'rows') : store.get('rows');
+          tx.oncomplete = () => end(r.result);
+          tx.onerror = tx.onabort = () => end(null);
+        };
+      } catch (_) { end(null); }
+    });
+  }
+  async function readNotices(columns) {
+    let all = [], from = 0;
+    for (;;) {
+      const r = await S.sb.from('b2b_notices').select(columns).eq('active', true).eq('is_latest', true).order('id', { ascending: false }).range(from, from + 999);
+      if (r.error) throw r.error;
+      all = all.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) return all;
+      from += 1000;
+    }
+  }
+  const noticeKey = (rows) => rows.map((n) => n.id + '@' + n.updated_at).join();
+  async function latestNotices() {
+    const kept = await noticeCache();
+    if (Array.isArray(kept) && kept.length && noticeKey(await readNotices('id,updated_at')) === noticeKey(kept)) return kept;
+    const all = await readNotices('id,deadline,data,updated_at');
+    if (all.length) noticeCache(all.map((n) => ({ ...n }))); // 화면용 값이 붙기 전 모습으로 둔다
+    return all;
+  }
+
   async function loadNotices() {
     if (S.loading) return;
     S.loading = true; S.noticeError = false;
     $('b2-catalog-info').textContent = $('b2-data-info').textContent = '공고를 불러오는 중…';
     window.B2BCustomers?.refreshNotices();
     try {
-      let all = [], from = 0;
-      for (;;) {
-        const r = await S.sb.from('b2b_notices').select('id,deadline,data,updated_at').eq('active', true).eq('is_latest', true).order('id', { ascending: false }).range(from, from + 999);
-        if (r.error) throw r.error;
-        all = all.concat(r.data || []);
-        if (!r.data || r.data.length < 1000) break;
-        from += 1000;
-      }
+      const all = await latestNotices();
       applyDay(all, today());
       S.loaded = true;
       renderCatalog();

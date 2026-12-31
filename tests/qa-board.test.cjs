@@ -42,7 +42,10 @@ async function visit(query, { status = 'active', listed = [fresh], exact = [], c
         setHeader(k, v) { call[k] = v; return this; },
         eq(k, v) { call[k] = v; return this; },
         limit(n) { call.limit = n; return this; },
-        then(resolve) { resolve({data: [...(call.slug ? exact : listed)]}); }
+        then(resolve) {
+          const from = call.slug ? [...exact, ...listed].filter(r => r.slug === call.slug) : listed;
+          resolve({data: from.map(r => Object.fromEntries(call.fields.split(',').map(k => [k, r[k]])))});
+        }
       };
     }
   };
@@ -61,7 +64,7 @@ test('승인 회원이 주소 파일 없는 새 글을 본문 정리 절차를 �
   const {app, calls, clean, logout} = await visit('?p=' + fresh.slug);
   assert.match(app.textContent, /새 글 제목.*요약.*회원 본문/);
   assert.deepEqual(clean, [fresh.body_html]);
-  assert.equal(calls.length, 1);
+  assert.deepEqual(calls.map(c => [c.fields, c.slug]), [['slug,question,meta,updated_at', undefined], ['slug,body_html', fresh.slug]]);
   logout();
   assert.doesNotMatch(app.textContent, /회원 본문|새 글 제목/);
 });
@@ -69,14 +72,24 @@ test('승인 회원이 주소 파일 없는 새 글을 본문 정리 절차를 �
 test('첫 조회 범위 밖이면 같은 권한으로 해당 주소 한 건만 확인한다', async () => {
   const {app, calls} = await visit('?p=' + fresh.slug, {listed: [], exact: [fresh]});
   assert.match(app.textContent, /회원 본문/);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   for (const c of calls) {
     assert.equal(c.table, 'qa_member_posts');
     assert.equal(c.Authorization, 'Bearer sample');
-    assert.match(c.fields, /body_html/);
   }
   assert.equal(calls[1].slug, fresh.slug);
   assert.equal(calls[1].limit, 1);
+  assert.deepEqual([calls[2].fields, calls[2].slug, calls[2].limit], ['slug,body_html', fresh.slug, 1]);
+});
+
+test('목록은 본문을 받지 않고, 검색하면 본문까지 찾는다', async () => {
+  const list = await visit('');
+  assert.deepEqual(list.calls.map(c => c.fields), ['slug,question,meta,updated_at']);
+  assert.deepEqual(list.clean, []);
+  const found = await visit('?q=' + encodeURIComponent('회원 본문'));
+  assert.match(found.app.textContent, /검색 결과 1건.*새 글 제목/);
+  assert.deepEqual(found.calls.map(c => c.fields), ['slug,question,meta,updated_at', 'slug,body_html']);
+  assert.match((await visit('?q=' + encodeURIComponent('없는말'))).app.textContent, /검색 결과가 없습니다/);
 });
 
 test('비로그인·정보 미입력·승인 대기·정지·계정 교체와 숨긴 글에서 본문 노출 없음', async () => {

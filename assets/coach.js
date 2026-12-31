@@ -22,7 +22,7 @@
     text:'<path d="M4 6h16M4 12h16M4 18h10"/>'
   };
   function icon(name,label){ return '<svg class="cicon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '+(label?'role="img" aria-label="'+label+'"':'aria-hidden="true"')+' focusable="false">'+ICONS[name]+'</svg>'; }
-  var SB=null, ME=null, guard=null;
+  var SB=null, ME=null, guard=null, connecting=null;
   function newSid(){ return 'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
   // 로그인 안내는 홈페이지와 같게, 실제 회원·관리자 권한은 사본 GAS에서 다시 확인합니다.
@@ -67,18 +67,20 @@
       guard=window.paToolSession(SB,clearSession);
       var session=await guard.initialize(),generation=guard.current();
       if(!session)return showGate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
-      var profile=await SB.rpc('my_profile');guard.check(generation);
+      // 회원 확인과 답변 서버 연결을 함께 시작하고, 승인 회원이면 연결을 기다리는 동안에도 입력할 수 있게 연다.
+      connecting=api('whoami',{},generation);connecting.catch(function(){});
+      var profile=(await Promise.all([window.PA_SIGNUP.readProfile(SB,session),window.PA_SIGNUP.loadBranches(SB)]))[0];guard.check(generation);
       if(profile.error)throw new Error('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
       var member=await window.PA_SIGNUP.resolveProfile(SB,profile.data&&profile.data[0],session);guard.check(generation);
       if(!window.PA_SIGNUP.complete(member))return showGate('가입 정보를 먼저 입력해 주세요. 이름·휴대폰·소속 본부와 개인정보 동의를 완료해야 가입 신청이 접수됩니다. <a href="/members/#signup">가입 정보 입력</a>');
       if(!member||member.status!=='active')return showGate(member&&member.status==='pending'?'가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>':'가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
       legacyLink(generation);
-      var memberInfo=await api('whoami',{},generation);guard.check(generation);ME=memberInfo;
       document.getElementById('coach-gate').hidden=true;app.hidden=false;
+      applyModeUI();reset();setChips(DEFAULTS);
+      var memberInfo=await connecting;guard.check(generation);ME=memberInfo;
       document.getElementById('adminBtn').hidden=!(ME.user&&ME.user.admin);
       var status=document.getElementById('coach-status');status.textContent=ME.ai&&ME.ai.ready?'AI 답변 준비됨':'서비스 준비 중입니다. 잠시 후 이용해 주세요.';status.classList.toggle('is-ready',!!(ME.ai&&ME.ai.ready));
       document.getElementById('coach-limit').textContent='회원별 1시간 '+Number(ME.limits&&ME.limits.perHour||30)+'회';
-      applyModeUI();reset();setChips(DEFAULTS);
 
     } catch(e) {if(e.code!=='stale_session')showGate(esc(e.message||'잠시 후 다시 열어 주세요.'));}
   }
@@ -373,6 +375,7 @@
     var wait=t;
     if(MODE!=='diagnostic'){var tb=div('bub');tb.appendChild(t);wait=addMsg('them',tb);wait.classList.add('wait');down();}else{document.getElementById('diagSubmit').textContent='진단 중…';}
     try{
+      if(!ME){var info=await connecting;guard.check(generation);ME=info;}
       var res=await api('callClaude',{req:{mode:mode,messages:convo,sessionId:owner.sessionId,files:files}},generation);
       if(!ME||generation!==guard.current()||owner!==drafts[mode])return;
       if(!validResult(mode,res.data))throw new Error('답변을 완성하지 못했습니다. 다시 받아 주세요.');
@@ -535,7 +538,7 @@
   left.addEventListener('dragleave',function(e){ if(!left.contains(e.relatedTarget)) left.classList.remove('drag'); });
   left.addEventListener('drop',function(e){e.preventDefault();left.classList.remove('drag');if(MODE!=='coach'||!draft||draft.busy)return;var fs=e.dataTransfer.files;for(var i=0;i<fs.length;i++)handleFile(fs[i]);});
   function handleFile(file){
-    if(!ME||MODE!=='coach'||draft.busy)return;
+    if(!draft||app.hidden||MODE!=='coach'||draft.busy)return;
     var owner=draft;
     if(owner.files.length+owner.filePending>=10){toast('파일은 최대 10개까지 가능합니다');return;}
     owner.filePending++;updateControls();

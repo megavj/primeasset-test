@@ -42,7 +42,7 @@ test('입력·개인정보 안내, 여섯 문항과 모드 버튼이 연결되�
 });
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function fixture(){
+async function fixture(link=Promise.resolve()){
   const calls=[],flags=new Set();
   function element(){
     return {
@@ -62,9 +62,9 @@ async function fixture(){
     querySelector:element,querySelectorAll:()=>[]};
   const profile={status:'active'};
   const window={innerHeight:844,scrollTo(){},paClient:async()=>({rpc:async name=>({data:name==='my_profile'?[profile]:[]})}),
-    PA_SIGNUP:{resolveProfile:async()=>profile,complete:()=>true},
+    PA_SIGNUP:{readProfile:async()=>({data:[profile]}),loadBranches:async()=>[],guide:element,resolveProfile:async()=>profile,complete:()=>true},
     paToolSession:()=>({current:()=>1,initialize:async()=>({}),check(){},request:async(_,action,{req})=>{
-      if(action==='whoami')return {user:{},ai:{ready:true},limits:{perHour:20}};
+      if(action==='whoami'){await link;return {user:{},ai:{ready:true},limits:{perHour:20}};}
       calls.push(structuredClone(req));
       if(req.mode==='coach')return {data:{scripts:['추천 문구'],analysis:'분석 내용'}};
       if(req.messages.length===1)return {data:{customer:'안녕하세요'}};
@@ -118,4 +118,19 @@ test('새 고객과 다시 연습은 이전 답변 없이 새 세션으로 상�
   assert.deepEqual(calls[2].messages,[{role:'user',content:'상담시작'}]);
   assert.equal(calls[2].mode,'roleplay');
   assert.equal(dom.practiceAgain.hidden,true);
+});
+
+test('연결을 기다리는 동안 적고 보낸 질문은 연결이 확인된 뒤 한 번만 전송한다',async()=>{
+  let connect;
+  const {dom,calls}=await fixture(new Promise(r=>{connect=r;}));
+  assert.equal(dom.app.hidden,false);
+  dom.input.value='먼저 적은 질문';
+  dom.send.events.click();
+  dom.send.events.click();
+  await tick();
+  assert.equal(calls.length,0);
+  connect();
+  await tick();await tick();
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].messages,[{role:'user',content:'먼저 적은 질문'}]);
 });

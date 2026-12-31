@@ -6,12 +6,12 @@
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCChb5Yr2pSC1DNoVLcPlpqg-4I9rAMter-Xnc4z16zzpZUVdc0b9spnHfS4C_RHHlJw/exec';
   const CHUNK = 1024 * 1024;
   const $ = (id) => document.getElementById(id);
-  const S = { sb: null, me: null, busy: false, answer: '', timer: 0, started: 0, step: -1 };
+  const S = { sb: null, me: null, open: false, connecting: null, busy: false, answer: '', timer: 0, started: 0, step: -1 };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function gate(html) {
-    S.me = null;
+    S.me = null; S.open = false;
     $('cl-app').disabled = true;
     $('cl-app').hidden = true;
     const panel = $('cl-gate');
@@ -41,8 +41,8 @@
     try { session = await S.guard.initialize(); } catch (e) { session = null; }
     if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
     const generation = S.guard.current();
-    // 프로필과 함께 요청하되, 가입·승인 안내를 결정하기 전에는 GAS 결과를 화면에 반영하지 않는다.
-    const whoami = api('whoami', {}, generation).then(me => ({ me }), error => ({ error }));
+    // 회원 확인과 답변 서버 연결을 함께 시작한다. 승인 회원이면 연결을 기다리는 동안에도 질문을 적을 수 있다(실제 권한은 GAS가 판정).
+    S.connecting = api('whoami', {}, generation).then(me => ({ me }), error => ({ error }));
     let prof = null;
     try {
       // resolveProfile도 같은 본부 목록 요청을 사용한다.
@@ -58,7 +58,11 @@
       return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
     }
     legacyLink(generation);
-    const result = await whoami;
+    S.open = true;
+    $('cl-gate').hidden = true;
+    $('cl-app').disabled = false;
+    $('cl-app').setAttribute('aria-busy', 'false');
+    const result = await S.connecting;
     if (generation !== S.guard.current()) return;
     if ('error' in result) {
       const error = result.error;
@@ -66,9 +70,6 @@
       return;
     }
     S.me = result.me;
-    $('cl-gate').hidden = true;
-    $('cl-app').disabled = false;
-    $('cl-app').setAttribute('aria-busy', 'false');
     renderStatus(S.me);
     if (S.me.user && S.me.user.admin) $('cl-admin').hidden = false;
     if (S.me.caution) $('cl-caution').textContent = S.me.caution;
@@ -113,15 +114,18 @@
   /* ---------- 질문 ---------- */
   async function ask(ev) {
     ev.preventDefault();
-    if (S.busy || !S.me) return;
+    if (S.busy || !S.open) return;
     const q = $('cl-q').value.trim();
     formMsg('');
     if (!editor.files.length && !q) { formMsg('질문을 입력하거나 서류를 첨부해 주세요.'); $('cl-q').focus(); return; }
-    if (editor.files.length && !(S.me && S.me.ai && S.me.ai.ready)) { formMsg('서류 분석은 AI 키 등록 후 쓸 수 있어요. 지금은 첨부를 빼고 질문만 보내 주세요.'); return; }
     const generation = S.guard.current();
     setBusy(true);
     try {
       const isDoc = !!editor.files.length;
+      step(0, isDoc ? '파일을 안전하게 보내는 중…' : '질문을 보내는 중…');
+      const link = await S.connecting; S.guard.check(generation);
+      if ('error' in link) throw link.error || new Error('답변기에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (isDoc && !(link.me && link.me.ai && link.me.ai.ready)) throw new Error('서류 분석은 AI 키 등록 후 쓸 수 있어요. 지금은 첨부를 빼고 질문만 보내 주세요.');
       const res = isDoc ? await askDocs(q, generation) : await askText(q, generation);
       S.guard.check(generation);
       setBusy(false);
@@ -298,7 +302,7 @@
     $('cl-result').hidden = true;
     $('cl-q').focus();
   }
-  const editor = window.paAnswerForm('cl', () => S.me && !S.busy, clearQuestion);
+  const editor = window.paAnswerForm('cl', () => S.open && !S.busy, clearQuestion);
   $('cl-form').addEventListener('submit', ask);
   $('cl-copy').addEventListener('click', copyAnswer);
   $('cl-admin').addEventListener('toggle', () => { if ($('cl-admin').open) loadAdmin(); });

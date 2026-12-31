@@ -68,7 +68,8 @@ test('경과·작업 문구·네 단계, 복사 주의·근거 이동·표 접�
     assert.match(js,/prof\.status !== 'active'/);
     assert.match(js,/paToolSession\(S\.sb, clearSession\)/);
     assert.match(js,/S\.guard\.check\(generation\)/);
-    assert.match(js,/if \(S\.busy \|\| !S\.me\) return/);
+    assert.match(js,/if \(S\.busy \|\| !S\.open\) return/);
+    assert.match(js,/const link = await S\.connecting; S\.guard\.check\(generation\);\s+if \('error' in link\) throw/); // 서버가 확인하기 전에는 질문을 보내지 않는다
     assert.match(js,/navigator\.clipboard\.writeText\((plain|S\.answer)\)/);
     assert.equal((html.match(/data-example=/g)||[]).length,name==='claim'?3:12);
   }

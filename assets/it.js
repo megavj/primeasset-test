@@ -7,13 +7,13 @@
   const MENU_LEGACY_URL = 'https://script.google.com/macros/s/AKfycbwxsEPxs_uq5H4gH43Ie_FH0mrKAtdkrnzP-30b52GKTBMXVzARfgggs6_klkyadIVl/exec?itHelp=1'; // TASK-MENU: 메뉴에 있던 예전 주소
   const LEGACY_IDS = ['AKfycbzVbO8_XxSq8_WZhvNBXSi0myH22g0igqhAwkz7Kf9QtDUchxIds-E7fgTi06xGSP6lvg', 'AKfycbxWVCohTpOA3rZUK1hpuOqq_cfarzo57S2dlKL1g3CcTevVq1h-9oG28wBUvv_tzPb8tw', 'AKfycbzfFExpXscK87c2F54p17YDJwdDmpk7MAZ3NQAsWJtjqAFBXSaVJ1JC52H2czeaPPDNiw'];
   const $ = (id) => document.getElementById(id);
-  const S = { sb: null, me: null, busy: false, answer: '', timer: 0, started: 0, step: -1, lastQuestion: '', lastInsurer: '', lastTask: '' };
+  const S = { sb: null, me: null, open: false, connecting: null, busy: false, answer: '', timer: 0, started: 0, step: -1, lastQuestion: '', lastInsurer: '', lastTask: '' };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const items = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
   function safeUrl(value) { try { const u = new URL(String(value || '')); return u.protocol === 'https:' && !u.username && !u.password; } catch (e) { return false; } }
 
-  function gate(html) { const panel = $('it-gate'); panel.hidden = false; $('it-gate-msg').innerHTML = html; $('it-app').hidden = true; /* 12-04 디자인 점검: 연결·확인 실패면 가입 안내 대신 '다시 시도' 버튼 */ const failed = /다시 (시도|열어)/.test(html) && !/<a /.test(html); panel.classList.toggle('pa-gate--error', failed); const oldRetry = panel.querySelector('.pa-gate-retry'); if (oldRetry) oldRetry.remove(); const oldGuide = panel.querySelector('.pa-signup-guide'); if (failed) { if (oldGuide) oldGuide.remove(); const b = document.createElement('button'); b.type = 'button'; b.className = 'g-btn g-btn--gold pa-gate-retry'; b.textContent = '다시 시도'; b.addEventListener('click', () => location.reload()); panel.append(b); return; } if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
+  function gate(html) { S.open = false; const panel = $('it-gate'); panel.hidden = false; $('it-gate-msg').innerHTML = html; $('it-app').hidden = true; /* 12-04 디자인 점검: 연결·확인 실패면 가입 안내 대신 '다시 시도' 버튼 */ const failed = /다시 (시도|열어)/.test(html) && !/<a /.test(html); panel.classList.toggle('pa-gate--error', failed); const oldRetry = panel.querySelector('.pa-gate-retry'); if (oldRetry) oldRetry.remove(); const oldGuide = panel.querySelector('.pa-signup-guide'); if (failed) { if (oldGuide) oldGuide.remove(); const b = document.createElement('button'); b.type = 'button'; b.className = 'g-btn g-btn--gold pa-gate-retry'; b.textContent = '다시 시도'; b.addEventListener('click', () => location.reload()); panel.append(b); return; } if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
   function formMsg(t) { $('it-form-msg').textContent = t || ''; }
   const selection = $('it-selected'), autoHint = selection.textContent;
   function showSelection() {
@@ -44,18 +44,23 @@
     try { session = await S.guard.initialize(); } catch (e) { session = null; }
     if (!session) return gate('설계사 로그인 후 쓸 수 있어요. <a href="/members/#login">로그인하기</a>');
     const generation = S.guard.current();
+    // 회원 확인과 답변 서버 연결을 함께 시작한다. 승인 회원이면 연결을 기다리는 동안에도 질문을 적을 수 있다(실제 권한은 GAS가 판정).
+    S.connecting = api('whoami', {}, generation).then((me) => ({ me }), (error) => ({ error }));
     let prof = null;
-    try { const r = await S.sb.rpc('my_profile'); if (r.error) throw r.error; S.guard.check(generation); prof = await window.PA_SIGNUP.resolveProfile(S.sb, r.data && r.data[0], session); S.guard.check(generation); }
+    try { const [r] = await Promise.all([window.PA_SIGNUP.readProfile(S.sb, session), window.PA_SIGNUP.loadBranches(S.sb)]); if (r.error) throw r.error; S.guard.check(generation); prof = await window.PA_SIGNUP.resolveProfile(S.sb, r.data && r.data[0], session); S.guard.check(generation); }
     catch (e) { if (generation === S.guard.current()) gate('회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
     if (!window.PA_SIGNUP.complete(prof)) return gate('가입 정보를 먼저 입력해 주세요. 이름·휴대폰·소속 본부와 개인정보 동의를 완료해야 가입 신청이 접수됩니다. <a href="/members/#signup">가입 정보 입력</a>');
     if (!prof || prof.status !== 'active') {
       return gate(prof && prof.status === 'pending' ? '가입 승인 대기 중이에요. 관리자가 승인하면 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>' : '가입 승인된 설계사만 쓸 수 있어요. <a href="/members/#home">인트라넷으로</a>');
     }
     legacyLink(generation);
-    try { const me = await api('whoami', {}, generation); S.guard.check(generation); S.me = me; }
-    catch (e) { if (e.code !== 'stale_session') gate(esc(e.message)); return; }
+    S.open = true;
     $('it-gate').hidden = true;
     $('it-app').hidden = false;
+    const result = await S.connecting;
+    if (generation !== S.guard.current()) return;
+    if ('error' in result) { if (result.error.code !== 'stale_session') gate(esc(result.error.message)); return; }
+    S.me = result.me;
     renderStatus(S.me);
     if (S.me.user && S.me.user.admin) $('it-admin').hidden = false;
     if (S.me.caution) $('it-caution').textContent = S.me.caution;
@@ -102,7 +107,7 @@
   /* ---------- 질문 ---------- */
   async function ask(ev) {
     ev.preventDefault();
-    if (S.busy || !S.me) return;
+    if (S.busy || !S.open) return;
     const q = $('it-q').value.trim();
     formMsg('');
     if (!q) { formMsg('막힌 내용을 입력해 주세요.'); $('it-q').focus(); return; }
@@ -112,6 +117,9 @@
     const generation = S.guard.current();
     setBusy(true);
     try {
+      step(0, '질문을 보내는 중…');
+      const link = await S.connecting; S.guard.check(generation);
+      if ('error' in link) throw link.error;
       const res = await askText(q, S.lastInsurer, S.lastTask, generation);
       S.guard.check(generation);
       setBusy(false);
@@ -306,7 +314,7 @@
     showSelection(); arrangeOptions();
     formMsg(''); closeResult(); $('it-q').focus();
   }
-  const editor = window.paAnswerForm('it', () => S.me && !S.busy, clearQuestion);
+  const editor = window.paAnswerForm('it', () => S.open && !S.busy, clearQuestion);
   $('it-copy').addEventListener('click', copyAnswer);
   $('it-followups').addEventListener('click', (ev) => {
     const button = ev.target.closest('[data-followup]');
