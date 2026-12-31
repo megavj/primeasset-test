@@ -646,8 +646,17 @@
             card('방문 합계',num(views),pages?el('small',{},'지난 '+period+'일 대비 ',delta(sum('view','cur'),sum('view','prev'))):null),
             card('합류 문의 클릭',num(joins),pages?el('small',{},'지난 '+period+'일 대비 ',delta(sum('join_click','cur'),sum('join_click','prev'))):null),
             pages&&homeV?card('메인 방문 중 문의 클릭',(Math.round(homeJ/homeV*1000)/10)+'%',el('small',{},`메인 방문 ${num(homeV)}회 중 ${num(homeJ)}회`)):null);
-          const names=pages?[...new Set(pages.map(x=>isPost(x.page)?'qa-posts':x.page))].sort((a,b)=>sum('view','cur',b)-sum('view','cur',a)):[];
+          const names=pages?[...new Set(pages.filter(x=>x.kind!=='tool_click').map(x=>isPost(x.page)?'qa-posts':x.page))].sort((a,b)=>sum('view','cur',b)-sum('view','cur',a)):[];
           const pageTable=pages?el('section',{class:'adm-panel'},el('h3',{},`페이지별 방문 · 최근 ${period}일`),table(['페이지','방문','지난 기간','변화','합류 문의 클릭'],names.map(n=>{const c=sum('view','cur',n),pv=sum('view','prev',n);return el('tr',{},el('td',{},PAGE[n]||n),el('td',{},num(c)),el('td',{},num(pv)),el('td',{},delta(c,pv)),el('td',{},num(sum('join_click','cur',n))));}),'페이지별 방문'),el('p',{class:'adm-note'},'지난 기간 = 바로 앞의 같은 길이 기간입니다. 집계는 2026-11-02부터 쌓였습니다.')):null;
+          // 2026-12-31 이사님 승인: 도구별 클릭 합계. 한 번도 안 눌린 도구도 0으로 보여 준다.
+          const toolTable=pages?(()=>{
+            const list=[...S.resources.filter(r=>r.active&&!['보험위키','보험노트'].includes(r.name)&&r.kind!=='ai').map(r=>['/tool/menu-'+r.id+'/',r.name]),['/tool/site-0/','보험위키'],['/tool/site-2/','보험노트'],['/tool/product-now/','지금 중요한 내용']]
+              .map(([p,n])=>[n,sum('tool_click','cur',p),sum('tool_click','prev',p)]).sort((a,b)=>b[1]-a[1]);
+            const total=list.reduce((a,x)=>a+x[1],0);
+            return el('section',{class:'adm-panel',id:'adm-tool-clicks'},el('h3',{},`도구별 클릭 · 최근 ${period}일`),
+              table(['순위','도구','클릭','비중','지난 기간'],list.map(([n,c,pv],i)=>el('tr',{},el('td',{},String(i+1)),el('td',{},n),el('td',{},num(c)),el('td',{},total?Math.round(c/total*100)+'%':'—'),el('td',{},num(pv)))),'도구별 클릭'),
+              el('p',{class:'adm-note'},'인트라넷 홈에서 도구를 누른 횟수입니다(같은 사람이 여러 번 누르면 여러 번). 주소를 직접 입력하거나 즐겨찾기로 연 것은 들어가지 않습니다. 2026-12-31 저녁부터 집계.'));
+          })():null;
           const wd=['일','월','화','수','목','금','토'],acc=wd.map(()=>[0,0]);rows.forEach(x=>{const k=new Date(x.day+'T12:00:00Z').getUTCDay();acc[k][0]+=+x.views||0;acc[k][1]++;});
           const avg=acc.map(([v,n])=>n?Math.round(v/n):0),amax=Math.max(1,...avg);
           const week=el('section',{class:'adm-panel'},el('h3',{},'요일별 하루 평균 방문'),el('div',{class:'adm-hit-week',role:'img','aria-label':'요일별 하루 평균 방문 '+wd.map((d,i)=>d+' '+avg[i]+'회').join(', ')},...wd.map((d,i)=>el('div',{class:'adm-hit-wd'},barStyle(el('span',{class:'adm-hit-wd-bar'}),avg[i]/amax*100),el('b',{},num(avg[i])),el('span',{},d)))));
@@ -658,7 +667,7 @@
             sec.append(tb,el('p',{class:'adm-note'},'회원이 글을 연 횟수입니다(같은 사람이 여러 번 열면 여러 번). 2026-12-17부터 집계.'));
             sb.from('qa_member_posts').select('slug,question').then(({data})=>{if(!Array.isArray(data))return;const m=new Map(data.map(x=>[x.slug,x.question]));sec.querySelectorAll('a[data-slug]').forEach(a=>{const q=m.get(a.dataset.slug);if(q)a.textContent=q;});});
             return sec;})():null;
-          body.replaceChildren(el('div',{class:'adm-stack'},summary,pageTable,qaTop,
+          body.replaceChildren(el('div',{class:'adm-stack'},summary,toolTable,pageTable,qaTop,
             ...[['views','방문',views],['join_clicks','합류 문의 클릭',joins]].map(([key,label,total])=>el('section',{class:'adm-panel'},el('h3',{},`날짜별 ${label} · 최근 ${period}일`),chart(key,label,total),el('div',{class:'adm-chart-range'},el('span',{},rows[0].day),el('span',{},rows.at(-1).day)))),
             week,
             el('details',{class:'adm-panel adm-edit'},el('summary',{},'날짜별 방문·문의 클릭 표'),table(['날짜','방문','합류 문의 클릭'],rows.map(r=>el('tr',{},el('td',{},r.day),el('td',{},num(r.views)),el('td',{},num(r.join_clicks)))),'날짜별 방문 합계'))));
