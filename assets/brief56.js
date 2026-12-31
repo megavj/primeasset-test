@@ -96,46 +96,72 @@
       .concat(list(data.missing).map(function (x) { return el('p', 'b56-note', '누락 · ' + str(x.name) + ' · ' + str(x.reason)); }));
   }
   function renderBrief56(report, tools) {
-    var host = target('now-body'), old = target(PANEL), data = report && report.brief56;
-    if (old) old.remove();
-    if (!host || !data || typeof data !== 'object' || Array.isArray(data)) return false;
-    tools = tools || {};
-    var panel = el('section', 'b56'), sourcesNote = '';
-    panel.id = PANEL;
-    panel.setAttribute('aria-labelledby', 'brief56-title');
-    var title = el('h3', 'b56-heading', '오늘의 브리핑');
-    title.id = 'brief56-title';
-    panel.append(title, el('p', 'b56-time', '마지막 확인 ' + when(data.checked_at) + ' · 분석 ' + when(data.generated_at) + (str(data.kakao_latest) ? ' · 카톡방 글은 ' + when(data.kakao_latest) + '까지' : '')));
-    if (data.test) panel.append(el('p', 'b56-alert', '시험 자료입니다. 실제 모델 분석이 아닙니다.'));
-    if (Number(data.image_waiting) > 0) sourcesNote = '방금 올라온 그림 공지 ' + str(data.image_waiting) + '장은 글자 판독이 끝난 뒤(보통 다음 날 아침) 반영합니다.';
-    var state = el('p', data.status === 'failed' || data.status === 'partial' ? 'b56-alert' : 'b56-note', data.message);
-    state.setAttribute('role', 'status');
-    panel.append(state);
-    if (Number(data.backlog) > 0) panel.append(el('p', 'b56-note', '분석 대기 자료가 ' + str(data.backlog) + '건 있습니다.'));
-
-    var core = list(data.core).filter(current).slice(0, 5), order = el('ol', 'b56-core');
-    core.forEach(function (item) { order.append(card(item, { tag: 'li' })); });
-    panel.append(el('h4', 'b56-sub', '핵심 ' + core.length + '건'), core.length ? order : el('p', 'b56-note', '저장된 핵심 항목이 없습니다.'));
-
-    function cards(key, options) { return list(data[key]).filter(current).map(function (item) { return card(item, options); }); }
-    var checked = data.verification && typeof data.verification === 'object' ? data.verification : {}, reasons = checked.reasons || {};
-    panel.append(
-      section('긴급기한', '7일 안에 끝나는 보험사 소식지 일정입니다.', cards('urgent', { tools: tools })),
-      section('오늘 영업기회', '공식 자료를 바탕으로 한 AI 제안입니다.', cards('opportunity', { tools: tools }), true),
-      section('보험사 교차 비교', '', cards('cross', { tools: tools })),
-      section('바뀐 점', '이번 달 새로 확인된 변경입니다. 지난달 소식지와도 대조했습니다.', cards('change_notes', { tools: tools })),
-      section('상담화법', '사용 전에 고객 조건과 원문을 확인하세요.', cards('script', { tools: tools, script: true })),
-      section('현장 소식(비공식)', '카톡 제보입니다. 적용 전에 원수사 공지로 확인하세요.', cards('field_notes', { label: 'AI 정리' }).concat(list(data.field).filter(function (x) { return str(x.insurer); }).slice(0, 10).map(function (x) {
-        return card(x.status === '단일 제보' ? Object.assign({}, x, { text: '', status: '' }) : x, { label: str(x.published).slice(5).replace('-', '/') + ' 글' });
-      }))),
-      section('시장전망', '수집된 자료에서 본 AI 추정이며 확정된 사실이 아닙니다.', cards('outlook')),
-      section('수집·근거 점검', '최근 분석에서 근거를 확인한 ' + (Number(checked.accepted) || 0) + '건을 싣고 ' + (Number(checked.rejected) || 0) + '건을 제외했습니다.' +
-        ' ' + sourcesNote,
-      sourceNodes(data).concat(Object.keys(reasons).map(function (key) { return el('p', 'b56-note', '제외 · ' + key + ' ' + str(reasons[key]) + '건'); })),
-      false)
-    );
-    host.prepend(panel);
-    return true;
+    const host=target('now-body'),data=report?.brief56;
+    if(!host||!data||data.test||!data.checked_at||data.status==='failed')return false;
+    const day=v=>str(v).slice(0,10), today=daysLeft(day(data.checked_at))===0;
+    const panel=el('section','b56');panel.id=PANEL;
+    panel.append(el('p','b56-time',`마지막 확인 ${when(data.checked_at)} · 분석 ${when(data.generated_at)}`));
+    if(!today||data.status==='partial')panel.append(el('p','b56-alert',today?'일부 자료가 아직 반영되지 않았습니다.':'이전 확인 자료입니다. 오늘 소식은 아직 확인되지 않았습니다.'));
+    const seen=new Set(),seenTitle=new Set();
+    function take(x){
+      if(!x?.title||x.stale||!current(x)||list(x.evidence).some(e=>!current(e)))return false;
+      const ids=list(x.evidence).map(e=>e.id).filter(Boolean).sort().join('|');
+      const key=str(x.title).replace(/\s/g,'');
+      if(!key||seenTitle.has(key)||ids&&seen.has(ids))return false;
+      seenTitle.add(key);if(ids)seen.add(ids);return true;
+    }
+    const field=x=>x.kind==='field'||list(x.evidence).some(e=>e.kind==='field')||!!x.published;
+    const safe=x=>x.status==='단일 제보'?{...x,text:''}:x;
+    function story(x,ai=false){
+      const label=field(x)?'현장 · 공식 확인 전':list(x.evidence).length&&list(x.evidence).every(e=>e.kind==='official')?'공식 자료':'확인 전';
+      const item=card({...safe(x),section:'',status:x.status?.includes('확인 전')?'':x.status},{label:ai?'AI 제안 · '+label:label});
+      for(const row of list(x.evidence))tools?.source?.(item,row);
+      if(ai||!x.text||x.text===x.title){if(x.text===x.title)item.querySelector('.b56-text')?.remove();}
+      else {const body=item.querySelector('.b56-text');if(body&&x.text.length>96){const more=el('details','jd-read');more.append(el('summary','','내용 보기'));body.replaceWith(more);more.append(body);}}
+      return item;
+    }
+    function block(name,items,empty){
+      if(!items.length&&!empty)return;
+      panel.append(el('h3','b56-heading',name));
+      if(!items.length)panel.append(el('p','b56-note',empty));
+      for(const n of items)panel.append(n);
+    }
+    const urgent=list(data.urgent).filter(x=>x.deadline&&Number.isInteger(daysLeft(x.date))&&daysLeft(x.date)>=0&&daysLeft(x.date)<=7).sort((a,b)=>daysLeft(a.date)-daysLeft(b.date)).filter(take);
+    const agenda=x=>{
+      const left=daysLeft(x.date),closing=/삭제|종료|중단|중지|폐지/.test(x.title)&&!/접수.{0,5}마감/.test(x.title);
+      const n=story(x),badge=n.querySelector('.b56-day');
+      if(badge){badge.textContent=(left===0?'오늘':`D-${left}`)+' · '+x.date.slice(5).replace('-','/')+(closing?' 종료일':' 마감');badge.classList.add(left<=3?'jd-red':'jd-amber');}
+      return n;
+    };
+    block('오늘 마감·종료',urgent.filter(x=>!daysLeft(x.date)).map(agenda));
+    const date=x=>day(x.created||x.published);
+    const recent=x=>{const diff=daysLeft(date(x));return diff!==null&&diff>=-6&&diff<=0;};
+    const feed=[...list(data.core),...list(data.change_notes),...list(data.field_notes),...list(data.field)].filter(x=>recent(x)&&x.kind!=='opportunity'&&x.kind!=='script'&&x.kind!=='outlook'&&x.kind!=='cross');
+    const priority=x=>/마감|절판|판매중지|강화|축소|인상/.test(x.title)?0:x.top?1:2;
+    feed.sort((a,b)=>date(b).localeCompare(date(a))||priority(a)-priority(b));
+    const news=feed.filter(x=>daysLeft(date(x))===0&&take(x));
+    const newsNodes=news.slice(0,3).map(x=>story(x));
+    if(news.length>3){const fold=el('details','jd-read');fold.append(el('summary','',`오늘 소식 ${news.length-3}건 더 보기`),...news.slice(3).map(x=>story(x)));newsNodes.push(fold);}
+    block('오늘 새로 확인한 소식',newsNodes,today&&data.status==='ok'?'오늘 새롭게 확인된 중요 소식이 없습니다.':'');
+    block('7일 이내 마감·종료',urgent.filter(x=>daysLeft(x.date)>0).map(agenda));
+    const tips=[];
+    for(const x of list(data.opportunity)){
+      if(tips.length===3)break;
+      if(daysLeft(date(x))===0&&take(x))tips.push(story(x,true));
+    }
+    block('오늘의 영업 포인트',tips);
+    const archive=el('details','jd-archive jd-week');archive.append(el('summary','','최근 7일 소식'));
+    const groups=new Map();
+    for(const x of [...feed,...list(data.opportunity)].filter(recent).sort((a,b)=>date(b).localeCompare(date(a)))){
+      const d=date(x);if(!daysLeft(d)||!take(x))continue;
+      if(!groups.has(d))groups.set(d,[]);groups.get(d).push(x);
+    }
+    for(const [d,items] of groups){
+      const fold=el('details','jd-read');fold.append(el('summary','',(daysLeft(d)===-1?'어제 · ':'')+d.slice(5).replace('-','/')+' · '+items.length+'건'));
+      items.forEach(x=>fold.append(story(x,x.kind==='opportunity')));archive.append(fold);
+    }
+    if(!groups.size)archive.append(el('p','b56-note','최근 7일 중 오늘 이전에 확인된 소식이 없습니다.'));
+    panel.append(archive);host.replaceChildren(panel);return true;
   }
   window.renderBrief56 = renderBrief56;
 }());

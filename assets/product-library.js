@@ -52,6 +52,11 @@
   var ui;
   var newsLoaded = false;
   var nowLoaded = false;
+  let lastSlot='',checkedBrief=0;
+  function dailySlot(){
+    const k=new Date(Date.now()+9*3600000).toISOString();
+    return k.slice(0,10)+'/'+[7,13,17].filter(h=>Number(k.slice(11,13))>=h).length;
+  }
   var newsSequence = 0;
   var nowSequence = 0;
   var detailSequence = 0;
@@ -255,7 +260,7 @@
   function pageToggle(trigger, host, ref, alive, quote) {
     var canLoad = !!(ref.page && ref.insurer && ref.month);
     var current = 0;
-    var excerpt = null;
+    var excerpt = null, originY=0;
     trigger.setAttribute('aria-expanded', 'false');
     function close() {
       current += 1;
@@ -263,9 +268,10 @@
       excerpt = null;
       trigger.setAttribute('aria-expanded', 'false');
       trigger.removeAttribute('aria-controls');
+      if(trigger.isConnected&&trigger.getClientRects?.().length)window.scrollTo(0,originY);
     }
     function open() {
-      current += 1;
+      originY=window.scrollY;current += 1;
       var sequence = current;
       var output = node('div', 'px-excerpt');
       output.tabIndex = 0;
@@ -418,6 +424,41 @@
   function cardLine(insurer) {
     return headlineOf(insurer) || text(insurer.concept && insurer.concept.text);
   }
+  const compactNews=v=>text(v).normalize('NFKC').toLowerCase().replace(/\s/g,'');
+  function issueRows(pack,issue,name){
+    const rows=[],seen=new Set(),edits=issue?.month===pack.month?list(issue.news?.[name]):[];
+    for(const key of ['changes','underwriting','products','incentives'])for(const x of list(pack.details[name]?.[key])){
+      const raw=text(x.text).trim(),id=[x.doc,x.page,compactNews(raw),compactNews(x.detail)].join('|');
+      if(!raw||seen.has(id))continue;seen.add(id);
+      const e=edits.find(v=>v.key===key&&v.doc===x.doc&&v.page===String(x.page)&&v.raw===raw&&v.note===text(x.detail));
+      const title=e?.title||raw,all=[title,raw,x.detail,e?.terms,...list(e?.facts)].join(' '),s=compactNews(all);
+      const level=key==='incentives'||/(취소|미정|변경없|철회|종료없|변동없)/.test(s)?9:
+        /절판|판매(종료|중지|중단)|접수마감/.test(s)?0:/한도.{0,12}(축소|상향|하향|확대)|인수.{0,5}(완화|강화)|가입연령.{0,8}(변경|확대)/.test(s)?1:
+        /보험료.{0,12}(인상|인하)|월별보험료예시/.test(s)?2:/신상품|출시|개정|신설/.test(s)?3:8;
+      rows.push({name,title,level,s,doc:x.doc,page:x.page,key,id,priority:e?.priority??80});
+    }
+    return rows.sort((a,b)=>a.level-b.level||a.priority-b.priority);
+  }
+  let listOrigin=null;
+  function newsLink(x,cls){
+    const b=node('button',cls);b.type='button';
+    b.append(node('strong','',x.name),node('span','',x.title),node('small','',x.page?x.page+'쪽':'상세'));
+    b.onclick=()=>{listOrigin={b,y:window.scrollY};openInsurer(x.name,newsData.month,false,x);};return b;
+  }
+  function issueLead(names){
+    const section=node('section','jm-lead'),groups=['판매 종료·마감','가입·인수','보험료','신상품·개정'];
+    const all=names.flatMap(x=>newsData.rows.get(x.name)||[]),used=new Set(),taken=new Set();
+    const picked=[];
+    for(let pass=0;pass<3;pass++)for(let k=0;k<4;k++){
+      const x=all.find(r=>r.level===k&&r.page&&!taken.has(r.doc+'|'+r.page)&&(!used.has(r.name)||pass===2));
+      if(x){picked.push(x);used.add(x.name);taken.add(x.doc+'|'+x.page);}
+    }
+    if(!picked.length)return section;
+    section.append(node('h3','','이번 달 주요 변화'));
+    const more=node('details','jm-more');more.append(node('summary','','주요 변화 '+(picked.length-4)+'건 더 보기'));
+    picked.forEach((x,i)=>{const b=newsLink(x,'jm-line');b.prepend(node('span','jm-type jt'+x.level,groups[x.level]));(i<4?section:more).append(b);});
+    if(picked.length>4)section.append(more);return section;
+  }
   function renderList() {
     var host = target('nl-list');
     if (!host || !newsData) return;
@@ -430,7 +471,7 @@
       var count = item.querySelector('.px-count');
       if (count) count.textContent = text(counts[kind]);
     });
-    var query = filterQuery.replace(/\s+/g, '').toLowerCase();
+    var query = compactNews(filterQuery);
     var shown = insurers.filter(function (item) {
       if (filterKind !== 'all' && insurerKind(item.name) !== filterKind) return false;
       const name=text(item.name).replace(/\s+/g,'').toLowerCase();
@@ -442,8 +483,23 @@
       if(name==='삼성화재')names.push('삼화');
       return !query || names.some(n=>query.startsWith('db')?n.startsWith(query):n.includes(query));
     });
+    if(query&&!shown.length){
+      const hits=[],terms=filterQuery.trim().split(/\s+/).map(compactNews);
+      for(const x of insurers){
+        if(filterKind!=='all'&&insurerKind(x.name)!==filterKind)continue;
+        const name=compactNews(x.name);
+        for(const r of newsData.rows.get(x.name)||[]){
+          if(terms.every(w=>r.s.includes(w)||name.includes(w)||name.replace('손해보험','손보').includes(w)))hits.push(r);
+        }
+      }
+      if(hits.length){
+        hits.sort((a,b)=>Number(compactNews(b.title).includes(query))-Number(compactNews(a.title).includes(query)));
+        host.replaceChildren(node('h3','jm-count','관련 소식 '+hits.length+'건'));
+        for(const r of hits)host.append(newsLink(r,'jm-hit'));return;
+      }
+    }
     if (!shown.length) {
-      message(host, '조건에 맞는 보험사가 없습니다. 구분이나 검색어를 바꿔 보세요.');
+      message(host, '일치하는 보험사나 소식이 없습니다. 검색어를 바꿔 보세요.');
       return;
     }
     var grid = node('div', 'px-ins-grid');
@@ -454,12 +510,17 @@
       var top = node('span', 'px-ins-top');
       top.append(node('strong', 'px-ins-name', insurer.name), node('span', 'px-kind', kindLabel(insurer.name)));
       item.append(top);
+      const distinct=new Set();
+      for(const r of newsData.rows.get(insurer.name)||[]){
+        if(distinct.has(r.title))continue;
+        distinct.add(r.title);item.append(node('span','jm-peek',r.title));if(distinct.size===3)break;
+      }
       item.addEventListener('click', function () {
-        openInsurer(insurer.name, newsData.month).catch(function () { notify('작업을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'); });
+        listOrigin={b:item,y:window.scrollY};openInsurer(insurer.name, newsData.month).catch(function () { notify('작업을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'); });
       });
       grid.append(item);
     });
-    host.replaceChildren(grid);
+    host.replaceChildren(...(query?[]:[issueLead(shown),node('h3','jm-count','보험사별 소식지')]),grid);
   }
   function loadNews(force) {
     if (!ui) return Promise.resolve();
@@ -480,7 +541,10 @@
         var response = await monthly(force);
         if (sequence !== newsSequence) return;
         setText('nl-month', response.month ? response.month.replace(/^(\d{4})-0?(\d+)$/,'$1년 $2월') : '저장된 자료 없음');
-        newsData = { month: response.month, insurers: list(response.insurers) };
+        const issue=await editorial(await window.paClient()).catch(()=>null);
+        if(sequence!==newsSequence)return;
+        newsData = { month: response.month, insurers: list(response.insurers),rows:new Map() };
+        for(const x of newsData.insurers)newsData.rows.set(x.name,issueRows(response,issue,x.name));
         var tools = target('nl-tools');
         if (tools) tools.hidden = !newsData.insurers.length;
         if (!newsData.insurers.length) {
@@ -510,7 +574,7 @@
   }
 
   /* ---------- 보험사 소식지: 한 보험사 ---------- */
-  async function openInsurer(insurer, month, force) {
+  async function openInsurer(insurer, month, force, focusRow) {
     var host = target('nl-detail');
     if (!host) return;
     var sequence = ++detailSequence;
@@ -525,8 +589,8 @@
     ui.scroll(host);
     try {
       const pack=await monthly(force);if(pack.month!==month||!pack.details[insurer])throw Error('목록을 새로고침해 주세요.');
-      const issue=await editorial(await window.paClient());
-      var response={month,insurer,summary:pack.details[insurer],edits:issue.month===month?issue.news[insurer]:[]};
+      const issue=await editorial(await window.paClient()).catch(()=>({}));
+      var response={month,insurer,focusRow,summary:pack.details[insurer],edits:issue.month===month?issue.news[insurer]:[]};
       if (sequence !== detailSequence) return;
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
     } catch (error) {
@@ -544,6 +608,8 @@
     back.addEventListener('click', function () {
       var name = selectedName;
       clearDetail();
+      const origin=listOrigin;listOrigin=null;
+      if(origin?.b.isConnected){origin.b.focus({preventScroll:true});window.scrollTo(0,origin.y);return;}
       var again = null;
       document.querySelectorAll('#nl-list .px-ins-card').forEach(function (item) {
         var label = item.querySelector('.px-ins-name');
@@ -576,7 +642,7 @@
       const edit=(response.edits||[]).find(e=>e.key===key && e.doc===item.doc && e.page===String(item.page) && e.raw===line && e.note===text(item.detail));
       if(edit){sections.get(category).push({...item,edit});continue;}
       const plan=line.match(/^(.{5,25}?)\s*[:· ]\s*연만기/);
-      if(plan && line.includes('연만기형 출시') && item.detail){
+      if(!response.focusRow && plan && line.includes('연만기형 출시') && item.detail){
         const same=Array.from(sections.values()).flat().find(x=>x.doc===item.doc && String(x.page)===String(item.page) && x.text.startsWith(plan[1]) && x.text.includes('연만기 추가') && !x.detail && (line.match(/\d+세/g)||[]).every(age=>x.text.includes(age)));
         if(same){same.detail=item.detail;continue;}
       }
@@ -584,6 +650,12 @@
     }
     function entry(item){
       const li=node('li','nl-entry'),body=node('div','nl-body');
+      const changeText=compactNews([item.text,item.edit?.title,...list(item.edit?.facts)].join(' '));
+      if(!/변경없|미정|취소|철회/.test(changeText)){
+        const status=/절판|판매중단|판매종료|한도축소|인수강화/.test(changeText)?'종료·축소·강화':/인수완화|한도확대|보험료인하/.test(changeText)?'확대·완화·인하':/신상품|출시|신설/.test(changeText)?'신규':'';
+        if(status)li.classList.add(status==='신규'?'jm-new':status.startsWith('종료')?'jm-down':'jm-up');
+      }
+      if(response.focusRow?.id===[item.doc,item.page,compactNews(item.text),compactNews(item.detail)].join('|'))li.classList.add('jm-match');
       const date=text(item.date);
       const parts=date.split('-').map(Number);
       const dated=parts.length===3 && new RegExp(`(?:^|[^0-9])0?${parts[1]}\\s*(?:월|[-./])\\s*0?${parts[2]}(?![0-9])`).test(item.text+' '+text(item.detail));
@@ -596,6 +668,7 @@
         const readable=text(value).replace(/(^|[\s,(·])납면(?=[\s,.)·]|$)/g,'$1납입면제')
           .replace(/(\d+년납)\s*(\d+(?:세|년))\s*만기/g,'$1 · $2만기')
           .replace(/간편(\d+\.\d+\.\d+)/g,'간편 $1');
+        if(readable.includes('→'))p.classList.add('jm-before');
         body.append(rich(p,readable));
       };
       if(item.edit){
@@ -706,10 +779,12 @@
     for(const item of [...chosen,...grouped]){
       for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
     }
-    section('이번 달 핵심 3가지',first,true);
+    section(first.length===3?'이번 달 핵심 3가지':'이번 달 핵심',first,true);
     for(const [label,items] of sections)section(label,items);
     if(!seen.size)main.append(node('p','px-empty','이달에 확인된 요약이 없습니다.'));
-    title.focus({preventScroll:true});
+    const hit=main.querySelector('.jm-match');
+    if(hit){const fold=hit.closest('details');if(fold)fold.open=true;hit.tabIndex=-1;hit.focus({preventScroll:true});hit.scrollIntoView({block:'center'});}
+    else title.focus({preventScroll:true});
   }
 
   /* ---------- 지금 중요한 내용 ---------- */
@@ -757,7 +832,7 @@
   function loadNow(force) {
     if (!ui) return Promise.resolve();
     if (!force && nowRequest) return nowRequest;
-    if (!force && nowLoaded) return Promise.resolve();
+    if (!force && nowLoaded && lastSlot===dailySlot()&&Date.now()-checkedBrief<300000)return Promise.resolve();
     var host = target('now-body');
     if (!host) return Promise.resolve();
     var sequence = ++nowSequence;
@@ -778,10 +853,19 @@
           return;
         }
         var report = response.report;
-        setText('now-month', report.month ? '기준월 ' + report.month : '기준월 미제공');
-        renderNow(host, report, function () { return sequence === nowSequence; });
-        nowLoaded = true;
-        loadBrief56(function () { return sequence === nowSequence; });
+        const alive=()=>sequence===nowSequence;
+        const ok=await loadBrief56(alive,report.month);
+        if(!alive())return;
+        if(!ok){
+          const note=node('p','b56-alert','일일 브리핑을 확인할 수 없어 월간 소식지 일정을 표시합니다.');
+          host.replaceChildren(note);
+          for(const group of list(report.sections))if(group.key==='deadlines')for(const x of list(group.items)){
+            const info=dayInfo(x.date,report.month);if(info&&info.diff>=0&&info.diff<=7)host.append(reportRow(x,report,alive,{day:node('span','px-row-meta',x.date)}));
+          }
+          host.append(button('보험사 소식지 보기',()=>target('tab-news').click(),'px-btn'));
+        }
+        nowLoaded=!!ok;lastSlot=dailySlot();checkedBrief=Date.now();
+        setText('now-month',ok?'':report.month+' 월간 자료');
       } catch (error) {
         if (sequence !== nowSequence) return;
         nowLoaded = false;
@@ -792,7 +876,7 @@
         if (sequence === nowSequence) {
           nowRequest = null;
           setBusy(host, false);
-          if (retry) retry.hidden = !nowLoaded;
+          if (retry) retry.hidden = false;
           if (retry) retry.disabled = false;
         }
       }
@@ -800,15 +884,31 @@
     return nowRequest;
   }
   /* 매일 7시·13시·17시에 새로 만드는 브리핑(승인 회원만 읽는 compare-docs/brief56.json). 못 읽어도 아래 소식지 내용은 그대로 둔다. */
-  async function loadBrief56(alive) {
+  async function loadBrief56(alive, month) {
     if (typeof window.renderBrief56 !== 'function' || typeof window.paClient !== 'function') return;
     try {
       var client = await window.paClient();
       var got = await client.storage.from('compare-docs').download('brief56.json');
       if (got.error || !got.data) return;
       var data = JSON.parse(await got.data.text());
-      if (alive() && data.month === (await monthly()).month) window.renderBrief56(data, ui);
-    } catch (_) { /* 소식지 내용만 보여 준다 */ }
+      if (alive() && data.brief56?.month===month){
+        const pack=await monthly();if(!alive()||pack.month!==month)return false;
+        const displayed=window.renderBrief56(data,{source:(box,row)=>{
+          const ref=text(row.ref).match(/^(.+?)\s*·\s*(\d+)쪽$/);
+          if(!ref||row.kind!=='official'||!pack.details[row.insurer]?.docs.includes(ref[1])||!pack.refs[ref[1]]?.[ref[2]])return;
+          const link=node('button','nl-page','원문 '+ref[2]+'쪽');link.type='button';
+          pageToggle(link,box,{insurer:row.insurer,month,doc:ref[1],page:ref[2]},alive);box.append(link);
+        }});
+        if(displayed){
+          const later=list(pack.report.sections).filter(g=>g.key==='deadlines').flatMap(g=>list(g.items)).filter(x=>isDeadlineTag(x)&&dayInfo(x.date,month)?.diff>7).sort((a,b)=>a.date.localeCompare(b.date));
+          if(later.length){const fold=node('details','jd-archive');fold.append(node('summary','','이후 마감 일정'));
+            for(const x of later)fold.append(reportRow(x,pack.report,alive,{day:node('span','px-row-meta',x.date),source:true}));
+            target('brief56').append(fold);
+          }
+        }
+        return displayed;
+      }
+    } catch (_) { /* 확인되지 않은 경우 월간 일정만 제공 */ }
   }
   function isDeadlineTag(item) { return text(item && item.tag) === '마감'; }
   function briefing(host, report, alive) {
@@ -1067,6 +1167,12 @@ return newsRequest || loadNews(true);
   function init(interfaceObject) {
     if (ui) return;
     ui = interfaceObject;
+    const positions=new Map();
+    for(const key of ['news','now']){
+      const panel=target('panel-'+key);if(!panel||typeof MutationObserver==='undefined')continue;
+      window.addEventListener('scroll',()=>{if(!panel.hidden&&panel.getClientRects().length)positions.set(key,window.scrollY);},{passive:true});
+      new MutationObserver(()=>{if(!panel.hidden&&positions.has(key))window.scrollTo(0,positions.get(key));}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+    }
     var newsRetry = target('news-retry');
     var nowRetry = target('now-retry');
     if (newsRetry) newsRetry.addEventListener('click', function () { loadNews(true).then(function () { if (!newsLoaded && ui.focusRetry) ui.focusRetry(); }); });
@@ -1075,7 +1181,7 @@ return newsRequest || loadNews(true);
       item.addEventListener('click', function () { filterKind = item.getAttribute('data-kind'); renderList(); });
     });
     var search = target('nl-search');
-    if (search) search.addEventListener('input', function () { filterQuery = search.value; renderList(); });
+    if (search){const refresh=()=>{filterQuery=search.value;renderList();};search.addEventListener('compositionend',refresh);search.addEventListener('input',e=>{if(!e.isComposing&&filterQuery!==search.value)refresh();});}
   }
 
   window.ProductLibrary = { init: init, retry: retryTab, loadNews: loadNews, loadNow: loadNow, loadFaq: loadFaq, rich: rich, row: row, faqChip: faqChip };
