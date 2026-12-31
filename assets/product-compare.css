@@ -199,3 +199,17 @@ body.product-page .cmp-head {font-size:17px;line-height:1.45;word-break:keep-all
  .cmp-card-body>.cmp-kw{margin-top:10px}
  .cmp-card-body>.cmp-meta:last-child{margin-bottom:10px}
 }
+.cmp-summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-width:0;font-size:16px}
+#panel-compare .cmp-summary #cmp-source{margin:0}
+#panel-compare #cmp-month:empty{display:none}
+#news-retry{display:inline-grid;place-items:center;min-width:44px;min-height:44px}
+#nl-detail .nl-delta{color:#174f80;font-size:18px;font-weight:700}
+.nl-prices{border-collapse:collapse;width:100%;font-size:16px;font-variant-numeric:tabular-nums}
+.nl-prices caption,.nl-prices th{text-align:left}
+.nl-prices th,.nl-prices td{padding:6px 8px}
+.nl-prices th[scope=rowgroup]{background:#edf3f9;color:#092541}
+.nl-prices th[scope=row]{font-weight:400}
+.nl-prices td{text-align:right;white-space:nowrap;font-weight:650}
+.cmp-pair{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.cmp-pair>.cmp-head,.cmp-pair>.cmp-meta{grid-column:1/-1}
+@media(max-width:700px){.cmp-pair{grid-column:1/-1}.cmp-summary{font-size:15px}body.product-page #cmp-form button{padding-inline:10px}}

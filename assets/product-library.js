@@ -479,7 +479,7 @@
       try {
         var response = await monthly(force);
         if (sequence !== newsSequence) return;
-        setText('nl-month', response.month ? '기준월 ' + response.month : '저장된 자료 없음');
+        setText('nl-month', response.month ? response.month.replace(/^(\d{4})-0?(\d+)$/,'$1년 $2월') : '저장된 자료 없음');
         newsData = { month: response.month, insurers: list(response.insurers) };
         var tools = target('nl-tools');
         if (tools) tools.hidden = !newsData.insurers.length;
@@ -600,18 +600,39 @@
       };
       if(item.edit){
         const e=item.edit;
-        line('',e.title,'nl-line');
         const monthly=e.title.includes('월별 보험료 예시');
+        const change=monthly&&e.doc==='메리츠_소식지_27.01'&&String(e.page)==='2'&&!e.warning&&e.facts.length===1&&e.raw.includes(e.facts[0])&&e.facts[0].match(/^12월 ([\d,]+)원 → 1월 ([\d,]+)원$/);
+        line('',change?e.title.split(' · ')[0]:e.title,'nl-line');
+        if(change){
+          const delta=Number(change[2].replaceAll(',',''))-Number(change[1].replaceAll(',',''));
+          line('',delta?`월 보험료 예시 · ${Math.abs(delta).toLocaleString('ko-KR')}원 ${delta<0?'감소':'증가'}`:'월 보험료 예시 · 동일','nl-delta');
+          line('',e.facts[0],'nl-fact');
+        }
         const terms=monthly?text(e.terms).replace(/(치료비(?:\([^)]*\))?\s*\d+(?:천만|억))(?=\. |,|$)/g,'$1원'):e.terms;
-        if(terms && terms!==e.title)line('조건·설명',terms);
-        const printed=new Set([e.title,terms]);
+        const labels=' · 20년 만기 / 100세 만기 순';
+        const pairs=e.facts.map(f=>f.match(/^(.+?)\s*:\s*([\d,]+원)\s*\/\s*([\d,]+원)$/));
+        const compare=terms?.endsWith(labels)&&pairs.length&&pairs.every(Boolean);
+        if(terms && terms!==e.title)line(monthly||compare?'가입조건':'',compare?terms.slice(0,-labels.length):terms);
+        if(compare){
+          const table=node('table','nl-prices');
+          table.append(node('caption','', '만기별 보험료 예시'));
+          for(const [,title,left,right] of pairs){
+            const group=node('tbody',''),heading=node('tr',''),name=node('th','',title);name.colSpan=2;name.scope='rowgroup';heading.append(name);group.append(heading);
+            for(const [label,price] of [['20년 만기',left],['100세 만기',right]]){
+              const row=node('tr',''),key=node('th','',label);key.scope='row';row.append(key,node('td','',price));group.append(row);
+            }
+            table.append(group);
+          }
+          body.append(table);
+        }
+        const printed=new Set([e.title,terms,...(change||compare?e.facts:[])]);
         for(const fact of e.facts){
           if(printed.has(fact))continue;
           printed.add(fact);
           const person=monthly && fact.match(/^(\d+세 (?:남성|여성)) · (간편 .+)$/);
           line('',person && terms.startsWith(person[1]+',')?person[2]:fact,'nl-fact');
         }
-        if(e.warning)line('비교 기준',e.warning);
+        if(e.warning)line('',e.warning==='보장기간이 다른 예시입니다.'?'보장기간이 다른 보험료 예시입니다.':e.warning);
       }else{
         const early=risk && /보험료|대비|저렴|싸게|만기|한도|%.*↓/.test(item.text) && detail && !item.text.includes(detail);
         const warning=/저렴|싸게|%\s*↓/.test(item.text);
@@ -625,7 +646,7 @@
       }
       li.append(body);
       if(item.page&&item.doc){
-        const link=node('button','nl-page',item.page+'쪽');link.type='button';
+        const link=node('button','nl-page','원문 '+item.page+'쪽');link.type='button';
         link.setAttribute('aria-label',item.doc+' '+item.page+'쪽 원문');link.title=item.doc;
         pageToggle(link,li,{insurer,month,page:item.page,doc:item.doc},alive);li.append(link);
       }
@@ -640,12 +661,12 @@
         if(grouped.length){
           const fold=node('details','nl-fold nl-premiums'),examples=node('ul','');
           for(const x of grouped)examples.append(entry(x));
-          fold.append(node('summary','',`같은 쪽의 월별 보험료 예시 ${grouped.length}건 더 보기`),examples);
+          fold.append(node('summary','',`보험료 예시 ${grouped.length}건 더 보기`),examples);
           main.append(box,fold);return;
         }
       }
       else{
-        const details=node('details','nl-fold');details.open=label==='신상품·상품 개정';
+        const details=node('details','nl-fold');details.open=false;
         details.append(node('summary','',label+' · '+items.length+'건'),ul);box.append(details);
       }
       main.append(box);
@@ -685,7 +706,7 @@
     for(const item of [...chosen,...grouped]){
       for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
     }
-    section('이번 달 핵심 · 변경사항 우선',first,true);
+    section('이번 달 핵심 3가지',first,true);
     for(const [label,items] of sections)section(label,items);
     if(!seen.size)main.append(node('p','px-empty','이달에 확인된 요약이 없습니다.'));
     title.focus({preventScroll:true});

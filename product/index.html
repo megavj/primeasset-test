@@ -17,14 +17,14 @@
   <link rel="stylesheet" href="/assets/intranet-work.css?v=55a51eafca">
   <link rel="stylesheet" href="../assets/product.css?v=0e1dd747af">
   <link rel="stylesheet" href="../assets/brief56.css?v=1fe66af5ea">
-  <link rel="stylesheet" href="../assets/product-compare.css?v=153f0d0681">
+  <link rel="stylesheet" href="../assets/product-compare.css?v=2e8a5ef1ba">
 <link rel="stylesheet" href="/assets/intranet-unify.css?v=e3711fbebf">
   <script src="/assets/auth-config.js?v=5be18a0c10" defer></script>
   <script src="/assets/pa-client.js?v=e14f0913a9" defer></script>
   <script src="/assets/signup-policy.js?v=53427fdcdc" defer></script>
   <script src="../assets/brief56.js?v=6aa36c8eb6" defer></script>
-  <script src="../assets/product-library.js?v=a65cb01bdb" defer></script>
-  <script src="../assets/product-compare.js?v=8ce2c8da07" defer></script>
+  <script src="../assets/product-library.js?v=9f36cbf457" defer></script>
+  <script src="../assets/product-compare.js?v=35b27171ed" defer></script>
   <script src="../assets/product.js?v=ef0fc34b47" defer></script>
 <link rel="stylesheet" href="/assets/quick-panels.css?v=36a0604bdc">
 <link rel="stylesheet" href="/assets/mobile-tools56.css?v=dcb0508424">
@@ -133,10 +133,9 @@
     <section id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden>
       <div id="nl-list-card" class="px-card">
         <div class="px-section-top">
-          <h2>보험사별 소식지 <span id="nl-month" class="px-tag"></span></h2>
-          <button id="news-retry" class="px-btn" type="button">새로고침</button>
+          <h2>보험사 소식지 <span id="nl-month" class="px-tag"></span></h2>
+          <button id="news-retry" class="px-btn" type="button" aria-label="소식지 새로고침" title="소식지 새로고침"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
         </div>
-        <p class="px-muted">보험사를 선택하면 이달의 핵심 내용을 볼 수 있습니다.</p>
         <div id="nl-tools" class="px-tools" hidden>
           <div id="nl-kind" class="px-seg" role="group" aria-label="생명보험·손해보험 구분">
             <button type="button" class="px-seg-btn" data-kind="all" aria-pressed="true">전체 <span class="px-count"></span></button>
@@ -158,15 +157,15 @@
         <form id="cmp-form" class="cmp-search" role="search" novalidate>
           <label class="sr" for="cmp-q">상품비교자료에서 찾을 낱말</label>
           <input id="cmp-q" class="pa-in work-search" type="search" placeholder="예: 간병인, 표적항암" autocomplete="off" enterkeyhint="search" maxlength="40">
-          <button class="px-btn px-primary" type="submit">찾기</button>
+          <button class="px-btn px-primary" type="submit">결과 보기</button>
         </form>
         <p id="cmp-same" class="px-small cmp-same" role="status"></p>
         <div id="cmp-chips" role="group" aria-label="자주 찾는 담보"><button type="button" data-q="암" aria-pressed="false">암</button><button type="button" data-q="치아" aria-pressed="false">치아</button><button type="button" data-q="치매" aria-pressed="false">치매</button><button type="button" data-q="간병" aria-pressed="false">간병</button><button type="button" data-q="실손" aria-pressed="false">실손</button><button type="button" data-q="운전자" aria-pressed="false">운전자</button></div>
-        <details id="cmp-more" class="cmp-extra"><summary>전체 보장 분야·세부 담보</summary>
+        <details id="cmp-more" class="cmp-extra"><summary>전체 담보</summary>
         <div id="cmp-groups" class="cmp-groups" role="group" aria-label="보장 분야"></div>
         <div id="cmp-subs" class="cmp-subs" role="group" aria-label="세부 담보" hidden></div>
         </details>
-        <details class="cmp-extra"><summary>출처·보종·소개형 자료</summary><div class="cmp-filters">
+        <details class="cmp-extra"><summary>상세조건</summary><div class="cmp-filters">
           <div id="cmp-kinds" class="px-seg cmp-kinds" role="group" aria-label="자료 종류">
             <button type="button" class="px-seg-btn" data-kind="" aria-pressed="true">전체</button>
             <button type="button" class="px-seg-btn" data-kind="회사별 비교" aria-pressed="false">상품별 비교</button>
@@ -178,14 +177,14 @@
           <select id="cmp-bj" class="pa-in cmp-select"></select>
         </div>
           <label class="cmp-past"><input id="cmp-mixed" type="checkbox">상품 소개에 포함된 비교표도 보기</label>
+          <label id="cmp-rel-label" class="cmp-past"><input id="cmp-related" type="checkbox">관련 문구도 검색</label>
         </details>
-        <label id="cmp-rel-label" class="cmp-past"><input id="cmp-related" type="checkbox">관련 문구도 검색</label>
         <div class="cmp-opts">
           <select id="cmp-period" class="pa-in" aria-label="자료 발행월"><option value="">자료별 최신판</option></select>
-          <span id="cmp-count" class="px-small" role="status"></span>
+          <div class="cmp-summary" role="status"><strong id="cmp-count"></strong><span id="cmp-source" class="px-small"></span></div>
         </div>
         <div id="cmp-active"><span id="cmp-picked"></span><button type="button" id="cmp-reset" hidden>전체 초기화</button></div>
-        <p id="cmp-source" class="px-small"></p>
+
         <div id="cmp-list" class="cmp-grid"></div>
       </div>
     </section>

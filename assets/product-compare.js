@@ -436,6 +436,7 @@
     if (!data) { if (!loading) load(); return; }
     const input = byId('cmp-q'), period = byId('cmp-period').value || '', all = !!period, host = byId('cmp-list');
     const query=norm(input.value);
+    if(!query)byId('cmp-related').checked=false;
     const mixed=byId('cmp-mixed').checked, related=byId('cmp-related').checked;
     const exact=data.tax.find(g=>norm(g.group)===query || (query==='치아보험' && g.group==='치아'));
     const month=period==='all'?'':period;
@@ -444,7 +445,7 @@
     const active=exact && !related?pool.filter(p=>p.g.includes(exact.group)):pool;
     data.docs=byDoc(pool);
     if(exact && query!==lastQuery){pick.g='';pick.d='';}
-    const searchTerm=exact && !related?'':input.value;
+    const searchTerm=exact && !related?'':['실비','실비보험','실손보험'].includes(query)?'실손':input.value;
     if(query && query!==lastQuery && pick.g){
       const matches=data.tax.filter(g=>query.includes(norm(g.group)) || g.subs.some(s=>s.n.some(n=>n && (n===query || (query.length>1 && n.includes(query))))));
       if(matches.length && !matches.some(g=>g.group===pick.g))pick.g=pick.d='';
@@ -452,26 +453,43 @@
       if(pick.g && !use.search(pool,searchTerm,all,pick,data.tax).items.length)pick.g=pick.d='';
     }
     lastQuery=query;
-    const result = use.search(active, searchTerm, all, pick, data.tax);
+    const directSearch=(pages,across,selected=pick)=>{
+      const result=use.search(pages,searchTerm,across,selected,data.tax);
+      if(!related && searchTerm && data.tax.length){
+        result.items=result.items.filter(({page:p})=>result.words.every(word=>
+          ['실손','실손의료비','실비','실비보험','실손보험'].includes(word)?/실손|실비보험/.test(p.n.head):
+          p.n.head.includes(word)||p.n.kw.some(k=>k.includes(word))||p.d.some(k=>norm(k).includes(word))||
+          data.tax.some(g=>g.subs.some(s=>p.d.includes(s.name)&&s.n.includes(word)&&!['실손','치아','간병','치매','운전자'].includes(word)))||
+          (!['실손','간병','치매','운전자'].includes(word)&&p.n.text.includes(word))));
+      }
+      return result;
+    };
+    const result=directSearch(active,all);
     words = exact && !related?queryWords(input.value):result.words; found = result.items.map(item => item.page); drawn = 0; listTurn++;
     /* 버튼 옆 쪽 수: 지금 고른 조건(낱말·자료 종류·대리점·보종·지난 달)에서 큰 버튼·세부 담보만 뺀 결과로 센다. */
     counts = new Map();
-    if (data.tax.length) for (const item of use.search(pool, searchTerm, all, { ...pick, g: '', d: '' }, data.tax).items) {
+    if (data.tax.length) for (const item of directSearch(pool,all,{...pick,g:'',d:''}).items) {
       for (const name of item.page.g) counts.set('g:' + name, (counts.get('g:' + name) || 0) + 1);
       if (item.page.g.includes(pick.g)) for (const name of item.page.d) counts.set('d:' + name, (counts.get('d:' + name) || 0) + 1);
     }
     syncChips();
-    setText('cmp-same', sameLine(data.tax, input.value));
+    setText('cmp-same','');
     topMonth=newest(available);
-    setText('cmp-month',month?month+' 발행':all?'전체 기간':'자료별 최신판');
+    setText('cmp-month','');
     found.sort((a,b)=>b.month.localeCompare(a.month)||Number(a.mixed)-Number(b.mixed));
     const older=found.filter(p=>p.month!==topMonth).length;
-    setText('cmp-source',month ? `${month} 발행 ${found.length}쪽` : topMonth ? `${topMonth} 자료 ${found.length-older}쪽 · 이전 자료 ${older}쪽` : '');
-    const filters=[input.value.trim(),...Object.values(pick),mixed?'소개형 포함':'',related?'관련 문구 포함':'',month||(all?'전체 기간':'')].filter(Boolean);
-    setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!filters.length;
+    setText('cmp-source',month||!found.length ? '' : topMonth ? `${Number(topMonth.slice(5))}월 ${found.length-older}쪽 · 이전 ${older}쪽` : '');
+    const filters=[...Object.values(pick),mixed?'소개형 포함':'',related?'관련 문구 포함':''].filter(Boolean);
+    setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!(filters.length||query||period);
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
     setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
-    if (!found.length) { message(host, '선택한 조건에 맞는 자료가 없습니다.');const retry=el('button','px-btn','전체 자료에서 다시 찾기');retry.type='button';retry.onclick=()=>resetFilters(true);host.append(retry); return; }
+    if (!found.length) { message(host, '선택한 조건에 맞는 자료가 없습니다.');if(period!=='all'){
+      const wider=exact&&!related?available.filter(p=>p.g.includes(exact.group)):available;
+      const count=directSearch(wider,true).items.length;
+      const retry=el('button','px-btn',count?`전체 기간에서 ${count}쪽 보기`:'기간만 전체로 변경');retry.type='button';
+      retry.onclick=()=>{byId('cmp-period').value='all';run();showResults();};host.append(retry);
+    }else if(query&&!related){const more=el('button','px-btn','관련 문구까지 검색');more.type='button';more.onclick=()=>{byId('cmp-related').checked=true;run();showResults();};host.append(more);}
+     return; }
     host.replaceChildren();
     more();
   }
@@ -482,9 +500,22 @@
     let take = BATCH;
     if (found.length - drawn - take <= 5) take = found.length - drawn;    // 몇 쪽 안 남으면 한꺼번에
     const cards = found.slice(drawn, drawn + take).map(page => card(page, turn));
+    let joined=-1;
     cards.forEach((button,i)=>{
+      if(i===joined)return;
       const at=drawn+i, month=found[at].month;
       if(month!==topMonth && found[at-1]?.month!==month)host.append(el('h3','cmp-previous',month+' 발행 · 현재 판매조건과 다를 수 있습니다.'));
+      const a=found[at],b=found[at+1];
+      if(cards[i+1] && a.img==='docs/eee539f034a2/p/027.webp' && b.img==='docs/eee539f034a2/p/028.webp' && a.head===b.head && a.month==='2026-12' && b.month===a.month && a.co===b.co && a.doc===b.doc && !a.mixed&&!b.mixed){
+        const pair=el('section','cmp-pair');
+        pair.append(el('strong','cmp-head',a.head),el('span','cmp-meta',`${a.co} · ${a.doc} · ${a.month} · ${a.cos.join(' · ') + ' (ABL생명 GA 판매 중지 표기)'}`));
+        for(const [btn,p] of [[button,a],[cards[i+1],b]]){
+          btn.setAttribute('aria-label',`${p.head} ${p.page}쪽 원문`);
+          btn.querySelector('.cmp-card-body').replaceChildren(el('strong','cmp-head',p.page===27?'27쪽 · 충치 등':'28쪽 · 임플란트 등'));
+          pair.append(btn);
+        }
+        host.append(pair);joined=i+1;return;
+      }
       host.append(button);
     });
     drawn += cards.length;

@@ -162,8 +162,8 @@ test('상품비교자료 화면 요소: 찾기 칸, 큰 버튼·세부 담보 �
   assert.match(panel,/<select id="cmp-period"[^>]*aria-label="자료 발행월"/);
   assert.match(panel,/<label class="sr" for="cmp-q">[^<]+<\/label>/);
   assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 표적항암"/);
-  assert.match(panel,/<button class="px-btn px-primary" type="submit">찾기<\/button>/);
-  assert.match(panel,/<span id="cmp-count" class="px-small" role="status"><\/span>/);
+  assert.match(panel,/<button class="px-btn px-primary" type="submit">결과 보기<\/button>/);
+  assert.match(panel,/<div class="cmp-summary" role="status"><strong id="cmp-count"><\/strong>/);
   assert.match(viewer,/^<dialog id="cmp-viewer" class="cmp-viewer" aria-labelledby="cmp-viewer-title">/);
   assert.match(viewer,/<a id="cmp-pdf" class="px-btn" target="_blank" rel="noopener noreferrer" hidden>원문 PDF 열기<\/a>/);   // 주소는 열 때 받아 넣는다
   assert.match(viewer,/id="cmp-close"[^>]*>닫기</);
@@ -409,9 +409,9 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   await t.get('tab-compare').fire('click'); await tick();
   assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/edition10.json','download compare-docs/docs/aaa111/t/001.webp',
     'download compare-docs/docs/ddd444/t/001.webp','download compare-docs/docs/ccc333/t/001.webp']);
-  assert.equal(t.get('cmp-month').textContent,'자료별 최신판');
+  assert.equal(t.get('cmp-month').textContent,'');
   assert.equal(t.get('cmp-count').textContent,'최신 자료 표지');
-  assert.equal(t.get('cmp-source').textContent,'2026-12 자료 1쪽 · 이전 자료 2쪽');
+  assert.equal(t.get('cmp-source').textContent,'12월 1쪽 · 이전 2쪽');
   assert.deepEqual(t.cardIds(),['aaa111-1','ddd444-1','ccc333-1']);
   assert.ok(t.cards().every(card=>/^blob:test\/\d+$/.test(card.children[0].src)));
   assert.equal(list.attrs['aria-busy'],'false');
@@ -435,10 +435,10 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   await t.get('cmp-period').fire('change'); await tick();
   assert.deepEqual(t.cardIds(),['aaa111-2','ddd444-2','ccc333-2','bbb222-2']);   // 전체 기간 보기
   assert.equal(t.get('cmp-count').textContent,'‘간병인’ 관련 4쪽');
-  assert.equal(t.get('cmp-source').textContent,'2026-12 자료 1쪽 · 이전 자료 3쪽');
+  assert.equal(t.get('cmp-source').textContent,'12월 1쪽 · 이전 3쪽');
   t.get('cmp-q').value = '없는낱말';
   await t.get('cmp-form').fire('submit');
-  assert.deepEqual(list.children.map(node=>[node.className,node.textContent]),[['px-empty','선택한 조건에 맞는 자료가 없습니다.'],['px-btn','전체 자료에서 다시 찾기']]);
+  assert.deepEqual(list.children.map(node=>[node.className,node.textContent]),[['px-empty','선택한 조건에 맞는 자료가 없습니다.'],['px-btn','관련 문구까지 검색']]);
   t.get('cmp-q').value = '';
   await t.get('cmp-q').fire('input'); await tick();                          // 낱말을 지우면 표지로 돌아간다
   assert.equal(t.get('cmp-count').textContent,'전체 자료 표지');
@@ -508,7 +508,7 @@ test('목록을 못 받으면 안내와 다시 불러오기를 보여 주고, �
   assert.match(list.textContent,/다시 시도/);
   t.state.fail=false;
   await t.get('connection-retry').fire('click');await tick();
-  assert.equal(t.get('cmp-month').textContent,'자료별 최신판');
+  assert.equal(t.get('cmp-month').textContent,'');
   assert.deepEqual(t.cardIds(),['aaa111-1','ddd444-1','ccc333-1']);
   assert.equal(t.storage.filter(line=>line.endsWith('/tables.json')).length,2);
   const empty = await open({index:{pages:[]}});
@@ -836,7 +836,7 @@ test('표 목록을 열면 큰 버튼·대리점·보종 칸을 만들고, 큰 �
   assert.match(t.cards()[0].children[1].children[1].textContent,/^인수·한도 · A\+에셋 손보 비교 · /);
   t.get('cmp-q').value = '간병인일당';
   await t.get('cmp-form').fire('submit'); await tick();
-  assert.equal(t.get('cmp-same').textContent,'같은 뜻으로 함께 찾음: 간병인사용일당');
+  assert.equal(t.get('cmp-same').textContent,'');
   t.state.auth('SIGNED_OUT',null); await tick();
   assert.deepEqual([t.get('cmp-groups').children.length,t.get('cmp-co').children.length,t.get('cmp-same').textContent],[0,0,'']);
 });
