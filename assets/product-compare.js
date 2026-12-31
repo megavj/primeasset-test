@@ -367,9 +367,13 @@
         if (res.error || !res.data) throw res.error || new Error('no data');
         const blob = res.data;
         const base=JSON.parse(await blob.text());
-        const selected=await sb.storage.from(use.bucket).download('selection.json');
-        if(selected.error||!selected.data)throw Error('비교표 선정 목록을 읽을 수 없습니다.');
-        const raw=screen(base,JSON.parse(await selected.data.text()));
+        let selection=base.selection;
+        if(!selection){
+          const selected=await sb.storage.from(use.bucket).download('selection.json');
+          if(selected.error||!selected.data)throw Error('비교표 선정 목록을 읽을 수 없습니다.');
+          selection=JSON.parse(await selected.data.text());
+        }
+        const raw=screen(base,selection);
         const pages=use.prepare(raw);
         if (mine !== epoch) return;
         client = sb;
@@ -399,9 +403,29 @@
   }
 
   /* 찾기 → 결과 그리기 */
+  let topMonth='', lastQuery='';
+  function resetFilters(keep){
+    for(const key of Object.keys(pick))pick[key]='';
+    for(const id of ['cmp-co','cmp-bj'])byId(id).selectedIndex=0;
+    if(!keep)byId('cmp-q').value='';
+    byId('cmp-all').checked=keep;run();showResults();
+  }
+  function showResults(){
+    if(window.matchMedia('(max-width: 700px)').matches){
+      byId('cmp-q').blur();byId('cmp-active').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
   function run() {
     if (!data) { if (!loading) load(); return; }
     const input = byId('cmp-q'), all = byId('cmp-all').checked, host = byId('cmp-list');
+    const query=norm(input.value);
+    if(query && query!==lastQuery && pick.g){
+      const matches=data.tax.filter(g=>query.includes(norm(g.group)) || g.subs.some(s=>s.n.some(n=>n && (n===query || (query.length>1 && n.includes(query))))));
+      if(matches.length && !matches.some(g=>g.group===pick.g))pick.g=pick.d='';
+      else if(pick.d && !expand(data.tax,query).has(pick.d))pick.d='';
+      if(pick.g && !use.search(data.pages,input.value,all,pick,data.tax).items.length)pick.g=pick.d='';
+    }
+    lastQuery=query;
     const result = use.search(data.pages, input.value, all, pick, data.tax);
     words = result.words; found = result.items.map(item => item.page); drawn = 0; listTurn++;
     /* 버튼 옆 쪽 수: 지금 고른 조건(낱말·자료 종류·대리점·보종·지난 달)에서 큰 버튼·세부 담보만 뺀 결과로 센다. */
@@ -412,10 +436,15 @@
     }
     syncChips();
     setText('cmp-same', sameLine(data.tax, input.value));
-    setText('cmp-source', use.source(data.pages, all));
+    topMonth=newest(data.pages);
+    found.sort((a,b)=>b.month.localeCompare(a.month));
+    const older=found.filter(p=>p.month!==topMonth).length;
+    setText('cmp-source',topMonth ? `${topMonth} 자료 ${found.length-older}쪽 · 이전 자료 ${older}쪽` : '');
+    const filters=[input.value.trim(),...Object.values(pick),all?'지난 달 포함':''].filter(Boolean);
+    setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!filters.length;
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
     setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
-    if (!found.length) { message(host, '찾는 쪽이 없습니다. 다른 낱말로 찾아보세요.'); return; }
+    if (!found.length) { message(host, '선택한 조건에 맞는 자료가 없습니다.');const retry=el('button','px-btn','전체 자료에서 다시 찾기');retry.type='button';retry.onclick=()=>resetFilters(true);host.append(retry); return; }
     host.replaceChildren();
     more();
   }
@@ -426,7 +455,11 @@
     let take = BATCH;
     if (found.length - drawn - take <= 5) take = found.length - drawn;    // 몇 쪽 안 남으면 한꺼번에
     const cards = found.slice(drawn, drawn + take).map(page => card(page, turn));
-    host.append(...cards);
+    cards.forEach((button,i)=>{
+      const at=drawn+i, month=found[at].month;
+      if(month!==topMonth && found[at-1]?.month!==month)host.append(el('h3','cmp-previous',month+' 발행 · 현재 판매조건과 다를 수 있습니다.'));
+      host.append(button);
+    });
     drawn += cards.length;
     if (drawn < found.length) {
       const button = el('button', 'px-more', '나머지 ' + (found.length - drawn) + '쪽 더 보기');
@@ -447,6 +480,7 @@
       page.kw.slice(0, 4).forEach(word => tags.append(el('span', 'px-badge px-badge--gold', word)));
       body.append(tags);
     }
+    if(page.month!==topMonth)body.prepend(el('strong','cmp-old','이전 자료 · '+page.month));
     button.append(img, body);
     watch(img, page.thumb, turn);
     return button;
@@ -680,10 +714,11 @@
     if (bound) return true;
     if (typeof document === 'undefined' || !byId('cmp-list') || !byId('cmp-form') || !byId('cmp-viewer')) return false;
     bound = true;
-    byId('cmp-form').addEventListener('submit', event => { event.preventDefault(); run(); });
+    byId('cmp-form').addEventListener('submit', event => { event.preventDefault(); run(); showResults(); });
     byId('cmp-q').addEventListener('input', () => { if (!byId('cmp-q').value.trim()) run(); else syncChips(); });
     byId('cmp-all').addEventListener('change', run);
     const on = (id, type, fn) => { const node = byId(id); if (node) node.addEventListener(type, fn); };
+    on('cmp-reset','click',()=>resetFilters(false));
     on('cmp-chips', 'click', event => {
       const chip = event.target.closest('button[data-q]');
       if (!chip) return;
@@ -700,7 +735,7 @@
       const b = event.target.closest('button[data-d]');
       if (!b) return;
       pick.d = b.dataset.d;
-      run();
+      run();showResults();
     });
     on('cmp-kinds', 'click', event => {
       const b = event.target.closest('button[data-kind]');

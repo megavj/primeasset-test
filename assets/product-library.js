@@ -424,7 +424,12 @@
     var query = filterQuery.replace(/\s+/g, '').toLowerCase();
     var shown = insurers.filter(function (item) {
       if (filterKind !== 'all' && insurerKind(item.name) !== filterKind) return false;
-      return !query || text(item.name).replace(/\s+/g, '').toLowerCase().indexOf(query) >= 0;
+      const name=text(item.name).replace(/\s+/g,'').toLowerCase();
+      const alias=name.replace(/손해보험$/,'손보').replace(/^nh/,'');
+      const names=[name,alias,alias.replace(/^db/,'디비').replace(/^kb/,'케이비'),name.replace(/^db/,'디비').replace(/^kb/,'케이비'),name.replace('손해보험','손보')];
+      if(name==='db손해보험')names.push('동부화재');
+      if(name==='삼성화재')names.push('삼화');
+      return !query || names.some(n=>query.startsWith('db')?n.startsWith(query):n.includes(query));
     });
     if (!shown.length) {
       message(host, '조건에 맞는 보험사가 없습니다. 구분이나 검색어를 바꿔 보세요.');
@@ -569,8 +574,27 @@
       const parts=date.split('-').map(Number);
       const dated=parts.length===3 && new RegExp(`(?:^|[^0-9])0?${parts[1]}\\s*(?:월|[-./])\\s*0?${parts[2]}(?![0-9])`).test(item.text+' '+text(item.detail));
       if(date && !dated)body.append(node('time','nl-when',(/마감|절판|종료/.test(item.text)?'마감일 ': /적용|시행/.test(item.text)?'적용일 ':'관련 날짜 ')+date));
-      body.append(rich(node('p','nl-line'),item.text));
-      if(item.detail && !item.text.includes(item.detail.trim()))body.append(rich(node('p','nl-note'),item.detail));
+      const [title,...rest]=item.text.split(/\s+·\s+/);
+      const detail=text(item.detail).trim(), info=rest.join(' · ');
+      const risk=/대비|저렴|싸게|%\s*↓|보험료|한도|가입금액|만기|지급/.test(item.text+' '+detail);
+      const line=(label,value,cls='nl-note')=>{
+        const p=node('p',cls);if(label)p.append(node('strong','nl-label',label+' '));
+        body.append(rich(p,value));
+      };
+      if(insurer==='메리츠화재' && month==='2027-01' && item.page==15 && info==='25세 남 12,350원, 세만기 100,100원 대비 88% 저렴' && detail==='연만기 20년납20년만기, 세만기 20년납100세만기, 납면(무)'){
+        line('',title,'nl-line');line('가입조건','25세 남성 · 20년납 · 납면(무)');
+        line('20년 만기','12,350원');line('100세 만기','100,100원');line('주의','보장기간이 다른 예시입니다.');
+      }else{
+        const early=risk && /보험료|대비|저렴|싸게|만기|한도|%.*↓/.test(item.text) && detail && !item.text.includes(detail);
+        const warning=/저렴|싸게|%\s*↓/.test(item.text);
+        if(early || warning){
+          if(warning)line('비교 전 확인','만기와 보장 조건이 같은지 원문에서 확인하세요.');
+          if(early)line('조건·설명',detail);
+        }
+        line('',title,'nl-line');
+        if(info)for(const part of info.split(/,\s+(?=[가-힣A-Za-z][^,]{0,14}\s[\d])/))line('',part,'nl-fact');
+        if(!early && detail && !item.text.includes(detail))line(/지급|횟수|연간|가입|만기/.test(detail)?'조건·설명':'상세',detail);
+      }
       li.append(body);
       if(item.page&&item.doc){
         const link=node('button','nl-page',item.page+'쪽');link.type='button';
@@ -586,9 +610,16 @@
       box.append(node('h4','',label),ul);main.append(box);
     }
     const first=[];
-    const order=['신상품·상품 개정','가입 한도·인수 기준','주력 상품','판매 중지·주요 일정','시책·영업 지원','기타 중요사항'];
-    if(sections.get('판매 중지·주요 일정').some(x=>/마감|절판|판매 중지/.test(x.text)))order.unshift(order.splice(3,1)[0]);
-    for(let i=0;i<3&&first.length<3;i++)for(const key of order){const a=sections.get(key);if(a.length&&first.length<3)first.push(a.shift());}
+    const priorities=[/절판|판매(?:중지|종료|중단)|접수종료/,/한도(?:축소|하향|감액)|인수(?:기준)?강화|가입제한/,/보험료(?:가|를)?인상/,/한도(?:확대|상향|증액)|인수(?:기준)?완화/,/신상품|신규담보|출시|신설|신담보/,/주력|집중|추천상품/];
+    const rank=x=>{
+      const t=(x.text+' '+text(x.detail)+' '+text(x.badge)).replace(/\s/g,'').replace(/(?:판매중지|보험료인상|한도축소)(?:없음|아님|철회)/g,'');
+      const i=priorities.findIndex(re=>re.test(t));return i<0?priorities.length:i;
+    };
+    const ranked=Array.from(sections.values()).flat().sort((a,b)=>rank(a)-rank(b)|| (a.date||'9999').localeCompare(b.date||'9999'));
+    for(const item of ranked.slice(0,3)){
+      first.push(item);
+      for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
+    }
     section('이번 달 핵심',first,true);
     for(const [label,items] of sections)section(label,items);
     if(!seen.size)main.append(node('p','px-empty','이달에 확인된 요약이 없습니다.'));
