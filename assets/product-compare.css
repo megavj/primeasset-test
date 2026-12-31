@@ -176,3 +176,12 @@ body.product-page .cmp-viewer :is(a,button,[tabindex]):focus-visible { outline-c
  #panel-compare .cmp-kinds {flex-basis:100%}
 }
 @media(max-width:380px){#cmp-groups .cmp-n {display:none}}
+.nl-reader .nl-fold summary {cursor:pointer;padding:12px 0;font-size:17px;font-weight:700;line-height:1.5;color:#092541}
+.nl-reader .nl-section:has(.nl-fold){margin:6px 0;padding:0;border-top:1px solid #dce3ec}
+body.product-page .cmp-card {display:flex;flex-direction:column;align-items:stretch}
+body.product-page .cmp-card-body {order:-1;padding:12px;gap:5px}
+body.product-page .cmp-head {font-size:17px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+#panel-compare .cmp-past {display:flex;align-items:center;min-height:44px;cursor:pointer}
+#panel-compare .cmp-opts {margin:0}
+#panel-compare #cmp-rel-label:has(input:not(:checked)){display:none}
+#panel-compare:has(#cmp-q:not(:placeholder-shown)) #cmp-rel-label {display:flex}

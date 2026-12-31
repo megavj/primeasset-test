@@ -21,7 +21,16 @@
     }
     return edition;
   }
-  window.paMonthly={monthly};
+  const byClient=new WeakMap();
+  async function editorial(client){
+    if(!byClient.has(client))byClient.set(client,(async()=>{
+      const res=await client.storage.from('compare-docs').download('edition10.json');
+      if(res.error || !res.data)throw Error('분류 자료를 불러오지 못했습니다.');
+      return JSON.parse(await res.data.text());
+    })());
+    try{return await byClient.get(client);}catch(e){byClient.delete(client);throw e;}
+  }
+  window.paMonthly={monthly,editorial};
   function compareFor(term){
     target('tab-compare').click();
     const q=target('cmp-q');q.value=term;q.dispatchEvent(new Event('input',{bubbles:true}));target('cmp-form').requestSubmit();q.focus();
@@ -514,7 +523,8 @@
     ui.scroll(host);
     try {
       const pack=await monthly(force);if(pack.month!==month||!pack.details[insurer])throw Error('목록을 새로고침해 주세요.');
-      var response={month,insurer,summary:pack.details[insurer]};
+      const issue=await editorial(await window.paClient());
+      var response={month,insurer,summary:pack.details[insurer],edits:issue.month===month?issue.news[insurer]:[]};
       if (sequence !== detailSequence) return;
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
     } catch (error) {
@@ -561,6 +571,8 @@
         key==='underwriting'||/인수|가입\s*(한도|나이|연령)|한도\s*(완화|확대|상향|축소|하향)/.test(line)?'가입 한도·인수 기준':
         /신상품|개정|출시|신설|추가|변경|인상|인하/.test(line+' '+text(item.badge))?'신상품·상품 개정':
         key==='products'?'주력 상품':item.date?'판매 중지·주요 일정':'기타 중요사항';
+      const edit=(response.edits||[]).find(e=>e.key===key && e.doc===item.doc && e.page===String(item.page) && e.raw===line && e.note===text(item.detail));
+      if(edit){sections.get(category).push({...item,edit});continue;}
       const plan=line.match(/^(.{5,25}?)\s*[:· ]\s*연만기/);
       if(plan && line.includes('연만기형 출시') && item.detail){
         const same=Array.from(sections.values()).flat().find(x=>x.doc===item.doc && String(x.page)===String(item.page) && x.text.startsWith(plan[1]) && x.text.includes('연만기 추가') && !x.detail && (line.match(/\d+세/g)||[]).every(age=>x.text.includes(age)));
@@ -581,9 +593,12 @@
         const p=node('p',cls);if(label)p.append(node('strong','nl-label',label+' '));
         body.append(rich(p,value));
       };
-      if(insurer==='메리츠화재' && month==='2027-01' && item.page==15 && info==='25세 남 12,350원, 세만기 100,100원 대비 88% 저렴' && detail==='연만기 20년납20년만기, 세만기 20년납100세만기, 납면(무)'){
-        line('',title,'nl-line');line('가입조건','25세 남성 · 20년납 · 납면(무)');
-        line('20년 만기','12,350원');line('100세 만기','100,100원');line('주의','보장기간이 다른 예시입니다.');
+      if(item.edit){
+        const e=item.edit;
+        line('',e.title,'nl-line');
+        if(e.terms && e.terms!==e.title)line('조건·설명',e.terms);
+        for(const fact of e.facts)line('',fact,'nl-fact');
+        if(e.warning)line('비교 기준',e.warning);
       }else{
         const early=risk && /보험료|대비|저렴|싸게|만기|한도|%.*↓/.test(item.text) && detail && !item.text.includes(detail);
         const warning=/저렴|싸게|%\s*↓/.test(item.text);
@@ -607,16 +622,29 @@
       if(!items.length)return;
       const box=node('section',lead?'nl-section nl-lead':'nl-section'),ul=node('ul','');
       for(const item of items)ul.append(entry(item));
-      box.append(node('h4','',label),ul);main.append(box);
+      if(lead){box.append(node('h4','',label),ul);}
+      else{
+        const details=node('details','nl-fold');details.open=label==='신상품·상품 개정';
+        details.append(node('summary','',label+' · '+items.length+'건'),ul);box.append(details);
+      }
+      main.append(box);
     }
     const first=[];
     const priorities=[/절판|판매(?:중지|종료|중단)|접수종료/,/한도(?:축소|하향|감액)|인수(?:기준)?강화|가입제한/,/보험료(?:가|를)?인상/,/한도(?:확대|상향|증액)|인수(?:기준)?완화/,/신상품|신규담보|출시|신설|신담보/,/주력|집중|추천상품/];
     const rank=x=>{
+      if(x.edit)return x.edit.priority;
       const t=(x.text+' '+text(x.detail)+' '+text(x.badge)).replace(/\s/g,'').replace(/(?:판매중지|보험료인상|한도축소)(?:없음|아님|철회)/g,'');
-      const i=priorities.findIndex(re=>re.test(t));return i<0?priorities.length:i;
+      const i=priorities.findIndex(re=>re.test(t));return (i<0?priorities.length:i)*10;
     };
     const ranked=Array.from(sections.values()).flat().sort((a,b)=>rank(a)-rank(b)|| (a.date||'9999').localeCompare(b.date||'9999'));
-    for(const item of ranked.slice(0,3)){
+    const chosen=[],topics=new Set();
+    for(const item of ranked){
+      const topic=item.edit?.title.includes('월별 보험료 예시')?'보험료 예시':item.doc+'|'+item.page;
+      if(topics.has(topic) && rank(item)>=30)continue;
+      chosen.push(item);topics.add(topic);if(chosen.length===3)break;
+    }
+    for(const item of ranked)if(chosen.length<3 && !chosen.includes(item))chosen.push(item);
+    for(const item of chosen){
       first.push(item);
       for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
     }
@@ -975,7 +1003,7 @@
       if (detail.getAttribute('aria-busy') === 'true') return Promise.resolve();
       return openInsurer(selectedName, newsData.month, true);
     }
-    return newsRequest || loadNews(true);
+return newsRequest || loadNews(true);
   }
 
   function init(interfaceObject) {
