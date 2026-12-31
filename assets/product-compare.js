@@ -268,8 +268,8 @@
     if(!p.purposes)return 0;
     const wanted=kind||terms.find(w=>purposes.includes(w)||w==='한도')||'';
     const main=terms.filter(w=>w!==wanted);
-    let n=wanted&&p.n.head.includes(wanted)?6:wanted&&p.purposes.includes(wanted==='한도'?'가입한도':wanted)?2:0;
-    for(const w of main)n+=hasTerm(p.n.head,w)?8:p.tokens?.includes(w)?1:0;
+    let n=wanted&&p.n.head.includes(wanted)?9:wanted&&p.purposes.includes(wanted==='한도'?'가입한도':wanted)?2:0;
+    for(const w of main)n+=hasTerm(p.n.head,w)?(wanted&&/^\d/.test(w)?4:8):p.tokens?.includes(w)?1:0;
     return n;
   }
   const core = { clue, suggestCode, priority, shortMatch, finderRow, hasTerm, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };

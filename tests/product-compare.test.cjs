@@ -24,6 +24,7 @@ test('숫자 약칭은 제안만, 담보 풀네임은 독립 약칭도 연결',(
 test('제목과 목적이 일치하는 자료가 본문에만 있는 자료보다 우선',()=>{
  const rank=head=>core.priority({n:{head},tokens:['7년납','환급률'],purposes:['환급률']},['종신','7년납','환급률'],'');
  assert.ok(rank('종신환급률')>rank('종신인수기준'));
+ assert.ok(rank('종신 해약환급률')>rank('종신 7년납 인수기준'));
 });
 const css = read('assets/product-compare.css');
 const productJs = read('assets/product.js');
