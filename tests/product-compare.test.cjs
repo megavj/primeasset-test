@@ -861,3 +861,13 @@ test('담보 버튼과 같은 검색어는 동일한 주제만 찾고 관련 문
   t.get('cmp-related').checked=true;await t.get('cmp-related').fire('change');await tick();
   assert.deepEqual(t.cardIds(),['d-1','d-2']);
 });
+
+test('구조화 기준은 출처·월·쪽 일치와 열 수를 검증하고 원문은 유지한다',()=>{
+  const raw={id:'abc-1',month:'2026-01',co:'A',head:'테스트',doc:'자료',img:'abc.webp',page:1};
+  const item={ref:['A','2026-01','테스트','abc.webp','자료',1],rows:[['항목','값']]};
+  const source={companies:['가'],notice:'유의',limits:'제한',stopped:'상태',pages:{'abc-1':item}};
+  assert.ok(core.verifiedTerms(raw,source));
+  for(const field of ['month','page','doc','co','head','img'])assert.equal(core.verifiedTerms({...raw,[field]:'다름'},source),null);
+  item.rows[0].pop();assert.equal(core.verifiedTerms(raw,source),null);
+  assert.equal(core.verifiedTerms(raw,null),null);
+});

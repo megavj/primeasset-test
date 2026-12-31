@@ -235,7 +235,15 @@
     const bojong=base.bojong.map(b=>({...b,pages:count('bj',b.name)})).filter(b=>b.pages);
     return {...base,pages,tax,bojong};
   }
-  const core = { screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
+  function verifiedTerms(raw,source){
+    const item=source?.pages?.[raw.id];
+    const valid=x=>typeof x==='string' && x.trim().length>0 && x.length<=600;
+    if(!Array.isArray(item?.ref)||!['co','month','head','img','doc','page'].every((k,i)=>raw[k]===item.ref[i]))return null;
+    if(!Array.isArray(source.companies)||!source.companies.length||!source.companies.every(valid)||![source.notice,source.limits,source.stopped].every(valid))return null;
+    if(!Array.isArray(item.rows)||!item.rows.length||!item.rows.every(row=>Array.isArray(row)&&row.length===source.companies.length+1&&row.every(valid)))return null;
+    return {rows:item.rows,source};
+  }
+  const core = { verifiedTerms, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
 
   /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
   const use = {
@@ -383,6 +391,21 @@
         const issue=window.paMonthly?.editorial?await window.paMonthly.editorial(sb):{};
         const raw=screen(base,selection,issue);
         const pages=use.prepare(raw);
+        if(pages.some(p=>p.key==='eee539f034a2' && [27,28].includes(p.page))){
+          try{
+            const file=await Promise.race([sb.storage.from(use.bucket).download('terms01.json'),new Promise(resolve=>setTimeout(()=>resolve({error:true}),4500))]);
+            if(!file.error&&file.data){
+              const source=JSON.parse(await file.data.text());
+              const originals=new Map(base.pages.map(p=>[p.id,p]));
+              for(const p of pages){
+                const terms=verifiedTerms(originals.get(p.id),source);
+                if(!terms)continue;
+                p.terms=terms;
+                p.n.kw.push(...terms.rows.map(row=>norm(row[0])));
+              }
+            }
+          }catch(_){/* 구조화 자료가 없더라도 기존 원문 찾기는 유지 */}
+        }
         if (mine !== epoch) return;
         client = sb;
 
@@ -493,6 +516,38 @@
     host.replaceChildren();
     more();
   }
+  function conditionPanel(pages){
+    const source=pages[0].terms.source;
+    const term=norm(byId('cmp-q').value).replace(/치아보험|치아$/g,'');
+    const rows=pages.flatMap(page=>page.terms.rows.map(row=>({row,page,match:!!term && norm(row[0]).includes(term)})));
+    rows.sort((a,b)=>Number(b.match)-Number(a.match)||Number(b.row[0]==='임플란트')-Number(a.row[0]==='임플란트'));
+    const box=el('details','cmp-terms');
+    box.open=rows.some(x=>x.match);
+    box.append(el('summary','',`질환·치료별 인수기준 ${rows.length}개`));
+    box.append(el('small','',`${pages[0].co} · ${pages[0].month} 발행 · 사내교육용`),el('p','',source.notice),el('p','',source.stopped));
+    const limits=el('details','cmp-limits');
+    limits.append(el('summary','','공통 인수 제한 · 심사 유의사항'),el('p','',source.limits));limits.open=true;box.append(limits);
+    const choices=el('select','cmp-condition');choices.setAttribute('aria-label','질환 또는 치료 선택');
+    rows.forEach(({row},i)=>{const option=el('option','',row[0]);option.value=String(i);choices.append(option);});
+    const view=el('div','cmp-rows');view.setAttribute('aria-live','polite');
+    function show(){
+      const {page,row}=rows[choices.selectedIndex<0?0:choices.selectedIndex];
+      const table=el('table',''),header=el('thead',''),line=el('tr',''),body=el('tbody','');
+      table.append(el('caption','',row[0]));
+      for(const title of ['보험사','치료 종료 후 경과 기간·조건']){const th=el('th','',title);th.scope='col';line.append(th);}
+      header.append(line);
+      source.companies.forEach((company,i)=>{
+        const tr=el('tr',''),name=el('th','',company),value=el('td','');name.scope='row';
+        const [period,...notes]=row[i+1].split(' · ');value.append(el('strong','',period));
+        if(notes.length)value.append(el('span','',notes.join(' · ')));
+        tr.append(name,value);body.append(tr);
+      });
+      table.append(header,body);
+      const original=el('button','px-btn',`원문 ${page.page}쪽 보기`);original.type='button';original.dataset.id=page.id;
+      view.replaceChildren(table,original,el('small','','발행 당시 기준입니다. 청약 전 최신 기준을 확인하세요.'));
+    }
+    box.insertBefore(choices,limits);box.insertBefore(view,limits);choices.addEventListener('change',show);show();return box;
+  }
   function more() {
     const host = byId('cmp-list'), turn = listTurn;
     const old = host.querySelector('.px-more');
@@ -509,6 +564,7 @@
       if(cards[i+1] && a.img==='docs/eee539f034a2/p/027.webp' && b.img==='docs/eee539f034a2/p/028.webp' && a.head===b.head && a.month==='2026-12' && b.month===a.month && a.co===b.co && a.doc===b.doc && !a.mixed&&!b.mixed){
         const pair=el('section','cmp-pair');
         pair.append(el('strong','cmp-head',a.head),el('span','cmp-meta',`${a.co} · ${a.doc} · ${a.month} · ${a.cos.join(' · ') + ' (ABL생명 GA 판매 중지 표기)'}`));
+        if(a.terms && b.terms){pair.querySelector('.cmp-meta').textContent=`${a.co} · ${a.doc} · ${a.month}`;pair.append(conditionPanel([a,b]));}
         for(const [btn,p] of [[button,a],[cards[i+1],b]]){
           btn.setAttribute('aria-label',`${p.head} ${p.page}쪽 원문`);
           btn.querySelector('.cmp-card-body').replaceChildren(el('strong','cmp-head',p.page===27?'27쪽 · 충치 등':'28쪽 · 임플란트 등'));
@@ -516,7 +572,9 @@
         }
         host.append(pair);joined=i+1;return;
       }
-      host.append(button);
+      if(a.terms){
+        const single=el('section','cmp-single');single.append(conditionPanel([a]),button);host.append(single);
+      }else host.append(button);
     });
     drawn += cards.length;
     if (drawn < found.length) {
