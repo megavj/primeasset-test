@@ -106,6 +106,7 @@
       buttons.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
       body.setAttribute('aria-labelledby', buttons[i].id); me.dispatchEvent(new Event('redraw'));
     }
+    search.addEventListener('keydown', e => { if (hint && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); me.close(); } });
     search.addEventListener('input', () => me.dispatchEvent(new Event('redraw')));
     return { body, foot, tools, current, terms: () => search.value.trim().toLowerCase().split(/\s+/).filter(Boolean), kind: () => kind, on: f => me.addEventListener('redraw', f) };
   }

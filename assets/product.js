@@ -135,7 +135,8 @@
   ];
   function fillExamples(examples) {
     byId('examples').replaceChildren();
-    (examples.length ? examples : fallbackExamples).forEach(q => {
+    (examples.length ? examples : fallbackExamples).forEach(raw => {
+      const q = raw.replace(/^(삼성화재|신한라이프) (?:1[0-2]|[1-9])월 (?=시책 핵심만|소식지 주력상품)/, '$1 이번 달 ');
       const b = el('button','px-example',q); b.type = 'button';
       b.addEventListener('click', () => {
         byId('question').value = str(q).slice(0,600);
