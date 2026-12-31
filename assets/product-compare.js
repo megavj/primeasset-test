@@ -423,7 +423,16 @@
       byId('cmp-q').blur();byId('cmp-active').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     }
   }
+  let searchTimer=null,composing=false;
+  function cancelSearch(){clearTimeout(searchTimer);searchTimer=null;}
+  function queueSearch(){
+    cancelSearch();
+    if(composing)return;
+    if(!byId('cmp-q').value.trim()){run();return;}
+    searchTimer=setTimeout(run,250);
+  }
   function run() {
+    cancelSearch();
     if (!data) { if (!loading) load(); return; }
     const input = byId('cmp-q'), period = byId('cmp-period').value || '', all = !!period, host = byId('cmp-list');
     const query=norm(input.value);
@@ -736,7 +745,10 @@
     if (typeof document === 'undefined' || !byId('cmp-list') || !byId('cmp-form') || !byId('cmp-viewer')) return false;
     bound = true;
     byId('cmp-form').addEventListener('submit', event => { event.preventDefault(); run(); showResults(); });
-    byId('cmp-q').addEventListener('input', () => { if (!byId('cmp-q').value.trim()) run(); else syncChips(); });
+    const field=byId('cmp-q');
+    field.addEventListener('compositionstart',()=>{composing=true;cancelSearch();});
+    field.addEventListener('compositionend',()=>{composing=false;queueSearch();});
+    field.addEventListener('input',event=>{if(!event?.isComposing)queueSearch();});
     for(const id of ['cmp-period','cmp-mixed','cmp-related'])byId(id).addEventListener('change',run);
     const on = (id, type, fn) => { const node = byId(id); if (node) node.addEventListener(type, fn); };
     on('cmp-reset','click',()=>resetFilters(false));
@@ -798,6 +810,7 @@
   }
   /* 로그아웃·계정 바뀜: 받은 자료와 그림을 모두 버린다. */
   function reset() {
+    cancelSearch();composing=false;
     epoch++; listTurn++; viewTurn++;
     client = null; data = null; loading = null; found = []; drawn = 0; words = [];
     waiting.splice(0).forEach(job => job.done(''));

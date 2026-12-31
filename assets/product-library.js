@@ -593,13 +593,24 @@
       const risk=/대비|저렴|싸게|%\s*↓|보험료|한도|가입금액|만기|지급/.test(item.text+' '+detail);
       const line=(label,value,cls='nl-note')=>{
         const p=node('p',cls);if(label)p.append(node('strong','nl-label',label+' '));
-        body.append(rich(p,value));
+        const readable=text(value).replace(/(^|[\s,(·])납면(?=[\s,.)·]|$)/g,'$1납입면제')
+          .replace(/(\d+년납)\s*(\d+(?:세|년))\s*만기/g,'$1 · $2만기')
+          .replace(/간편(\d+\.\d+\.\d+)/g,'간편 $1');
+        body.append(rich(p,readable));
       };
       if(item.edit){
         const e=item.edit;
         line('',e.title,'nl-line');
-        if(e.terms && e.terms!==e.title)line('조건·설명',e.terms);
-        for(const fact of e.facts)line('',fact,'nl-fact');
+        const monthly=e.title.includes('월별 보험료 예시');
+        const terms=monthly?text(e.terms).replace(/(치료비(?:\([^)]*\))?\s*\d+(?:천만|억))(?=\. |,|$)/g,'$1원'):e.terms;
+        if(terms && terms!==e.title)line('조건·설명',terms);
+        const printed=new Set([e.title,terms]);
+        for(const fact of e.facts){
+          if(printed.has(fact))continue;
+          printed.add(fact);
+          const person=monthly && fact.match(/^(\d+세 (?:남성|여성)) · (간편 .+)$/);
+          line('',person && terms.startsWith(person[1]+',')?person[2]:fact,'nl-fact');
+        }
         if(e.warning)line('비교 기준',e.warning);
       }else{
         const early=risk && /보험료|대비|저렴|싸게|만기|한도|%.*↓/.test(item.text) && detail && !item.text.includes(detail);
@@ -624,7 +635,15 @@
       if(!items.length)return;
       const box=node('section',lead?'nl-section nl-lead':'nl-section'),ul=node('ul','');
       for(const item of items)ul.append(entry(item));
-      if(lead){box.append(node('h4','',label),ul);}
+      if(lead){
+        box.append(node('h4','',label),ul);
+        if(grouped.length){
+          const fold=node('details','nl-fold nl-premiums'),examples=node('ul','');
+          for(const x of grouped)examples.append(entry(x));
+          fold.append(node('summary','',`같은 쪽의 월별 보험료 예시 ${grouped.length}건 더 보기`),examples);
+          main.append(box,fold);return;
+        }
+      }
       else{
         const details=node('details','nl-fold');details.open=label==='신상품·상품 개정';
         details.append(node('summary','',label+' · '+items.length+'건'),ul);box.append(details);
@@ -646,15 +665,24 @@
       return i<0?prior:Math.min(prior, i*4-24+Math.max(-2,Math.min(2,prior/30)));
     };
     const ranked=Array.from(sections.values()).flat().sort((a,b)=>rank(a)-rank(b)|| (a.date||'9999').localeCompare(b.date||'9999'));
-    const chosen=[],topics=new Set();
+    const chosen=[],sources=new Set(),grouped=[];
+    const source=x=>JSON.stringify([x.doc,x.page]);
+    const premium=x=>x.edit?.title.includes('월별 보험료 예시');
+    const similar=x=>premium(x)&&chosen.some(y=>premium(y)&&source(y)===source(x));
+    const themes=new Set();
     for(const item of ranked){
-      const topic=item.edit?.title.includes('월별 보험료 예시')?'보험료 예시':item.doc+'|'+item.page;
-      if(topics.has(topic) && rank(item)>=0)continue;
-      chosen.push(item);topics.add(topic);if(chosen.length===3)break;
+      const label=item.edit?.title||item.text;
+      const theme=premium(item)?'월별 보험료':label.match(/간병|운전자|순환계|치매|치아|후유장해|암|수술비/)?.[0];
+      const urgent=rank(item)<0&&!premium(item)&&/절판|판매\s*(종료|중단|중지)|접수\s*종료/.test(label);
+      if(similar(item)||(!urgent&&(sources.has(source(item))||(theme&&themes.has(theme)))))continue;
+      if(theme)themes.add(theme);
+      chosen.push(item);sources.add(source(item));if(chosen.length===3)break;
     }
-    for(const item of ranked)if(chosen.length<3 && !chosen.includes(item))chosen.push(item);
-    for(const item of chosen){
-      first.push(item);
+    for(const item of ranked)if(chosen.length<3&&!chosen.includes(item)&&!similar(item))chosen.push(item);
+    for(const item of ranked)if(chosen.length<3&&!chosen.includes(item))chosen.push(item);
+    for(const item of ranked)if(!chosen.includes(item)&&similar(item))grouped.push(item);
+    first.push(...chosen);
+    for(const item of [...chosen,...grouped]){
       for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
     }
     section('이번 달 핵심 · 변경사항 우선',first,true);
