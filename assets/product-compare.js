@@ -416,7 +416,7 @@
     for(const key of Object.keys(pick))pick[key]='';
     for(const id of ['cmp-co','cmp-bj'])byId(id).selectedIndex=0;
     if(!keep)byId('cmp-q').value='';
-    byId('cmp-mixed').checked=keep;byId('cmp-related').checked=keep;byId('cmp-all').checked=keep;run();showResults();
+    byId('cmp-mixed').checked=keep;byId('cmp-related').checked=keep;byId('cmp-period').value=keep?'all':'';run();showResults();
   }
   function showResults(){
     if(window.matchMedia('(max-width: 700px)').matches){
@@ -425,11 +425,13 @@
   }
   function run() {
     if (!data) { if (!loading) load(); return; }
-    const input = byId('cmp-q'), all = byId('cmp-all').checked, host = byId('cmp-list');
+    const input = byId('cmp-q'), period = byId('cmp-period').value || '', all = !!period, host = byId('cmp-list');
     const query=norm(input.value);
     const mixed=byId('cmp-mixed').checked, related=byId('cmp-related').checked;
     const exact=data.tax.find(g=>norm(g.group)===query || (query==='치아보험' && g.group==='치아'));
-    const pool=data.pages.filter(p=>mixed || !p.mixed);
+    const month=period==='all'?'':period;
+    const available=data.pages.filter(p=>mixed || !p.mixed);
+    const pool=month?available.filter(p=>p.month===month):available;
     const active=exact && !related?pool.filter(p=>p.g.includes(exact.group)):pool;
     data.docs=byDoc(pool);
     if(exact && query!==lastQuery){pick.g='';pick.d='';}
@@ -451,11 +453,12 @@
     }
     syncChips();
     setText('cmp-same', sameLine(data.tax, input.value));
-    topMonth=newest(pool);
+    topMonth=newest(available);
+    setText('cmp-month',month?month+' 발행':all?'전체 기간':'자료별 최신판');
     found.sort((a,b)=>b.month.localeCompare(a.month)||Number(a.mixed)-Number(b.mixed));
     const older=found.filter(p=>p.month!==topMonth).length;
-    setText('cmp-source',topMonth ? `${topMonth} 자료 ${found.length-older}쪽 · 이전 자료 ${older}쪽` : '');
-    const filters=[input.value.trim(),...Object.values(pick),mixed?'소개형 포함':'',related?'관련 문구 포함':'',all?'지난 달 포함':''].filter(Boolean);
+    setText('cmp-source',month ? `${month} 발행 ${found.length}쪽` : topMonth ? `${topMonth} 자료 ${found.length-older}쪽 · 이전 자료 ${older}쪽` : '');
+    const filters=[input.value.trim(),...Object.values(pick),mixed?'소개형 포함':'',related?'관련 문구 포함':'',month||(all?'전체 기간':'')].filter(Boolean);
     setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!filters.length;
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
     setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
@@ -543,6 +546,7 @@
       box.replaceChildren(option('', first), ...values.map(([value, label]) => option(value, label)));
       box.value = values.some(([value]) => value === keep) ? keep : '';
     };
+    fillSelect('cmp-period','자료별 최신판',[['all','전체 기간'], ...[...new Set(data.pages.map(p=>p.month))].sort().reverse().map(m=>[m,m+' 발행'])]);
     fillSelect('cmp-co', '전체 자료 출처', [...new Set(data.pages.map(page => page.co))].sort().map(co => [co, co]));
     const bojong = (raw && Array.isArray(raw.bojong) ? raw.bojong : []).filter(item => item && text(item.name) && Number(item.pages) >= 1);
     fillSelect('cmp-bj', '전체 보종', bojong.map(item => [text(item.name), text(item.name)]));
@@ -733,19 +737,20 @@
     bound = true;
     byId('cmp-form').addEventListener('submit', event => { event.preventDefault(); run(); showResults(); });
     byId('cmp-q').addEventListener('input', () => { if (!byId('cmp-q').value.trim()) run(); else syncChips(); });
-    for(const id of ['cmp-all','cmp-mixed','cmp-related'])byId(id).addEventListener('change',run);
+    for(const id of ['cmp-period','cmp-mixed','cmp-related'])byId(id).addEventListener('change',run);
     const on = (id, type, fn) => { const node = byId(id); if (node) node.addEventListener(type, fn); };
     on('cmp-reset','click',()=>resetFilters(false));
     on('cmp-chips', 'click', event => {
       const chip = event.target.closest('button[data-q]');
       if (!chip) return;
+      pick.g=pick.d='';byId('cmp-related').checked=false;
       byId('cmp-q').value = chip.dataset.q;
-      run();
+      run();showResults();
     });
     on('cmp-groups', 'click', event => {
       const b = event.target.closest('button[data-g]');
       if (!b) return;
-      if(data.tax.some(g=>norm(g.group)===norm(byId('cmp-q').value)) || norm(byId('cmp-q').value)==='치아보험')byId('cmp-q').value='';
+      if(Array.from(byId('cmp-chips')?.querySelectorAll('button[data-q]')||[]).some(c=>c.dataset.q===byId('cmp-q').value) || data.tax.some(g=>norm(g.group)===norm(byId('cmp-q').value)) || norm(byId('cmp-q').value)==='치아보험')byId('cmp-q').value='';
       pick.g = pick.g === b.dataset.g ? '' : b.dataset.g; pick.d = '';
       run();
     });
@@ -801,7 +806,7 @@
     if (!bound) return;
     closeViewer();
     byId('cmp-list').replaceChildren();
-    byId('cmp-q').value = ''; byId('cmp-all').checked = false;byId('cmp-mixed').checked=byId('cmp-related').checked=false;lastQuery='';setText('cmp-picked','');byId('cmp-reset').hidden=true;
+    byId('cmp-q').value = ''; byId('cmp-period').value = '';byId('cmp-mixed').checked=byId('cmp-related').checked=false;lastQuery='';setText('cmp-picked','');byId('cmp-reset').hidden=true;
     Object.keys(pick).forEach(key => { pick[key] = ''; }); counts = new Map();
     ['cmp-co', 'cmp-bj'].forEach(id => { const box = byId(id); if (box) box.replaceChildren(); });
     ['cmp-groups', 'cmp-subs'].forEach(id => { const box = byId(id); if (box) box.replaceChildren(); });

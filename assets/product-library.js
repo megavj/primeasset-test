@@ -436,6 +436,8 @@
       const name=text(item.name).replace(/\s+/g,'').toLowerCase();
       const alias=name.replace(/손해보험$/,'손보').replace(/^nh/,'');
       const names=[name,alias,alias.replace(/^db/,'디비').replace(/^kb/,'케이비'),name.replace(/^db/,'디비').replace(/^kb/,'케이비'),name.replace('손해보험','손보')];
+      const spoken=name.replace(/^abl/,'에이비엘').replace(/^aig/,'에이아이지').replace(/^kdb/,'케이디비').replace(/^nh/,'엔에이치').replace('ez','이지');
+      names.push(spoken,spoken.replace(/손해보험$/,'손보'),spoken.replace(/손보$/,'손해보험'));
       if(name==='db손해보험')names.push('동부화재');
       if(name==='삼성화재')names.push('삼화');
       return !query || names.some(n=>query.startsWith('db')?n.startsWith(query):n.includes(query));
@@ -630,17 +632,24 @@
       main.append(box);
     }
     const first=[];
-    const priorities=[/절판|판매(?:중지|종료|중단)|접수종료/,/한도(?:축소|하향|감액)|인수(?:기준)?강화|가입제한/,/보험료(?:가|를)?인상/,/한도(?:확대|상향|증액)|인수(?:기준)?완화/,/신상품|신규담보|출시|신설|신담보/,/주력|집중|추천상품/];
+    // 순서만 조정하고 원문에 없는 해석이나 수치는 덧붙이지 않는다.
+    const changes=[/절판|판매(?:중지|종료|중단)|접수종료/,
+      /한도.{0,5}(?:축소|하향|감액|확대|상향|증액)|(?:인수|가입|심사)(?:기준|조건)?(?:강화|완화)|가입제한/,
+      /보험료(?:가|를|일부|평균|최대|최소|약|[\d.%~]){0,12}(?:인상|인하)|(?:월별보험료|보험료).{0,60}\d원→.{0,12}\d원/,
+      /신규(?:보장|담보)|(?:보장|담보|특약).{0,5}(?:추가|신설)|신담보|신설/,
+      /신상품|출시|개정/];
     const rank=x=>{
-      if(x.edit)return x.edit.priority;
-      const t=(x.text+' '+text(x.detail)+' '+text(x.badge)).replace(/\s/g,'').replace(/(?:판매중지|보험료인상|한도축소)(?:없음|아님|철회)/g,'');
-      const i=priorities.findIndex(re=>re.test(t));return (i<0?priorities.length:i)*10;
+      const t=[x.text,x.detail,x.edit?.title,...(x.edit?.facts||[])].filter(Boolean).join('·').replace(/\s/g,'');
+      const prior=x.edit?.priority??60;
+      if(/(?:인상|인하|종료|중지|중단|축소|확대|강화|완화|출시|신설)(?:은|는|이|가)?(?:없|아님|철회|취소|미정)/.test(t))return 90;
+      const i=changes.findIndex(re=>re.test(t));
+      return i<0?prior:Math.min(prior, i*4-24+Math.max(-2,Math.min(2,prior/30)));
     };
     const ranked=Array.from(sections.values()).flat().sort((a,b)=>rank(a)-rank(b)|| (a.date||'9999').localeCompare(b.date||'9999'));
     const chosen=[],topics=new Set();
     for(const item of ranked){
       const topic=item.edit?.title.includes('월별 보험료 예시')?'보험료 예시':item.doc+'|'+item.page;
-      if(topics.has(topic) && rank(item)>=30)continue;
+      if(topics.has(topic) && rank(item)>=0)continue;
       chosen.push(item);topics.add(topic);if(chosen.length===3)break;
     }
     for(const item of ranked)if(chosen.length<3 && !chosen.includes(item))chosen.push(item);
@@ -648,7 +657,7 @@
       first.push(item);
       for(const items of sections.values()){const at=items.indexOf(item);if(at>=0)items.splice(at,1);}
     }
-    section('이번 달 핵심',first,true);
+    section('이번 달 핵심 · 변경사항 우선',first,true);
     for(const [label,items] of sections)section(label,items);
     if(!seen.size)main.append(node('p','px-empty','이달에 확인된 요약이 없습니다.'));
     title.focus({preventScroll:true});

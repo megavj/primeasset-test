@@ -185,3 +185,17 @@ body.product-page .cmp-head {font-size:17px;line-height:1.45;word-break:keep-all
 #panel-compare .cmp-opts {margin:0}
 #panel-compare #cmp-rel-label:has(input:not(:checked)){display:none}
 #panel-compare:has(#cmp-q:not(:placeholder-shown)) #cmp-rel-label {display:flex}
+#cmp-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#cmp-chips button,#cmp-period{font:inherit;font-size:16px;min-height:44px;color:#092541;background:#fff;border:1px solid #8191a5;border-radius:10px;padding:4px;cursor:pointer}
+#cmp-chips button[aria-pressed=true]{background:#ecf3fd;font-weight:700;border-color:#204e83}
+#cmp-period{width:auto;max-width:100%;padding:4px 24px 4px 10px}
+#panel-compare .cmp-extra{margin:0}
+@media(max-width:700px){#cmp-chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){
+ body.product-page .cmp-card-body{display:contents}
+ .cmp-card-body>.cmp-head,.cmp-card-body>.cmp-head+.cmp-meta,.cmp-card-body>.cmp-old{order:-1}
+ .cmp-card-body>*{margin:4px 10px}
+ .cmp-card-body>.cmp-head{margin-top:10px}
+ .cmp-card-body>.cmp-kw{margin-top:10px}
+ .cmp-card-body>.cmp-meta:last-child{margin-bottom:10px}
+}
