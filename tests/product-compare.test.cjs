@@ -12,6 +12,19 @@ const {createHash} = require('node:crypto');
 const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const html = read('product/index.html');
 const js = read('assets/product-compare.js');
+test('본문 근거는 제목과 겹치지 않는 실제 항목명만',()=>{
+ const p={n:{head:'누적한도'},tokens:['유사암','유사암진단비','유사암3000만원']};
+ assert.equal(core.clue(p,['유사암','한도']),'유사암진단비');assert.equal(core.clue(p,['일반암']),'');
+ assert.equal(core.clue({...p,n:{head:'유사암진단'}},['유사암']),'');
+});
+test('숫자 약칭은 제안만, 담보 풀네임은 독립 약칭도 연결',()=>{
+ assert.equal(core.suggestCode('3105'),'3.10.5');assert.equal(core.suggestCode('355'),'3.5.5');assert.equal(core.suggestCode('1355'),'');
+ assert.equal(core.shortMatch({tokens:['뇌혈관진단비']},'뇌혈관질환'),true);assert.equal(core.shortMatch({tokens:['허혈성뇌졸중']},'허혈성심장질환'),false);
+});
+test('제목과 목적이 일치하는 자료가 본문에만 있는 자료보다 우선',()=>{
+ const rank=head=>core.priority({n:{head},tokens:['7년납','환급률'],purposes:['환급률']},['종신','7년납','환급률'],'');
+ assert.ok(rank('종신환급률')>rank('종신인수기준'));
+});
 const css = read('assets/product-compare.css');
 const productJs = read('assets/product.js');
 const library = read('assets/product-library.js');

@@ -130,7 +130,7 @@
     let total = 0;
     for (let i = 0; i < words.length; i++) {
       const word = words[i];
-      let hit = 0;
+      let hit = shortMatch(page,word)?1:0;
       if (same && same[i] && same[i].size && page.d && page.d.some(name => same[i].has(name)) && !page.n.kw.some(k => k === word || k.includes(word))) hit += 4;
       if (page.n.head.includes(word)) hit += page.n.head.startsWith(word) ? 12 : 10;
       if (page.n.kw.some(k => k === word || k.includes(word) || (k.length >= 2 && word.includes(k)))) hit += 4;
@@ -247,7 +247,32 @@
     if(!/^\d+(?:년납|년만기|세만기|\.\d+\.\d+)$/.test(word))return token.includes(word);
     return token.split(/[^0-9.년납만기세]+/).some(v=>v===word||v.startsWith(word)&&!/[0-9.]/.test(v[word.length]||''));
   }
-  const core = { finderRow, hasTerm, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
+  function suggestCode(q){return q==='3105'?'3.10.5':q==='355'?'3.5.5':'';}
+  function shortName(w){return w==='뇌혈관질환'?'뇌혈관':w==='허혈성심장질환'?'허혈성':'';}
+  function shortMatch(p,w){const key=shortName(w);
+    if(!key)return false;
+    const pattern=new RegExp(key+'(?:진단|수술|치료|질환|심장|보장|입원|특약|담보)');
+    return pattern.test(p.n?.head||'')||!!p.tokens?.some(k=>pattern.test(k))||!!p.d?.includes(key);}
+  function clue(p,terms){
+    if(!p.tokens)return '';
+    for(const w of terms){
+      if(w.length<2||hasTerm(p.n.head,w)||!/^(?:[가-힣]{2,14}|\d+년납|\d+\.\d+\.\d+)$/.test(w))continue;
+      const label=p.tokens.find(k=>k.startsWith(w)&&/^(?:진단비|진단금|수술비|치료비|질환|심장질환|입원일당)$/.test(k.slice(w.length)));
+      if(label)return label;
+      if(p.tokens.includes(w))return w;
+      if(shortMatch(p,w)&&!p.n.head.includes(shortName(w)))return shortName(w);
+    }
+    return '';
+  }
+  function priority(p,terms,kind){
+    if(!p.purposes)return 0;
+    const wanted=kind||terms.find(w=>purposes.includes(w)||w==='한도')||'';
+    const main=terms.filter(w=>w!==wanted);
+    let n=wanted&&p.n.head.includes(wanted)?6:wanted&&p.purposes.includes(wanted==='한도'?'가입한도':wanted)?2:0;
+    for(const w of main)n+=hasTerm(p.n.head,w)?8:p.tokens?.includes(w)?1:0;
+    return n;
+  }
+  const core = { clue, suggestCode, priority, shortMatch, finderRow, hasTerm, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
 
   /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
   const use = {
@@ -488,7 +513,7 @@
           ['실손','실손의료비','실비','실비보험','실손보험'].includes(word)?/실손|실비보험/.test(p.n.head):
           /^\d+(?:년납|년만기|세만기|\.\d+\.\d+)$/.test(word)&&p.tokens ? (p.tokens.includes(word)||hasTerm(p.n.head,word)):
           word==='임플란트'&&p.tokens?p.tokens.some(k=>k.includes(word))||p.n.head.includes(word):
-          p.n.head.includes(word)||p.n.kw.some(k=>k.includes(word))||p.d.some(k=>norm(k).includes(word))||
+          shortMatch(p,word)||p.n.head.includes(word)||p.n.kw.some(k=>k.includes(word))||p.d.some(k=>norm(k).includes(word))||
           (word.length>=2&&!['간병','치매','운전자'].includes(word)&&p.tokens?.some(k=>hasTerm(k,word)))||
           (!p.tokens&&data.tax.some(g=>g.subs.some(s=>p.d.includes(s.name)&&s.n.includes(word)&&!['실손','치아','간병','치매','운전자'].includes(word))))||
           (!['실손','간병','치매','운전자'].includes(word)&&p.n.text.includes(word))));
@@ -522,14 +547,22 @@
     setText('cmp-same','');
     topMonth=newest(available);
     setText('cmp-month','');
-    found.sort((a,b)=>b.month.localeCompare(a.month)||Number(a.mixed)-Number(b.mixed));
+    const ranks=new Map(found.map(p=>[p,priority(p,words,pick.kind)]));
+    found.sort((a,b)=>b.month.localeCompare(a.month)||Number(a.mixed)-Number(b.mixed)||ranks.get(b)-ranks.get(a));
     const older=found.filter(p=>p.month!==topMonth).length;
     setText('cmp-source',month||!found.length ? '' : topMonth ? `${Number(topMonth.slice(5))}월 ${found.length-older}쪽 · 이전 ${older}쪽` : '');
     const filters=[pick.g,pick.d,pick.co,pick.bj,mixed?'소개형 포함':'',related?'관련 문구 포함':''].filter(Boolean);
     setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!(filters.length||query||period);
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
     setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
-    if (!found.length) { message(host, '선택한 조건에 맞는 자료가 없습니다.');if(period!=='all'){
+    const code=suggestCode(input.value.trim());
+    const hint=byId('cmp-same');
+    if(hint&&code&&pool.some(p=>p.tokens?.includes(code)||hasTerm(p.n.head,code))){
+        const alt=el('button','px-btn',code+'로 검색');alt.type='button';
+        alt.onclick=()=>{input.value=code;run();showResults();};hint.append(alt);
+    }
+    if (!found.length) { message(host, '선택한 조건에 맞는 자료가 없습니다.');
+      if(period!=='all'){
       const wider=exact&&!related?available.filter(p=>p.g.includes(exact.group)):available;
       const count=directSearch(wider,true).items.length;
       const retry=el('button','px-btn',count?`전체 기간에서 ${count}쪽 보기`:'기간만 전체로 변경');retry.type='button';
@@ -565,8 +598,11 @@
     button.type = 'button'; button.dataset.id = page.id;
     img.alt = ''; img.decoding = 'async';                     // 제목이 바로 옆에 있어 그림 설명은 비운다
     markParts(page.head, words).forEach(part => title.append(part.hit ? el('mark', '', part.t) : document.createTextNode(part.t)));
-    body.append(title, el('span', 'cmp-meta', (page.purposes ? (pick.kind||page.purposes[0])+' · ' : metaKind(page)) + use.meta(page)));
-    button.setAttribute('aria-label',page.head+' · '+use.meta(page)+' 원문 열기');
+    const reason=clue(page,words);
+    body.append(title);
+    if(reason)body.append(el('strong','cmp-meta','본문에 '+reason+' 포함'));
+        body.append(el('span', 'cmp-meta', (page.purposes ? (pick.kind||page.purposes[0])+' · ' : metaKind(page)) + use.meta(page)));
+    button.setAttribute('aria-label',page.head+(reason?" · 본문에 "+reason+" 포함":"")+' · '+use.meta(page)+' 원문 열기');
     if (page.kw.length && !page.purposes) {
       const tags = el('span', 'cmp-kw');
       page.kw.slice(0, 4).forEach(word => tags.append(el('span', 'px-badge px-badge--gold', word)));
