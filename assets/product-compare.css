@@ -135,3 +135,4 @@ body.product-page .cmp-viewer :is(a,button,[tabindex]):focus-visible { outline-c
 @media print {
   .cmp-viewer { display:none; }
 }
+.px-source-page{display:block;max-width:100%;height:auto}.nb-right>.px-btn{min-height:44px;margin:4px 8px 4px 0}

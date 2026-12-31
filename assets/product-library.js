@@ -5,6 +5,53 @@
 (function () {
   'use strict';
 
+  let edition;
+  async function monthly(force=false) {
+    if (!edition || force) {
+      const request=(async()=>{
+        const client=await window.paClient();
+        const res=await client.storage.from('compare-docs').download('monthly.json');
+        if(res.error || !res.data) throw Error('월별 자료를 불러오지 못했습니다.');
+        const p=JSON.parse(await res.data.text());
+        if(!p.month || p.report.month!==p.month || !p.insurers.length || !Array.isArray(p.pages)) throw Error('월별 자료를 확인해 주세요.');
+        return p;
+      })();
+      edition=request;
+      request.catch(()=>{if(edition===request)edition=null;});
+    }
+    return edition;
+  }
+  function merge(base,pack){
+    const ids=new Set(base.pages.map(p=>p.id));
+    const added=pack.pages.filter(p=>!ids.has(p.id));
+    const tax=(base.tax||[]).map(g=>({...g,subs:g.subs.map(s=>({...s}))}));
+    for(const p of added) for(const name of p.g){
+      let g=tax.find(t=>t.group===name);
+      if(!g){g={group:name,pages:0,subs:[]};tax.push(g);}
+      g.pages++;
+      for(const d of p.d){let sub=g.subs.find(s=>s.name===d);if(!sub){sub={name:d,pages:0,syn:[]};g.subs.push(sub);}sub.pages++;}
+    }
+    return {...base,tax,pages:[...added,...base.pages]};
+  }
+  window.paMonthly={monthly,merge};
+  function compareFor(term){
+    target('tab-compare').click();
+    const q=target('cmp-q');q.value=term;q.dispatchEvent(new Event('input',{bubbles:true}));target('cmp-form').requestSubmit();q.focus();
+  }
+  async function jumpNews(name,month){
+    target('tab-news').click();await loadNews();
+    if(newsData?.month===month && newsData.insurers.some(x=>x.name===name))await openInsurer(name,month);
+    else notify('해당 월의 보험사 소식지를 찾지 못했습니다.');
+  }
+  async function sourceImage(ref){
+    const p=await monthly();
+    const path=p.month===ref.month && p.details[ref.insurer]?.docs.includes(ref.doc) && p.refs[ref.doc]?.[ref.page];
+    if(!path)return null;
+    const blob=await window.ProductCompare.source(path);
+    const img=node('img','px-source-page');img.alt=ref.doc+' '+ref.page+'쪽';img.width=1024;
+    const url=URL.createObjectURL(blob);
+    try{img.src=url;await img.decode();return img;}finally{URL.revokeObjectURL(url);}
+  }
   var ui;
   var newsLoaded = false;
   var nowLoaded = false;
@@ -29,6 +76,7 @@
     ['판매중지·마감·바뀐 점', 'changes', '마감·변경']
   ];
   var topicTitles = {
+    revision: '변경·시행 일정',
     top_incentives: '시책',
     underwriting_relaxed: '인수 완화',
     underwriting_tightened: '인수 강화',
@@ -173,6 +221,7 @@
     }
     output.replaceChildren(node('p', 'px-excerpt-status', text(ref.page) + '쪽 원문을 불러오고 있습니다…'));
     try {
+      if(edition){const img=await sourceImage(ref);if(img){if(active()){finish('',false);output.prepend(img);}return;}}
       var response = await ui.api('page', { insurer: ref.insurer, month: ref.month, page: ref.page, doc: ref.doc || '' });
       if (!active()) return;
       processor(response);
@@ -436,7 +485,7 @@
     if (retry) retry.disabled = true;
     newsRequest = (async function () {
       try {
-        var response = await fetchNews(force);
+        var response = await monthly(force);
         if (sequence !== newsSequence) return;
         setText('nl-month', response.month ? '기준월 ' + response.month : '저장된 자료 없음');
         newsData = { month: response.month, insurers: list(response.insurers) };
@@ -483,7 +532,8 @@
     host.prepend(backButton());
     ui.scroll(host);
     try {
-      var response = await fetchDetail(month, insurer, force);
+      const pack=await monthly(force);if(pack.month!==month||!pack.details[insurer])throw Error('목록을 새로고침해 주세요.');
+      var response={month,insurer,summary:pack.details[insurer]};
       if (sequence !== detailSequence) return;
       renderInsurer(host, response, function () { return sequence === detailSequence && !host.hidden; });
     } catch (error) {
@@ -520,7 +570,7 @@
     if (summary.note) lines.push(text(summary.note));
     if (headlineOf(summary)) lines.push('이번 달 한 줄: ' + headlineOf(summary));
     if (summary.concept && summary.concept.text) lines.push('한 줄 컨셉: ' + factText(summary.concept));
-    newsletterSections.forEach(function (pair) {
+    [...newsletterSections].sort((a,b)=>Number(b[1]==='changes')-Number(a[1]==='changes')).forEach(function (pair) {
       var items = list(summary[pair[1]]);
       if (!items.length) return;
       lines.push('', '■ ' + pair[0]);
@@ -628,7 +678,7 @@
     }
     var viewer = sourceViewer(response, alive);
     var actions = node('div', 'px-actions');
-    actions.append(viewer.toggle);
+    actions.append(viewer.toggle,button('관련 비교표',()=>compareFor(insurer)),button('지금 중요한 내용',()=>target('tab-now').click()));
     actionButtons(function () { return insurerText(response); }, text(insurer) + ' 소식지 정리').forEach(function (item) { actions.append(item); });
     header.append(actions, viewer.panel);
     host.replaceChildren(backButton(), header);
@@ -649,7 +699,7 @@
       }
       host.append(lead);
     }
-    newsletterSections.forEach(function (pair) {
+    [...newsletterSections].sort((a,b)=>Number(b[1]==='changes')-Number(a[1]==='changes')).forEach(function (pair) {
       var items = list(summary[pair[1]]);
       if (!items.length) return;
       var key = pair[1];
@@ -779,7 +829,7 @@
     if (retry) retry.disabled = true;
     nowRequest = (async function () {
       try {
-        var response = await fetchNow(force);
+        var response = await monthly(force);
         if (sequence !== nowSequence) return;
         if (!response.report) {
           setText('now-month', '저장된 자료 없음');
@@ -817,7 +867,7 @@
       var got = await client.storage.from('compare-docs').download('brief56.json');
       if (got.error || !got.data) return;
       var data = JSON.parse(await got.data.text());
-      if (alive()) window.renderBrief56(data, ui);
+      if (alive() && data.month === (await monthly()).month) window.renderBrief56(data, ui);
     } catch (_) { /* 소식지 내용만 보여 준다 */ }
   }
   function isDeadlineTag(item) { return text(item && item.tag) === '마감'; }
@@ -838,6 +888,7 @@
     });
     const active=schedule.filter(v=>v.end&&v.info&&v.info.diff>=0);
     const changes=entries.filter(v=>/→|에서\s*[\d,.]+\s*(만|천|억|세|개|%)/.test(v.x.text));
+    changes.sort((a,b)=>Number(/12월.*1월/.test(b.x.text))-Number(/12월.*1월/.test(a.x.text)));
     const work=entries.filter(v=>['underwriting_relaxed','underwriting_tightened','notable_products'].includes(v.key)&&!(v.end&&v.info?.diff<0));
     const companies=[...new Set(entries.map(v=>v.x.insurer).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
     const heading=(e)=>topicTitles[e.key]||text(e.x.tag)||'보험사 소식';
@@ -867,7 +918,7 @@
         left.append(node('b','',e.info?e.info.short:'날짜 미정'),node('span','',event(e)+(e.info?.diff<0?' · 지난 일정':'')));
         if(e.end&&e.info&&e.info.diff>=0)left.append(dayBadge(e.info));
       }else left.append(node('b','',heading(e)),node('span','',e.info?e.info.short+' '+event(e):'공식 소식지'));
-      right.append(reportRow(x,report,alive,{source:true}));
+      right.append(reportRow(x,report,alive,{source:true}),button(x.insurer+' 소식지',()=>jumpNews(x.insurer,report.month)),button('관련 비교표',()=>compareFor(x.topic||x.insurer)));
       if(mode==='work'){
         const advice={underwriting_relaxed:'이전에 심사 조건으로 가입을 보류했던 고객이라면 해당 상품·나이·병력에 완화 기준이 적용되는지 확인하세요.',underwriting_tightened:'상담 중인 고객의 청약일과 보장 개시일을 구분하고, 변경된 심사 기준을 다시 확인하세요.',notable_products:'해당 보장을 문의한 고객에게 기존 상품과 다른 보장 조건, 면책기간과 보험료를 비교해 주세요.'};
         const focusRules=[
@@ -909,11 +960,14 @@
           const names=[...new Set(entries.filter(e=>pattern.test(e.x.text)&&e.x.insurer).map(e=>e.x.insurer))];
           if(names.length>1){const line=node('details','nb-trend');line.append(node('summary','',name+' · '+names.length+'개사'),node('p','',names.join(' · ')));view.append(line)}
         }
-        view.append(node('h4','','소식지 AI 요약'));
+        view.append(node('h4','','같은 보장, 다른 조건'));
+        const topics=[['암',/항암|암치료|암주요|암진단/],['간병',/간병|치매/],['수술',/수술/],['간편',/유병|간편/]];
+        for(const [label,rx] of topics){const hits=entries.filter(e=>rx.test(e.x.text)&&e.key!=='top_incentives');if(new Set(hits.map(e=>e.x.insurer)).size<2)continue;const details=node('details','nb-trend');details.append(node('summary','',label+' · 보험사별 조건 보기'),node('p','nb-note','가입 나이·보험기간·납입기간이 다르면 금액만으로 비교할 수 없습니다.'));for(const hit of hits)details.append(article(hit,'trend'));details.append(button(label+' 비교표 찾기',()=>compareFor(label)));view.append(details)}
+        if(!list(report.flow).length)return;
         paint(list(report.flow).filter(official).map(x=>({x,key:'',info:dayInfo(x.date,report.month)})),key);return;
       }
       if(key==='change'){
-        view.append(status,node('h4','','자료에 명시된 변경 전후'));paint(changes,key);return;
+        const prevMonth=(Number(report.month.slice(-2))+10)%12+1;const prior=changes.filter(e=>/전월|지난달/.test(e.x.text)||e.x.text.includes(prevMonth+'월'));view.append(status);if(prior.length){view.append(node('h4','','전월 대비 · 소식지에 명시된 내용'));paint(prior,key)}view.append(node('h4','','그 밖의 변경 전후'));paint(changes.filter(e=>!prior.includes(e)),key);return;
       }
       if(key==='new'){view.append(status);paint(yesterday,key);return}
       if(key==='work')view.append(node('p','nb-note','소식지의 사실과 상담 제안을 구분했습니다. 가입 가능 여부는 심사 기준을 확인하세요.'));

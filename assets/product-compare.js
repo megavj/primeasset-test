@@ -154,7 +154,7 @@
       const points = score(page, words, same);
       if (points > 0) items.push({ page, score: points });
     }
-    items.sort((a, b) => b.score - a.score || byOrder(b.page.month, a.page.month) || byOrder(a.page.co, b.page.co)
+    items.sort((a, b) => byOrder(b.page.month, a.page.month) || b.score - a.score || byOrder(a.page.co, b.page.co)
       || byOrder(a.page.doc, b.page.doc) || a.page.page - b.page.page);
     return { words, items };
   }
@@ -355,10 +355,12 @@
         const res = await sb.storage.from(use.bucket).download(use.index);
         if (res.error || !res.data) throw res.error || new Error('no data');
         const blob = res.data;
-        const pages = use.prepare(JSON.parse(await blob.text()));
+        const base=JSON.parse(await blob.text());
+        const raw=window.paMonthly ? window.paMonthly.merge(base,await window.paMonthly.monthly()) : base;
+        const pages=use.prepare(raw);
         if (mine !== epoch) return;
         client = sb;
-        const raw = JSON.parse(await blob.text());
+
         data = { pages, byId: new Map(pages.map(page => [page.id, page])), docs: byDoc(pages), tax: taxonomy(raw) };
         setText('cmp-month', use.tag(pages));
         drawPickers(raw);
@@ -477,7 +479,7 @@
       box.replaceChildren(option('', first), ...values.map(([value, label]) => option(value, label)));
       box.value = values.some(([value]) => value === keep) ? keep : '';
     };
-    fillSelect('cmp-co', '전체 대리점', [...new Set(data.pages.map(page => page.co))].sort().map(co => [co, co]));
+    fillSelect('cmp-co', '전체 자료 출처', [...new Set(data.pages.map(page => page.co))].sort().map(co => [co, co]));
     const bojong = (raw && Array.isArray(raw.bojong) ? raw.bojong : []).filter(item => item && text(item.name) && Number(item.pages) >= 4);
     fillSelect('cmp-bj', '전체 보종', bojong.map(item => [text(item.name), text(item.name)]));
     syncChips();
@@ -754,5 +756,5 @@
     return loading || load();
   }
 
-  window.ProductCompare = { show, reset, core, setup, reload, retry, refresh: run };
+  window.ProductCompare = { source:async path=>{if(!/^docs\/[0-9a-f]{12}\/p\/\d{3}\.webp$/.test(path))throw Error('원문 경로 오류');return (await macGet(await window.paClient(),'/f/'+path)).blob();}, show, reset, core, setup, reload, retry, refresh: run };
 })();
