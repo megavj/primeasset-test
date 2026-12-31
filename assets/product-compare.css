@@ -210,18 +210,13 @@ body.product-page .cmp-head {font-size:17px;line-height:1.45;word-break:keep-all
 .nl-prices th[scope=rowgroup]{background:#edf3f9;color:#092541}
 .nl-prices th[scope=row]{font-weight:400}
 .nl-prices td{text-align:right;white-space:nowrap;font-weight:650}
-.cmp-pair{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
-.cmp-pair>.cmp-head,.cmp-pair>.cmp-meta{grid-column:1/-1}
-@media(max-width:700px){.cmp-pair{grid-column:1/-1}.cmp-summary{font-size:15px}body.product-page #cmp-form button{padding-inline:10px}}
-.cmp-terms{grid-column:1/-1;min-width:0;line-height:1.55;font-size:16px;color:#122e49;overflow-wrap:anywhere}
-.cmp-terms summary{cursor:pointer;min-height:44px;padding:10px 4px;font-weight:700;color:#174d81}
-.cmp-terms>summary{background:#edf4fc;border-radius:8px;padding-inline:10px}
-.cmp-terms p{margin:8px 0}.cmp-terms small{display:block;color:#45586c;font-size:14px;margin-top:8px}
-.cmp-condition{width:100%;min-height:46px;margin:10px 0;font:inherit;color:#122e49;background:white;border:1px solid #718298;border-radius:8px;padding:6px}
-.cmp-terms table{width:100%;border-collapse:collapse;font-size:16px;text-align:left}
-.cmp-terms th,.cmp-terms td{padding:10px 5px;text-align:left;vertical-align:top;border-bottom:1px solid #d5dfeb}
-.cmp-terms th:first-child{width:29%}.cmp-terms td strong{display:block;color:#124c86}
-.cmp-terms thead{background:#edf4fc}.cmp-terms caption{text-align:left;font-weight:700}
-.cmp-rows button{margin-top:12px}.cmp-single{grid-column:span 2;min-width:0}
-.cmp-terms :focus-visible{outline:3px solid #2464a4;outline-offset:2px}
-@media(max-width:700px){.cmp-single{grid-column:1/-1}}
+#panel-compare #cmp-kinds:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;padding:0;background:transparent;scroll-margin-top:88px;overflow:visible}
+#panel-compare #cmp-kinds[hidden]{display:none}
+#cmp-kinds .px-seg-btn{font-size:15px;flex:0 0 auto;padding:7px 12px;border:1px solid #8395ab;color:#163654;background:white;border-radius:8px}
+#cmp-kinds .px-seg-btn[aria-pressed=true]{background:#153e68;color:white}
+#cmp-chips{grid-template-columns:repeat(9,minmax(0,1fr))}
+@media(max-width:760px){#cmp-chips{grid-template-columns:repeat(3,minmax(0,1fr))}body.product-page #cmp-form button{padding-inline:10px}}
+#cmp-list .cmp-head{font-size:17px;line-height:1.4}
+#cmp-list .cmp-card{min-width:0}
+#cmp-list .cmp-thumb{object-fit:contain}
+#cmp-list .cmp-card-body>.cmp-meta{overflow-wrap:anywhere}

@@ -135,6 +135,7 @@
       if (page.n.head.includes(word)) hit += page.n.head.startsWith(word) ? 12 : 10;
       if (page.n.kw.some(k => k === word || k.includes(word) || (k.length >= 2 && word.includes(k)))) hit += 4;
       if (page.n.text.includes(word)) hit += 1;
+      if (page.tokens && word.length>=2 && page.tokens.some(k=>hasTerm(k,word))) hit+=2;
       if (!hit) return 0;
       total += hit;
     }
@@ -235,15 +236,18 @@
     const bojong=base.bojong.map(b=>({...b,pages:count('bj',b.name)})).filter(b=>b.pages);
     return {...base,pages,tax,bojong};
   }
-  function verifiedTerms(raw,source){
-    const item=source?.pages?.[raw.id];
-    const valid=x=>typeof x==='string' && x.trim().length>0 && x.length<=600;
-    if(!Array.isArray(item?.ref)||!['co','month','head','img','doc','page'].every((k,i)=>raw[k]===item.ref[i]))return null;
-    if(!Array.isArray(source.companies)||!source.companies.length||!source.companies.every(valid)||![source.notice,source.limits,source.stopped].every(valid))return null;
-    if(!Array.isArray(item.rows)||!item.rows.length||!item.rows.every(row=>Array.isArray(row)&&row.length===source.companies.length+1&&row.every(valid)))return null;
-    return {rows:item.rows,source};
+  const purposes=['보험료','보장내용','가입한도','인수기준','상품별 비교','환급률','고지조건'];
+  function finderRow(raw,source){
+    const x=source?.pages?.[raw.id];
+    if(!Array.isArray(x?.ref)||!['co','month','head','img','doc','page'].every((k,i)=>raw[k]===x.ref[i]))return null;
+    if(!Array.isArray(x.words)||!x.words.every(w=>typeof w==='string'&&w.length<=60)||!Array.isArray(x.tags)||!x.tags.length||!x.tags.every(t=>purposes.includes(t)))return null;
+    return x;
   }
-  const core = { verifiedTerms, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
+  function hasTerm(token,word){
+    if(!/^\d+(?:년납|년만기|세만기|\.\d+\.\d+)$/.test(word))return token.includes(word);
+    return token.split(/[^0-9.년납만기세]+/).some(v=>v===word||v.startsWith(word)&&!/[0-9.]/.test(v[word.length]||''));
+  }
+  const core = { finderRow, hasTerm, screen, norm, queryWords, prepare, taxonomy, expand, byDoc, neighbor, latestByDoc, score, search, markParts, latestTag, sourceLine, metaLine, viewerTitle, countLabel, monthLabel, sameLine };
 
   /* 화면마다 다를 수 있는 값. 기본값 = 상품비교자료. 같은 종류(글자는 글자, 함수는 함수)의 값만 바꿀 수 있다. */
   const use = {
@@ -391,20 +395,20 @@
         const issue=window.paMonthly?.editorial?await window.paMonthly.editorial(sb):{};
         const raw=screen(base,selection,issue);
         const pages=use.prepare(raw);
-        if(pages.some(p=>p.key==='eee539f034a2' && [27,28].includes(p.page))){
+        if(pages.length && window.paMonthly?.editorial){
           try{
-            const file=await Promise.race([sb.storage.from(use.bucket).download('terms01.json'),new Promise(resolve=>setTimeout(()=>resolve({error:true}),4500))]);
-            if(!file.error&&file.data){
-              const source=JSON.parse(await file.data.text());
-              const originals=new Map(base.pages.map(p=>[p.id,p]));
+            const file=await Promise.race([sb.storage.from(use.bucket).download('finder01.json'),new Promise(resolve=>setTimeout(()=>resolve(null),4500))]);
+            if(file?.data&&!file.error){
+              const source=JSON.parse(await file.data.text()),originals=new Map(base.pages.map(p=>[p.id,p]));
               for(const p of pages){
-                const terms=verifiedTerms(originals.get(p.id),source);
-                if(!terms)continue;
-                p.terms=terms;
-                p.n.kw.push(...terms.rows.map(row=>norm(row[0])));
+                const entry=finderRow(originals.get(p.id),source);
+                if(!entry)continue;
+                p.purposes=entry.tags;p.tokens=entry.words.map(norm);
+                if(entry.title&&typeof entry.title==='string'){p.head=entry.title;p.n.head=norm(p.head);}
+
               }
             }
-          }catch(_){/* 구조화 자료가 없더라도 기존 원문 찾기는 유지 */}
+          }catch(_){/* 검색 자료가 없어도 원문 유지 */}
         }
         if (mine !== epoch) return;
         client = sb;
@@ -443,7 +447,7 @@
   }
   function showResults(){
     if(window.matchMedia('(max-width: 700px)').matches){
-      byId('cmp-q').blur();byId('cmp-active').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      byId('cmp-q').blur();(byId('cmp-kinds')&&!byId('cmp-kinds').hidden?byId('cmp-kinds'):byId('cmp-active')).scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     }
   }
   let searchTimer=null,composing=false;
@@ -475,23 +479,42 @@
       else if(pick.d && !expand(data.tax,query).has(pick.d))pick.d='';
       if(pick.g && !use.search(pool,searchTerm,all,pick,data.tax).items.length)pick.g=pick.d='';
     }
+    if(query!==lastQuery && purposes.includes(pick.kind))pick.kind='';
     lastQuery=query;
     const directSearch=(pages,across,selected=pick)=>{
       const result=use.search(pages,searchTerm,across,selected,data.tax);
       if(!related && searchTerm && data.tax.length){
         result.items=result.items.filter(({page:p})=>result.words.every(word=>
           ['실손','실손의료비','실비','실비보험','실손보험'].includes(word)?/실손|실비보험/.test(p.n.head):
+          /^\d+(?:년납|년만기|세만기|\.\d+\.\d+)$/.test(word)&&p.tokens ? (p.tokens.includes(word)||hasTerm(p.n.head,word)):
+          word==='임플란트'&&p.tokens?p.tokens.some(k=>k.includes(word))||p.n.head.includes(word):
           p.n.head.includes(word)||p.n.kw.some(k=>k.includes(word))||p.d.some(k=>norm(k).includes(word))||
-          data.tax.some(g=>g.subs.some(s=>p.d.includes(s.name)&&s.n.includes(word)&&!['실손','치아','간병','치매','운전자'].includes(word)))||
+          (word.length>=2&&!['간병','치매','운전자'].includes(word)&&p.tokens?.some(k=>hasTerm(k,word)))||
+          (!p.tokens&&data.tax.some(g=>g.subs.some(s=>p.d.includes(s.name)&&s.n.includes(word)&&!['실손','치아','간병','치매','운전자'].includes(word))))||
           (!['실손','간병','치매','운전자'].includes(word)&&p.n.text.includes(word))));
       }
       return result;
     };
-    const result=directSearch(active,all);
+    const result=directSearch(active,all,{...pick,kind:''});
+    const options=new Map();
+    for(const {page} of result.items)for(const k of page.purposes||[page.kind])if(k)options.set(k,(options.get(k)||0)+1);
+    if(!options.has(pick.kind))pick.kind='';
+    const bar=byId('cmp-kinds');
+    if(bar){
+      const focus=document.activeElement?.dataset?.kind;
+      const labels=['',...purposes,...['인수·한도','회사별 비교'].filter(k=>options.has(k))];
+      bar.replaceChildren(...labels.filter(k=>!k||options.has(k)).map(k=>{
+        const b=el('button','px-seg-btn',k||'전체');b.type='button';b.dataset.kind=k;
+        b.setAttribute('aria-pressed',String(k===pick.kind));return b;
+      }));
+      bar.hidden=!options.size||!(query||pick.g||pick.d||pick.kind);
+      if(focus!==undefined)Array.from(bar.children).find(b=>b.dataset.kind===focus)?.focus({preventScroll:true});
+    }
+    if(pick.kind)result.items=result.items.filter(({page})=>(page.purposes||[page.kind]).includes(pick.kind));
     words = exact && !related?queryWords(input.value):result.words; found = result.items.map(item => item.page); drawn = 0; listTurn++;
     /* 버튼 옆 쪽 수: 지금 고른 조건(낱말·자료 종류·대리점·보종·지난 달)에서 큰 버튼·세부 담보만 뺀 결과로 센다. */
     counts = new Map();
-    if (data.tax.length) for (const item of directSearch(pool,all,{...pick,g:'',d:''}).items) {
+    if (data.tax.length) for (const item of directSearch(pool,all,{...pick,g:'',d:'',kind:''}).items) {
       for (const name of item.page.g) counts.set('g:' + name, (counts.get('g:' + name) || 0) + 1);
       if (item.page.g.includes(pick.g)) for (const name of item.page.d) counts.set('d:' + name, (counts.get('d:' + name) || 0) + 1);
     }
@@ -502,7 +525,7 @@
     found.sort((a,b)=>b.month.localeCompare(a.month)||Number(a.mixed)-Number(b.mixed));
     const older=found.filter(p=>p.month!==topMonth).length;
     setText('cmp-source',month||!found.length ? '' : topMonth ? `${Number(topMonth.slice(5))}월 ${found.length-older}쪽 · 이전 ${older}쪽` : '');
-    const filters=[...Object.values(pick),mixed?'소개형 포함':'',related?'관련 문구 포함':''].filter(Boolean);
+    const filters=[pick.g,pick.d,pick.co,pick.bj,mixed?'소개형 포함':'',related?'관련 문구 포함':''].filter(Boolean);
     setText('cmp-picked',filters.join(' · '));byId('cmp-reset').hidden=!(filters.length||query||period);
     if (!data.pages.length) { setText('cmp-count', ''); message(host, use.none); return; }
     setText('cmp-count', use.count(input.value, found.length, words.length > 0, all, Object.values(pick).some(Boolean) || data.tax.length > 0));
@@ -516,38 +539,6 @@
     host.replaceChildren();
     more();
   }
-  function conditionPanel(pages){
-    const source=pages[0].terms.source;
-    const term=norm(byId('cmp-q').value).replace(/치아보험|치아$/g,'');
-    const rows=pages.flatMap(page=>page.terms.rows.map(row=>({row,page,match:!!term && norm(row[0]).includes(term)})));
-    rows.sort((a,b)=>Number(b.match)-Number(a.match)||Number(b.row[0]==='임플란트')-Number(a.row[0]==='임플란트'));
-    const box=el('details','cmp-terms');
-    box.open=rows.some(x=>x.match);
-    box.append(el('summary','',`질환·치료별 인수기준 ${rows.length}개`));
-    box.append(el('small','',`${pages[0].co} · ${pages[0].month} 발행 · 사내교육용`),el('p','',source.notice),el('p','',source.stopped));
-    const limits=el('details','cmp-limits');
-    limits.append(el('summary','','공통 인수 제한 · 심사 유의사항'),el('p','',source.limits));limits.open=true;box.append(limits);
-    const choices=el('select','cmp-condition');choices.setAttribute('aria-label','질환 또는 치료 선택');
-    rows.forEach(({row},i)=>{const option=el('option','',row[0]);option.value=String(i);choices.append(option);});
-    const view=el('div','cmp-rows');view.setAttribute('aria-live','polite');
-    function show(){
-      const {page,row}=rows[choices.selectedIndex<0?0:choices.selectedIndex];
-      const table=el('table',''),header=el('thead',''),line=el('tr',''),body=el('tbody','');
-      table.append(el('caption','',row[0]));
-      for(const title of ['보험사','치료 종료 후 경과 기간·조건']){const th=el('th','',title);th.scope='col';line.append(th);}
-      header.append(line);
-      source.companies.forEach((company,i)=>{
-        const tr=el('tr',''),name=el('th','',company),value=el('td','');name.scope='row';
-        const [period,...notes]=row[i+1].split(' · ');value.append(el('strong','',period));
-        if(notes.length)value.append(el('span','',notes.join(' · ')));
-        tr.append(name,value);body.append(tr);
-      });
-      table.append(header,body);
-      const original=el('button','px-btn',`원문 ${page.page}쪽 보기`);original.type='button';original.dataset.id=page.id;
-      view.replaceChildren(table,original,el('small','','발행 당시 기준입니다. 청약 전 최신 기준을 확인하세요.'));
-    }
-    box.insertBefore(choices,limits);box.insertBefore(view,limits);choices.addEventListener('change',show);show();return box;
-  }
   function more() {
     const host = byId('cmp-list'), turn = listTurn;
     const old = host.querySelector('.px-more');
@@ -555,26 +546,10 @@
     let take = BATCH;
     if (found.length - drawn - take <= 5) take = found.length - drawn;    // 몇 쪽 안 남으면 한꺼번에
     const cards = found.slice(drawn, drawn + take).map(page => card(page, turn));
-    let joined=-1;
     cards.forEach((button,i)=>{
-      if(i===joined)return;
       const at=drawn+i, month=found[at].month;
       if(month!==topMonth && found[at-1]?.month!==month)host.append(el('h3','cmp-previous',month+' 발행 · 현재 판매조건과 다를 수 있습니다.'));
-      const a=found[at],b=found[at+1];
-      if(cards[i+1] && a.img==='docs/eee539f034a2/p/027.webp' && b.img==='docs/eee539f034a2/p/028.webp' && a.head===b.head && a.month==='2026-12' && b.month===a.month && a.co===b.co && a.doc===b.doc && !a.mixed&&!b.mixed){
-        const pair=el('section','cmp-pair');
-        pair.append(el('strong','cmp-head',a.head),el('span','cmp-meta',`${a.co} · ${a.doc} · ${a.month} · ${a.cos.join(' · ') + ' (ABL생명 GA 판매 중지 표기)'}`));
-        if(a.terms && b.terms){pair.querySelector('.cmp-meta').textContent=`${a.co} · ${a.doc} · ${a.month}`;pair.append(conditionPanel([a,b]));}
-        for(const [btn,p] of [[button,a],[cards[i+1],b]]){
-          btn.setAttribute('aria-label',`${p.head} ${p.page}쪽 원문`);
-          btn.querySelector('.cmp-card-body').replaceChildren(el('strong','cmp-head',p.page===27?'27쪽 · 충치 등':'28쪽 · 임플란트 등'));
-          pair.append(btn);
-        }
-        host.append(pair);joined=i+1;return;
-      }
-      if(a.terms){
-        const single=el('section','cmp-single');single.append(conditionPanel([a]),button);host.append(single);
-      }else host.append(button);
+      host.append(button);
     });
     drawn += cards.length;
     if (drawn < found.length) {
@@ -590,13 +565,14 @@
     button.type = 'button'; button.dataset.id = page.id;
     img.alt = ''; img.decoding = 'async';                     // 제목이 바로 옆에 있어 그림 설명은 비운다
     markParts(page.head, words).forEach(part => title.append(part.hit ? el('mark', '', part.t) : document.createTextNode(part.t)));
-    body.append(title, el('span', 'cmp-meta', metaKind(page) + use.meta(page)));
-    if (page.kw.length) {
+    body.append(title, el('span', 'cmp-meta', (page.purposes ? (pick.kind||page.purposes[0])+' · ' : metaKind(page)) + use.meta(page)));
+    button.setAttribute('aria-label',page.head+' · '+use.meta(page)+' 원문 열기');
+    if (page.kw.length && !page.purposes) {
       const tags = el('span', 'cmp-kw');
       page.kw.slice(0, 4).forEach(word => tags.append(el('span', 'px-badge px-badge--gold', word)));
       body.append(tags);
     }
-    if(page.cos.length)body.append(el('span','cmp-meta',page.cos.join(' · ')));
+    if(page.cos.length&&!page.purposes)body.append(el('span','cmp-meta',page.cos.join(' · ')));
     if(page.mixed)body.append(el('strong','cmp-old','상품 소개에 포함된 비교표'));
     if(page.month!==topMonth)body.append(el('strong','cmp-old','이전 자료 · '+page.month));
     button.append(img, body);
@@ -844,7 +820,7 @@
     on('cmp-chips', 'click', event => {
       const chip = event.target.closest('button[data-q]');
       if (!chip) return;
-      pick.g=pick.d='';byId('cmp-related').checked=false;
+      pick.kind=pick.g=pick.d='';byId('cmp-related').checked=false;
       byId('cmp-q').value = chip.dataset.q;
       run();showResults();
     });
@@ -852,7 +828,7 @@
       const b = event.target.closest('button[data-g]');
       if (!b) return;
       if(Array.from(byId('cmp-chips')?.querySelectorAll('button[data-q]')||[]).some(c=>c.dataset.q===byId('cmp-q').value) || data.tax.some(g=>norm(g.group)===norm(byId('cmp-q').value)) || norm(byId('cmp-q').value)==='치아보험')byId('cmp-q').value='';
-      pick.g = pick.g === b.dataset.g ? '' : b.dataset.g; pick.d = '';
+      pick.kind='';pick.g = pick.g === b.dataset.g ? '' : b.dataset.g; pick.d = '';
       run();
     });
     on('cmp-subs', 'click', event => {
@@ -865,7 +841,7 @@
       const b = event.target.closest('button[data-kind]');
       if (!b) return;
       pick.kind = b.dataset.kind;
-      run();
+      run();showResults();
     });
     on('cmp-co', 'change', () => { pick.co = byId('cmp-co').value; run(); });
     on('cmp-bj', 'change', () => { pick.bj = byId('cmp-bj').value; run(); });

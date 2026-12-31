@@ -154,14 +154,13 @@ test('상품비교자료 화면 요소: 찾기 칸, 큰 버튼·세부 담보 �
   for (const id of ['cmp-month','cmp-form','cmp-q','cmp-same','cmp-groups','cmp-subs','cmp-kinds','cmp-co','cmp-bj','cmp-period','cmp-count','cmp-list','cmp-source']) assert.ok(panel.includes(' id="'+id+'"'),id);
   for (const id of ['cmp-viewer-title','cmp-viewer-page','cmp-pdf','cmp-close','cmp-viewer-body','cmp-zoom','cmp-img','cmp-viewer-note','cmp-prev','cmp-next'])
     assert.ok(viewer.includes(' id="'+id+'"'),id);
-  assert.deepEqual([...panel.matchAll(/<button type="button" class="px-seg-btn" data-kind="([^"]*)" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(m=>m[1]+'|'+m[2]+'|'+m[3]),
-    ['|true|전체','회사별 비교|false|상품별 비교','인수·한도|false|인수·한도']);
+  assert.match(panel,/id="cmp-kinds"[^>]*aria-label="비교 목적"/);
   assert.match(panel,/<div id="cmp-subs" class="cmp-subs" role="group" aria-label="세부 담보" hidden><\/div>/);
   assert.match(panel,/<label class="sr" for="cmp-co">자료 출처<\/label>/);
   assert.match(panel,/<label class="sr" for="cmp-bj">보종<\/label>/);
   assert.match(panel,/<select id="cmp-period"[^>]*aria-label="자료 발행월"/);
   assert.match(panel,/<label class="sr" for="cmp-q">[^<]+<\/label>/);
-  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 간병인, 표적항암"/);
+  assert.match(panel,/<input id="cmp-q"[^>]*type="search"[^>]*placeholder="예: 임플란트, 3\.10\.5, 7년납"/);
   assert.match(panel,/<button class="px-btn px-primary" type="submit">결과 보기<\/button>/);
   assert.match(panel,/<div class="cmp-summary" role="status"><strong id="cmp-count"><\/strong>/);
   assert.match(viewer,/^<dialog id="cmp-viewer" class="cmp-viewer" aria-labelledby="cmp-viewer-title">/);
@@ -289,7 +288,7 @@ async function open({profile='active',session=true,index=sample,fail=false,obser
         storage.push('download '+bucket+'/'+file);
         if (state.hold && (file!=='tables.json' || state.holdIndex)) await new Promise(resolve=>state.held.push({file,resolve}));   // 시험이 놓아 줄 때까지 붙잡아 둔다
         if (state.fail) return {data:null,error:{message:'fail'}};
-        if(file==='edition10.json')return {data:{text:async()=>JSON.stringify({pages:{},extra:{}})},error:null};
+        if(file==='edition10.json'||file==='finder01.json')return {data:{text:async()=>JSON.stringify({pages:{},extra:{}})},error:null};
         if (file==='tables.json') return {data:{text:async()=>JSON.stringify((()=>{
           const pages=state.index.pages.map(p=>({img:null,...p,co:p.co==='가회사'?'프라임에셋':p.co}));
           return {tax:[],bojong:[],...state.index,pages,selection:{rows:Object.fromEntries(pages.map(p=>[p.id,[p.co,p.month,p.head,p.img,p.doc,p.page]]))}};
@@ -407,7 +406,7 @@ test('탭을 열 때만 자료를 받고, 표지 → 찾기 → 지난 달 → �
   const t = await open(), list = t.list;
   assert.deepEqual(t.storage,[]);                                          // 탭을 열기 전에는 아무것도 받지 않는다
   await t.get('tab-compare').fire('click'); await tick();
-  assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/edition10.json','download compare-docs/docs/aaa111/t/001.webp',
+  assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/edition10.json','download compare-docs/finder01.json','download compare-docs/docs/aaa111/t/001.webp',
     'download compare-docs/docs/ddd444/t/001.webp','download compare-docs/docs/ccc333/t/001.webp']);
   assert.equal(t.get('cmp-month').textContent,'');
   assert.equal(t.get('cmp-count').textContent,'최신 자료 표지');
@@ -541,7 +540,7 @@ test('결과가 많으면 30쪽씩 보여 주고, 몇 쪽 안 남았으면 한�
       assert.equal(t.state.focus,list.children[shown]);                     // 새로 나온 첫 쪽으로 초점이 간다
     }
     assert.deepEqual(t.cardIds(),Array.from({length:count},(_,i)=>'big001-'+(i+1)));
-    assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/edition10.json']);       // 그림 경로가 없으면 그림을 받지 않는다
+    assert.deepEqual(t.storage,['download compare-docs/tables.json','download compare-docs/edition10.json','download compare-docs/finder01.json']);       // 그림 경로가 없으면 그림을 받지 않는다
   }
 });
 
@@ -862,12 +861,15 @@ test('담보 버튼과 같은 검색어는 동일한 주제만 찾고 관련 문
   assert.deepEqual(t.cardIds(),['d-1','d-2']);
 });
 
-test('구조화 기준은 출처·월·쪽 일치와 열 수를 검증하고 원문은 유지한다',()=>{
+test('원문 찾기: 출처 검증 후 검색어와 목적만 연결하고 조건표는 출력하지 않는다',()=>{
   const raw={id:'abc-1',month:'2026-01',co:'A',head:'테스트',doc:'자료',img:'abc.webp',page:1};
-  const item={ref:['A','2026-01','테스트','abc.webp','자료',1],rows:[['항목','값']]};
-  const source={companies:['가'],notice:'유의',limits:'제한',stopped:'상태',pages:{'abc-1':item}};
-  assert.ok(core.verifiedTerms(raw,source));
-  for(const field of ['month','page','doc','co','head','img'])assert.equal(core.verifiedTerms({...raw,[field]:'다름'},source),null);
-  item.rows[0].pop();assert.equal(core.verifiedTerms(raw,source),null);
-  assert.equal(core.verifiedTerms(raw,null),null);
+  const item={ref:['A','2026-01','테스트','abc.webp','자료',1],words:['임플란트','7년납','3.10.5','유사암'],tags:['보험료']};
+  const source={pages:{'abc-1':item}};
+  assert.ok(core.finderRow(raw,source));
+  for(const field of ['month','page','doc','co','head','img'])assert.equal(core.finderRow({...raw,[field]:'다름'},source),null);
+  assert.equal(core.finderRow(raw,null),null);
+  assert.doesNotMatch(js,/terms01\.json|conditionPanel|cmp-condition/);
+  assert.ok(core.hasTerm('7년납','7년납'));assert.ok(!core.hasTerm('17년납','7년납'));
+  assert.ok(!core.hasTerm('13.10.5','3.10.5'));
+  assert.ok(core.hasTerm('유사암진단','유사암'));
 });
