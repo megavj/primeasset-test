@@ -61,8 +61,9 @@
     box.append(el('summary','',rows.length>1?'관련 자료 '+rows.length+'건':rows.some(r=>r.kind==='field'||/카톡방/.test(r.ref))?'공유 내용 보기':'공식자료 보기'));
     rows.forEach(function (row) {
       var line = el('p', 'b56-quote');
-      line.append(el('b', '', [row.kind === 'field' ? '현장 제보' : /카톡방/.test(row.ref)?'공유 공지':'보험사 자료', row.insurer, row.ref].map(str).filter(Boolean).join(' · ')),
+      line.append(el('b', '', [row.material ? '영업 참고자료' : row.kind === 'field' ? '현장 제보' : /카톡방/.test(row.ref)?'공유 공지':'보험사 자료', row.insurer, row.ref].map(str).filter(Boolean).join(' · ')),
         el('span', '', row.text));
+      if(list(row.also).length)line.append(el('p','b56-note','함께 확인한 자료 · '+list(row.also).join(' / ')));
       box.append(line);
     });
     return box;
@@ -182,7 +183,7 @@
     function source(box,x){for(const e of list(x.evidence))tools.source?.(box,e);}
     function story(x,ai=false){
       const n=daysLeft(x.date),unverified=field(x),warn=x.level==='상충'||(n!==null&&role(x)==='일정 확인 필요');
-      const label=[ai?'AI 제안':'',warn?'확인 필요':unverified?'현장 · 공식 확인 전':notice(x)?'공유 공지 · 원문 확인 필요':'공식 자료',ai?'':x.updated&&today({created:x.updated})?'변경':today(x)?'신규 반영':''].filter(Boolean).join(' · ');
+      const label=[ai?'AI 제안':'',warn?'확인 필요':list(x.evidence).some(e=>e.material)?'참고자료 · 공식 확인 전':unverified?'현장 · 공식 확인 전':notice(x)?'공유 공지 · 원문 확인 필요':'공식 자료',ai?'':x.updated&&today({created:x.updated})?'변경':today(x)?'신규 반영':''].filter(Boolean).join(' · ');
       const labelTitle=unverified?str(x.title).replace(/\s+확인[.!]?$/,''):compact(x);
       const node=card({...x,title:labelTitle,section:'',status:'',deadline:false,text:''},{label});
       const head=node.querySelector('.b56-head');
@@ -207,6 +208,7 @@
       source(node,x);
       const sum=details.querySelector('summary');
       if(ai)sum.textContent='상담 내용과 출처 보기';
+      else if(list(x.evidence).some(e=>e.material))sum.textContent='영업자료 보기';
       else if(!unverified&&!notice(x)&&list(x.evidence).length===1)sum.textContent='출처 확인';
       const updated=x.updated&&daysLeft(x.updated)===0;
       if(!ai&&(updated||today(x)))node.dataset.daily=updated?'changed':'new';
@@ -239,7 +241,7 @@
     }
     const fieldItems=feed.filter(x=>field(x)&&take(x));
     const tipsNow=fieldItems.filter(today);
-    if(tipsNow.length)publish('incoming','새로 들어온 현장 소식',tipsNow,3);
+    if(tipsNow.length)publish('incoming',tipsNow.some(x=>list(x.evidence).some(e=>e.material))?'새로 들어온 영업자료·현장 소식':'새로 들어온 현장 소식',tipsNow,3);
     const recentField=fieldItems.filter(x=>!today(x));
     if(recentField.length){const f=section('field','이전 현장 소식');
       for(const d of [...new Set(recentField.map(x=>day(x.created||x.published)))]){
