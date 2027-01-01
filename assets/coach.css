@@ -398,3 +398,35 @@ body.g-coach .dq.missing textarea { border-color:var(--danger); }
   .coach-toolbar .work-tabs { min-height:46px; }
   body.g-coach .coach-data-note { padding:8px 0 10px; }
 }
+
+/* 휴대폰: 읽고 보낼 수 있는 대화칸. 공통 하단 메뉴 높이에는 안전 영역도 포함된다. */
+.g-coach .coach-short, .coach-intro > span.coach-short { display:none; }
+@media screen and (max-width:768px) {
+  .g-coach #coach-limit:not(.is-near), .g-coach .coach-full,
+  .g-coach .coach-intro > span:first-child { display:none; }
+  .g-coach .coach-short, .g-coach .coach-intro > span.coach-short { display:block; }
+  body.g-coach .coach-data-note { padding:8px 0 10px; overflow-wrap:anywhere; }
+  .g-coach .coach-app:is([data-mode=coach],[data-mode=roleplay]) #left {
+    --space-used:calc(var(--room-start, 270px) + var(--mt56-h, calc(57px + env(safe-area-inset-bottom, 0px))) + 8px);
+    height:clamp(272px, 100vh - var(--space-used), 680px);
+    height:clamp(272px, 100dvh - var(--space-used), 680px);
+  }
+  .g-coach [data-mode=coach] #roomAva { display:none; }
+  .g-coach [data-mode=coach] .talk-name {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  .g-coach .coach-app[data-mode=coach] .talk-head { justify-content:flex-end; padding:4px 6px 0; }
+  body.g-coach .coach-app #kchat { min-height:0; }
+  .g-coach .coach-app[data-mode=coach] .kchat { padding-top:0; }
+  body.g-coach .talk-bar #send { min-width:44px; }
+  body.g-coach .talk-bar #input { min-width:0; }
+  .g-coach .coach-intro { word-break:keep-all; overflow-wrap:anywhere; }
+}
+@media screen and (max-width:768px) and (max-height:620px) {
+  body.g-coach .coach-hero { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; column-gap:8px; }
+  body.g-coach .coach-hero h1 { margin:0; }
+  .g-coach .coach-utility { display:contents; }
+  .g-coach .coach-status-row { order:1; }
+  .g-coach .coach-status-row:has(#coach-status.is-ready):not(:has(.is-near)) { display:none; }
+  body.g-coach .coach-data-note { padding-block:6px; }
+}

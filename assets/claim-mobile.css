@@ -1,0 +1,50 @@
+/* 보험보상답변기 전용. 전산답변기와 공유하는 서식은 건드리지 않는다. */
+@media screen and (max-width:768px) {
+  .g-claim #main .cl-lead, .g-claim #cl-drop .tool-optional { display:none; }
+  body.g-claim #main .cl-hero { margin:0 0 4px; }
+  body.g-claim #main .cl-hero h1 { margin-bottom:0; }
+  body.g-claim #cl-app .cl-status { display:flex; margin-bottom:10px; gap:4px; }
+  body.g-claim #cl-app #cl-st-mac { display:inline-flex; overflow-wrap:anywhere; }
+  .g-claim #cl-form #cl-q-hint { word-break:keep-all; overflow-wrap:anywhere; }
+  .g-claim #cl-form .tool-upload { margin-top:12px; }
+  .g-claim #cl-drop { justify-content:space-between; flex-wrap:wrap; gap:4px 8px; }
+  .g-claim #cl-drop .cl-picker { padding-inline:10px; }
+  .g-claim #cl-drop #cl-choice:not([hidden]) { display:inline; }
+  .g-claim #cl-guide:not([hidden]) {
+    display:inline-flex; gap:8px; justify-content:center; align-items:center;
+    min-height:44px; min-width:44px; padding:4px 6px; border:0; border-radius:10px;
+    color:var(--p7-green); background:transparent; font:inherit; font-weight:600;
+    line-height:1.5; cursor:pointer; touch-action:manipulation;
+  }
+  .g-claim #cl-guide::after {
+    content:''; width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0;
+    transform:translateY(-2px) rotate(45deg);
+  }
+  .g-claim #cl-guide[aria-expanded=true]::after { transform:translateY(2px) rotate(225deg); }
+  .g-claim #cl-guide:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+  .g-claim #cl-guide:active { background:var(--p7-bg); }
+  .g-claim #cl-form #cl-privacy { grid-row:2; margin-top:8px; overflow-wrap:anywhere; }
+  .g-claim #cl-form #cl-file-types { grid-row:3; }
+  .g-claim #cl-form .tool-submit { margin-top:12px; }
+  .g-claim #cl-form #cl-q { scroll-margin-bottom:calc(var(--mt56-h, 57px) + 12px); }
+}
+@media screen and (max-width:768px) and (max-height:730px) {
+  body.g-claim #cl-app #cl-q { height:116px; min-height:100px; }
+  body.g-claim #cl-app #cl-form { padding-block:12px; }
+  body.g-claim #cl-app .cl-status { margin-bottom:6px; }
+}
+@media screen and (max-width:359px) {
+  body.g-claim #main { padding-inline:8px; }
+  body.g-claim #cl-app #cl-form { padding-inline:10px; }
+}
+@media screen and (max-width:768px) and (max-height:640px) {
+  body.g-claim #main { padding-top:2px; }
+  body.g-claim #main :is(.cl-eyebrow,.cl-hero) { margin-bottom:0; }
+  body.g-claim #cl-app .cl-status { margin-bottom:4px; }
+  body.g-claim #cl-app #cl-form { padding-block:8px; }
+  .g-claim #cl-form .tool-heading { margin-bottom:4px; }
+  body.g-claim #cl-form #cl-q-hint { margin-bottom:6px; }
+  body.g-claim #cl-app #cl-q { height:92px; min-height:92px; padding-block:6px; }
+  .g-claim #cl-form :is(.tool-upload,.tool-submit) { margin-top:6px; }
+  .g-claim #cl-form #cl-privacy { margin-top:4px; }
+}

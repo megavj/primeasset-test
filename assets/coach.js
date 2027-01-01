@@ -38,7 +38,7 @@
   }
   function safeUrl(value) { try { var u=new URL(String(value||'')); return u.protocol==='https:'&&!u.username&&!u.password; } catch(e){return false;} }
   function clearSession() {
-    ME=null; drafts={}; reset(); clearDiagnostic(); modal.replaceChildren(); overlay.close();
+    ME=null; recentCalls=[]; showLimitIfNear(); drafts={}; reset(); clearDiagnostic(); modal.replaceChildren(); overlay.close();
     document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다';
     document.getElementById('toast').textContent='';
     document.getElementById('adminBtn').hidden=true;
@@ -83,6 +83,17 @@
       document.getElementById('coach-limit').textContent='회원별 1시간 '+Number(ME.limits&&ME.limits.perHour||30)+'회';
 
     } catch(e) {if(e.code!=='stale_session')showGate(esc(e.message||'잠시 후 다시 열어 주세요.'));}
+  }
+
+  // 이 화면에서 응답이 확인된 횟수만 기억한다. 실제 차단과 안내는 서버가 결정한다.
+  var recentCalls=[], limitTimer;
+  function showLimitIfNear(){
+    var now=Date.now(), limit=Number(ME && ME.limits && ME.limits.perHour || 30);
+    recentCalls=recentCalls.filter(function(at){return now-at<3600000;});
+    var near=recentCalls.length>=Math.ceil(limit*0.9);
+    document.getElementById('coach-limit').classList.toggle('is-near',near);
+    if(limitTimer) clearTimeout(limitTimer);
+    limitTimer=near ? setTimeout(showLimitIfNear,Math.max(1,recentCalls[0]+3600000-now)) : null;
   }
 
   // 데스크탑/모바일
@@ -210,7 +221,12 @@
     app.classList.remove('talking');
     draft=drafts[MODE]={messages:[], recent:[], files:[], filePending:0, busy:false, sessionId:newSid()};
     input.value=''; input.style.removeProperty('height'); renderAttach(); kchat.replaceChildren();
-    if(MODE==='coach'){ addBubble('you','질문하거나 PDF·이미지·텍스트를 첨부하세요.\n추천 멘트는 대화창에, 피드백은 ‘분석 · 코칭’에 나옵니다.');
+    if(MODE==='coach'){
+      var welcome=textBubble('질문하거나 PDF·이미지·텍스트를 첨부하세요.\n추천 멘트는 대화창에, 피드백은 ‘분석 · 코칭’에 나옵니다.');
+      welcome.classList.add('coach-intro');
+      var prompt=document.createElement('span');
+      prompt.className='coach-short'; prompt.textContent='어떤 상담 상황에서 도움이 필요하세요?';
+      welcome.appendChild(prompt); addMsg('them',welcome); down();
       rwrap.innerHTML='<div class="rempty">질문을 보내면 추천 답변과 상황 분석이 여기에 나옵니다.</div>'; }
     else if(MODE==='roleplay'){ document.getElementById('stage').textContent='버튼을 누르면 무작위 고객이 카톡을 보냅니다'; addBubble('sys','설계사처럼 답하면 점수·피드백·모범화법을 드려요.');
       rwrap.innerHTML='<div class="rempty">답변하면 점수·피드백·모범 카톡화법이 여기에 표시됩니다.</div>'; }
@@ -328,6 +344,18 @@
   function syncBottom(){ toBottom.hidden=kchat.scrollHeight-kchat.scrollTop-kchat.clientHeight<160; }
   kchat.addEventListener('scroll',syncBottom,{passive:true});
   toBottom.onclick=function(){ kchat.scrollTo({top:kchat.scrollHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); };
+  // 실제 제목·탭·고지가 차지한 만큼만 빼고 대화칸 안에서 스크롤한다.
+  if(window.ResizeObserver){
+    var phone=matchMedia('screen and (max-width:768px)');
+    function sizeRoom(){
+      if(!phone.matches || app.hidden) return;
+      var top=Math.ceil(left.getBoundingClientRect().top+window.scrollY);
+      left.style.setProperty('--room-start',top+'px');
+    }
+    var roomObserver=new ResizeObserver(sizeRoom);
+    document.querySelectorAll('.pa-site-nav,.coach-hero,.coach-toolbar,.coach-data-note').forEach(function(el){roomObserver.observe(el);});
+    phone.addEventListener('change',sizeRoom);
+  }
   // 떠 있는 입력창이 여러 줄로 커져도 마지막 말풍선을 가리지 않는다.
   if(window.ResizeObserver)new ResizeObserver(function(){
     var end=kchat.scrollHeight-kchat.scrollTop-kchat.clientHeight<24;
@@ -378,6 +406,7 @@
       if(!ME){var info=await connecting;guard.check(generation);ME=info;}
       var res=await api('callClaude',{req:{mode:mode,messages:convo,sessionId:owner.sessionId,files:files}},generation);
       if(!ME||generation!==guard.current()||owner!==drafts[mode])return;
+      recentCalls.push(Date.now()); showLimitIfNear();
       if(!validResult(mode,res.data))throw new Error('답변을 완성하지 못했습니다. 다시 받아 주세요.');
       convo.push({role:'assistant',content:JSON.stringify(res.data||{})});
       owner.reply={data:res.data};

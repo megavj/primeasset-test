@@ -77,7 +77,8 @@
   function renderStatus(me) {
     const mac = $('cl-st-mac'), ai = $('cl-st-ai'), p = me.processor || {};
     mac.className = p.online ? 'is-ok' : 'is-bad';
-    mac.lastElementChild.textContent = p.online ? '판례 검색 연결됨' : '판례 검색 꺼짐 — 기준 문서로만 답변';
+    mac.lastElementChild.textContent = p.online ? '판례 검색 연결됨' :
+      (phone.matches ? '판례 검색 꺼짐 · 기준 문서로만 답변' : '판례 검색 꺼짐 — 기준 문서로만 답변');
     ai.className = me.ai && me.ai.ready ? 'is-ok' : 'is-warn';
     ai.lastElementChild.textContent = me.ai && me.ai.ready ? 'AI 답변 준비됨' : '답변 서비스 준비 중 · 확인된 근거만 표시';
   }
@@ -302,6 +303,28 @@
     $('cl-result').hidden = true;
     $('cl-q').focus();
   }
+  // 같은 파일 입력·목록은 그대로 둔다. 가림 안내와 오류는 접지 않는다.
+  const phone = matchMedia('screen and (max-width:768px)');
+  const guide = $('cl-guide');
+  function syncGuide() {
+    const mobile = phone.matches;
+    guide.hidden = !mobile;
+    $('cl-choice').hidden = !mobile;
+    const closed = mobile && guide.getAttribute('aria-expanded') !== 'true';
+    $('cl-file-types').hidden = closed;
+    $('cl-file-note').hidden = closed;
+    $('cl-q-hint').firstElementChild.hidden = mobile;
+    $('cl-q-hint').lastElementChild.hidden = !mobile;
+  }
+  guide.addEventListener('click', () => {
+    guide.setAttribute('aria-expanded', String(guide.getAttribute('aria-expanded') !== 'true'));
+    syncGuide();
+  });
+  phone.addEventListener('change', () => {
+    syncGuide();
+    if (S.me) renderStatus(S.me);
+  });
+  syncGuide();
   const editor = window.paAnswerForm('cl', () => S.open && !S.busy, clearQuestion);
   $('cl-form').addEventListener('submit', ask);
   $('cl-copy').addEventListener('click', copyAnswer);
