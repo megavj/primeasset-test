@@ -17,6 +17,11 @@
     const section=make('section','nx-sales');section.hidden=true;section.setAttribute('aria-labelledby','nx-sales-title');toolsSection.before(section);
     let closed=false,busy=false,last=0,previous=null,saved=null,remembered='',timer,monthPack,monthVersion;
     const alive=()=>!closed&&section.isConnected;
+    function changeLabel(text){
+      if(/아님|아니|철회|취소|검토|미정|보류|연기|제외|없|불가|않|미확정|유지|여부|가능성|문의|[?？]/.test(text))return '';
+      const hits=text.match(/판매\s*종료|한도\s*(?:축소|확대)|인수\s*완화|특별우대|신설|신상품/g)||[];
+      return hits.length===1?hits[0].replace(/^(판매|한도|인수)\s*/,'$1 '):text.includes('개정')?'개정':'';
+    }
     function draw(result,key){
       const {highlights,checked,counts,all}=result;
       const stale=checked.slice(0,10)!==localDay()||result.incomplete;
@@ -28,11 +33,22 @@
       for(const row of highlights){
         const li=make('li',''),a=link(row.id,'sx-line'),meta=make('span','sx-meta');
         const fresh=!stale&&previous&&!previous.has(row.id);
-        const badge=make('span','sx-tag'+(row.urgent?' sx-hot':''),row.tag);
-        meta.append(badge,make('strong','sx-company',row.company));
+        meta.append(make('strong','sx-company',row.company));
         if(fresh){const note=make('span','sx-new','NEW');note.setAttribute('aria-label','지난 방문 이후 새 소식');meta.append(note);}
         const short=row.title.length>30&&row.title.includes(': ')&&row.title.split(': ')[1].includes(',')?row.title.split(': ')[0]+' · '+row.title.split(': ')[1].split(',')[0]+' 등':row.title;
-        const message=make('span','sx-subject',short);a.append(meta,message);li.append(a);body.append(li);
+        const kind=changeLabel(row.title);
+        const tone=row.urgent?' sx-hot':/축소|종료/.test(kind)?' sx-risk':/확대|완화|특별우대/.test(kind)?' sx-benefit':'';
+        const badge=make('span','sx-tag'+tone,row.urgent?row.tag:kind||'주목');
+        const timing=make('span','sx-when');
+        const match=/^(오늘|D-\d+) (.+)$/.exec(row.tag);
+        if(match&&/^\d{4}-\d\d-\d\d$/.test(row.date)){
+          const date=make('time','sx-date',row.date.slice(5).replace('-','/'));date.dateTime=row.date;
+          timing.append(date,make('span','sx-role',match[2]),make('b','sx-left',match[1]));
+        }else if(!row.urgent&&row.tag!=='주목')timing.textContent=row.tag;
+        if(row.urgent&&match)badge.textContent=match[2];
+        if(row.urgent&&match)timing.querySelector('.sx-role')?.remove();
+        const message=make('span','sx-subject',short);
+        a.append(badge,meta,message,timing);li.append(a);body.append(li);
       }
       const nav=make('nav','sx-stats');nav.setAttribute('aria-label','영업정보 바로가기');
       for(const [id,name] of [['new','신규'],['changed','변경'],['ideas','영업 포인트'],['schedule','일정']]){
