@@ -67,3 +67,25 @@
  #nl-list .jm-line span:not(.jm-type){grid-area:2/1/3/3}#nl-list .jm-line small{grid-area:3/1;text-align:left}
  #nl-list .jm-hit span{grid-area:2/1/3/3}
 }
+#brief56.sales{font-size:16px;line-height:1.55;color:#152d46}
+#brief56.sales .b56-heading{margin:22px 0 8px;padding-top:10px;border-top:2px solid #183e65;font-size:19px;line-height:1.4}
+#brief56.sales .b56-time{font-size:14px;color:#52657a;line-height:1.55}
+#brief56.sales .b56-card{padding:12px 0 8px;border-color:#dce3ec;display:flow-root}
+#brief56.sales .b56-label{padding:0;color:#204e83;background:transparent}
+#brief56.sales .b56-title{margin:4px 0 0;font-size:16px;line-height:1.5;font-weight:600}
+#brief56.sales .b56-head{justify-content:space-between;align-items:center;gap:4px}
+#brief56.sales .b56-proof:not([open]){float:left;margin:0 10px 0 0}
+#brief56.sales .b56-proof>summary,#brief56.sales .nl-page{min-height:44px;font-size:14px;color:#204e83;padding:10px 4px 10px 0;cursor:pointer}
+#brief56 .sales-month{margin:16px 0 4px;color:#52657a;font-size:15px}
+#brief56 .sales-agenda>summary{display:grid;grid-template-columns:140px minmax(0,1fr) 20px;align-items:center;gap:4px 8px;border-top:1px solid #dce3ec;padding:12px 0}
+#brief56 .sales-agenda>summary::after{content:'＋';grid-area:1/3;color:#204e83}
+#brief56 .sales-agenda[open]>summary::after{content:'−'}
+#brief56 .sales-agenda[open] .b56-head{display:none}
+#brief56 .sales-agenda[open] .sales-topic{display:none}
+#brief56 .sales-topic{grid-column:1/-1;line-height:1.5;font-weight:400}
+#brief56 .sales-date,#brief56 .b56-day{font-size:14px;font-weight:600;border-radius:8px;padding:3px 6px;line-height:1.5;justify-self:start}
+#brief56 .jd-info{color:#204e83;background:#ecf3fd}
+#brief56 .sales-fold>summary{color:#204e83;font-weight:600}
+#brief56.sales .px-source-page{max-width:100%;height:auto}
+#brief56.sales .px-excerpt{clear:both}
+@media(max-width:440px){#brief56 .sales-agenda>summary{grid-template-columns:auto minmax(0,1fr) 16px;font-size:16px}#brief56 .sales-date{font-size:14px}}

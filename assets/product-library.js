@@ -893,19 +893,12 @@
       var data = JSON.parse(await got.data.text());
       if (alive() && data.brief56?.month===month){
         const pack=await monthly();if(!alive()||pack.month!==month)return false;
-        const displayed=window.renderBrief56(data,{source:(box,row)=>{
+        const displayed=window.renderBrief56(data,{monthly:pack.report,source:(box,row)=>{
           const ref=text(row.ref).match(/^(.+?)\s*·\s*(\d+)쪽$/);
           if(!ref||row.kind!=='official'||!pack.details[row.insurer]?.docs.includes(ref[1])||!pack.refs[ref[1]]?.[ref[2]])return;
           const link=node('button','nl-page','원문 '+ref[2]+'쪽');link.type='button';
           pageToggle(link,box,{insurer:row.insurer,month,doc:ref[1],page:ref[2]},alive);box.append(link);
         }});
-        if(displayed){
-          const later=list(pack.report.sections).filter(g=>g.key==='deadlines').flatMap(g=>list(g.items)).filter(x=>isDeadlineTag(x)&&dayInfo(x.date,month)?.diff>7).sort((a,b)=>a.date.localeCompare(b.date));
-          if(later.length){const fold=node('details','jd-archive');fold.append(node('summary','','이후 마감 일정'));
-            for(const x of later)fold.append(reportRow(x,pack.report,alive,{day:node('span','px-row-meta',x.date),source:true}));
-            target('brief56').append(fold);
-          }
-        }
         return displayed;
       }
     } catch (_) { /* 확인되지 않은 경우 월간 일정만 제공 */ }
