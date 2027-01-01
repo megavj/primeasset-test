@@ -97,8 +97,8 @@
       .concat(list(data.missing).map(function (x) { return el('p', 'b56-note', '누락 · ' + str(x.name) + ' · ' + str(x.reason)); }));
   }
   function renderBrief56(report,tools={}){
-    const host=target('now-body'),data=report?.brief56;
-    if(!host||!data||data.test||!data.checked_at||data.status==='failed')return false;
+    const host=tools.preview?null:target('now-body'),data=report?.brief56;
+    if((!host&&!tools.preview)||!data||data.test||!data.checked_at||data.status==='failed')return false;
     const panel=el('section','b56 sales');panel.id=PANEL;
     const day=v=>str(v).slice(0,10), packed=s=>str(s).replace(/\s/g,''), age=x=>daysLeft(day(x.created||x.published));
     const today=x=>age(x)===0, week=x=>age(x)!==null&&age(x)<=0&&age(x)>=-6;
@@ -150,6 +150,12 @@
     function section(id,title){const box=el('section','sales-group');box.id='sales-'+id;box.append(el('h3','b56-heading',title));panel.append(box);return box;}
     function fold(parent,title,cls='sales-fold'){const d=el('details',cls);d.append(el('summary','',title));parent.append(d);return d;}
     const key=x=>[x.insurer,packed(x.title),x.date||''].join('|');
+    // Stable, opaque in-page anchors; no headings or names in URLs.
+    function anchor(x){
+      const s=key(x);let a=2166136261,b=5381;
+      for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}
+      return 's'+(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+    }
     const seen=new Set(),refs=new Set(),using=x=>list(x.evidence).map(e=>e.id).filter(Boolean).sort().join('|');
     function valid(x){return x.title&&!x.stale&&current(x)&&!list(x.evidence).some(e=>!current(e))&&(!x.date||daysLeft(x.date)>=0);}
     function take(x){if(!valid(x)||seen.has(key(x))||using(x)&&refs.has(using(x)))return false;seen.add(key(x));if(using(x))refs.add(using(x));return true;}
@@ -186,6 +192,7 @@
       const label=[ai?'AI 제안':'',warn?'확인 필요':list(x.evidence).some(e=>e.material)?'참고자료 · 공식 확인 전':unverified?'현장 · 공식 확인 전':notice(x)?'공유 공지 · 원문 확인 필요':'공식 자료',ai?'':x.updated&&today({created:x.updated})?'변경':today(x)?'신규 반영':''].filter(Boolean).join(' · ');
       const labelTitle=unverified?str(x.title).replace(/\s+확인[.!]?$/,''):compact(x);
       const node=card({...x,title:labelTitle,section:'',status:'',deadline:false,text:''},{label});
+      node.dataset.story=anchor(x);
       const head=node.querySelector('.b56-head');
       if(n!==null)head.append(el('span','b56-day '+(n<=3?'jd-red':n<=7?'jd-amber':'jd-info'),period(x)));
       const details=node.querySelector('details');
@@ -236,7 +243,7 @@
         const n=daysLeft(x.date),k=n===0?'오늘':n<=7?'7일 이내':x.date.startsWith(month)?'이번 달':Number(x.date.slice(5,7))+'월 · '+x.date.slice(0,4);
         if(k!==group){group=k;parent=box;box.append(el('h4','sales-month',k));}
         const line=el('details','sales-agenda'),summary=el('summary',''),date=el('time','sales-date '+(n<=3?'jd-red':n<=7?'jd-amber':'jd-info'),period(x));date.dateTime=x.date;
-        summary.append(date,el('b','',x.insurer),el('span','sales-topic',compact(x)));line.append(summary);line.addEventListener('toggle',()=>{if(line.open&&line.children.length===1)line.append(story(x));});parent.append(line);
+        line.dataset.story=anchor(x);summary.append(date,el('b','',x.insurer),el('span','sales-topic',compact(x)));line.append(summary);line.addEventListener('toggle',()=>{if(line.open&&line.children.length===1)line.append(story(x));});parent.append(line);
       }
     }
     const fieldItems=feed.filter(x=>field(x)&&take(x));
@@ -278,7 +285,40 @@
     if(old.length){const archive=fold(panel,'최근 소식 다시 보기','jd-archive jd-week');for(const d of [...new Set(old.map(x=>day(x.created||x.published)))].sort().reverse()){
       const matches=old.filter(x=>day(x.created||x.published)===d),part=fold(archive,d+' · '+matches.length+'건');for(const x of matches)part.append(story(x,x.kind==='opportunity'));}}
     if(!panel.querySelector('h3'))panel.append(el('p','b56-note','현재 확인된 주요 소식이 없습니다.'));
-    host.replaceChildren(panel);return true;
+    if(tools.preview){
+      const highlights=[],ids=new Set(),cos=new Set();
+      const addStory=(x,priority)=>{
+        if(!x||highlights.length>=3||!valid(x)||!x.insurer||field(x)||notice(x)||x.level==='상충'||x.role==='확인 필요')return;
+        const id=anchor(x),n=daysLeft(x.date),r=role(x);
+        if(ids.has(id)||(cos.has(x.insurer)&&!priority)||!panel.querySelector('[data-story="'+id+'"]'))return;
+        if(n!==null&&(r==='일정 확인 필요'||(n===0&&caution(x))))return;
+        ids.add(id);cos.add(x.insurer);
+        highlights.push({id,company:x.insurer,title:compact(x),date:x.date||'',urgent:priority,
+          tag:n!==null?(n===0?'오늘':'D-'+n)+' '+r:(x.updated&&daysLeft(x.updated)===0?'변경':'주목')});
+      };
+      schedule.filter(x=>daysLeft(x.date)<=7&&(caution(x)||role(x)==='접수 마감')).forEach(x=>addStory(x,true));
+      [...changes,...picks.filter(x=>today(x)||daysLeft(x.updated)===0)].forEach(x=>addStory(x,false));
+      picks.filter(x=>daysLeft(x.date)>0).forEach(x=>addStory(x,false));
+      picks.forEach(x=>addStory(x,false));
+      return {highlights,checked:data.checked_at,incomplete:!!panel.querySelector('.b56-alert'),
+        counts:{new:daily('new').length,changed:daily('changed').length,ideas:chosen.length,schedule:schedule.length},
+        all:[...new Set([...panel.querySelectorAll('[data-story]')].map(n=>n.dataset.story))]};
+    }
+    host.replaceChildren(panel);
+    const dest=new URLSearchParams(location.search).get('brief');
+    if(dest&&location.hash==='#now'&&!window.__salesLanded){
+      window.__salesLanded=true;
+      const sections={new:'[data-daily="new"]',changed:'[data-daily="changed"]',ideas:'#sales-ideas',schedule:'#sales-schedule'};
+      const selector=Object.prototype.hasOwnProperty.call(sections,dest)?sections[dest]:/^s[a-z0-9]+-[a-z0-9]+$/.test(dest)?'[data-story="'+dest+'"]':null;
+      const hit=selector&&panel.querySelector(selector);
+      if(hit){
+        for(let p=hit;p&&p!==panel;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+        hit.classList.add('sales-arrival');hit.tabIndex=-1;
+        requestAnimationFrame(()=>{if(hit.isConnected&&hit.getClientRects().length){hit.focus({preventScroll:true});hit.scrollIntoView({block:'start',behavior:'instant'});}});
+        hit.addEventListener('blur',()=>hit.classList.remove('sales-arrival'),{once:true});
+      }else if(selector)panel.prepend(el('p','b56-note','내용이 갱신되어 최신 영업정보를 보여드립니다.'));
+    }
+    return true;
   }
   window.renderBrief56 = renderBrief56;
 }());

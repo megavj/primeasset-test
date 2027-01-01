@@ -74,7 +74,7 @@
   function decorate(layout, options) {
     const ask = options.ask, tools = Array.isArray(options.tools) ? options.tools : [], profile = options.profile || {};
     const shell = layout.node, askNode = ask.node;
-    let effects = null;
+    let stopSales, effects = null;
     const refreshEffects = () => {
       try { effects?.refresh({ card: null }); } catch (_) { /* Decorative only. */ }
     };
@@ -434,6 +434,7 @@
         watch(quickList, { childList: true }, () => { if (!pendingPin && !pinMorphing) drawTools(); });
         watch(postBody, { childList: true }, drawPosts);
         watch(historyBody, { childList: true }, drawHistory);
+        try { stopSales=window.mountDailySales?.(options,toolsSection); } catch (_) {}
         watch(askNode, { attributes: true, attributeFilter: ['class'] }, syncTalk);
         watch(thread, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }, records => {
           for (const record of records) {
@@ -459,6 +460,7 @@
         try { effects = window.PA_THREEUI_HOME?.mount({ shell, ask: askNode, form: composer, card: null }); } catch (_) { /* Keep the home usable without effects. */ }
       },
       dispose() {
+        stopSales?.();
         try { effects?.dispose(); } catch (_) { /* Decorative only. */ }
         effects = null;
         watchers.forEach(observer => observer.disconnect());

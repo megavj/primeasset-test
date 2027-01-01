@@ -108,3 +108,4 @@
 #brief56.sales :is(.sales-fold,.jd-archive)>summary{min-height:44px;display:list-item;padding:10px 0;cursor:pointer}
 @media(max-width:540px){#brief56 .sales-jumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:760px){#brief56.sales .sales-agenda>summary{grid-template-columns:172px 144px minmax(0,1fr) 22px}#brief56.sales .sales-topic{grid-column:3}#brief56.sales .sales-agenda>summary::after{grid-area:1/4}}
+#brief56.sales .sales-arrival{scroll-margin-top:96px;outline:2px solid #204e83;outline-offset:3px;border-radius:8px;background-color:#ecf3fd}
