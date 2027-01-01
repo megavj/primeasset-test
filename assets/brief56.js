@@ -108,20 +108,43 @@
     if(data.file_waiting)info.push('첨부 '+data.file_waiting+'건 대기');
     panel.append(el('p','b56-time',info.join(' · ')));
     if(daysLeft(day(data.checked_at))!==0||data.intake_incomplete||data.status==='partial'||data.backlog)panel.append(el('p','b56-alert','일부 소식은 아직 반영되지 않았습니다.'));
-    const role=x=>{
-      const t=packed(x.title);
-      if(x.role==='확인 필요'||/취소|철회|잠정|보류|미정/.test(t))return '확인 필요';
-      if(/청약마감|접수마감|수금마감/.test(t))return '마감';
-      if(/삭제|폐지|판매종료|상품종료|판매중지|절판/.test(t))return '종료';
-      if(x.deadline||/마감|\d일(?:\([^)]*\))?까지|\d{1,2}[/.]\d{1,2}까지/.test(t))return '마감';
-      if(/개정|오픈|적용|open|시행|축소예정|출시/i.test(t))return '시행';
-      return x.role||'관련일';
-    };
+    function role(x){
+      const t=packed(x.eventTitle||x.title).split('—')[0];
+      if(x.role==='확인 필요'||/취소|철회|잠정|보류|미정/.test(t))return '일정 확인 필요';
+      if(/(?:청약|접수|수금)마감/.test(t))return '접수 마감';
+      if(/삭제|폐지|판매중지|적용중단/.test(t))return '적용 중단';
+      if(/판매종료|상품종료|절판|판매중단/.test(t))return '판매 종료';
+      if(/이후.*필수|개정|오픈|시행|축소예정|출시|open/i.test(t))return '시행';
+      if(/~|～/.test(t)&&x.date){
+        const [,m,d]=x.date.split('-').map(Number);
+        if(new RegExp('[~～](?:\\d{2,4}[./년-])?0?'+m+'[./월-]0?'+d+'(?!\\d)').test(t))return '기간 종료';
+      }
+      if(/마감|\d일(?:\([^)]*\))?까지|\d{1,2}[/.]\d{1,2}까지/.test(t))return '기한';
+      if(/적용|부터/.test(t))return '시행';
+      if(/지급률|연단리|부리|상향|인하|인상/.test(t))return '조건 변경';
+      return '일정 확인 필요';
+    }
+    const caution=x=>['판매 종료','적용 중단','기간 종료','기한'].includes(role(x));
+    function compact(x){
+      const t=str(x.title).split(' — ')[0];
+      if(/상품종료 2종/.test(t))return '건강보험 2종 판매 종료';
+      if(t.includes('고향기부')&&t.includes('첫만남할인')&&t.includes('5% 할인제도'))return '고향기부·첫만남 5% 할인제도 삭제';
+      return (x.date?t.replace(/^(?:20\d\d년\s*)?\d{1,2}월\s*\d{1,2}일자?\s+|^\d{1,2}[./]\d{1,2}(?:\(.\))?\s+/,''):t).trim()||t;
+    }
+    function coach(x){
+      const t=x.eventTitle||x.title;
+      if(/계속보험료.*미납/.test(t))return ['계속보험료 미납 고객','수납 수단과 납부 가능일을 지점에 확인하세요.'];
+      if(/분리고지/.test(t))return ['병력 때문에 가입을 미룬 고객','보험사별 고지 질문과 인수 조건을 대조하세요.'];
+      if(/여성암/.test(t))return ['여성암 보장을 검토 중인 고객','우대 대상과 기존 보장 한도를 비교하세요.'];
+      if(/순환계/.test(t))return ['순환계 보장을 검토 중인 고객','축소 대상과 제외되는 특약을 구분하세요.'];
+      if(/간병/.test(t))return ['간병 보장을 검토 중인 고객','사용일수와 보장 한도를 대조하세요.'];
+      return ['해당 상품을 검토 중인 고객','적용 대상과 예외 조건을 원자료에서 확인하세요.'];
+    }
     const period=x=>{const n=daysLeft(x.date);return n===null?'':(n===0?'오늘':'D-'+n)+' · '+x.date.slice(5).replace('-','/')+' '+role(x);};
     const score=x=>{
       const s=packed(x.title),n=daysLeft(x.date);
       const value=/축소|강화|절판|판매중단|판매종료|보험료인상/.test(s)?60:/한시|완화|상향|확대|특별우대|인하/.test(s)?43:/개정|출시|신설|오픈/i.test(s)?27:8;
-      return value+(n===null?0:n===0&&['종료','마감'].includes(role(x))?100:n<=3?32:n<=7?26:n<=14?23:n<=30?18:12)+(x.top?6:0);
+      return value+(n===null?0:n===0&&caution(x)?-25:n===0&&role(x)==='접수 마감'?100:n<=3?32:n<=7?26:n<=14?23:n<=30?18:12)+(x.top?6:0);
     };
     function section(id,title){const box=el('section','sales-group');box.id='sales-'+id;box.append(el('h3','b56-heading',title));panel.append(box);return box;}
     function fold(parent,title,cls='sales-fold'){const d=el('details',cls);d.append(el('summary','',title));parent.append(d);return d;}
@@ -152,26 +175,42 @@
     }
     for(const x of [...list(data.plans),...list(data.urgent)]){
       const match=lines.find(y=>y.date===x.date&&y.insurer===x.insurer&&y.evidence[0]?.ref===x.evidence?.[0]?.ref&&packed(x.title).startsWith(packed(y.title)));
-      if(match){if(x.created)match.created=x.created;if(x.history?.length)Object.assign(match,{history:x.history,updated:x.updated});if(x.role==='확인 필요')match.role=x.role;continue;}
-      add({...x});
+      if(match){if(x.created&&!x.event)match.created=x.created;if(x.history?.length)Object.assign(match,{history:x.history,updated:x.updated});if(x.role==='확인 필요')match.role=x.role;continue;}
+      add({...x,created:x.event?'':x.created});
     }
     const sorted=lines.sort((a,b)=>score(b)-score(a)||str(a.date||'9999').localeCompare(b.date||'9999'));
     function source(box,x){for(const e of list(x.evidence))tools.source?.(box,e);}
     function story(x,ai=false){
-      const n=daysLeft(x.date),unverified=field(x),warn=x.level==='상충'||role(x)==='확인 필요';
-      const label=[ai?'AI 제안':'',warn?'확인 필요':unverified?'현장 · 공식 확인 전':notice(x)?'공유 공지 · 원문 확인 필요':'공식 자료',x.updated&&today({created:x.updated})?'변경':today(x)?'신규':''].filter(Boolean).join(' · ');
-      const labelTitle=unverified?str(x.title).replace(/\s+확인[.!]?$/,''):x.title.split(' — ')[0];
+      const n=daysLeft(x.date),unverified=field(x),warn=x.level==='상충'||(n!==null&&role(x)==='일정 확인 필요');
+      const label=[ai?'AI 제안':'',warn?'확인 필요':unverified?'현장 · 공식 확인 전':notice(x)?'공유 공지 · 원문 확인 필요':'공식 자료',ai?'':x.updated&&today({created:x.updated})?'변경':today(x)?'신규 반영':''].filter(Boolean).join(' · ');
+      const labelTitle=unverified?str(x.title).replace(/\s+확인[.!]?$/,''):compact(x);
       const node=card({...x,title:labelTitle,section:'',status:'',deadline:false,text:''},{label});
       const head=node.querySelector('.b56-head');
       if(n!==null)head.append(el('span','b56-day '+(n<=3?'jd-red':n<=7?'jd-amber':'jd-info'),period(x)));
       const details=node.querySelector('details');
-      if(!unverified&&x.title.includes(' — '))details.append(el('p','b56-note',x.title.split(' — ').slice(1).join(' — ')));
+      if(labelTitle!==x.title&&!unverified)details.append(el('p','b56-note',x.title));
+      if(/상품종료 2종/.test(x.title))details.before(el('p','b56-text',x.title.split(' 상품종료')[0]));
+      if(n!==null&&caution(x))details.before(el('p','sales-caution','마지막 접수 가능일은 별도 확인'));
+      const dates=[...new Set(list(x.evidence).flatMap(e=>str(e.ref).match(/20\d\d-\d\d-\d\d/g)||[]))].sort();
+      if(unverified||notice(x)){
+        const stamp=dates.at(-1)||day(x.published);
+        const md=list(x.evidence).map(e=>str(e.ref).match(/카톡방 (\d\d\/\d\d) 공유/)?.[1]).find(Boolean);
+        if(stamp||md)head.after(el('p','sales-shared',(stamp?stamp.slice(5).replace('-','/'):md)+' 현장 공유'));
+      }
+      if(ai){const [who,what]=coach(x);details.before(el('p','sales-target','대상 · '+who),el('p','sales-action','확인 · '+what));}
+
       if(x.text&&x.text!==x.title&&x.status!=='단일 제보'){
         const desc=el('p','b56-text',x.text);
-        if(ai||x.text.length<78)details.before(desc);else details.prepend(details.querySelector('summary'),desc);
+        if(!ai&&x.text.length<78)details.before(desc);else details.querySelector('summary').after(desc);
       }
       for(const v of list(x.history))details.append(el('p','b56-note','이전 일정 '+v.date+' · '+v.ref));
-      source(node,x);return node;
+      source(node,x);
+      const sum=details.querySelector('summary');
+      if(ai)sum.textContent='상담 내용과 출처 보기';
+      else if(!unverified&&!notice(x)&&list(x.evidence).length===1)sum.textContent='출처 확인';
+      const updated=x.updated&&daysLeft(x.updated)===0;
+      if(!ai&&(updated||today(x)))node.dataset.daily=updated?'changed':'new';
+      return node;
     }
     function publish(id,title,items,max,ai=false){
       if(!items.length)return;
@@ -179,7 +218,7 @@
       items.forEach((x,i)=>{if(i===max)parent=fold(block,'나머지 '+(items.length-max)+'건 보기');parent.append(story(x,ai));});
     }
     const picks=[],issuers=new Set();
-    for(const x of sorted){if(picks.length===5)break;if(role(x)==='확인 필요'||issuers.has(x.insurer)&&!(daysLeft(x.date)===0&&['종료','마감'].includes(role(x))))continue;if(take(x)){picks.push(x);issuers.add(x.insurer);}}
+    for(const x of sorted){if(picks.length===5)break;if((x.date&&role(x)==='일정 확인 필요')||issuers.has(x.insurer)&&!(daysLeft(x.date)===0&&(caution(x)||role(x)==='접수 마감')))continue;if(take(x)){picks.push(x);issuers.add(x.insurer);}}
     publish('focus','지금 주목할 영업 정보',picks,5);
     const extra=sorted.filter(x=>!x.date&&!picks.includes(x));
     if(extra.length&&picks.length){const more=fold(panel.querySelector('#sales-focus'),'다른 영업 정보 '+extra.length+'건');for(const x of extra)more.append(story(x));}
@@ -195,7 +234,7 @@
         const n=daysLeft(x.date),k=n===0?'오늘':n<=7?'7일 이내':x.date.startsWith(month)?'이번 달':Number(x.date.slice(5,7))+'월 · '+x.date.slice(0,4);
         if(k!==group){group=k;parent=box;box.append(el('h4','sales-month',k));}
         const line=el('details','sales-agenda'),summary=el('summary',''),date=el('time','sales-date '+(n<=3?'jd-red':n<=7?'jd-amber':'jd-info'),period(x));date.dateTime=x.date;
-        summary.append(date,el('b','',x.insurer),el('span','sales-topic',x.title));line.append(summary);line.addEventListener('toggle',()=>{if(line.open&&line.children.length===1)line.append(story(x));});parent.append(line);
+        summary.append(date,el('b','',x.insurer),el('span','sales-topic',compact(x)));line.append(summary);line.addEventListener('toggle',()=>{if(line.open&&line.children.length===1)line.append(story(x));});parent.append(line);
       }
     }
     const fieldItems=feed.filter(x=>field(x)&&take(x));
@@ -215,10 +254,24 @@
     const ideas=[...tips.filter(today),...tips.slice(shift%Math.max(1,tips.length)),...tips.slice(0,shift%Math.max(1,tips.length))];
     const chosen=[];
     const leads=picks.filter(x=>daysLeft(x.date)>3&&/축소|한도|특별우대|완화|인상|강화/.test(x.title));
-    if(leads.length){const x=leads[shift%leads.length];chosen.push({...x,title:'상담 준비 · '+x.insurer,text:x.title+' — 해당 보장을 검토 중인 고객의 기존 한도와 적용 대상을 원문에서 확인하세요.'});}
+    if(leads.length){const x=leads[shift%leads.length];chosen.push({...x,eventTitle:x.title,title:compact(x),text:x.title});}
     for(const x of ideas){if(chosen.length===3)break;if(take(x))chosen.push(x);}
     if(!chosen.length&&tips.length)chosen.push(tips[0]);
     publish('ideas','오늘의 영업 포인트',chosen,3,true);
+    const ideasBox=targetInPanel('ideas');
+    if(ideasBox)panel.insertBefore(ideasBox,targetInPanel('schedule')||targetInPanel('field'));
+    const nav=el('nav','sales-jumps');nav.setAttribute('aria-label','영업 정보 바로가기');
+    const jump=(title,items)=>{
+      const first=items[0];
+      const b=button(title+' '+items.length+'건',()=>{
+        if(!first)return;
+        for(let a=first.parentElement;a&&a!==panel;a=a.parentElement)if(a.tagName==='DETAILS')a.open=true;
+        first.tabIndex=-1;first.focus({preventScroll:true});first.scrollIntoView({block:'start',behavior:'instant'});
+      });b.disabled=!first;b.setAttribute('aria-label',title+' '+items.length+'건'+(first?' 바로가기':''));nav.append(b);
+    };
+    const daily=k=>[...panel.querySelectorAll('article[data-daily="'+k+'"]')];
+    jump('신규',daily('new'));jump('변경',daily('changed'));jump('영업 포인트',panel.querySelectorAll('#sales-ideas article'));jump('일정',panel.querySelectorAll('.sales-agenda'));
+    panel.querySelector('.b56-time').after(nav);
     const old=[...feed,...tips].filter(x=>week(x)&&!today(x)&&take(x));
     if(old.length){const archive=fold(panel,'최근 소식 다시 보기','jd-archive jd-week');for(const d of [...new Set(old.map(x=>day(x.created||x.published)))].sort().reverse()){
       const matches=old.filter(x=>day(x.created||x.published)===d),part=fold(archive,d+' · '+matches.length+'건');for(const x of matches)part.append(story(x,x.kind==='opportunity'));}}

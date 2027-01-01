@@ -243,6 +243,7 @@
         if (!status || status.ok === false) throw new Error(status && status.msg || '조회 상태를 확인하지 못했습니다.');
         if (status.status === '완료') {
           var items = list(status.answer && status.answer.items);
+          if(ref.exact)items=items.filter(x=>text(x.doc).replace(/\.pdf$/i,'')===ref.doc&&String(x.page)===String(ref.page)&&x.month===ref.month&&x.insurer===ref.insurer);
           finish('해당 쪽 원문을 찾지 못했습니다.', !items.length, items);
           return;
         }
@@ -895,7 +896,14 @@
         const pack=await monthly();if(!alive()||pack.month!==month)return false;
         const displayed=window.renderBrief56(data,{monthly:pack.report,source:(box,row)=>{
           const ref=text(row.ref).match(/^(.+?)\s*·\s*(\d+)쪽$/);
-          if(!ref||row.kind!=='official'||!pack.details[row.insurer]?.docs.includes(ref[1])||!pack.refs[ref[1]]?.[ref[2]])return;
+          if(!ref||row.kind!=='official'||!row.insurer)return;
+          if(!pack.details[row.insurer]?.docs.includes(ref[1])||!pack.refs[ref[1]]?.[ref[2]]){
+            const match=ref[1].match(/소식지[_ ](?:20)?(\d{2})[.\-](0[1-9]|1[0-2])$/);
+            if(!match)return;
+            const issue='20'+match[1]+'-'+match[2];if(issue>=month)return;
+            const old=node('button','nl-page',Number(match[2])+'월 '+ref[2]+'쪽 발췌 조회');old.type='button';
+            pageToggle(old,box,{insurer:row.insurer,month:issue,doc:ref[1],page:ref[2],exact:true},alive);box.append(old);return;
+          }
           const link=node('button','nl-page','원문 '+ref[2]+'쪽');link.type='button';
           pageToggle(link,box,{insurer:row.insurer,month,doc:ref[1],page:ref[2]},alive);box.append(link);
         }});

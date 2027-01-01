@@ -89,3 +89,22 @@
 #brief56.sales .px-source-page{max-width:100%;height:auto}
 #brief56.sales .px-excerpt{clear:both}
 @media(max-width:440px){#brief56 .sales-agenda>summary{grid-template-columns:auto minmax(0,1fr) 16px;font-size:16px}#brief56 .sales-date{font-size:14px}}
+#brief56 .sales-jumps{scroll-margin-top:88px;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+#brief56 .sales-jumps button{flex:1 0 auto;min-height:44px;background:#ecf3fd;color:#204e83;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:600;letter-spacing:0;padding:6px 10px;cursor:pointer;font-variant-numeric:tabular-nums}
+#brief56 .sales-jumps button:disabled{background:#eff2f7;color:#52657a;cursor:default}
+#brief56 .sales-jumps button:enabled:hover{border-color:#204e83}
+#brief56.sales :focus-visible{outline:2px solid #204e83;outline-offset:2px}
+#brief56.sales :is(article,.sales-agenda,summary){scroll-margin-top:88px;overflow-wrap:anywhere;word-break:keep-all}
+#brief56.sales :is(.sales-target,.sales-action,.sales-shared,.sales-caution){margin:4px 0;font-size:16px;line-height:1.5;color:#2d4258}
+#brief56.sales .sales-shared{font-size:14px;color:#52657a}
+#brief56.sales .sales-caution{color:#7d4a07}
+#brief56.sales .sales-topic{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
+#brief56.sales .sales-agenda[open] .sales-topic{display:none}
+#brief56.sales .sales-agenda>summary{padding:8px 0;min-height:44px;gap:3px 8px}
+#brief56.sales .sales-agenda>summary b{font-weight:600}
+#brief56.sales .sales-date{font-variant-numeric:tabular-nums}
+#brief56.sales .b56-label{text-wrap:balance}
+#brief56.sales .b56-title{text-wrap:pretty}
+#brief56.sales :is(.sales-fold,.jd-archive)>summary{min-height:44px;display:list-item;padding:10px 0;cursor:pointer}
+@media(max-width:540px){#brief56 .sales-jumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:760px){#brief56.sales .sales-agenda>summary{grid-template-columns:172px 144px minmax(0,1fr) 22px}#brief56.sales .sales-topic{grid-column:3}#brief56.sales .sales-agenda>summary::after{grid-area:1/4}}
