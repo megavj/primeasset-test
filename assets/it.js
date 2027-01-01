@@ -16,11 +16,29 @@
   function gate(html) { S.open = false; const panel = $('it-gate'); panel.hidden = false; $('it-gate-msg').innerHTML = html; $('it-app').hidden = true; /* 12-04 디자인 점검: 연결·확인 실패면 가입 안내 대신 '다시 시도' 버튼 */ const failed = /다시 (시도|열어)/.test(html) && !/<a /.test(html); panel.classList.toggle('pa-gate--error', failed); const oldRetry = panel.querySelector('.pa-gate-retry'); if (oldRetry) oldRetry.remove(); const oldGuide = panel.querySelector('.pa-signup-guide'); if (failed) { if (oldGuide) oldGuide.remove(); const b = document.createElement('button'); b.type = 'button'; b.className = 'g-btn g-btn--gold pa-gate-retry'; b.textContent = '다시 시도'; b.addEventListener('click', () => location.reload()); panel.append(b); return; } if (window.PA_SIGNUP && !panel.querySelector('.pa-signup-guide')) panel.append(window.PA_SIGNUP.guide()); }
   function formMsg(t) { $('it-form-msg').textContent = t || ''; }
   const selection = $('it-selected'), autoHint = selection.textContent;
+  const previous = $('it-previous');
+  let displayed = null;
+  function setPrevious(expanded) {
+    $('it-result').hidden = !expanded;
+    previous.setAttribute('aria-expanded', String(expanded));
+    previous.textContent = '이전 답변 · ' + displayed.label + (expanded ? ' 접기' : ' 보기');
+  }
+  previous.addEventListener('click', () => {
+    if (displayed && !previous.hidden && !S.busy) setPrevious($('it-result').hidden);
+  });
   function showSelection() {
     const insurer = $('it-insurer'), task = $('it-task');
     selection.textContent = insurer.value || task.value
       ? [insurer, task].map(field => field.value ? field.options[field.selectedIndex].text : field.options[0].text).join(' · ')
       : autoHint;
+    if (!displayed) return;
+    const changed = displayed.insurer !== insurer.value || displayed.task !== task.value;
+    previous.hidden = !changed;
+    if (changed) setPrevious(false);
+    else $('it-result').hidden = false;
+    // A follow-up belongs to the previous context; never silently reset the user's new choice.
+    $('it-followups').hidden = changed;
+    $('it-clarification').hidden = changed;
   }
 
   function clearSession() {
@@ -150,6 +168,10 @@
   }
   /* ---------- 결과 ---------- */
   function closeResult() {
+    displayed = null;
+    previous.hidden = true;
+    previous.textContent = '';
+    previous.setAttribute('aria-expanded', 'false');
     $('it-result').hidden = true;
     $('it-answer').replaceChildren();
     S.answer = '';
@@ -221,7 +243,12 @@
     }).join('');
     $('it-links').innerHTML = items(res.links).filter((x) => safeUrl(x.url)).map((x) => '<a class="it-chip" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title || '전산 바로가기') + ' ↗</a>').join('');
     if (res.caution) $('it-caution').textContent = res.caution;
-    $('it-result').hidden = false;
+    const insurer = $('it-insurer'), task = $('it-task');
+    displayed = {
+      insurer: insurer.value, task: task.value,
+      label: [res.insurer || insurer.selectedOptions[0]?.text, res.task || task.selectedOptions[0]?.text].filter(Boolean).join(' · ')
+    };
+    showSelection();
     const h = $('it-result-title'); h.focus({ preventScroll: true }); h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     if (S.me && S.me.user && S.me.user.admin && $('it-admin').open) loadAdmin();
   }

@@ -82,7 +82,8 @@ h2{font-size:1.25rem;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}
 .geumso{margin-top:16px;padding:10px 14px;border-left:4px solid #c62828;border-radius:10px;background:#fdecec;color:#c62828;font-size:.9375rem;font-weight:700}
 .lock-note{margin-top:10px;color:var(--muted);font-size:.9375rem}
 /* 문장 속 링크도 손가락으로 누르기 쉽게: 줄 간격은 그대로 두고 누르는 범위만 위아래로 넓힌다 */
-.lock-note a,.foot a{padding-block:14px}
+.lock-note a{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:44px;min-height:44px}
+.foot a{padding-block:14px}
 
 /* 3. 처음 화면 쓰는 법 3줄 */
 .start{list-style:none;display:grid;gap:10px;margin-top:12px;counter-reset:step}

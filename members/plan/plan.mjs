@@ -26,7 +26,7 @@ let brochure = null, checkingBrochure = null;
 let lists = [];
 let active = false, editing = false, viewList = [], viewIndex = 0, passwordReply;
 // run: 지금 열고 있는 설계서(이 기기의 쪽 이미지 변환 + Mac의 AI 작업). 끝나면 null.
-let run = null, batch = null;
+let run = null, batch = null, pickRevision = 0;
 // autoView: 완성된 요약(표지 + 핵심 쪽)만 보여 준다. '모든 쪽 보며 고치기'로 전체 쪽을 연다.
 let autoView = false, autoNote = '';
 // ai: 결과 화면에 보여 줄 AI 판단({job, result, built, purpose}). 규칙 방식이나 직접 고르기면 null.
@@ -120,6 +120,7 @@ function setDesign(n, result) {
   if (old) releaseDesign(old);
 }
 function discardDocument() {
+  pickRevision++;
   brochure?.clear();
   batch?.destroy();
   batch = null;
@@ -633,9 +634,26 @@ for (const event of ['dragover','drop']) document.addEventListener(event, e => {
 });
 $('drop').ondragleave = () => $('drop').classList.remove('drag');
 
-function openFiles(files, mode = 'ai') {
+async function duplicatePair(files, revision) {
+  // Size is only a prefilter. Compare complete, uploadable files on-device, one at a time.
+  const seen = new Map();
+  for (const [i,file] of files.entries()) {
+    if (file.size > MAX_BYTES || !files.some((other,j) => i !== j && other.size === file.size)) continue;
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    if (revision !== pickRevision) return;
+    const key = digest.join(':');
+    if (seen.has(key)) return [seen.get(key), i];
+    seen.set(key, i);
+  }
+}
+
+async function openFiles(files, mode = 'ai') {
   if (!files.length || !active || run || batch || saving || syncing || mail.busy) return;
-  if (mode === 'ai' && checkingBrochure) return checkingBrochure.then(() => openFiles(files,mode));
+  const revision = ++pickRevision;
+  if (mode === 'ai' && checkingBrochure) {
+    await checkingBrochure;
+    if (revision !== pickRevision || !active || run || batch || saving || syncing || mail.busy) return;
+  }
   if (mode === 'ai' && brochure) {
     if (files.length > 3) return feedback('견적비교·조합견적은 설계서 2~3개를 선택해 주세요.','error');
     if (files.length === 1) return brochure.choose('single').then(broPick => {
@@ -647,6 +665,21 @@ function openFiles(files, mode = 'ai') {
   if (files.length > 4) return feedback('설계서는 한 번에 최대 4개까지 선택할 수 있어요.','error');
   if (files.some(file => !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
     return feedback('PDF가 아닌 파일이 있어요. 설계서 PDF만 골라 주세요.','error');
+  }
+  const session = jobs;
+  const current = () => revision === pickRevision && jobs === session && active && !run && !batch && !saving && !editing && !syncing && !mail.busy;
+  let pair;
+  try { pair = await duplicatePair(files, revision); }
+  catch {
+    if (current()) feedback('파일 내용을 확인하지 못했습니다. PDF를 다시 선택해 주세요.','error');
+    return;
+  }
+  if (!current()) return;
+  if (pair) {
+    const [a,b] = pair;
+    feedback(`${a+1}번째와 ${b+1}번째가 같은 설계서입니다. 서로 다른 PDF를 다시 선택해 주세요.`,'error');
+    $('feedback').scrollIntoView({block:'nearest'});
+    return;
   }
   startComparison(files.map(file => ({file})));
 }

@@ -155,11 +155,34 @@
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
     const date = new Date(year, month - 1, day); return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
   }
+  function dateError(id) {
+    const birth = id === 'birth-date';
+    const length = $(id).value.replace(/[^0-9]/g, '').length;
+    if (length === 8 || (birth && length === 6)) {
+      return [id, (birth ? '생년월일' : '기준일') + '이 올바른 날짜가 아닙니다. 연도와 월, 일을 확인해 주세요.'];
+    }
+    return [id, birth ? '생년월일은 8자리 또는 6자리로 입력해 주세요. 예: 19800101 또는 800101'
+      : '기준일은 연도를 포함한 8자리로 입력해 주세요. 예: ' + todayYmd()];
+  }
+  function clearDateError(field) {
+    field.removeAttribute('aria-invalid');
+    field.setAttribute('aria-describedby', 'age-help');
+    $('age-error').hidden = true;
+  }
+  for (const field of [$('birth-date'), $('reference-date')]) {
+    field.addEventListener('input', () => {
+      if (field.hasAttribute('aria-invalid')) clearDateError(field);
+    });
+  }
   $('age-form').addEventListener('submit', event => {
     event.preventDefault(); const birth = parseDate($('birth-date').value, true), ref = parseDate($('reference-date').value.trim() || todayYmd(), false);
-    $('age-error').hidden = true; $('age-result').hidden = true; $('birth-date').removeAttribute('aria-invalid'); $('reference-date').removeAttribute('aria-invalid');
-    const invalid = !birth ? ['birth-date', '생년월일을 확인해 주세요. 예: 19800101 또는 800101'] : !ref ? ['reference-date', '기준일은 연도를 포함한 8자리로 입력해 주세요. 예: ' + todayYmd()] : birth > ref ? ['birth-date', '생년월일은 기준일보다 이전이어야 합니다.'] : null;
-    if (invalid) { setText('age-error', invalid[1]); $('age-error').hidden = false; $(invalid[0]).setAttribute('aria-invalid', 'true'); $(invalid[0]).focus(); return; }
+    clearDateError($('birth-date')); clearDateError($('reference-date')); $('age-result').hidden = true;
+    const invalid = !birth ? dateError('birth-date') : !ref ? dateError('reference-date') : birth > ref ? ['birth-date', '생년월일은 기준일보다 이전이어야 합니다.'] : null;
+    if (invalid) {
+      setText('age-error', invalid[1]); $('age-error').hidden = false;
+      const field = $(invalid[0]); field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'age-help age-error'); field.focus(); return;
+    }
     const result = insuranceAge(birth, ref), age = result.age, passed = result.months >= 6;
     setText('age-main', '만 ' + age + '세 → 보험나이 ' + result.insuranceAge + '세'); setText('age-tip', passed ? '생일 6개월 이후 — 현재 보험나이 ' + result.insuranceAge + '세 적용 중' : '생일 6개월 이전 — ' + result.daysToHalf + '일 후 ' + (result.insuranceAge + 1) + '세로 올라갑니다'); $('age-result').hidden = false;
   });

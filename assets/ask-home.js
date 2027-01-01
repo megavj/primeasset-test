@@ -127,7 +127,7 @@
       function resetChat() {
         if (!chat || busy || !alive) return false;
         answerGeneration++; clearTimeout(deepTimer); stopElapsed(); last = null; retryKind = '';
-        thread.replaceChildren(); turns = []; freshRow.hidden = true; answer = makeAnswer(); q.value = ''; out.textContent = '';
+        thread.replaceChildren(); turns = []; freshRow.hidden = true; answer = makeAnswer(); q.value = ''; setDraft(false); out.textContent = '';
         suggestions.hidden = true; suggestions.replaceChildren(); progress.hidden = true; retry.hidden = true; retryNote.hidden = true;
         updateHistoryMatch(); syncRetryPriority();
         node.classList.remove('has-turn'); welcome.hidden = false; q.placeholder = firstPlaceholder; resizeInput(); q.focus();
@@ -168,7 +168,7 @@
       function lock() {
         if (!alive) return;
         if (access === 'allowed') { answerGeneration++; thread.replaceChildren(); turns = []; answer.replaceChildren(); answer.hidden = true; }
-        access = 'denied'; node.classList.add('is-locked');   // 2026-11-17 UX: 잠겼을 때는 예시 질문도 숨김(눌러도 질문할 수 없으므로)
+        access = 'denied'; setDraft(false); node.classList.add('is-locked');   // 2026-11-17 UX: 잠겼을 때는 예시 질문도 숨김(눌러도 질문할 수 없으므로)
         setRecentHistory([]);
         form.hidden = true; lockBox.hidden = false; progress.hidden = true;
         quota.textContent = 'AI 질문 이용 권한 없음'; quota.hidden = false;
@@ -194,7 +194,7 @@
         if (!alive) return true;
         effectsBusy(false);
         alive = false; answerGeneration++; clearTimeout(deepTimer); stopElapsed(); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause();
-        api.dispose(); q.value = ''; last = null; turns = []; freshRow.hidden = true; q.disabled = true; submit.disabled = true;
+        api.dispose(); q.value = ''; setDraft(false); last = null; turns = []; freshRow.hidden = true; q.disabled = true; submit.disabled = true;
         setRecentHistory([]);
         answer.replaceChildren(); thread.replaceChildren(); answer.hidden = true; progress.hidden = true; suggestions.replaceChildren(); suggestions.hidden = true;
         retry.hidden = true; retryNote.hidden = true; quota.textContent = '로그인·이용 권한 확인 필요'; quota.hidden = false;
@@ -298,7 +298,19 @@
           el('span', { class: 'pa-history-title' }, match.title),
           el('time', { datetime: match.createdAt }, historyDate.format(new Date(match.createdAt))));
       }
-      q.addEventListener('input', () => { matchTools(); updateHistoryMatch(); syncRetryPriority(); });
+      // Only protect a typed, unsent question. Never persist consultation text in browser storage.
+      let editingDraft = false;
+      function warnDraft(event) {
+        if (!alive || !editingDraft || !q.value.trim() || access === 'denied') return;
+        event.preventDefault();
+        event.returnValue = true;
+      }
+      function setDraft(on) {
+        editingDraft = on && alive && access !== 'denied' && !!q.value.trim();
+        if (editingDraft) window.addEventListener('beforeunload', warnDraft);
+        else window.removeEventListener('beforeunload', warnDraft);
+      }
+      q.addEventListener('input', () => { setDraft(true); matchTools(); updateHistoryMatch(); syncRetryPriority(); });
       if (needsResize) q.addEventListener('input', resizeInput);
       q.addEventListener('keydown', event => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!submit.disabled) run(true); }
@@ -486,7 +498,7 @@
           if (!last.id) {
             const submitted = await api.request('askSubmit', Object.assign({ question: last.question, length: 'normal', requestId: last.requestId }, last.convId ? { convId: last.convId, prevIds: last.prevIds } : {}));
             if (!alive) return;
-            last.id = submitted.id; setQuota(submitted.quota);
+            last.id = submitted.id; setDraft(false); setQuota(submitted.quota);
           }
           const until = Date.now() + 600000;
           while (alive && Date.now() < until) {
@@ -533,7 +545,7 @@
       };
       scheduleQuotaReset();
       controls(); checkAccess().then(loadQuota);
-      return { node, resetChat, openHistory, setRecentHistory, get busy() { return busy; }, dispose() { effectsBusy(false); alive = false; setRecentHistory([]); answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
+      return { node, resetChat, openHistory, setRecentHistory, get busy() { return busy; }, dispose() { effectsBusy(false); alive = false; setDraft(false); setRecentHistory([]); answerGeneration++; stopElapsed(); clearTimeout(deepTimer); clearTimeout(timer); clearTimeout(quotaTimer); if (resumePause) resumePause(); window.removeEventListener('focus', refreshQuota); document.removeEventListener('visibilitychange', refreshQuota); api.dispose(); } };
     }
   });
 })();

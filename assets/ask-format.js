@@ -68,6 +68,9 @@
 
   // Strip the destination without ever creating a link, including nested parentheses.
   function plainLinks(value) {
+    // Adjacent numeric citations are not Markdown links unless the second id is defined.
+    const numericRefs = new Set();
+    for (const def of value.matchAll(/^[ \t]*\[(\d+)\]:[ \t]*\S+/gm)) numericRefs.add(def[1]);
     let out = '';
     for (let i = 0; i < value.length;) {
       const image = value[i] === '!' && value[i + 1] === '[';
@@ -90,6 +93,12 @@
         if (labelEnd !== -1 && value[labelEnd + 1] === '[') {
           const refEnd = value.indexOf(']', labelEnd + 2);
           if (refEnd !== -1) {
+            const id = value.slice(labelEnd + 2, refEnd);
+            if (!image && /^\d+$/.test(value.slice(start + 1, labelEnd)) && /^\d+$/.test(id) && !numericRefs.has(id)) {
+              out += value.slice(start, labelEnd + 1);
+              i = labelEnd + 1;
+              continue;
+            }
             out += value.slice(start + 1, labelEnd);
             i = refEnd + 1;
             continue;

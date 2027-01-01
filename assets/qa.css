@@ -84,7 +84,7 @@
 /* 2026-11-07 게시글 검색(맨 위 작게) */
 .qa-search{display:flex;gap:6px;max-width:320px;margin:28px 0 0 auto}
 .qa-search[hidden]{display:none}
-.qa-search input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:14px}
+.qa-search input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:16px}
 .qa-search input::placeholder{color:var(--text-3)}
 .qa-search input:focus{outline:none;border-color:var(--gold)}
 .qa-search input:focus-visible,.qa-search button:focus-visible{outline:2px solid var(--gold);outline-offset:2px} /* 12-04 디자인 점검: 초점 표시 */
